@@ -292,9 +292,10 @@ void getPortInfoHelper(
   *portInfo.name() = port->getName();
   *portInfo.description() = port->getDescription();
   *portInfo.speedMbps() = static_cast<int>(port->getSpeed());
-  for (auto entry : port->getVlans()) {
+  for (const auto& entry : port->getVlans()) {
     portInfo.vlans()->push_back(entry.first);
   }
+  portInfo.ingressVlan() = static_cast<int32_t>(port->getIngressVlan());
   *portInfo.portType() = port->getPortType();
   *portInfo.scope() = port->getScope();
 
