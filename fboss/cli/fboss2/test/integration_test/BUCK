@@ -62,6 +62,7 @@ cpp_binary(
         "ConfigPtpTest.cpp",
         "ConfigQosDefaultPolicyTest.cpp",
         "ConfigQosDefaultQueueConfigTest.cpp",
+        "ConfigReloadTest.cpp",
         "ConfigQosPolicyMapTest.cpp",
         "ConfigResourceLimitTest.cpp",
         "ConfigSessionClearTest.cpp",
