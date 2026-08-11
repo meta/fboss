@@ -242,7 +242,8 @@ class AgentAclTableGroupTrafficTest : public AgentHwTest {
     }
     // Read after getLatestPortStats(), which waits for hardware stats to
     // reach SwSwitch, so a warm boot baseline is not 0.
-    auto statBefore = utility::getAclInOutPackets(getSw(), ttlCounterName);
+    auto statBefore =
+        utility::waitForAndGetAclInOutPackets(getSw(), ttlCounterName);
 
     for (const auto& ipToMacAndClassID : getIpToMacAndClassID<AddrT>()) {
       auto dstIP = ipToMacAndClassID.first;
