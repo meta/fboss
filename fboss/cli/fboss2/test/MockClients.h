@@ -188,6 +188,10 @@ class MockFbossHwCtrlAgent
   MOCK_METHOD(void, getProgrammedState, (SwitchState));
   MOCK_METHOD(BootType, getBootType, ());
   MOCK_METHOD(void, triggerCableLengthMeasurement, (Ports));
+  MOCK_METHOD(
+      void,
+      getAllInterfacePrbsStates,
+      ((std::map<std::string, prbs::InterfacePrbsState>&), phy::PortComponent));
 };
 
 class MockFbossQsfpService
@@ -230,6 +234,10 @@ class MockFbossQsfpService
       void,
       readTransceiverRegister,
       ((std::map<int32_t, ReadResponse>&), std::unique_ptr<ReadRequest>));
+  MOCK_METHOD(
+      void,
+      getAllInterfacePrbsStates,
+      ((std::map<std::string, prbs::InterfacePrbsState>&), phy::PortComponent));
 };
 
 #ifdef IS_OSS
