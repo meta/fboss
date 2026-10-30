@@ -187,7 +187,7 @@ void addTrapPacketAcl(
     entry.etherType() = cfg::EtherType::IPv6;
   }
   entry.actionType() = cfg::AclActionType::PERMIT;
-  utility::addAclEntry(config, entry, utility::kDefaultAclTable());
+  utility::addAclEntry(config, entry, utility::getIpv6AclTableName(*asic));
 
   cfg::MatchAction action;
   action.sendToQueue() = cfg::QueueMatchAction();
