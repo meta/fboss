@@ -290,6 +290,7 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
     case HwAsic::Feature::ACL_DST_IP_WITH_MASK:
+    case HwAsic::Feature::PORT_SERDES_CREATED_WITH_PORT:
       return false;
   }
   return false;
