@@ -679,7 +679,7 @@ TEST_F(AgentHwAclQualifierTest, AclEmptyCodeIcmp) {
     auto l3Asics = ensemble.getL3Asics();
     auto asic = checkSameAndGetAsicForTesting(l3Asics);
     if (asic->isSupported(HwAsic::Feature::ACL_ENTRY_ETHER_TYPE)) {
-      acl.etherType() = cfg::EtherType::IPv4;
+      acl.etherType() = cfg::EtherType::IPv6;
     }
     acl.proto() = 58;
     acl.icmpType() = 3;
@@ -708,8 +708,10 @@ TEST_F(AgentHwAclQualifierTest, AclEmptyCodeIcmp) {
     if (this->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
       EXPECT_TRUE(client->sync_isAclEntrySame(aclThrift, "icmp_acl_table"));
     } else {
-      EXPECT_TRUE(
-          client->sync_isAclEntrySame(aclThrift, utility::kDefaultAclTable()));
+      EXPECT_TRUE(client->sync_isAclEntrySame(
+          aclThrift,
+          utility::getIpv6AclTableName(*checkSameAndGetAsicForTesting(
+              getAgentEnsemble()->getL3Asics()))));
     }
   };
 
