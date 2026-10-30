@@ -273,6 +273,7 @@ bool TomahawkUltra1Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
     case HwAsic::Feature::PORT_SERDES_CREATED_WITH_PORT:
+    case HwAsic::Feature::SYSTEM_PORT_CORE_INDEX_FROM_PORT:
     // Front-panel buffer watermarks need the VCA firmware app
     // (BCM78920_vca.elf), which the build does not load. The SDK then returns
     // NOT_SUPPORTED for every read. CPU queue watermarks do not need it.
