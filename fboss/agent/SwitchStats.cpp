@@ -457,6 +457,11 @@ SwitchStats::SwitchStats(ThreadLocalStatsMap* map, int numSwitches)
           kCounterPrefix + "pending_neighbor_limit_drop",
           SUM,
           RATE),
+      neighborLearnSkippedTableFull_(
+          map,
+          kCounterPrefix + "neighbor_learn_skipped_table_full",
+          SUM,
+          RATE),
       macTableUpdateFailure_(
           map,
           kCounterPrefix + "mac_table_update_failure",
