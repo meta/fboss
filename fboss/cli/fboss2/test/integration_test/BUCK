@@ -53,6 +53,7 @@ cpp_binary(
         "ConfigInterfaceProfileTest.cpp",
         "ConfigInterfaceTypeTest.cpp",
         "ConfigIpRouteTest.cpp",
+        "ConfigJsonPatchTest.cpp",
         "ConfigL2LearningModeTest.cpp",
         "ConfigLoadBalancingTest.cpp",
         "ConfigLoopbackInterfaceTest.cpp",
