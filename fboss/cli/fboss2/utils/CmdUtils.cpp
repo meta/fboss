@@ -84,32 +84,10 @@ std::string getAddrStr(network::thrift::BinaryAddress addr) {
   } else {
     return "invalid";
   }
-  return std::string(ipBuff);
+  return {ipBuff};
 }
 
-std::string getAdminDistanceStr(AdminDistance adminDistance) {
-  switch (adminDistance) {
-    case AdminDistance::DIRECTLY_CONNECTED:
-      return "DIRECTLY_CONNECTED";
-    case AdminDistance::STATIC_ROUTE:
-      return "STATIC_ROUTE";
-    case AdminDistance::TE_AGENT:
-      return "TE_AGENT";
-    case AdminDistance::OPENR:
-      return "OPENR";
-    case AdminDistance::EBGP:
-      return "EBGP";
-    case AdminDistance::IBGP:
-      return "IBGP";
-    case AdminDistance::MAX_ADMIN_DISTANCE:
-      return "MAX_ADMIN_DISTANCE";
-  }
-  throw std::runtime_error(
-      "Unsupported AdminDistance: " +
-      std::to_string(static_cast<int>(adminDistance)));
-}
-
-const std::string removeFbDomains(const std::string& host) {
+std::string removeFbDomains(const std::string& host) {
   std::string hostCopy = host;
   const RE2 fbDomains(".facebook.com$|.tfbnw.net$");
   RE2::Replace(&hostCopy, fbDomains, "");
