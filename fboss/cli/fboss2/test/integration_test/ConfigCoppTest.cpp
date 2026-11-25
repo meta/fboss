@@ -24,6 +24,10 @@
  *   - FBOSS agent is running with a valid configuration that already contains
  *     cpuQueues and cpuTrafficPolicy entries (true on every platform that
  *     supports the CPU port, which is every fboss DUT we ship).
+ *   - The reason tests only touch rx reasons the running config already maps.
+ *     ASICs with NO_RX_REASON_TRAP (e.g. Qumran4D) punt ARP, NDP, BGP, ... with
+ *     CPU ACLs and map only a couple of rx reasons such as TTL_1, and their
+ *     SAI refuses to create a host-interface trap for a new protocol reason.
  */
 
 #include <fmt/format.h>
@@ -38,6 +42,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <thrift/lib/cpp/util/EnumUtils.h>
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
@@ -111,6 +116,46 @@ class ConfigCoppTest : public Fboss2IntegrationTest {
       }
     }
     return std::nullopt;
+  }
+
+  struct ReasonMapping {
+    int rxReason;
+    int queueId;
+  };
+
+  // The running config's rxReasonToQueueOrderedList, in order.
+  std::vector<ReasonMapping> reasonMappings() const {
+    std::vector<ReasonMapping> mappings;
+    auto config = getRunningConfig();
+    const auto& sw = config["sw"];
+    if (!sw.count("cpuTrafficPolicy") ||
+        !sw["cpuTrafficPolicy"].count("rxReasonToQueueOrderedList")) {
+      return mappings;
+    }
+    for (const auto& entry :
+         sw["cpuTrafficPolicy"]["rxReasonToQueueOrderedList"]) {
+      mappings.push_back(
+          {static_cast<int>(entry["rxReason"].asInt()),
+           static_cast<int>(entry["queueId"].asInt())});
+    }
+    return mappings;
+  }
+
+  // Position of rxReason in rxReasonToQueueOrderedList, if mapped.
+  std::optional<size_t> findReasonIndex(int rxReason) const {
+    auto mappings = reasonMappings();
+    for (size_t i = 0; i < mappings.size(); ++i) {
+      if (mappings[i].rxReason == rxReason) {
+        return i;
+      }
+    }
+    return std::nullopt;
+  }
+
+  // The thrift enum name (e.g. "TTL_1"), which `config copp reason` accepts.
+  static std::string reasonName(int rxReason) {
+    return apache::thrift::util::enumNameSafe(
+        static_cast<cfg::PacketRxReason>(rxReason));
   }
 
   // The SAI schedulers currently programmed, one 'show hw-object SCHEDULER'
@@ -386,45 +431,52 @@ TEST_F(ConfigCoppTest, CpuQueueRateLimitMinimumKbps) {
   checkCpuQueueRateMinimum("kbps");
 }
 
-// Reason -> queue mapping: update an existing entry. We pick ARP because
-// every production CoPP policy maps ARP, and we can read its current queue
-// id to compute a distinct new value and then restore.
+// Reason -> queue mapping: update an existing entry. The test moves the first
+// reason the running config already maps, never a hardcoded one: CoPP
+// policies differ per ASIC (Qumran4D maps no ARP reason, see the header), and
+// adding a reason the SAI cannot trap would crash the hw agent.
 TEST_F(ConfigCoppTest, ReasonToQueueUpdate) {
-  const int kArpReason = static_cast<int>(cfg::PacketRxReason::ARP);
+  auto mappings = reasonMappings();
+  ASSERT_FALSE(mappings.empty())
+      << "Running config has an empty rxReasonToQueueOrderedList";
+  const int rxReason = mappings[0].rxReason;
+  const int originalQueueId = mappings[0].queueId;
+  const auto name = reasonName(rxReason);
 
-  auto originalQueueId = findReasonQueueId(kArpReason);
-  ASSERT_TRUE(originalQueueId.has_value())
-      << "Running config has no arp reason mapping — test needs a populated "
-         "rxReasonToQueueOrderedList";
-  // Pick a target that differs from the original. If the original is 0, move
-  // to 1, otherwise move to 0 — both are valid CPU queue ids on every
-  // platform we ship.
-  const int newQueueId = (*originalQueueId == 0) ? 1 : 0;
+  // Move it to another CPU queue the config already has.
+  std::optional<int> newQueueId;
+  const auto config = getRunningConfig();
+  for (const auto& q : config["sw"]["cpuQueues"]) {
+    if (q["id"].asInt() != originalQueueId) {
+      newQueueId = static_cast<int>(q["id"].asInt());
+      break;
+    }
+  }
+  ASSERT_TRUE(newQueueId.has_value())
+      << "Running config has a single CPU queue, nowhere to move " << name;
 
-  XLOG(INFO) << "reason arp queue " << newQueueId << " (was "
-             << *originalQueueId << ")";
+  XLOG(INFO) << "reason " << name << " queue " << *newQueueId << " (was "
+             << originalQueueId << ")";
   auto result = runCli(
-      {"config", "copp", "reason", "arp", "queue", std::to_string(newQueueId)});
+      {"config", "copp", "reason", name, "queue", std::to_string(*newQueueId)});
   ASSERT_EQ(result.exitCode, 0)
       << "stdout=" << result.stdout << " stderr=" << result.stderr;
-  EXPECT_THAT(result.stdout, HasSubstr("ARP"));
+  EXPECT_THAT(result.stdout, HasSubstr(name));
   commitConfig();
 
-  auto after = findReasonQueueId(kArpReason);
-  ASSERT_TRUE(after.has_value());
-  EXPECT_EQ(*after, newQueueId);
+  EXPECT_EQ(findReasonQueueId(rxReason), newQueueId);
 
-  XLOG(INFO) << "Restoring arp -> queue " << *originalQueueId;
+  XLOG(INFO) << "Restoring " << name << " -> queue " << originalQueueId;
   result = runCli(
       {"config",
        "copp",
        "reason",
-       "arp",
+       name,
        "queue",
-       std::to_string(*originalQueueId)});
+       std::to_string(originalQueueId)});
   ASSERT_EQ(result.exitCode, 0) << result.stderr;
   commitConfig();
-  EXPECT_EQ(findReasonQueueId(kArpReason), originalQueueId);
+  EXPECT_EQ(findReasonQueueId(rxReason), originalQueueId);
 }
 
 // The CLI has no way to unset a weight, so the test works on a scratch queue
@@ -495,61 +547,39 @@ TEST_F(ConfigCoppTest, CpuQueueSetSchedulingAndWeight) {
       << "cpuQueues not restored";
 }
 
-// reason ... order <n>: move an existing reason to the front of
-// rxReasonToQueueOrderedList and restore its original position. The list is
-// position-sensitive, so the test asserts on the index, not just membership.
+// reason ... order <n>: move the last reason the running config maps to the
+// front of rxReasonToQueueOrderedList and restore its original position. The
+// list is position-sensitive, so the test asserts on the index, not just
+// membership. Like ReasonToQueueUpdate, it only touches an existing mapping.
 TEST_F(ConfigCoppTest, ReasonOrderMove) {
-  const int kArpReason = static_cast<int>(cfg::PacketRxReason::ARP);
+  auto mappings = reasonMappings();
+  ASSERT_GE(mappings.size(), 2)
+      << "Need at least two rx reasons mapped to test reordering";
+  const size_t originalIndex = mappings.size() - 1;
+  const int rxReason = mappings[originalIndex].rxReason;
+  const auto queueId = std::to_string(mappings[originalIndex].queueId);
+  const auto name = reasonName(rxReason);
 
-  auto findReasonIndex = [this](int rxReason) -> std::optional<size_t> {
-    auto config = getRunningConfig();
-    const auto& policy = config["sw"]["cpuTrafficPolicy"];
-    if (!policy.count("rxReasonToQueueOrderedList")) {
-      return std::nullopt;
-    }
-    const auto& list = policy["rxReasonToQueueOrderedList"];
-    for (size_t i = 0; i < list.size(); ++i) {
-      if (list[i]["rxReason"].asInt() == rxReason) {
-        return i;
-      }
-    }
-    return std::nullopt;
-  };
-
-  auto originalIndex = findReasonIndex(kArpReason);
-  ASSERT_TRUE(originalIndex.has_value())
-      << "Running config has no arp reason mapping — test needs a populated "
-         "rxReasonToQueueOrderedList";
-  auto queueId = findReasonQueueId(kArpReason);
-  ASSERT_TRUE(queueId.has_value());
-
-  XLOG(INFO) << "reason arp queue " << *queueId << " order 0 (was index "
-             << *originalIndex << ")";
+  XLOG(INFO) << "reason " << name << " queue " << queueId
+             << " order 0 (was index " << originalIndex << ")";
   auto result = runCli(
-      {"config",
-       "copp",
-       "reason",
-       "arp",
-       "queue",
-       std::to_string(*queueId),
-       "order",
-       "0"});
+      {"config", "copp", "reason", name, "queue", queueId, "order", "0"});
   ASSERT_EQ(result.exitCode, 0)
       << "stdout=" << result.stdout << " stderr=" << result.stderr;
   commitConfig();
-  EXPECT_EQ(findReasonIndex(kArpReason), std::make_optional<size_t>(0));
+  EXPECT_EQ(findReasonIndex(rxReason), std::make_optional<size_t>(0));
 
-  XLOG(INFO) << "Restoring arp to index " << *originalIndex;
+  XLOG(INFO) << "Restoring " << name << " to index " << originalIndex;
   result = runCli(
       {"config",
        "copp",
        "reason",
-       "arp",
+       name,
        "queue",
-       std::to_string(*queueId),
+       queueId,
        "order",
-       std::to_string(*originalIndex)});
+       std::to_string(originalIndex)});
   ASSERT_EQ(result.exitCode, 0) << result.stderr;
   commitConfig();
-  EXPECT_EQ(findReasonIndex(kArpReason), originalIndex);
+  EXPECT_EQ(findReasonIndex(rxReason), std::make_optional(originalIndex));
 }
