@@ -915,10 +915,10 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
           const auto iter = portInfo.queueIdToName()->find(queueId);
           std::string queueName;
           if (iter != portInfo.queueIdToName()->end()) {
-            queueName = folly::to<std::string>("(", iter->second, ")");
+            queueName = fmt::format("({})", iter->second);
           }
           // print either if the queue is valid or queue has non zero traffic
-          if (value || !queueName.empty()) {
+          if (value != 0 || !queueName.empty()) {
             detailedOutput.emplace_back(
                 fmt::format(
                     "\tQueue {} {:12}    \t\t {}", queueId, queueName, value));
@@ -938,11 +938,11 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
       detailedOutput.emplace_back(
           fmt::format(
               "    Ingress (pkts)                \t\t {}",
-              formatHwCounter(portHwStats.ingressPkts().value())));
+              folly::copy(portHwStats.ingressPkts().value())));
       detailedOutput.emplace_back(
           fmt::format(
               "    Egress (pkts)                 \t\t {}",
-              formatHwCounter(portHwStats.egressPkts().value())));
+              folly::copy(portHwStats.egressPkts().value())));
       appendQueueCounters(portHwStats.queueOutPackets().value());
       detailedOutput.emplace_back(
           fmt::format(
