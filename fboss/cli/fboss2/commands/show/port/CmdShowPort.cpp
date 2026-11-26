@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <map>
+#include <optional>
 
 namespace facebook::fboss {
 using utils::Table;
@@ -156,6 +157,19 @@ int64_t sumPktCounters(std::initializer_list<int64_t> counters) {
     total += std::max<int64_t>(counter, 0);
   }
   return total;
+}
+
+// Sums the per-queue counters the hardware reports. Returns
+// STAT_UNINITIALIZED when no queue reports one, so that the total prints as
+// n/a rather than as a 0 that would read as "nothing was dropped".
+int64_t sumQueueCounters(const std::map<int16_t, int64_t>& queueCounters) {
+  std::optional<int64_t> total;
+  for (const auto& [queueId, value] : queueCounters) {
+    if (value >= 0) {
+      total = total.value_or(0) + value;
+    }
+  }
+  return total.value_or(hardware_stats_constants::STAT_UNINITIALIZED());
 }
 } // namespace
 
@@ -997,6 +1011,13 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
               "    Out Congestion Discards (pkts)\t\t {}",
               formatHwCounter(portHwStats.outCongestionDiscardPkts().value())));
       appendQueueCounters(portHwStats.queueOutDiscardPackets().value());
+      // The hardware has no port-level counter for this: sum the queues.
+      detailedOutput.emplace_back(
+          fmt::format(
+              "    Out Congestion Discards (bytes)\t\t {}",
+              formatHwCounter(sumQueueCounters(
+                  portHwStats.queueOutDiscardBytes().value()))));
+      appendQueueCounters(portHwStats.queueOutDiscardBytes().value());
       detailedOutput.emplace_back(
           fmt::format(
               "    In Congestion Discards (pkts)\t\t {}",
