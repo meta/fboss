@@ -936,6 +936,13 @@ TEST_F(CmdShowPortTestFixture, detailedCongestionDiscardsSumToTotal) {
   EXPECT_THAT(
       ss.str(),
       HasSubstr(
+          "    Ingress (bytes)               \t\t 150397\n"
+          "    Egress (bytes)                \t\t 4412101148860\n"
+          "\tQueue 0 (q0)            \t\t 354641518530\n"
+          "\tQueue 1 (q1)            \t\t 709141499040\n"
+          "\tQueue 2 (q2)            \t\t 1418141615280\n"
+          "\tQueue 3 (q3)            \t\t 1930176514890\n"
+          "\tQueue 7                 \t\t 1120\n"
           "    Ingress (pkts)                \t\t 293\n"
           "    Egress (pkts)                 \t\t 11313079882\n"
           "\tQueue 0 (q0)            \t\t 909337227\n"
@@ -951,6 +958,49 @@ TEST_F(CmdShowPortTestFixture, detailedCongestionDiscardsSumToTotal) {
           "\tQueue 1 (q1)            \t\t 3130858930\n"
           "\tQueue 2 (q2)            \t\t 1312910095\n"
           "\tQueue 3 (q3)            \t\t 0\n"));
+}
+
+TEST_F(CmdShowPortTestFixture, detailedCountersUnreportedAndUnnamedQueues) {
+  // The byte totals are left at STAT_UNINITIALIZED, as when the hardware
+  // doesn't report them.
+  HwPortStats hwStats;
+  hwStats.queueOutBytes_() = {{0, 0}, {4, 0}, {5, 70}};
+  hwStats.queueOutPackets_() = {{0, 0}, {4, 0}, {5, 1}};
+  mockPortStats["eth1/5/1"] = hwStats;
+
+  CmdShowPortTraits::ObjectArgType portQuery(
+      std::vector<std::string>{"eth1/5/1"});
+  auto model = CmdShowPort().createModel(
+      mockPortEntries,
+      mockTransceiverEntries,
+      portQuery,
+      mockPortStats,
+      mockPortToPeer,
+      mockPeerDrainStates,
+      mockPeerPortInfo,
+      mockDrainedInterfaces);
+  ASSERT_EQ(model.portEntries()->size(), 1);
+  model.portEntries()->front().queueIdToName() = {{0, "q0"}};
+
+  setDetailFlag(true);
+  std::stringstream ss;
+  CmdShowPort().printOutput(model, ss);
+  setDetailFlag(false);
+
+  // A named queue is listed even when idle. An unnamed queue is listed only
+  // once it has counted something, so queue 4 is absent.
+  EXPECT_THAT(
+      ss.str(),
+      HasSubstr(
+          "    Ingress (bytes)               \t\t n/a\n"
+          "    Egress (bytes)                \t\t n/a\n"
+          "\tQueue 0 (q0)            \t\t 0\n"
+          "\tQueue 5                 \t\t 70\n"
+          "    Ingress (pkts)                \t\t 0\n"
+          "    Egress (pkts)                 \t\t 0\n"
+          "\tQueue 0 (q0)            \t\t 0\n"
+          "\tQueue 5                 \t\t 1\n"));
+  EXPECT_THAT(ss.str(), Not(HasSubstr("Queue 4")));
 }
 
 TEST_F(CmdShowPortTestFixture, queueQueryClientFiltersPorts) {
