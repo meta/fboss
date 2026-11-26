@@ -153,60 +153,70 @@
           "pmUnitScopedName": "SMB_MAX6581",
           "initRegSettings": [
             {
+              "__comment__": "Set the J3 board temperature thermal limit to 110 C.",
               "regOffset": 32,
               "ioBuf": [
                 110
               ]
             },
             {
+              "__comment__": "Set J3 core diode thermal limit to 120 C.",
               "regOffset": 33,
               "ioBuf": [
-                -121
+                120
               ]
             },
             {
+              "__comment__": "Set J3 FAB0 diode thermal limit to 120 C.",
               "regOffset": 34,
               "ioBuf": [
-                -121
+                120
               ]
             },
             {
+              "__comment__": "Set J3 FAB1 diode thermal limit to 120 C.",
               "regOffset": 35,
               "ioBuf": [
-                -121
+                120
               ]
             },
             {
+              "__comment__": "Set J3 NIF0 diode thermal limit to 120 C.",
               "regOffset": 36,
               "ioBuf": [
-                -121
+                120
               ]
             },
             {
+              "__comment__": "Set J3 NIF1 diode thermal limit to 120 C.",
               "regOffset": 37,
               "ioBuf": [
-                -121
+                120
               ]
             },
             {
+              "__comment__": "Set J3 HBM0 diode thermal limit to 120 C.",
               "regOffset": 38,
               "ioBuf": [
-                -121
+                120
               ]
             },
             {
+              "__comment__": "Set J3 HBM1 diode thermal limit to 120 C.",
               "regOffset": 39,
               "ioBuf": [
-                -121
+                120
               ]
             },
             {
+              "__comment__": "Set external diode ideality correction to 31.",
               "regOffset": 75,
               "ioBuf": [
                 31
               ]
             },
             {
+              "__comment__": "Apply ideality correction to all seven remote diode inputs.",
               "regOffset": 76,
               "ioBuf": [
                 127
