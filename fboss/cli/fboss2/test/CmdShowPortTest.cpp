@@ -872,7 +872,11 @@ TEST_F(CmdShowPortTestFixture, detailedCountersShowBytesAndPackets) {
       HasSubstr(
           "    Out Congestion Discards (pkts)\t\t 3\n"
           "\tQueue 0 (q0)            \t\t 3\n"
-          "\tQueue 1 (q1)            \t\t 0\n"));
+          "\tQueue 1 (q1)            \t\t 0\n"
+          "    Out Congestion Discards (bytes)\t\t 1170\n"
+          "\tQueue 0 (q0)            \t\t 1170\n"
+          "\tQueue 1 (q1)            \t\t 0\n"
+          "    In Congestion Discards (pkts)"));
 }
 
 TEST_F(CmdShowPortTestFixture, detailedCongestionDiscardsSumToTotal) {
@@ -957,7 +961,13 @@ TEST_F(CmdShowPortTestFixture, detailedCongestionDiscardsSumToTotal) {
           "\tQueue 0 (q0)            \t\t 4039833329\n"
           "\tQueue 1 (q1)            \t\t 3130858930\n"
           "\tQueue 2 (q2)            \t\t 1312910095\n"
-          "\tQueue 3 (q3)            \t\t 0\n"));
+          "\tQueue 3 (q3)            \t\t 0\n"
+          "    Out Congestion Discards (bytes)\t\t 3308604918060\n"
+          "\tQueue 0 (q0)            \t\t 1575534998310\n"
+          "\tQueue 1 (q1)            \t\t 1221034982700\n"
+          "\tQueue 2 (q2)            \t\t 512034937050\n"
+          "\tQueue 3 (q3)            \t\t 0\n"
+          "    In Congestion Discards (pkts)"));
 }
 
 TEST_F(CmdShowPortTestFixture, detailedCountersUnreportedAndUnnamedQueues) {
@@ -1001,6 +1011,12 @@ TEST_F(CmdShowPortTestFixture, detailedCountersUnreportedAndUnnamedQueues) {
           "\tQueue 0 (q0)            \t\t 0\n"
           "\tQueue 5                 \t\t 1\n"));
   EXPECT_THAT(ss.str(), Not(HasSubstr("Queue 4")));
+  // No queue reports discard bytes: the total is n/a, not 0.
+  EXPECT_THAT(
+      ss.str(),
+      HasSubstr(
+          "    Out Congestion Discards (pkts)\t\t n/a\n"
+          "    Out Congestion Discards (bytes)\t\t n/a\n"));
 }
 
 TEST_F(CmdShowPortTestFixture, queueQueryClientFiltersPorts) {
