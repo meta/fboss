@@ -145,7 +145,7 @@ shared_ptr<SwitchState> testStateWithPortInterfaceReplySrc() {
 
   auto portIntf = make_shared<Interface>(
       InterfaceID(99),
-      std::nullopt,
+      std::optional<VlanID>(std::nullopt),
       folly::StringPiece("fboss99"),
       MacAddress("00:02:00:00:00:99"),
       9000,
