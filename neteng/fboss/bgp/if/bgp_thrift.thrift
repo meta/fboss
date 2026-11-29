@@ -22,6 +22,7 @@ include "configerator/structs/neteng/bgp_policy/thrift/bgp_policy.thrift"
 include "configerator/structs/neteng/fboss/bgp/bgp_config.thrift"
 include "configerator/structs/neteng/fboss/bgp/if/bgp_attr.thrift"
 include "neteng/fboss/bgp/if/BgpStructs.thrift"
+include "neteng/fboss/bgp/if/bgp.thrift"
 include "neteng/fboss/bgp/if/bgp_route_types.thrift"
 include "neteng/fboss/bgp/if/policy_thrift.thrift"
 include "thrift/annotation/hack.thrift"
@@ -1847,6 +1848,17 @@ struct TGetNumPrefixesResponse {
 
 // @lint-ignore THRIFTCHECKS facebook-service-deprecated existing service inheritance is out of scope for this API addition
 service TBgpService extends fb303.FacebookService {
+  /**
+   * [BGP++ Vrf-Aware]
+   *
+   * Create the RIB context of a VRF. When the call returns without an
+   * exception, the context exists. A context that already exists is reused.
+   *
+   * Throws BgpBaseError, for example when the VRF ID is negative, BGP++ is
+   * exiting, or request protection rejects the request.
+   */
+  void createVrf(1: i32 vrfId) throws (1: bgp.BgpBaseError error);
+
   /**
    * [Logging]
    *

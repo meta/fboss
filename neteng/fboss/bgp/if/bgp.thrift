@@ -18,6 +18,7 @@ namespace py3 neteng
 namespace cpp2 facebook.bgp.thrift
 namespace py neteng.bgp
 namespace py.asyncio neteng.asyncio.bgp
+namespace go neteng.bgp
 
 include "thrift/annotation/thrift.thrift"
 

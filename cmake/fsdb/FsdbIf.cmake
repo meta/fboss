@@ -200,6 +200,9 @@ thrift_add_library(
     policy_thrift_cpp2
     rib_policy_cpp2
 )
+# TBgpService throws bgp.BgpBaseError, whose code is in bgp_cpp2. bgp_cpp2 is
+# not a thrift_add_library() target, so it cannot be listed in DEPENDS.
+target_link_libraries(bgp_thrift_cpp2 PUBLIC bgp_cpp2)
 
 thrift_add_library(
   fsdb_model_cpp2
