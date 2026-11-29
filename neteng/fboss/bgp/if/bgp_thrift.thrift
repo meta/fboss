@@ -1798,6 +1798,41 @@ struct TGetUpdateGroupInfoInVrfRequest {
   2: i64 group_id;
 }
 
+/** Loc-RIB state of one VRF. */
+struct TVrfRibInfo {
+  1: i64 num_prefixes_ipv4;
+  2: i64 num_prefixes_ipv6;
+  /* Loc-RIB version of this VRF's RibVrf. */
+  3: i64 rib_version;
+}
+
+/** PeerManager state of one VRF. */
+struct TVrfPeerInfo {
+  /* Peers with an established session in this VRF. */
+  1: list<string> established_peer_addrs;
+  /* Update groups serving this VRF. */
+  2: list<i64> update_group_ids;
+  /* Shadow RIB version of this VRF's PeerManagerVrf, matching getRibVersion. */
+  3: i64 rib_version;
+}
+
+/** One routing table known to BGP++. */
+struct TVrfInfo {
+  1: i32 vrf_id;
+  /* Unset when the RIB has no routing table for this VRF. */
+  2: optional TVrfRibInfo rib;
+  /* Unset when PeerManager has no context for this VRF. */
+  3: optional TVrfPeerInfo peers;
+}
+
+/** Request for getVrfs(). Filters can be added here later. */
+struct TGetVrfsRequest {}
+
+/** Response for getVrfs(), sorted by vrf_id. */
+struct TGetVrfsResponse {
+  1: list<TVrfInfo> vrfs;
+}
+
 /** Request for getNumPrefixesInVrf(). */
 struct TGetNumPrefixesRequest {
   1: i32 vrf_id;
@@ -2959,6 +2994,14 @@ service TBgpService extends fb303.FacebookService {
   TGetUpdateGroupInfoResponse getUpdateGroupInfoInVrf(
     1: TGetUpdateGroupInfoInVrfRequest request,
   ) throws (1: TVrfError error);
+
+  /**
+   * [VRF]
+   *
+   * List every VRF known to the RIB or PeerManager with a brief summary of
+   * each.
+   */
+  TGetVrfsResponse getVrfs(1: TGetVrfsRequest request);
 }
 
 // The following were automatically generated and may benefit from renaming.
