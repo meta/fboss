@@ -15,6 +15,7 @@
 #include "fboss/agent/FbossError.h"
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CanonicalRibResolver.h"
+#include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "neteng/fboss/bgp/if/gen-cpp2/bgp_route_types_types.h"
 
 namespace facebook::fboss {
@@ -39,12 +40,17 @@ queryFibNexthopDatabaseWithCompatibility(Client& client) {
       throwFibOutTrackingUnsupported);
 }
 
+inline constexpr auto kBgpFibNexthopsCmdName = "show_bgp_fib-nexthops";
+
 struct CmdShowBgpFibNexthopsTraits : public ReadCommandTraits {
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
   using RetType = neteng::fboss::bgp::thrift::TFibNexthopDatabase;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp}};
 
   /** Return the user-facing description for this command. */
   static std::string_view description();

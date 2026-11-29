@@ -19,12 +19,17 @@ using neteng::fboss::bgp::thrift::TRibEntry;
 using neteng::fboss::bgp::thrift::TRibEntryWithHost;
 using neteng::fboss::bgp_attr::TBgpAfi;
 
+inline constexpr auto kBgpChangelistCmdName = "show_bgp_changelist";
+
 struct CmdShowBgpChangelistTraits : public ReadCommandTraits {
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
   using RetType = TRibEntryWithHost;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.

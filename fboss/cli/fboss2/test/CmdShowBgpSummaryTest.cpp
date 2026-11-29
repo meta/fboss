@@ -11,6 +11,7 @@
 #include <folly/ScopeGuard.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <thrift/lib/cpp2/TrustedServerException.h>
 #include <thrift/lib/cpp2/reflection/testing.h> // NOLINT(misc-include-cleaner)
 #include <stdexcept>
 #include <string>
@@ -762,6 +763,95 @@ TEST_F(CmdShowBgpSummaryTestFixture, queryClientHonorsSortByOption) {
   EXPECT_EQ(
       results.sessions().value()[0].peer_addr().value(),
       kEstablishedPeerAddress);
+}
+
+TEST_F(CmdShowBgpSummaryTestFixture, queryClientFiltersSessionsByVrfOption) {
+  CmdLocalOptions::getInstance()->setLocalOption(
+      "show_bgp_summary", "--vrf", "1");
+  SCOPE_EXIT {
+    CmdLocalOptions::getInstance()->setLocalOption(
+        "show_bgp_summary", "--vrf", "");
+  };
+
+  auto sessions = sessions_;
+  ASSERT_EQ(sessions.size(), 2);
+  sessions[0].vrf_id() = 1;
+  const auto vrfPeerAddr = sessions[0].peer_addr().value();
+
+  setupMockedBgpServer();
+  EXPECT_CALL(getMockBgp(), getBgpSessions(_)).WillOnce([&](auto& entries) {
+    entries = sessions;
+  });
+  EXPECT_CALL(getMockBgp(), getBgpLocalConfig(_)).WillOnce([&](auto& entries) {
+    entries = localConfig_;
+  });
+  EXPECT_CALL(getMockBgp(), getDrainState(_)).WillOnce([&](auto& entries) {
+    entries = drainState_;
+  });
+  EXPECT_CALL(getMockBgp(), getProcessUptimeSeconds())
+      .WillOnce(Return(kProcessUptimeSeconds));
+  EXPECT_CALL(getMockBgp(), getRibVersionInVrf(_, _))
+      .WillOnce([](auto& response, auto request) {
+        EXPECT_EQ(1, *request->vrf_id());
+        response.version() = kRibVersion;
+      });
+  EXPECT_CALL(getMockBgp(), getNumPrefixesInVrf(_, _))
+      .WillOnce([](auto& response, auto request) {
+        EXPECT_EQ(1, *request->vrf_id());
+        response.num_prefixes() = kTotalPrefixCount;
+      });
+
+  const auto results = CmdShowBgpSummary().queryClient(localhost());
+
+  // The second session has no vrf_id, so it is in the default VRF.
+  ASSERT_EQ(results.sessions().value().size(), 1);
+  EXPECT_EQ(results.sessions().value()[0].peer_addr().value(), vrfPeerAddr);
+  EXPECT_EQ(1, results.vrf_id().value());
+
+  std::stringstream ss;
+  CmdShowBgpSummary().printOutput(results, ss);
+  EXPECT_THAT(ss.str(), HasSubstr("BGP summary information for VRF 1\n"));
+}
+
+TEST_F(CmdShowBgpSummaryTestFixture, queryClientOlderDaemonMissingVrfCount) {
+  const auto options = CmdLocalOptions::getInstance();
+  options->setLocalOption(kBgpSummaryCmdName, kBgpVrfOption, "1");
+  SCOPE_EXIT {
+    options->setLocalOption(kBgpSummaryCmdName, kBgpVrfOption, "");
+  };
+
+  sessions_[0].vrf_id() = 1;
+  setupMockedBgpServer();
+  EXPECT_CALL(getMockBgp(), getBgpSessions(_)).WillOnce([&](auto& entries) {
+    entries = sessions_;
+  });
+  EXPECT_CALL(getMockBgp(), getBgpLocalConfig(_)).WillOnce([&](auto& entries) {
+    entries = localConfig_;
+  });
+  EXPECT_CALL(getMockBgp(), getDrainState(_)).WillOnce([&](auto& entries) {
+    entries = drainState_;
+  });
+  EXPECT_CALL(getMockBgp(), getProcessUptimeSeconds())
+      .WillOnce(Return(kProcessUptimeSeconds));
+  EXPECT_CALL(getMockBgp(), getRibVersionInVrf(_, _))
+      .WillOnce([](auto& response, auto) { response.version() = kRibVersion; });
+  EXPECT_CALL(getMockBgp(), getNumPrefixes()).Times(0);
+  EXPECT_CALL(getMockBgp(), getNumPrefixesInVrf(_, _))
+      .WillOnce(Throw(
+          apache::thrift::TrustedServerException::unimplementedMethodError(
+              "getNumPrefixesInVrf is unavailable")));
+
+  CmdShowBgpSummary cmd;
+  CmdShowBgpSummary::RetType results;
+  ASSERT_NO_THROW(results = cmd.queryClient(localhost()));
+  EXPECT_FALSE(results.total_prefix_count().has_value());
+  EXPECT_EQ(kRibVersion, *results.rib_version());
+  EXPECT_EQ(1, results.sessions()->size());
+
+  std::stringstream out;
+  cmd.printOutput(results, out);
+  EXPECT_THAT(out.str(), HasSubstr("BGP summary information for VRF 1\n"));
+  EXPECT_THAT(out.str(), Not(HasSubstr("Loc-RIB Prefix Count:")));
 }
 
 TEST_F(CmdShowBgpSummaryTestFixture, wikiDocHooks) {

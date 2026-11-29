@@ -22,7 +22,23 @@ CmdShowBgpShadowRib::RetType CmdShowBgpShadowRib::queryClient(
   auto client = utils::createClient<apache::thrift::Client<
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 
-  auto entries = queryCanonicalRibWithFallback(
+  const auto vrfId = getVrfOption(kBgpShadowRibCmdName);
+  auto entries = vrfId ? [&]() {
+    std::vector<TRibEntry> allEntries;
+    for (const auto afi : {TBgpAfi::AFI_IPV4, TBgpAfi::AFI_IPV6}) {
+      TGetShadowRibEntriesRequest request;
+      request.vrf_id() = *vrfId;
+      request.afi() = afi;
+      TGetShadowRibEntriesResponse response;
+      client->sync_getShadowRibEntriesInVrf(response, request);
+      allEntries.insert(
+          allEntries.end(),
+          response.entries()->begin(),
+          response.entries()->end());
+    }
+    return allEntries;
+  }()
+                       : queryCanonicalRibWithFallback(
       *client,
       [](auto& c, TCanonicalRibState& state, TBgpAfi afi) {
         c.sync_getShadowRibEntriesCanonical(state, afi);

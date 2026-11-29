@@ -13,10 +13,14 @@
 #include <string_view>
 
 #include "fboss/cli/fboss2/CmdHandler.h"
+#include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "neteng/fboss/bgp/if/gen-cpp2/bgp_thrift_types.h"
 
 namespace facebook::fboss {
 using facebook::neteng::fboss::bgp::thrift::TOriginatedRoute;
+
+inline constexpr auto kBgpOriginatedRoutesCmdName =
+    "show_bgp_originated-routes";
 
 struct CmdShowBgpOriginatedRoutesTraits : public ReadCommandTraits {
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
@@ -24,6 +28,9 @@ struct CmdShowBgpOriginatedRoutesTraits : public ReadCommandTraits {
   using ObjectArgType = std::monostate;
   using RetType =
       facebook::neteng::fboss::bgp::thrift::TOriginatedRouteWithHost;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.

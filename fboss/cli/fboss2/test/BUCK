@@ -365,6 +365,7 @@ cpp_unittest(
         "//neteng/fboss/bgp/if:policy_thrift-cpp2-types",
         "//nettools/common:TestUtils",
         "//thrift/lib/cpp:thrift_exception",
+        "//thrift/lib/cpp2:trusted_server_exception",
         "//thrift/lib/cpp2/protocol:protocol",
         "//thrift/lib/cpp2/reflection:testing",
     ],

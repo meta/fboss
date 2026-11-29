@@ -25,6 +25,13 @@ CmdShowBgpFibNexthops::RetType CmdShowBgpFibNexthops::queryClient(
   auto client = utils::createClient<
       apache::thrift::Client<neteng::fboss::bgp::thrift::TBgpService>>(
       hostInfo);
+  if (const auto vrfId = getVrfOption(kBgpFibNexthopsCmdName)) {
+    neteng::fboss::bgp::thrift::TGetFibNexthopDatabaseRequest request;
+    request.vrf_id() = *vrfId;
+    neteng::fboss::bgp::thrift::TGetFibNexthopDatabaseResponse response;
+    client->sync_getFibNexthopDatabaseInVrf(response, request);
+    return std::move(*response.database());
+  }
   return queryFibNexthopDatabaseWithCompatibility(*client);
 }
 

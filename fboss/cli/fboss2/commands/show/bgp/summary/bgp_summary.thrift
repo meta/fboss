@@ -17,4 +17,6 @@ struct ShowBgpSummaryModel {
   6: optional i64 total_prefix_count;
   // Global monotonic RIB table version.
   7: i64 rib_version;
+  // VRF selected with --vrf. Unset when the summary covers the default VRF.
+  8: optional i32 vrf_id;
 }

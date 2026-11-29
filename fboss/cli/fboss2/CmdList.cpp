@@ -237,7 +237,8 @@ const CommandTree& kCommandTree() {
        {{"changelist",
          "Show BGP changelist",
          commandHandler<CmdShowBgpChangelist>,
-         argTypeHandler<CmdShowBgpChangelistTraits>},
+         argTypeHandler<CmdShowBgpChangelistTraits>,
+         localOptionsHandler<CmdShowBgpChangelistTraits>},
 
         // show bgp config (using same handlers as `show config running bgp`)
         {"config",
@@ -248,7 +249,8 @@ const CommandTree& kCommandTree() {
         {"fib-nexthops",
          "Show unique nexthop sets in submitted BGP FIB-out state",
          commandHandler<CmdShowBgpFibNexthops>,
-         argTypeHandler<CmdShowBgpFibNexthopsTraits>},
+         argTypeHandler<CmdShowBgpFibNexthopsTraits>,
+         localOptionsHandler<CmdShowBgpFibNexthopsTraits>},
 
         {"health",
          "Show BGP health report",
@@ -347,12 +349,14 @@ const CommandTree& kCommandTree() {
         {"originated-routes",
          "Show BGP originated routes",
          commandHandler<CmdShowBgpOriginatedRoutes>,
-         argTypeHandler<CmdShowBgpOriginatedRoutesTraits>},
+         argTypeHandler<CmdShowBgpOriginatedRoutesTraits>,
+         localOptionsHandler<CmdShowBgpOriginatedRoutesTraits>},
 
         {"shadowrib",
          "Show BGP shadow RIB",
          commandHandler<CmdShowBgpShadowRib>,
-         argTypeHandler<CmdShowBgpShadowRibTraits>},
+         argTypeHandler<CmdShowBgpShadowRibTraits>,
+         localOptionsHandler<CmdShowBgpShadowRibTraits>},
 
         {"stats",
          "Show BGP statistics",
@@ -437,7 +441,8 @@ const CommandTree& kCommandTree() {
         {"update-group",
          "Show update-group details",
          commandHandler<CmdShowBgpUpdateGroup>,
-         argTypeHandler<CmdShowBgpUpdateGroupTraits>},
+         argTypeHandler<CmdShowBgpUpdateGroupTraits>,
+         localOptionsHandler<CmdShowBgpUpdateGroupTraits>},
 
         // show bgp version (using same handlers as `show version bgp`)
         {"version",
