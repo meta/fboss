@@ -10,6 +10,12 @@
 
 #pragma once
 
+#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "folly/json/dynamic.h"
 
 #include "configerator/structs/neteng/bgp_policy/thrift/gen-cpp2/bgp_policy_types.h"
@@ -24,6 +30,39 @@ inline constexpr auto kGar = "--decode-gar-lbw-ext-comm";
 }
 
 namespace facebook::fboss {
+
+inline constexpr auto kBgpVrfOption = "--vrf";
+inline constexpr auto kBgpVrfOptionHelp =
+    "VRF ID to read. Without it, the command reads the default VRF (0)";
+
+/*
+ * Returns the --vrf value given to @cmdName, the command's key in the
+ * CmdLocalOptions registry, or std::nullopt when --vrf was not given. Throws
+ * std::invalid_argument when the value is not an integer.
+ */
+std::optional<int32_t> getVrfOption(const std::string& cmdName);
+
+/* Loc-RIB entries of both address families in @vrfId. */
+template <typename Client>
+std::vector<neteng::fboss::bgp::thrift::TRibEntry> queryRibEntriesInVrf(
+    Client& client,
+    int32_t vrfId) {
+  std::vector<neteng::fboss::bgp::thrift::TRibEntry> entries;
+  for (const auto afi :
+       {neteng::fboss::bgp_attr::TBgpAfi::AFI_IPV4,
+        neteng::fboss::bgp_attr::TBgpAfi::AFI_IPV6}) {
+    neteng::fboss::bgp::thrift::TGetRibEntriesRequest request;
+    request.vrf_id() = vrfId;
+    request.afi() = afi;
+    neteng::fboss::bgp::thrift::TGetRibEntriesResponse response;
+    client.sync_getRibEntriesInVrf(response, request);
+    entries.insert(
+        entries.end(),
+        std::make_move_iterator(response.entries()->begin()),
+        std::make_move_iterator(response.entries()->end()));
+  }
+  return entries;
+}
 
 enum class BgpPolicySource { POLICY_ARTIFACT, BGP_CONFIG };
 

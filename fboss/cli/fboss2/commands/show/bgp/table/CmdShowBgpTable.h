@@ -21,6 +21,8 @@ namespace facebook::fboss {
 using namespace neteng::fboss::bgp::thrift;
 using namespace neteng::fboss::bgp_attr;
 
+inline constexpr auto kBgpTableCmdName = "show_bgp_table";
+
 struct CmdShowBgpTableTraits : public ReadCommandTraits {
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
@@ -29,6 +31,7 @@ struct CmdShowBgpTableTraits : public ReadCommandTraits {
   using RetType = TRibEntryWithHost;
 
   std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp},
 #ifndef IS_OSS
       {kGar, "Show decoded GAR link bandwidth ext community"},
 #endif

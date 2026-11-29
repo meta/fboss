@@ -17,6 +17,7 @@
 #include <string_view>
 
 #include "fboss/cli/fboss2/CmdHandler.h"
+#include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/commands/show/bgp/table/gen-cpp2/bgp_table_summary_types.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
@@ -32,12 +33,17 @@ using facebook::fboss::utils::Table;
 using neteng::fboss::bgp::thrift::TRibSummary;
 using neteng::fboss::bgp_attr::TBgpAfi;
 
+inline constexpr auto kBgpTableSummaryCmdName = "show_bgp_table_summary";
+
 struct CmdShowBgpTableSummaryTraits : public ReadCommandTraits {
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
   using RetType = cli::ShowBgpTableSummaryModel;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.
@@ -51,14 +57,32 @@ class CmdShowBgpTableSummary
  public:
   using RetType = CmdShowBgpTableSummaryTraits::RetType;
 
+  static TRibSummary queryRibSummaryInVrf(
+      apache::thrift::Client<facebook::neteng::fboss::bgp::thrift::TBgpService>&
+          client,
+      int32_t vrfId,
+      TBgpAfi afi) {
+    neteng::fboss::bgp::thrift::TGetRibSummaryRequest request;
+    request.vrf_id() = vrfId;
+    request.afi() = afi;
+    neteng::fboss::bgp::thrift::TGetRibSummaryResponse response;
+    client.sync_getRibSummaryInVrf(response, request);
+    return std::move(*response.summary());
+  }
+
   RetType queryClient(const HostInfo& hostInfo) {
     auto client = utils::createClient<apache::thrift::Client<
         facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 
     TRibSummary v4;
     TRibSummary v6;
-    client->sync_getRibSummary(v4, TBgpAfi::AFI_IPV4);
-    client->sync_getRibSummary(v6, TBgpAfi::AFI_IPV6);
+    if (const auto vrfId = getVrfOption(kBgpTableSummaryCmdName)) {
+      v4 = queryRibSummaryInVrf(*client, *vrfId, TBgpAfi::AFI_IPV4);
+      v6 = queryRibSummaryInVrf(*client, *vrfId, TBgpAfi::AFI_IPV6);
+    } else {
+      client->sync_getRibSummary(v4, TBgpAfi::AFI_IPV4);
+      client->sync_getRibSummary(v6, TBgpAfi::AFI_IPV6);
+    }
 
     cli::ShowBgpTableSummaryModel model;
     model.summaries() = {std::move(v4), std::move(v6)};
