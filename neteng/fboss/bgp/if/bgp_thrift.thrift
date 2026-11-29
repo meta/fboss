@@ -1754,6 +1754,50 @@ struct TGetOriginatedRoutesResponse {
   1: list<TOriginatedRoute> routes;
 }
 
+/** Request for getShadowRibEntriesInVrf(). */
+struct TGetShadowRibEntriesRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getShadowRibEntriesInVrf(). */
+struct TGetShadowRibEntriesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getChangeListEntriesInVrf(). */
+struct TGetChangeListEntriesRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getChangeListEntriesInVrf(). */
+struct TGetChangeListEntriesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibVersionInVrf(). */
+struct TGetRibVersionRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getRibVersionInVrf(). */
+struct TGetRibVersionResponse {
+  /* Shadow RIB table version, as reported by getRibVersion(). */
+  1: i64 version;
+}
+
+/** Request for getUpdateGroupSummariesInVrf(). */
+struct TGetUpdateGroupSummariesInVrfRequest {
+  1: i32 vrf_id;
+}
+
+/** Request for getUpdateGroupInfoInVrf(). */
+struct TGetUpdateGroupInfoInVrfRequest {
+  1: i32 vrf_id;
+  2: i64 group_id;
+}
+
 /** Request for getNumPrefixesInVrf(). */
 struct TGetNumPrefixesRequest {
   1: i32 vrf_id;
@@ -2894,6 +2938,26 @@ service TBgpService extends fb303.FacebookService {
 
   TGetNumPrefixesResponse getNumPrefixesInVrf(
     1: TGetNumPrefixesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetShadowRibEntriesResponse getShadowRibEntriesInVrf(
+    1: TGetShadowRibEntriesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetChangeListEntriesResponse getChangeListEntriesInVrf(
+    1: TGetChangeListEntriesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibVersionResponse getRibVersionInVrf(
+    1: TGetRibVersionRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetUpdateGroupSummariesResponse getUpdateGroupSummariesInVrf(
+    1: TGetUpdateGroupSummariesInVrfRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetUpdateGroupInfoResponse getUpdateGroupInfoInVrf(
+    1: TGetUpdateGroupInfoInVrfRequest request,
   ) throws (1: TVrfError error);
 }
 
