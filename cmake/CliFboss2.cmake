@@ -995,6 +995,10 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/bgp/policy/CmdShowBgpPolicy.cpp
   fboss/cli/fboss2/commands/show/bgp/updategroup/CmdShowBgpUpdateGroup.h
   fboss/cli/fboss2/commands/show/bgp/updategroup/CmdShowBgpUpdateGroup.cpp
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfs.h
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfs.cpp
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfsSummary.h
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfsSummary.cpp
   fboss/cli/fboss2/commands/show/bgp/neighbors_by_name/CmdShowBgpNeighborsByName.h
   fboss/cli/fboss2/commands/show/bgp/neighbors_by_name/CmdShowBgpNeighborsByName.cpp
   fboss/cli/fboss2/commands/show/bgp/neighbors_by_name/advertised/BgpNeighborsByNameAdvertisedRejected.h

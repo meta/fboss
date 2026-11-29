@@ -81,6 +81,8 @@
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTablePrefix.h"
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTableSummary.h"
 #include "fboss/cli/fboss2/commands/show/bgp/updategroup/CmdShowBgpUpdateGroup.h"
+#include "fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfs.h"
+#include "fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfsSummary.h"
 #include "fboss/cli/fboss2/commands/show/config/CmdShowConfigRunningAgent.h"
 #include "fboss/cli/fboss2/commands/show/cpuport/CmdShowCpuPort.h"
 #include "fboss/cli/fboss2/commands/show/dsf/CmdShowDsf.h"
@@ -443,6 +445,15 @@ const CommandTree& kCommandTree() {
          commandHandler<CmdShowBgpUpdateGroup>,
          argTypeHandler<CmdShowBgpUpdateGroupTraits>,
          localOptionsHandler<CmdShowBgpUpdateGroupTraits>},
+
+        {"vrfs",
+         "Show BGP VRFs with their peers, update groups and RIB versions",
+         commandHandler<CmdShowBgpVrfs>,
+         argTypeHandler<CmdShowBgpVrfsTraits>,
+         {{"summary",
+           "Show one summary row per BGP VRF",
+           commandHandler<CmdShowBgpVrfsSummary>,
+           argTypeHandler<CmdShowBgpVrfsSummaryTraits>}}},
 
         // show bgp version (using same handlers as `show version bgp`)
         {"version",

@@ -179,6 +179,7 @@ cpp_unittest(
         "CmdShowBgpTableSummaryTest.cpp",
         "CmdShowBgpTableTest.cpp",
         "CmdShowBgpTechsupportTest.cpp",
+        "CmdShowBgpVrfsTest.cpp",
         "CmdShowConfigRunningTest.cpp",
         "CmdShowCpuPortTest.cpp",
         "CmdShowDsfNodesTest.cpp",

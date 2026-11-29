@@ -41,6 +41,8 @@
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTableMoreSpecifics.h"
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTablePrefix.h"
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTableSummary.h"
+#include "fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfs.h"
+#include "fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfsSummary.h"
 // IWYU pragma: end_keep
 // NOLINTEND(misc-include-cleaner)
 
@@ -109,5 +111,8 @@ template void CmdHandler<
     CmdShowBgpTableMoreSpecificsTraits>::run();
 template void
 CmdHandler<CmdShowBgpTablePrefix, CmdShowBgpTablePrefixTraits>::run();
+template void CmdHandler<CmdShowBgpVrfs, CmdShowBgpVrfsTraits>::run();
+template void
+CmdHandler<CmdShowBgpVrfsSummary, CmdShowBgpVrfsSummaryTraits>::run();
 
 } // namespace facebook::fboss
