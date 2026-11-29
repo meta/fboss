@@ -561,12 +561,17 @@ systemctl enable fboss_hw_agents.target
 systemctl enable logrotate.timer
 
 # firewalld's default public zone allows only ssh/dhcpv6-client/cockpit
-# and rejects everything else. Enable the "fboss" service (thrift ports) and
+# and rejects everything else. Enable the "fboss" service (thrift ports),
+# the gNMI port (57400/TCP, reachable remotely and on loopback), and
 # the fboss-forward policy (transit) for the default zone here so the ports are
 # reachable off-box and transit traffic is not rejected.
 echo "Configuring firewalld for FBOSS..."
 if ! firewall-offline-cmd --zone=public --add-service=fboss; then
   echo "config.sh: FATAL: could not add the fboss service to the public firewalldzone" >&2
+  exit 1
+fi
+if ! firewall-offline-cmd --zone=public --add-port=57400/tcp; then
+  echo "config.sh: FATAL: could not add the gNMI port to the public firewalld zone" >&2
   exit 1
 fi
 
