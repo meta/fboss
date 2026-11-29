@@ -1645,6 +1645,125 @@ struct TRejectedNetworksDetailsResponse {
   6: i32 peers_failed;
 }
 
+/**
+ * Why a VRF-qualified request could not be served.
+ */
+enum TVrfErrorCode {
+  /* No routing table exists for the requested VRF ID. */
+  NON_EXISTENT_VRF = 0,
+}
+
+/**
+ * Raised by VRF-qualified (...InVrf) RPCs instead of returning empty or
+ * default-VRF data for a VRF that cannot be served.
+ */
+exception TVrfError {
+  @thrift.ExceptionMessage
+  1: string message;
+  2: i32 vrf_id;
+  3: TVrfErrorCode code;
+}
+
+/** Request for getRibEntriesInVrf(). */
+struct TGetRibEntriesRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getRibEntriesInVrf(). */
+struct TGetRibEntriesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibPrefixInVrf(). */
+struct TGetRibPrefixRequest {
+  1: i32 vrf_id;
+  /* Exact IPv4 or IPv6 prefix to query. */
+  2: string prefix;
+}
+
+/** Response for getRibPrefixInVrf(). */
+struct TGetRibPrefixResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibSubprefixesInVrf(). */
+struct TGetRibSubprefixesRequest {
+  1: i32 vrf_id;
+  /* Covering IPv4 or IPv6 prefix; all more-specifics are returned. */
+  2: string prefix;
+}
+
+/** Response for getRibSubprefixesInVrf(). */
+struct TGetRibSubprefixesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibEntriesForCommunityInVrf(). */
+struct TGetRibEntriesForCommunityRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+  3: string community_id;
+}
+
+/** Response for getRibEntriesForCommunityInVrf(). */
+struct TGetRibEntriesForCommunityResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibSummaryInVrf(). */
+struct TGetRibSummaryRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getRibSummaryInVrf(). */
+struct TGetRibSummaryResponse {
+  1: TRibSummary summary;
+}
+
+/** Request for getFibOutPrefixInVrf(). */
+struct TGetFibOutPrefixRequest {
+  1: i32 vrf_id;
+  /* Exact IPv4 or IPv6 prefix to query. */
+  2: string prefix;
+}
+
+/** Response for getFibOutPrefixInVrf(). */
+struct TGetFibOutPrefixResponse {
+  1: bgp_route_types.TFibOutTable table;
+}
+
+/** Request for getFibNexthopDatabaseInVrf(). */
+struct TGetFibNexthopDatabaseRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getFibNexthopDatabaseInVrf(). */
+struct TGetFibNexthopDatabaseResponse {
+  1: bgp_route_types.TFibNexthopDatabase database;
+}
+
+/** Request for getOriginatedRoutesInVrf(). */
+struct TGetOriginatedRoutesRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getOriginatedRoutesInVrf(). */
+struct TGetOriginatedRoutesResponse {
+  1: list<TOriginatedRoute> routes;
+}
+
+/** Request for getNumPrefixesInVrf(). */
+struct TGetNumPrefixesRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getNumPrefixesInVrf(). */
+struct TGetNumPrefixesResponse {
+  1: i64 num_prefixes;
+}
+
 // @lint-ignore THRIFTCHECKS facebook-service-deprecated existing service inheritance is out of scope for this API addition
 service TBgpService extends fb303.FacebookService {
   /**
@@ -2735,6 +2854,47 @@ service TBgpService extends fb303.FacebookService {
    * Get list of prefixes currently in partial-drain state.
    */
   list<bgp_route_types.TPartiallyDrainedPrefix> getPartiallyDrainedPrefixes();
+  /**
+   * [VRF]
+   *
+   * VRF-qualified reads. Each one reads the routing table selected by
+   * request.vrf_id and raises TVrfError when that table cannot be served.
+   */
+  TGetRibEntriesResponse getRibEntriesInVrf(
+    1: TGetRibEntriesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibPrefixResponse getRibPrefixInVrf(
+    1: TGetRibPrefixRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibSubprefixesResponse getRibSubprefixesInVrf(
+    1: TGetRibSubprefixesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibEntriesForCommunityResponse getRibEntriesForCommunityInVrf(
+    1: TGetRibEntriesForCommunityRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibSummaryResponse getRibSummaryInVrf(
+    1: TGetRibSummaryRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetFibOutPrefixResponse getFibOutPrefixInVrf(
+    1: TGetFibOutPrefixRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetFibNexthopDatabaseResponse getFibNexthopDatabaseInVrf(
+    1: TGetFibNexthopDatabaseRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetOriginatedRoutesResponse getOriginatedRoutesInVrf(
+    1: TGetOriginatedRoutesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetNumPrefixesResponse getNumPrefixesInVrf(
+    1: TGetNumPrefixesRequest request,
+  ) throws (1: TVrfError error);
 }
 
 // The following were automatically generated and may benefit from renaming.
