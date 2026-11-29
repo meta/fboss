@@ -337,6 +337,8 @@ struct TBgpSession {
   // When the matching notification was sent/received, in ms since epoch
   32: optional i64 last_notification_sent_time;
   33: optional i64 last_notification_received_time;
+  /* VRF of the peer. Unset on daemons that predate VRF support. */
+  34: optional i32 vrf_id;
 }
 
 struct TPeerEgressStats {
