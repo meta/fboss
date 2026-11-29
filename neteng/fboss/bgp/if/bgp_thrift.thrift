@@ -1860,6 +1860,19 @@ service TBgpService extends fb303.FacebookService {
   void createVrf(1: i32 vrfId) throws (1: bgp.BgpBaseError error);
 
   /**
+   * [BGP++ Vrf-Aware]
+   *
+   * Delete the RIB context of a VRF. When the call returns without an
+   * exception, the context does not exist. A context that is already absent
+   * counts as deleted.
+   *
+   * Throws BgpBaseError, for example when the VRF is the default VRF (0) or the
+   * quarantine VRF (1), the context still has routes, BGP++ is exiting, or
+   * request protection rejects the request.
+   */
+  void deleteVrf(1: i32 vrfId) throws (1: bgp.BgpBaseError error);
+
+  /**
    * [Logging]
    *
    * Dynamically set log level for BGP
