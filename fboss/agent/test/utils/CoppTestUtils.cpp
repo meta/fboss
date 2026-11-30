@@ -1218,7 +1218,6 @@ std::map<int, uint64_t> getQueueOutPacketsWithRetry(
     uint64_t expectedNumPkts,
     bool verifyPktCntInOtherQueues,
     int postMatchRetryTimes) {
-  uint64_t outPkts = 0;
   std::map<int, uint64_t> result;
   const HwAsic* asic = nullptr;
   if constexpr (std::is_same_v<SwitchT, SwSwitch>) {
@@ -1255,7 +1254,7 @@ std::map<int, uint64_t> getQueueOutPacketsWithRetry(
 
       result[queueId] =
           getCpuQueueOutPacketsAndBytes(switchPtr, queueId, switchId).first;
-      if (retryTimes == 0 || (outPkts >= expectedNumPkts)) {
+      if (retryTimes == 0 || (result[queueId] >= expectedNumPkts)) {
         break;
       }
     } else {
