@@ -807,6 +807,9 @@ class ThriftConfigApplier {
   std::shared_ptr<LlrConfig> createLlrConfig(
       const std::string& id,
       const cfg::LlrConfig& config);
+  std::shared_ptr<IsolationGroup> createIsolationGroup(
+      const std::string& name,
+      const cfg::IsolationGroup& config);
 
   uint32_t generateDeterministicSeed(cfg::LoadBalancerID id);
   bool isSaiSdk() const;
@@ -6177,6 +6180,39 @@ std::shared_ptr<LlrConfig> ThriftConfigApplier::createLlrConfig(
   cfg->setReInitOnFlush(*llrConfig.reInitOnFlush());
   cfg->setCtlosTargetSpacing(*llrConfig.ctlosTargetSpacing());
   return cfg;
+}
+
+std::shared_ptr<IsolationGroup> ThriftConfigApplier::createIsolationGroup(
+    const std::string& name,
+    const cfg::IsolationGroup& config) {
+  for (auto memberPort : *config.memberPorts()) {
+    const auto port = std::find_if(
+        cfg_->ports()->begin(),
+        cfg_->ports()->end(),
+        [memberPort](const auto& cfgPort) {
+          return *cfgPort.logicalID() == memberPort;
+        });
+    if (port == cfg_->ports()->end()) {
+      throw FbossError(
+          "Isolation group ",
+          name,
+          " has member port ",
+          memberPort,
+          " which is not in the port map");
+    }
+    if (*port->portType() != cfg::PortType::INTERFACE_PORT) {
+      throw FbossError(
+          "Isolation group ",
+          name,
+          " has member port ",
+          memberPort,
+          " which is not an interface port");
+    }
+  }
+  auto group = std::make_shared<IsolationGroup>(name);
+  group->setType(*config.type());
+  group->setMemberPorts(*config.memberPorts());
+  return group;
 }
 
 shared_ptr<MultiSwitchBufferPoolCfgMap>
