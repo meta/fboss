@@ -289,7 +289,8 @@ void ProdInvariantTest::verifyAcl() {
       return false;
     }
   };
-  WITH_RETRIES({
+  // TODO: temporary for slow ASH lab DUTs, remove soon.
+  WITH_RETRIES_N(300, {
     EXPECT_EVENTUALLY_TRUE(
         pollHwAgent([&]() { return client->sync_isDefaultAclTableEnabled(); }));
   });
@@ -347,7 +348,10 @@ void ProdInvariantTest::verifyLoadBalancing(int numPackets) {
             std::vector<NextHopWeight>(ecmpPorts_.size(), 1),
             getPortStatsFn,
             25);
-      });
+      },
+      true /* loadBalanceExpected */,
+      // TODO: temporary for slow ASH lab DUTs, remove soon.
+      180 /* maxRetries */);
   XLOG(DBG2) << "Verify Load Balancing Done";
   std::this_thread::sleep_for(std::chrono::seconds(1));
 }

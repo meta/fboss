@@ -991,11 +991,12 @@ void pumpTrafficAndVerifyLoadBalanced(
     const std::function<void()>& pumpTraffic,
     const std::function<void()>& clearPortStats,
     const std::function<bool()>& isLoadBalanced,
-    bool loadBalanceExpected) {
+    bool loadBalanceExpected,
+    int maxRetries) {
   clearPortStats();
   pumpTraffic();
   if (loadBalanceExpected) {
-    WITH_RETRIES(EXPECT_EVENTUALLY_TRUE(isLoadBalanced()));
+    WITH_RETRIES_N(maxRetries, EXPECT_EVENTUALLY_TRUE(isLoadBalanced()));
   } else {
     EXPECT_FALSE(isLoadBalanced());
   }

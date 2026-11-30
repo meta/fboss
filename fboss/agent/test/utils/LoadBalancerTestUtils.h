@@ -297,7 +297,8 @@ void pumpTrafficAndVerifyLoadBalanced(
     const std::function<void()>& pumpTraffic,
     const std::function<void()>& clearPortStats,
     const std::function<bool()>& isLoadBalanced,
-    bool loadBalanceExpected = true);
+    bool loadBalanceExpected = true,
+    int maxRetries = 30);
 
 void pumpTrafficAndVerifyLoadBalanced(
     const std::function<void()>& pumpTraffic,
