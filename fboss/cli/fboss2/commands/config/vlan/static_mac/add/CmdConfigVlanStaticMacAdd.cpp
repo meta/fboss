@@ -19,7 +19,6 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
-#include <vector>
 #include "fboss/cli/fboss2/commands/config/vlan/CmdConfigVlan.h"
 #include "fboss/cli/fboss2/commands/config/vlan/VlanManager.h"
 #include "fboss/cli/fboss2/session/ConfigSession.h"
@@ -73,9 +72,7 @@ CmdConfigVlanStaticMacAddTraits::RetType CmdConfigVlanStaticMacAdd::queryClient(
   newEntry.macAddress() = macAddress;
   newEntry.egressLogicalPortID() = static_cast<int32_t>(*portLogicalId);
 
-  if (!swConfig.staticMacAddrs().has_value()) {
-    swConfig.staticMacAddrs() = std::vector<cfg::StaticMacEntry>();
-  }
+  swConfig.staticMacAddrs().ensure();
   swConfig.staticMacAddrs()->push_back(newEntry);
 
   // Save the updated config
