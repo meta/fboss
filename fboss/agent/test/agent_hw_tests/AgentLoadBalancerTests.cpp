@@ -1,5 +1,7 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
+#include <algorithm>
+
 #include <fmt/format.h>
 #include <gtest/gtest.h>
 
@@ -984,6 +986,80 @@ TYPED_TEST_SUITE(AgentHashPolarizationTest, PolarizationTestTypes);
 
 TYPED_TEST(AgentHashPolarizationTest, verifyNoPolarization) {
   this->runPolarizationTest();
+}
+
+// Verifies that deleting and restoring a load balancer preserves its IPv4
+// and IPv6 hash configuration across cold and warm boots.
+//
+// Typed by `TestType`: PortID selects cfg::LoadBalancerID::ECMP;
+// AggregatePortID selects cfg::LoadBalancerID::AGGREGATE_PORT (LAG).
+// These types serve as selection tags for two separate test instances.
+//
+// Each instance programs only its selected load balancer. Netcastle uses
+// the respective production features to filter unsupported ECMP or LAG
+// instances before hardware initialization.
+template <typename TestType>
+class AgentLoadBalancerHashTest : public AgentHwTest {
+ protected:
+  static constexpr auto isTrunk = std::is_same_v<TestType, AggregatePortID>;
+  static constexpr auto loadBalancerId =
+      isTrunk ? cfg::LoadBalancerID::AGGREGATE_PORT : cfg::LoadBalancerID::ECMP;
+
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    if constexpr (isTrunk) {
+      return {ProductionFeature::LAG, ProductionFeature::LAG_LOAD_BALANCER};
+    } else {
+      return {ProductionFeature::ECMP_LOAD_BALANCER};
+    }
+  }
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto config = AgentHwTest::initialConfig(ensemble);
+    // Full hashes exercise both IPv4 and IPv6 switch hash bindings. Program
+    // only the hash under test so ECMP coverage does not require LAG support.
+    for (const auto& loadBalancer :
+         utility::getEcmpFullTrunkFullHashConfig(ensemble.getL3Asics())) {
+      if (*loadBalancer.id() == loadBalancerId) {
+        config.loadBalancers()->push_back(loadBalancer);
+      }
+    }
+    return config;
+  }
+};
+
+using LoadBalancerHashTestTypes = ::testing::Types<PortID, AggregatePortID>;
+TYPED_TEST_SUITE(AgentLoadBalancerHashTest, LoadBalancerHashTestTypes);
+
+TYPED_TEST(AgentLoadBalancerHashTest, DeleteThenRestoreHash) {
+  auto verify = [this]() {
+    auto getHash = [this]() {
+      return this->getProgrammedState()->getLoadBalancers()->getNodeIf(
+          this->loadBalancerId);
+    };
+    const auto originalHash = getHash();
+    ASSERT_NE(originalHash, nullptr);
+
+    const auto originalConfig = this->getAgentEnsemble()->getCurrentConfig();
+    auto configWithoutHash = originalConfig;
+    auto& loadBalancers = *configWithoutHash.loadBalancers();
+    const auto hash = std::find_if(
+        loadBalancers.begin(), loadBalancers.end(), [this](const auto& lb) {
+          return *lb.id() == this->loadBalancerId;
+        });
+    ASSERT_NE(hash, loadBalancers.end());
+    loadBalancers.erase(hash);
+
+    this->applyNewConfig(configWithoutHash);
+    EXPECT_EQ(getHash(), nullptr);
+
+    this->applyNewConfig(originalConfig);
+    const auto restoredHash = getHash();
+    ASSERT_NE(restoredHash, nullptr);
+    EXPECT_EQ(restoredHash->toThrift(), originalHash->toThrift());
+  };
+  this->verifyAcrossWarmBoots(verify);
 }
 
 } // namespace facebook::fboss

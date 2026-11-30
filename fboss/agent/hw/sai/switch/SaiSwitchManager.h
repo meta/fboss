@@ -172,6 +172,8 @@ class SaiSwitchManager {
       SaiHashTraits::CreateAttributes& hashCreateAttrs);
   template <typename HashAttrT>
   void resetLoadBalancer();
+  template <typename HashAttrT>
+  void removeLoadBalancerHash(std::shared_ptr<SaiHash>& hash);
 
   void setEgressAcl(sai_object_id_t id);
 

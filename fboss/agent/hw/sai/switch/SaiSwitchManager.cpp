@@ -499,6 +499,20 @@ void SaiSwitchManager::resetLoadBalancer() {
   }
 }
 
+template <typename HashAttrT>
+void SaiSwitchManager::removeLoadBalancerHash(std::shared_ptr<SaiHash>& hash) {
+  if (!hash) {
+    return;
+  }
+
+  // resetLoadBalancer() clears this attribute only for the conditional
+  // clear-before-replacement SDK workaround. Removing a load balancer has a
+  // different lifetime requirement: always detach a programmed hash from the
+  // switch before releasing the reference that owns the SAI object.
+  switch_->setOptionalAttribute(HashAttrT{SAI_NULL_OBJECT_ID});
+  hash.reset();
+}
+
 void SaiSwitchManager::addOrUpdateEcmpLoadBalancer(
     const std::shared_ptr<LoadBalancer>& newLb) {
   programEcmpLoadBalancerParams(newLb->getSeed(), newLb->getAlgorithm());
@@ -664,17 +678,13 @@ void SaiSwitchManager::removeLoadBalancer(
   XLOG(DBG2) << "Remove load balancer : " << oldLb->getID();
   if (oldLb->getID() == cfg::LoadBalancerID::AGGREGATE_PORT) {
     programLagLoadBalancerParams(std::nullopt, std::nullopt);
-    resetLoadBalancer<SaiSwitchTraits::Attributes::LagHashV4>();
-    resetLoadBalancer<SaiSwitchTraits::Attributes::LagHashV6>();
-    lagV4Hash_.reset();
-    lagV6Hash_.reset();
+    removeLoadBalancerHash<SaiSwitchTraits::Attributes::LagHashV4>(lagV4Hash_);
+    removeLoadBalancerHash<SaiSwitchTraits::Attributes::LagHashV6>(lagV6Hash_);
     return;
   }
   programEcmpLoadBalancerParams(std::nullopt, std::nullopt);
-  resetLoadBalancer<SaiSwitchTraits::Attributes::EcmpHashV4>();
-  resetLoadBalancer<SaiSwitchTraits::Attributes::EcmpHashV6>();
-  ecmpV4Hash_.reset();
-  ecmpV6Hash_.reset();
+  removeLoadBalancerHash<SaiSwitchTraits::Attributes::EcmpHashV4>(ecmpV4Hash_);
+  removeLoadBalancerHash<SaiSwitchTraits::Attributes::EcmpHashV6>(ecmpV6Hash_);
 }
 
 void SaiSwitchManager::setQosPolicy() {
