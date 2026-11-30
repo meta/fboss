@@ -1854,8 +1854,9 @@ service TBgpService extends fb303.FacebookService {
    * Create the RIB context of a VRF. When the call returns without an
    * exception, the context exists. A context that already exists is reused.
    *
-   * Throws BgpBaseError, for example when the VRF ID is negative, BGP++ is
-   * exiting, or request protection rejects the request.
+   * Throws BgpBaseError, for example when the VRF ID is negative, the VRF is
+   * the default VRF (0) or the quarantine VRF (1), BGP++ is exiting, or request
+   * protection rejects the request.
    */
   void createVrf(1: i32 vrfId) throws (1: bgp.BgpBaseError error);
 
