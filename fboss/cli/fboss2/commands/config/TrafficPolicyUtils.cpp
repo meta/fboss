@@ -426,19 +426,10 @@ cfg::TrafficPolicyConfig& policyFor(
     cfg::SwitchConfig& swConfig,
     PolicyKind kind) {
   if (kind == PolicyKind::DataPlane) {
-    if (!swConfig.dataPlaneTrafficPolicy()) {
-      swConfig.dataPlaneTrafficPolicy() = cfg::TrafficPolicyConfig{};
-    }
-    return *swConfig.dataPlaneTrafficPolicy();
+    return swConfig.dataPlaneTrafficPolicy().ensure();
   }
-  if (!swConfig.cpuTrafficPolicy()) {
-    swConfig.cpuTrafficPolicy() = cfg::CPUTrafficPolicyConfig{};
-  }
-  auto& cpu = *swConfig.cpuTrafficPolicy();
-  if (!cpu.trafficPolicy()) {
-    cpu.trafficPolicy() = cfg::TrafficPolicyConfig{};
-  }
-  return *cpu.trafficPolicy();
+  auto& cpu = swConfig.cpuTrafficPolicy().ensure();
+  return cpu.trafficPolicy().ensure();
 }
 
 cfg::MatchAction& upsertMatcher(

@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
-#include <map>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -332,10 +331,7 @@ CmdConfigQosPolicyMapTraits::RetType CmdConfigQosPolicyMap::queryClient(
   }
 
   // Ensure qosMap is initialized
-  if (!targetPolicy->qosMap().has_value()) {
-    targetPolicy->qosMap() = cfg::QosMap();
-  }
-  auto& qosMap = *targetPolicy->qosMap();
+  auto& qosMap = targetPolicy->qosMap().ensure();
 
   // Set the appropriate map entry based on map type
   if (config.isListMapType()) {
@@ -363,9 +359,7 @@ CmdConfigQosPolicyMapTraits::RetType CmdConfigQosPolicyMap::queryClient(
         break;
       case QosMapType::DOT1P:
         // pcpMaps is optional
-        if (!qosMap.pcpMaps().has_value()) {
-          qosMap.pcpMaps() = std::vector<cfg::PcpQosMap>();
-        }
+        qosMap.pcpMaps().ensure();
         updateQosMapEntry(
             *qosMap.pcpMaps(),
             config,
@@ -396,21 +390,15 @@ CmdConfigQosPolicyMapTraits::RetType CmdConfigQosPolicyMap::queryClient(
         (*qosMap.trafficClassToQueueId())[key] = value;
         break;
       case QosMapType::PFC_PRI_TO_QUEUE:
-        if (!qosMap.pfcPriorityToQueueId().has_value()) {
-          qosMap.pfcPriorityToQueueId() = std::map<int16_t, int16_t>();
-        }
+        qosMap.pfcPriorityToQueueId().ensure();
         (*qosMap.pfcPriorityToQueueId())[key] = value;
         break;
       case QosMapType::TC_TO_PG:
-        if (!qosMap.trafficClassToPgId().has_value()) {
-          qosMap.trafficClassToPgId() = std::map<int16_t, int16_t>();
-        }
+        qosMap.trafficClassToPgId().ensure();
         (*qosMap.trafficClassToPgId())[key] = value;
         break;
       case QosMapType::PFC_PRI_TO_PG:
-        if (!qosMap.pfcPriorityToPgId().has_value()) {
-          qosMap.pfcPriorityToPgId() = std::map<int16_t, int16_t>();
-        }
+        qosMap.pfcPriorityToPgId().ensure();
         (*qosMap.pfcPriorityToPgId())[key] = value;
         break;
       default:

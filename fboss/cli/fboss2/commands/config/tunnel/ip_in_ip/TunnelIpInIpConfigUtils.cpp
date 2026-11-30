@@ -72,9 +72,7 @@ cfg::IpInIpTunnel& findOrCreateTunnel(
     cfg::SwitchConfig& cfg,
     const std::string& id,
     TunnelType tunnelType) {
-  if (!cfg.ipInIpTunnels().has_value()) {
-    cfg.ipInIpTunnels() = std::vector<cfg::IpInIpTunnel>{};
-  }
+  cfg.ipInIpTunnels().ensure();
   auto it = std::find_if(
       cfg.ipInIpTunnels()->begin(),
       cfg.ipInIpTunnels()->end(),
