@@ -206,16 +206,14 @@ TEST_F(CmdShowAclTestFixture, queryClientReadsCounters) {
       .WillOnce([&](auto& aclTables) { aclTables = tables; });
   EXPECT_CALL(getMockAgent(), getMultiSwitchRunState(_))
       .WillOnce([](auto& runState) { runState.multiSwitchEnabled() = false; });
-  EXPECT_CALL(getMockAgent(), async_eb_getSelectedCounters(_, _))
-      .WillOnce([](auto callback, auto keys) {
+  EXPECT_CALL(getMockAgent(), sync_getSelectedCounters(_, _))
+      .WillOnce([](auto& out, auto keys) {
         EXPECT_THAT(
             *keys,
             ElementsAre(
                 "plain_ipv6_counter.packets.sum",
                 "plain_ipv6_counter.bytes.sum"));
-        callback->result(
-            std::map<std::string, int64_t>{
-                {"plain_ipv6_counter.packets.sum", 1234}});
+        out = {{"plain_ipv6_counter.packets.sum", 1234}};
       });
 
   auto model = CmdShowAcl().queryClient(localhost());

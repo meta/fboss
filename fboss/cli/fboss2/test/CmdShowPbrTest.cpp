@@ -125,8 +125,8 @@ TEST_F(CmdShowPbrTestFixture, queryClientReadsInstalledEntryCounters) {
   });
   EXPECT_CALL(getMockAgent(), getMultiSwitchRunState(_))
       .WillOnce([](auto& runState) { runState.multiSwitchEnabled() = false; });
-  EXPECT_CALL(getMockAgent(), async_eb_getSelectedCounters(_, _))
-      .WillOnce([&](auto callback, auto keys) {
+  EXPECT_CALL(getMockAgent(), sync_getSelectedCounters(_, _))
+      .WillOnce([&](auto& out, auto keys) {
         EXPECT_THAT(
             *keys,
             UnorderedElementsAre(
@@ -136,7 +136,7 @@ TEST_F(CmdShowPbrTestFixture, queryClientReadsInstalledEntryCounters) {
                 "counter_a3.bytes.sum",
                 "counter_b2.packets.sum",
                 "counter_b2.bytes.sum"));
-        callback->result(std::map<std::string, int64_t>(counters));
+        out = counters;
       });
 
   auto model = CmdShowPbr().queryClient(localhost());
