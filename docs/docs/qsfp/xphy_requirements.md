@@ -106,10 +106,10 @@ Reference pointers in our open source code for external PHY SAI programming: [Sa
 
 | ID | Requirement |
 | --- | --- |
-| <span style={{whiteSpace: 'nowrap'}}><b>T0-23</b></span> | **Diagnostic shell: `SAI_SWITCH_ATTR_SWITCH_SHELL_ENABLE`** (set)<br/>Starts the vendor diagnostic shell for that switch object on the process's stdin/stdout. FBOSS runs it on a PTY, so it must work without a real terminal. A shell open on one chip must not block calls on other chips. |
+| <span style={{whiteSpace: 'nowrap'}}><b>T0-23</b></span> | **Diagnostic shell: `SAI_SWITCH_ATTR_SWITCH_SHELL_ENABLE`** (set)<br/>Setting it runs the vendor's interactive shell for that switch object on the process's stdin/stdout, and the call returns only when the shell exits. FBOSS makes the call on a dedicated thread and connects stdin/stdout to a PTY. The shell should:<br/>- work with plain stdin/stdout (no real terminal or tty assumptions);<br/>- flush its output;<br/>- not block SAI calls on other chips, or on the same chip from other threads, while it waits for input.<br/>Example: FBOSS hosts the Broadcom PAI shell this way in [PaiDiagShell.cpp](https://github.com/meta/fboss/blob/main/fboss/qsfp_service/diag/PaiDiagShell.cpp) (`initTerminal`) and [SaiRepl.cpp](https://github.com/meta/fboss/blob/main/fboss/agent/hw/sai/diag/SaiRepl.cpp) (`doRun`). |
 | <span style={{whiteSpace: 'nowrap'}}><b>T0-24</b></span> | **Shell commands**<br/>At minimum: list chips and ports, switch chip context, per-lane dump (signal detect, lock, SNR, adaptation and firmware state, TX taps, precoding), lane map and polarity, firmware version, raw register read and write. Read-only commands must not disturb the link. |
 | <span style={{whiteSpace: 'nowrap'}}><b>T0-25</b></span> | **Debug scripts**<br/>The vendor documents the shell commands and provides the standard set of commands and data to collect when a link is down or flapping. |
-| <span style={{whiteSpace: 'nowrap'}}><b>T0-26</b></span> | **(WL) Programmatic shell API**<br/>A SAI or C API that runs one shell command and returns its output, without a PTY. |
+| <span style={{whiteSpace: 'nowrap'}}><b>T0-26</b></span> | **(WL) Programmatic diagnostics API**<br/>An API that runs one diagnostic command (the same commands the T0-23 shell accepts) on a given switch object and returns its complete output to the caller, with no shell session, PTY or stdin/stdout redirection. It must be thread-safe and callable at any time during normal operation. |
 
 ### 3.4 T1: Monitoring and debug
 
