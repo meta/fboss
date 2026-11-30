@@ -207,3 +207,58 @@ TEST(IsolationGroupTest, selfMembershipAllowed) {
       stateV1->getIsolationGroups()->getNodeIf(kGroupName)->getMemberPorts(),
       std::set<int32_t>({1, 2, 3, 4}));
 }
+
+// A port referencing a group that was never declared is a config error.
+TEST(IsolationGroupTest, undeclaredGroupRejected) {
+  auto platform = createMockPlatform();
+  auto stateV0 = makeFourPortState();
+
+  auto config = makeFourPortConfig();
+  config.ports()[0].isolationGroup() = "noSuchGroup";
+
+  EXPECT_THROW(
+      publishAndApplyConfig(stateV0, &config, platform.get()), FbossError);
+}
+
+// A member port that is not in the port map is a config error.
+TEST(IsolationGroupTest, unknownMemberPortRejected) {
+  auto platform = createMockPlatform();
+  auto stateV0 = makeFourPortState();
+
+  auto config = makeFourPortConfig();
+  config.isolationGroups() = {{kGroupName, makeIsolationGroup({2, 99})}};
+
+  EXPECT_THROW(
+      publishAndApplyConfig(stateV0, &config, platform.get()), FbossError);
+}
+
+// Only interface ports can be isolation group members.
+TEST(IsolationGroupTest, nonInterfaceMemberRejected) {
+  auto platform = createMockPlatform();
+  auto stateV0 = makeFourPortState();
+
+  auto config = makeFourPortConfig();
+  config.ports()[1].portType() = cfg::PortType::MANAGEMENT_PORT;
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+
+  config.isolationGroups() = {{kGroupName, makeIsolationGroup({2})}};
+  EXPECT_THROW(
+      publishAndApplyConfig(stateV1, &config, platform.get()), FbossError);
+}
+
+// Only interface ports can attach an isolation group.
+TEST(IsolationGroupTest, nonInterfaceAttachRejected) {
+  auto platform = createMockPlatform();
+  auto stateV0 = makeFourPortState();
+
+  auto config = makeFourPortConfig();
+  config.ports()[0].portType() = cfg::PortType::MANAGEMENT_PORT;
+  config.isolationGroups() = {{kGroupName, makeIsolationGroup({2})}};
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+
+  config.ports()[0].isolationGroup() = kGroupName;
+  EXPECT_THROW(
+      publishAndApplyConfig(stateV1, &config, platform.get()), FbossError);
+}
