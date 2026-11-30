@@ -18,7 +18,6 @@
 #include <folly/String.h>
 #include <re2/re2.h>
 #include <iostream>
-#include <map>
 #include <set>
 
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
@@ -114,10 +113,7 @@ CmdConfigQosBufferPoolTraits::RetType CmdConfigQosBufferPool::queryClient(
   auto& switchConfig = *agentConfig.sw();
 
   // Get or create the bufferPoolConfigs map
-  if (!switchConfig.bufferPoolConfigs()) {
-    switchConfig.bufferPoolConfigs() =
-        std::map<std::string, cfg::BufferPoolConfig>{};
-  }
+  switchConfig.bufferPoolConfigs().ensure();
 
   auto& bufferPoolConfigs = *switchConfig.bufferPoolConfigs();
 
