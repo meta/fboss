@@ -241,6 +241,47 @@ TEST(RouteNextHopEntry, Level) {
   EXPECT_TRUE(underlay == overlay);
 }
 
+TEST(RouteNextHopEntry, LevelConstructorArgument) {
+  RouteNextHopSet nhops;
+  nhops.emplace(ResolvedNextHop(nextHopAddr1, InterfaceID(1), ECMP_WEIGHT));
+  // Typed empty optionals: bare std::nullopt would make the
+  // inherited variadic NodeBaseT constructor win overload resolution
+  // over this constructor.
+  auto level0 = RouteNextHopEntry(
+      nhops,
+      kDefaultAdminDistance,
+      std::optional<RouteCounterID>{},
+      std::optional<cfg::AclLookupClass>{},
+      std::optional<cfg::SwitchingMode>{},
+      std::optional<RouteNextHopEntry::NextHopSet>{},
+      std::optional<NextHopSetID>{},
+      std::optional<NextHopSetID>{},
+      std::optional<NextHopSetID>{},
+      std::optional<NextHopSetID>{},
+      std::optional<int32_t>(0));
+  EXPECT_EQ(level0.getLevel(), std::optional<int32_t>(0));
+  EXPECT_TRUE(level0.toThrift().level().has_value());
+  EXPECT_EQ(*level0.toThrift().level(), 0);
+
+  auto level1 = RouteNextHopEntry(
+      nhops,
+      kDefaultAdminDistance,
+      std::optional<RouteCounterID>{},
+      std::optional<cfg::AclLookupClass>{},
+      std::optional<cfg::SwitchingMode>{},
+      std::optional<RouteNextHopEntry::NextHopSet>{},
+      std::optional<NextHopSetID>{},
+      std::optional<NextHopSetID>{},
+      std::optional<NextHopSetID>{},
+      std::optional<NextHopSetID>{},
+      std::optional<int32_t>(1));
+  EXPECT_EQ(level1.getLevel(), std::optional<int32_t>(1));
+
+  RouteNextHopEntry unsetLevel(nhops, kDefaultAdminDistance);
+  EXPECT_EQ(unsetLevel.getLevel(), std::nullopt);
+  EXPECT_FALSE(unsetLevel.toThrift().level().has_value());
+}
+
 TEST(RouteNextHopEntry, FromNextHopsThrift) {
   // Note that we can't use UnicastRoute's constructor because it expects to be
   // passed both nextHopAddrs and nextHops

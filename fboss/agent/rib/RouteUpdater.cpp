@@ -1405,11 +1405,26 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
     if (getResolvedNextHopsFromRib(
             nextHopIDManager_, route->getForwardInfo()) != *fwd ||
         route->getForwardInfo().getCounterID() != counterID ||
-        route->getForwardInfo().getClassID() != classID) {
+        route->getForwardInfo().getClassID() != classID ||
+        route->getForwardInfo().getLevel() != bestEntry->getLevel()) {
+      // Typed empty optionals: bare std::nullopt would make the
+      // inherited variadic NodeBaseT constructor win overload
+      // resolution over this constructor.
+      auto resolvedEntry = RouteNextHopEntry(
+          *fwd,
+          bestEntry->getAdminDistance(),
+          counterID,
+          classID,
+          std::optional<cfg::SwitchingMode>{},
+          std::optional<RouteNextHopEntry::NextHopSet>{},
+          std::optional<NextHopSetID>{},
+          std::optional<NextHopSetID>{},
+          std::optional<NextHopSetID>{},
+          std::optional<NextHopSetID>{},
+          bestEntry->getLevel());
       updateRoute(
           ritr,
-          std::make_optional<RouteNextHopEntry>(
-              *fwd, bestEntry->getAdminDistance(), counterID, classID));
+          std::make_optional<RouteNextHopEntry>(std::move(resolvedEntry)));
     }
   } else if (hasToCpu) {
     if (!route->isToCPU() ||

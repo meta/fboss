@@ -1980,6 +1980,17 @@ void ThriftHandler::updateUnicastRoutesImpl(
             NamedRouteDestination::Type::nextHopGroup) {
       route.counterID() = *route.namedRouteDestination()->nextHopGroup_ref();
     }
+    // Route level is presence-based: an explicit 0 engages
+    // hierarchical ECMP grouping, unset leaves the SDK default.
+    // Normalize here so the flag alone controls that distinction
+    // for thrift clients. With the flag off, client levels are
+    // stripped; with it on, an unset level becomes an explicit 0.
+    // Resolution still treats unset as level 0.
+    if (FLAGS_enable_hierarchical_ecmp) {
+      route.level() = route.level().value_or(0);
+    } else {
+      route.level().reset();
+    }
     // The request is not read again.
     updater.addRoute(routerID, clientID, std::move(route));
   }

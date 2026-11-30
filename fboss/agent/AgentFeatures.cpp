@@ -414,6 +414,16 @@ DEFINE_bool(
     "Resolve nexthops from NextHopSetID in FibInfo maps instead of inline nexthops");
 
 DEFINE_bool(
+    enable_hierarchical_ecmp,
+    false,
+    "Program HIERARCHICAL_NEXTHOP=false for level-0 next-hop groups on "
+    "ASICs that support hierarchical ECMP, so plain IP groups allocate "
+    "in the underlay ECMP range instead of the SDK default overlay "
+    "range. When false, the attribute is left unset. Route-level "
+    "resolution is unaffected: routes without a level still resolve "
+    "as level 0.");
+
+DEFINE_bool(
     drop_inline_nexthops_with_id,
     false,
     "Drop inline nexthops from route entries that carry a NextHopSetID. SAI "

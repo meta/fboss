@@ -254,7 +254,7 @@ class NextHopGroupMember {
   NextHopGroupMember(
       SaiNextHopGroupManager* manager,
       SaiNextHopGroupHandle* nhgroup,
-      SaiNextHopGroupTraits::AdapterKey nexthopGroupId,
+      const SaiNextHopGroupTraits::AdapterKey& nexthopGroupId,
       std::shared_ptr<SaiVxlanNextHopHandle> vxlanNextHopHandle,
       NextHopWeight nextHopWeight);
 
@@ -384,7 +384,8 @@ class SaiNextHopGroupManager {
       const SaiPlatform* platform);
 
   std::shared_ptr<SaiNextHopGroupHandle> incRefOrAddNextHopGroup(
-      const SaiNextHopGroupKey& key);
+      const SaiNextHopGroupKey& key,
+      std::optional<int32_t> routeLevel = std::nullopt);
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
   // MONITORED_OBJECT for a PROTECTION group's PRIMARY member: the SAI id of
