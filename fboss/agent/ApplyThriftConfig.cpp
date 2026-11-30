@@ -807,6 +807,7 @@ class ThriftConfigApplier {
   std::shared_ptr<LlrConfig> createLlrConfig(
       const std::string& id,
       const cfg::LlrConfig& config);
+  shared_ptr<MultiSwitchIsolationGroupMap> updateIsolationGroups(bool* changed);
   std::shared_ptr<IsolationGroup> createIsolationGroup(
       const std::string& name,
       const cfg::IsolationGroup& config);
@@ -6180,6 +6181,45 @@ std::shared_ptr<LlrConfig> ThriftConfigApplier::createLlrConfig(
   cfg->setReInitOnFlush(*llrConfig.reInitOnFlush());
   cfg->setCtlosTargetSpacing(*llrConfig.ctlosTargetSpacing());
   return cfg;
+}
+
+shared_ptr<MultiSwitchIsolationGroupMap>
+ThriftConfigApplier::updateIsolationGroups(bool* changed) {
+  *changed = false;
+  auto origIsolationGroups = orig_->getIsolationGroups();
+  IsolationGroupMap::NodeContainer newIsolationGroupMap;
+  auto newCfgedIsolationGroups = cfg_->isolationGroups();
+
+  if (!newCfgedIsolationGroups && !origIsolationGroups->numNodes()) {
+    return nullptr;
+  }
+  if (!newCfgedIsolationGroups && origIsolationGroups->numNodes()) {
+    // old cfg exists but new one doesn't
+    *changed = true;
+    return std::make_shared<MultiSwitchIsolationGroupMap>();
+  }
+  if (newCfgedIsolationGroups && !origIsolationGroups->numNodes()) {
+    *changed = true;
+  }
+  if (origIsolationGroups->numNodes() != (*newCfgedIsolationGroups).size()) {
+    *changed = true;
+  }
+  for (auto& group : *newCfgedIsolationGroups) {
+    auto newGroup = createIsolationGroup(group.first, group.second);
+    auto origGroup = origIsolationGroups->getNodeIf(group.first);
+    if (!origGroup || (*origGroup != *newGroup)) {
+      *changed = true;
+    }
+    newIsolationGroupMap.emplace(std::make_pair(group.first, newGroup));
+  }
+
+  if (*changed) {
+    auto isolationGroupMap =
+        std::make_shared<IsolationGroupMap>(std::move(newIsolationGroupMap));
+    return toMultiSwitchMap<MultiSwitchIsolationGroupMap>(
+        isolationGroupMap, scopeResolver_);
+  }
+  return nullptr;
 }
 
 std::shared_ptr<IsolationGroup> ThriftConfigApplier::createIsolationGroup(
