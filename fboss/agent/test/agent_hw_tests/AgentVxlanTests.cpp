@@ -158,16 +158,34 @@ class AgentVxlanTest : public AgentHwTest {
     return helper;
   }
 
+  void setCmdLineFlagOverrides() const override {
+    AgentHwTest::setCmdLineFlagOverrides();
+    FLAGS_enable_hierarchical_ecmp = true;
+  }
+
+  // Explicit level 0 for underlay routes when hierarchical ECMP is
+  // enabled, mirroring the explicit level 1 on overlay routes. The
+  // explicit-0/unset distinction only reaches the SAI layer once
+  // route-level preservation lands (D133331397); until then this
+  // is indistinguishable from unset.
+  std::optional<int32_t> underlayLevel() const {
+    return FLAGS_enable_hierarchical_ecmp ? std::optional<int32_t>(0)
+                                          : std::nullopt;
+  }
+
   // Overlay routes pass level 1 against the level 0 underlay, so
   // the VXLAN next hop resolves in the next level and keeps its
   // VTEP address and tunnel fields instead of flattening onto
-  // the underlay.
+  // the underlay. Underlay routes pass the level from
+  // underlayLevel(): explicit 0 when hierarchical ECMP is enabled,
+  // unset otherwise. The level is passed through as given, so an
+  // explicit 0 stays explicit.
   void addBgpRoute(
       RouterID vrf,
       const folly::IPAddress& prefix,
       uint8_t prefixLength,
       const RouteNextHopSet& nextHops,
-      int32_t level = 0) {
+      std::optional<int32_t> level = std::nullopt) {
     auto routeUpdater = this->getSw()->getRouteUpdater();
     routeUpdater.addRoute(
         vrf,
@@ -176,7 +194,7 @@ class AgentVxlanTest : public AgentHwTest {
         ClientID::BGPD,
         RouteNextHopEntry(nextHops, AdminDistance::EBGP),
         std::nullopt,
-        level == 0 ? std::nullopt : std::optional<int32_t>(level));
+        level);
     routeUpdater.program();
   }
 
@@ -200,7 +218,7 @@ class AgentVxlanTest : public AgentHwTest {
       auto nhop = nhops.nhop(idx);
       nextHops.insert(plainNextHop(folly::IPAddress(nhop.ip), nhop.intf));
     }
-    addBgpRoute(RouterID(0), prefix, prefixLength, nextHops);
+    addBgpRoute(RouterID(0), prefix, prefixLength, nextHops, underlayLevel());
   }
 
   ResolvedNextHop plainNextHop(const folly::IPAddress& addr, InterfaceID intf)
@@ -249,7 +267,8 @@ class AgentVxlanTest : public AgentHwTest {
         RouterID(0),
         folly::IPAddress(vtep),
         128,
-        {plainNextHop(folly::IPAddress(nhop.ip), nhop.intf)});
+        {plainNextHop(folly::IPAddress(nhop.ip), nhop.intf)},
+        underlayLevel());
     addBgpRoute(
         kOverlayVrf,
         folly::IPAddress(overlayPrefix),
@@ -495,7 +514,7 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
   }
 
   void setCmdLineFlagOverrides() const override {
-    AgentHwTest::setCmdLineFlagOverrides();
+    AgentVxlanTest::setCmdLineFlagOverrides();
     // Managed VXLAN next hops resolve through next hop IDs.
     FLAGS_enable_nexthop_id_manager = true;
     FLAGS_resolve_nexthops_from_id = true;
@@ -872,7 +891,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
   static inline const folly::IPAddressV6 kRemoteVtep2{"10::3"};
 
   void setCmdLineFlagOverrides() const override {
-    AgentHwTest::setCmdLineFlagOverrides();
+    AgentVxlanTest::setCmdLineFlagOverrides();
     // Managed VXLAN next hops resolve through next hop IDs.
     FLAGS_enable_nexthop_id_manager = true;
     FLAGS_resolve_nexthops_from_id = true;
@@ -916,7 +935,8 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
         RouterID(0),
         folly::IPAddress(kRemoteVtep2),
         128,
-        {plainNextHop(folly::IPAddress(nhops.nhop(0).ip), nhops.nhop(0).intf)});
+        {plainNextHop(folly::IPAddress(nhops.nhop(0).ip), nhops.nhop(0).intf)},
+        underlayLevel());
     addBgpRoute(
         kOverlayVrf2,
         folly::IPAddress(kOverlayPrefix),
