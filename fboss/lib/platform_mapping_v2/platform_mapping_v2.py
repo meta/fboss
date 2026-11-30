@@ -40,6 +40,7 @@ from fboss.lib.platform_mapping_v2.static_mapping import StaticMapping
 from neteng.fboss.phy.phy.thrift_types import (
     DataPlanePhyChip,
     DataPlanePhyChipType,
+    PinID,
     PortPinConfig,
     Side,
 )
@@ -600,6 +601,42 @@ class PlatformMappingV2:
 
         return platform_config_entry
 
+    # Returns all asic or tcvr pin IDs from the port_config
+    def _subsumption_pin_ids(self, port_config: PlatformPortConfig) -> frozenset[PinID]:
+        pins = (
+            port_config.pins.iphy
+            if self._profile_chip_type == DataPlanePhyChipType.IPHY
+            else port_config.pins.transceiver or []
+        )
+        return frozenset(pin.id for pin in pins)
+
+    def _index_subsumption_pins(
+        self,
+        ports: Mapping[int, PlatformPortEntry],
+    ) -> Tuple[
+        List[Tuple[int, PortProfileID, frozenset[PinID]]], Dict[PinID, List[int]]
+    ]:
+        """
+        Returns:
+        - profile_pins: (port id, profile, pin ids) of every non-hyper-port
+          profile, in port/profile order
+        - pin_id_to_profile_entries: pin id -> indices into profile_pins of the
+          profiles using it
+        """
+        profile_pins: List[Tuple[int, PortProfileID, frozenset[PinID]]] = []
+        pin_id_to_profile_entries: Dict[PinID, List[int]] = {}
+        for port_id, port_entry in ports.items():
+            if port_entry.mapping.portType == PortType.HYPER_PORT:
+                continue
+            for profile, port_config in port_entry.supportedProfiles.items():
+                pin_ids = self._subsumption_pin_ids(port_config)
+                for pin_id in pin_ids:
+                    pin_id_to_profile_entries.setdefault(pin_id, []).append(
+                        len(profile_pins)
+                    )
+                profile_pins.append((port_id, profile, pin_ids))
+        return (profile_pins, pin_id_to_profile_entries)
+
     def _generate_ports(
         self,
     ) -> tuple[
@@ -710,6 +747,7 @@ class PlatformMappingV2:
         hyper_port_subsumed: Dict[int, List[int]] = {}
 
         uses_root_port_controlling = self._uses_root_port_controlling()
+        profile_pins, pin_id_to_profile_entries = self._index_subsumption_pins(ports)
 
         for port_id, port_entry in ports.items():
             port_detail = self.pm_parser.get_port_profile_mapping().get_ports()[port_id]
@@ -717,65 +755,42 @@ class PlatformMappingV2:
 
             for port_config in port_entry.supportedProfiles.values():
                 if port_entry.mapping.portType != PortType.HYPER_PORT:
-                    all_pins_needed = (
-                        port_config.pins.iphy
-                        if self._profile_chip_type == DataPlanePhyChipType.IPHY
-                        else port_config.pins.transceiver or []
+                    needed_pin_ids = self._subsumption_pin_ids(port_config)
+                    candidates = (
+                        pin_id_to_profile_entries.get(next(iter(needed_pin_ids)), [])
+                        if needed_pin_ids
+                        else []
                     )
-                    for other_port_id, other_port_entry in ports.items():
+                    for candidate in candidates:
+                        other_port_id, other_profile, other_port_pin_ids = profile_pins[
+                            candidate
+                        ]
                         if (
                             port_id == other_port_id
-                            or other_port_entry.mapping.portType == PortType.HYPER_PORT
+                            or not needed_pin_ids <= other_port_pin_ids
                         ):
                             continue
-                        for (
-                            other_profile,
-                            other_port_config,
-                        ) in other_port_entry.supportedProfiles.items():
-                            other_port_pins = (
-                                other_port_config.pins.iphy
-                                if self._profile_chip_type == DataPlanePhyChipType.IPHY
-                                else other_port_config.pins.transceiver or []
+                        if other_port_id not in subsumed_ports_map:
+                            subsumed_ports_map[other_port_id] = {}
+                        if other_profile not in subsumed_ports_map[other_port_id]:
+                            subsumed_ports_map[other_port_id][other_profile] = []
+                        if (
+                            port_id
+                            not in subsumed_ports_map[other_port_id][other_profile]
+                        ):
+                            subsumed_ports_map[other_port_id][other_profile].append(
+                                port_id
                             )
-                            other_port_pin_ids = [
-                                pin_config.id for pin_config in other_port_pins
-                            ]
-                            needed_pin_ids = [
-                                pin_config.id for pin_config in all_pins_needed
-                            ]
-
-                            if needed_pin_ids and all(
-                                needed_iphy_pin_id in other_port_pin_ids
-                                for needed_iphy_pin_id in needed_pin_ids
-                            ):
-                                if other_port_id not in subsumed_ports_map:
-                                    subsumed_ports_map[other_port_id] = {}
-                                if (
-                                    other_profile
-                                    not in subsumed_ports_map[other_port_id]
-                                ):
-                                    subsumed_ports_map[other_port_id][
-                                        other_profile
-                                    ] = []
-                                if (
-                                    port_id
-                                    not in subsumed_ports_map[other_port_id][
-                                        other_profile
-                                    ]
-                                ):
-                                    subsumed_ports_map[other_port_id][
-                                        other_profile
-                                    ].append(port_id)
-                                if not has_explicit_controlling_port:
-                                    controlling_port_updates[port_id] = other_port_id
-                                if uses_root_port_controlling:
-                                    # For TH6+ platforms, all subsumed ports
-                                    # use ethx/x/1 as the controlling port
-                                    rootPortName = port_entry.mapping.name[:-1] + "1"
-                                    rootPortEntry = self._name2entry[rootPortName]
-                                    controlling_port_updates[port_id] = (
-                                        rootPortEntry.mapping.controllingPort
-                                    )
+                        if not has_explicit_controlling_port:
+                            controlling_port_updates[port_id] = other_port_id
+                        if uses_root_port_controlling:
+                            # For TH6+ platforms, all subsumed ports
+                            # use ethx/x/1 as the controlling port
+                            rootPortName = port_entry.mapping.name[:-1] + "1"
+                            rootPortEntry = self._name2entry[rootPortName]
+                            controlling_port_updates[port_id] = (
+                                rootPortEntry.mapping.controllingPort
+                            )
 
                 elif port_entry.mapping.portType == PortType.HYPER_PORT:
                     for other_port_id, other_port_entry in ports.items():

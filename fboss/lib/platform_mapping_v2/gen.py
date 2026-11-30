@@ -358,15 +358,17 @@ def write_raw_platform_mapping_artifacts(
     if family is None:
         return None
 
+    if generator is None:
+        generator = PlatformMappingV2(vendor_data_map, platform_name, is_multi_npu)
     family_mappings = [
-        PlatformMappingV2(
+        generator.get_platform_mapping()
+        if family_platform == platform_name
+        else PlatformMappingV2(
             vendor_data_map, family_platform, is_multi_npu
         ).get_platform_mapping()
         for family_platform in family
     ]
     raw_mapping = PlatformMappingV2.generate_raw_platform_mapping(family_mappings)
-    if generator is None:
-        generator = PlatformMappingV2(vendor_data_map, platform_name, is_multi_npu)
 
     port_id_to_port_assignment = PortIdToPortAssignmentConfig(
         portIdToPortAssignment=generator.get_port_id_to_port_assignment()
