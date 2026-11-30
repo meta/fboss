@@ -15,6 +15,7 @@
 #include "common/network/if/gen-cpp2/Address_types.h"
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/config/protocol/static/CmdConfigProtocolStatic.h"
+#include "fboss/cli/fboss2/commands/config/protocol/static/route/StaticRouteUtils.h"
 
 namespace facebook::fboss {
 
@@ -54,14 +55,8 @@ class StaticRouteAddArgBase : public utils::BaseObjectArgType<std::string> {
           std::to_string(v.size()) + " arguments");
     }
 
-    // Parse and validate the prefix (CIDR network)
-    try {
-      auto [ip, prefixLen] = folly::IPAddress::createNetwork(v[0]);
-      validateIpVersion(ip, v[0], "prefix");
-      prefix_ = v[0];
-    } catch (const folly::IPAddressFormatException& e) {
-      throw std::invalid_argument(e.what());
-    }
+    validateStaticRoutePrefix(IPVersion, v[0], otherVersionCommand());
+    prefix_ = v[0];
 
     // Check the route type from the first nexthop argument
     std::string firstNexthop = v[1];
@@ -84,10 +79,14 @@ class StaticRouteAddArgBase : public utils::BaseObjectArgType<std::string> {
         auto addr = folly::IPAddress::tryFromString(v[i]);
         if (!addr.hasValue()) {
           throw std::invalid_argument(
-              "Invalid nexthop IP address: " + v[i] + ". Expected valid " +
-              ipVersionName() + " address or 'null0' or 'cpu'");
+              fmt::format(
+                  "Invalid nexthop IP address: {}. Expected valid {} address "
+                  "or 'null0' or 'cpu'",
+                  v[i],
+                  staticRouteIpVersionName(IPVersion)));
         }
-        validateIpVersion(addr.value(), v[i], "nexthop");
+        validateStaticRouteIpVersion(
+            IPVersion, addr.value(), v[i], "nexthop", otherVersionCommand());
         nexthops_.emplace_back(v[i]);
       }
       routeType_ = StaticRouteType::NEXTHOP;
@@ -107,35 +106,11 @@ class StaticRouteAddArgBase : public utils::BaseObjectArgType<std::string> {
   }
 
  private:
-  static constexpr const char* ipVersionName() {
-    if constexpr (IPVersion == network::thrift::AddressType::V4) {
-      return "IPv4";
-    } else {
-      return "IPv6";
-    }
-  }
-
   static constexpr const char* otherVersionCommand() {
     if constexpr (IPVersion == network::thrift::AddressType::V4) {
       return "config protocol static ipv6 route add";
     } else {
       return "config protocol static ip route add";
-    }
-  }
-
-  void validateIpVersion(
-      const folly::IPAddress& ip,
-      const std::string& value,
-      const char* fieldName) {
-    bool isCorrectVersion =
-        (IPVersion == network::thrift::AddressType::V4) ? ip.isV4() : ip.isV6();
-    if (!isCorrectVersion) {
-      std::string otherVersion =
-          (IPVersion == network::thrift::AddressType::V4) ? "IPv6" : "IPv4";
-      throw std::invalid_argument(
-          "Expected " + std::string(ipVersionName()) + " " + fieldName +
-          ", got " + otherVersion + ": " + value + ". Use '" +
-          otherVersionCommand() + "' for " + otherVersion + " routes");
     }
   }
 
