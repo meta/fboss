@@ -22,6 +22,7 @@ cpp_unittest(
         "InterfaceTests.cpp",
         "InterfaceVrfTests.cpp",
         "IpTunnelTests.cpp",
+        "IsolationGroupTests.cpp",
         "LabelFIBTests.cpp",
         "LabelForwardingActionTests.cpp",
         "LabelForwardingEntryTests.cpp",
