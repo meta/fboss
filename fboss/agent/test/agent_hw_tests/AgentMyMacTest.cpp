@@ -132,7 +132,10 @@ class AgentMyMacTest : public AgentHwTest {
         utility::MacAddressGenerator().get(routerMac().u64HBO() + 1),
         ingressPort());
     for (bool isV6 : {true, false}) {
-      auto before = getLatestPortStats({ingressPort(), egressPort()});
+      // A preceding verifyRouted() only waits for B's counter, and the stats
+      // snapshot it passed on can hold a partial count for A (ports are read
+      // one at a time). Take a fresh snapshot so A's baseline is complete.
+      auto before = getNextUpdatedPortStats({ingressPort(), egressPort()});
       sendPkts(dstMac, isV6);
       WITH_RETRIES({
         auto after = getLatestPortStats(ingressPort());
