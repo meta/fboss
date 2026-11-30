@@ -537,6 +537,32 @@ class TestSimulatorEnv:
             s.listen()
             assert runner._wait_for_listen(port, 0)
 
+    @pytest.mark.parametrize(
+        "asic, reuse, listening, restarts",
+        [
+            ("th5", True, True, False),
+            ("th5", True, False, True),
+            ("th5", False, True, True),
+            ("j3", True, True, True),
+        ],
+    )
+    def test_restart_bcmsim_reuse(self, runner, asic, reuse, listening, restarts):
+        runner.args = Namespace(reuse_simulator=reuse)
+        with (
+            patch.object(runner, "_wait_for_listen", return_value=listening),
+            patch("subprocess.Popen") as mock_popen,
+            patch("os.remove") as mock_remove,
+            patch("time.sleep"),
+        ):
+            runner._restart_bcmsim(asic)
+        assert mock_popen.called == restarts
+        if restarts:
+            mock_remove.assert_not_called()
+        else:
+            mock_remove.assert_called_once_with(
+                "/dev/shm/fboss/warm_boot/can_warm_boot_0"
+            )
+
 
 class TestPrepareConfigForRun:
     """Test that _prepare_config_for_run creates a retained config and
