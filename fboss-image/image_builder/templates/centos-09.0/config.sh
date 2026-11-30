@@ -560,14 +560,35 @@ systemctl enable fboss_hw_agents.target
 # does not depend on preset behaviour in the image build.
 systemctl enable logrotate.timer
 
-# firewalld's default public zone allows only ssh/dhcpv6-client/cockpit
-# and rejects everything else. Enable the "fboss" service (thrift ports) and
-# the fboss-forward policy (transit) for the default zone here so the ports are
-# reachable off-box and transit traffic is not rejected.
+# firewalld's default public zone allows ssh and rejects everything else,
+# and on some images also carries cockpit and dhcpv6-client. Enable the
+# "fboss" service (thrift ports), the gNMI port (57400/TCP, reachable
+# remotely and on loopback), and the fboss-forward policy (transit) for the
+# default zone here so the ports are reachable off-box and transit traffic
+# is not rejected. Then remove the cockpit web UI, which the switch does
+# not use. The DHCPv6 client stays: real switches may need it, and the
+# allowed set is not frozen -- it grows as switch needs are confirmed.
+# Removing a service that is already absent from the zone fails, so check
+# membership first: an absent service is already in the desired state,
+# while a failed listing or removal is fatal.
 echo "Configuring firewalld for FBOSS..."
 if ! firewall-offline-cmd --zone=public --add-service=fboss; then
   echo "config.sh: FATAL: could not add the fboss service to the public firewalldzone" >&2
   exit 1
+fi
+if ! firewall-offline-cmd --zone=public --add-port=57400/tcp; then
+  echo "config.sh: FATAL: could not add the gNMI port to the public firewalld zone" >&2
+  exit 1
+fi
+if ! zone_services=$(firewall-offline-cmd --zone=public --list-services); then
+  echo "config.sh: FATAL: could not list services in the public firewalld zone" >&2
+  exit 1
+fi
+if [[ " $zone_services " == *" cockpit "* ]]; then
+  if ! firewall-offline-cmd --zone=public --remove-service-from-zone=cockpit; then
+    echo "config.sh: FATAL: could not remove cockpit from the public firewalld zone" >&2
+    exit 1
+  fi
 fi
 
 # Fix NetworkManager connection profile permissions

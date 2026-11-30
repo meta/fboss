@@ -155,6 +155,7 @@ thrift_library(
         "bgp_thrift.thrift": ["TBgpService"],
     },
     deps = [
+        ":bgp",
         ":bgp-structs",
         ":bgp_route_types",
         ":policy_thrift",
@@ -196,9 +197,17 @@ thrift_library(
 
 thrift_library(
     name = "bgp",
+    go_thrift_namespaces = {
+        "bgp.thrift": "neteng.bgp",
+    },
     languages = [
         "cpp2",
+        "go",
+        "py-deprecated",
+        "py-deprecated-asyncio",
+        "py3-deprecated",
         "python",
+        "rust",
     ],
     no_plugin_deps = [
         "//thrift/annotation:cpp",
@@ -209,6 +218,8 @@ thrift_library(
         "//thrift/annotation:thrift",
     ],
     py3_namespace = "neteng",
+    py_asyncio_base_module = "neteng.asyncio",
     py_base_module = "neteng",
+    thrift_rust_options = ["serde"],
     thrift_srcs = {"bgp.thrift": []},
 )

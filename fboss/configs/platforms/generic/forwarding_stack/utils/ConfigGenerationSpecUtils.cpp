@@ -23,6 +23,7 @@
 #include <thrift/lib/cpp/util/EnumUtils.h>
 
 #include "fboss/agent/FbossError.h"
+#include "fboss/configs/platforms/generic/forwarding_stack/utils/ConfigPathUtils.h"
 #include "fboss/configs/platforms/generic/forwarding_stack/utils/ThriftConfigUtils.h"
 
 namespace facebook::fboss::configgen {
@@ -37,6 +38,23 @@ int64_t parseEnumName(const folly::dynamic& value, std::string_view field) {
     throw FbossError(field, " must use a Thrift enum name");
   }
   return thriftEnumToInt(parseThriftEnumName<Enum>(value.asString(), field));
+}
+
+void normalizeOptionEnumNames(folly::dynamic& option) {
+  if (const auto profileIt = option.find("profile");
+      profileIt != option.items().end()) {
+    profileIt->second =
+        parseEnumName<ConfigProfileType>(profileIt->second, "profile");
+  }
+  const auto overrideIt = option.find("asicConfigOverride");
+  if (overrideIt == option.items().end() || !overrideIt->second.isObject()) {
+    return;
+  }
+  if (const auto typeIt = overrideIt->second.find("asicConfigType");
+      typeIt != overrideIt->second.items().end()) {
+    typeIt->second =
+        parseEnumName<cfg::AsicConfigType>(typeIt->second, "asicConfigType");
+  }
 }
 
 // SimpleJSON encodes enums as integers. Keep checked-in declarations readable
@@ -58,13 +76,8 @@ std::string normalizeConfigEnumNames(std::string_view contents) {
     auto options = rawOptions;
     if (options.isArray()) {
       for (auto& option : options) {
-        if (!option.isObject()) {
-          continue;
-        }
-        if (const auto profileIt = option.find("profile");
-            profileIt != option.items().end()) {
-          profileIt->second =
-              parseEnumName<ConfigProfileType>(profileIt->second, "profile");
+        if (option.isObject()) {
+          normalizeOptionEnumNames(option);
         }
       }
     }
@@ -72,6 +85,43 @@ std::string normalizeConfigEnumNames(std::string_view contents) {
   }
   servicesIt->second = std::move(normalizedServices);
   return folly::toJson(config);
+}
+
+void validateAsicConfigOverride(
+    const AsicConfigOverrideOption& asicConfigOverride,
+    bool hasAsicConfigVariant) {
+  if (hasAsicConfigVariant) {
+    throw FbossError(
+        "Config option asicConfigOverride cannot be combined with asicConfigVariant");
+  }
+  const fs::path path{*asicConfigOverride.asicConfigFile()};
+  if (path.empty()) {
+    throw FbossError(
+        "Config option asicConfigOverride.asicConfigFile is empty");
+  }
+  if (*asicConfigOverride.asicConfigType() == cfg::AsicConfigType::NONE) {
+    throw FbossError(
+        "Config option asicConfigOverride.asicConfigType is required");
+  }
+  validateThriftEnum(
+      *asicConfigOverride.asicConfigType(),
+      "Config option asicConfigOverride.asicConfigType");
+  if (!*asicConfigOverride.relativeToFbossRoot()) {
+    if (!path.is_absolute()) {
+      throw FbossError(
+          "Config option asicConfigOverride.asicConfigFile must be absolute "
+          "when relativeToFbossRoot is false: ",
+          path.string());
+    }
+    return;
+  }
+  if (path.is_absolute() ||
+      std::find(path.begin(), path.end(), fs::path("..")) != path.end()) {
+    throw FbossError(
+        "Config option asicConfigOverride.asicConfigFile must be relative to "
+        "the FBOSS root: ",
+        path.string());
+  }
 }
 
 void validateSpec(const ConfigGenerationSpec& spec) {
@@ -110,6 +160,10 @@ void validateSpec(const ConfigGenerationSpec& spec) {
       if (platformMappingVariant && platformMappingVariant->empty()) {
         throw FbossError(
             "Config option platformMappingVariant must not be empty");
+      }
+      if (const auto& asicConfigOverride = option.asicConfigOverride()) {
+        validateAsicConfigOverride(
+            *asicConfigOverride, asicConfigVariant.has_value());
       }
       if (!uniqueOptions.emplace(profile, variant).second) {
         throw FbossError(
@@ -156,12 +210,19 @@ ConfigGenerationSpec parseConfigGenerationSpec(std::string_view contents) {
 
 ConfigGenerationTarget loadConfigGenerationTarget(
     const fs::path& platformDirectory) {
-  const auto path =
-      platformDirectory / "forwarding_stack" / kConfigGenerationFile;
-  std::string contents;
-  if (!folly::readFile(path.c_str(), contents)) {
+  const auto forwardingStackDirectory = platformDirectory / "forwarding_stack";
+  const auto declaration =
+      findConfigFile(forwardingStackDirectory, kConfigGenerationFile);
+  if (!declaration) {
     throw FbossError(
-        "Unable to read config generation declaration from ", path.string());
+        "Config generation declaration does not exist in ",
+        forwardingStackDirectory.string());
+  }
+  std::string contents;
+  if (!folly::readFile(declaration->path.c_str(), contents)) {
+    throw FbossError(
+        "Unable to read config generation declaration from ",
+        declaration->path.string());
   }
 
   try {
@@ -169,11 +230,12 @@ ConfigGenerationTarget loadConfigGenerationTarget(
         .platform = getPlatformType(platformDirectory.filename().string()),
         .platformDirectory = platformDirectory,
         .spec = parseConfigGenerationSpec(contents),
+        .isInternal = declaration->isInternal,
     };
   } catch (const std::exception& error) {
     throw FbossError(
         "Unable to parse config generation declaration from ",
-        path.string(),
+        declaration->path.string(),
         ": ",
         error.what());
   }
@@ -197,8 +259,8 @@ std::vector<ConfigGenerationTarget> loadConfigGenerationTargets(
     for (const auto& platformEntry :
          fs::directory_iterator(vendorEntry.path())) {
       if (platformEntry.is_directory() &&
-          fs::is_regular_file(
-              platformEntry.path() / "forwarding_stack" /
+          findConfigFile(
+              platformEntry.path() / "forwarding_stack",
               kConfigGenerationFile)) {
         platformDirectories.push_back(platformEntry.path());
       }

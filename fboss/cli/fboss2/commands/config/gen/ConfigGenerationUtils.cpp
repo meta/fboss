@@ -22,6 +22,7 @@
 #include "fboss/agent/FbossError.h"
 #include "fboss/cli/fboss2/commands/config/gen/PlatformConfigPathUtils.h"
 #include "fboss/configs/platforms/generic/forwarding_stack/utils/ConfigGenerationSpecUtils.h"
+#include "fboss/configs/platforms/generic/forwarding_stack/utils/ConfigPathUtils.h"
 
 namespace facebook::fboss::configgen {
 namespace fs = std::filesystem;
@@ -95,6 +96,24 @@ void validatePathComponent(
   }
 }
 
+fs::path getServiceOutputDirectory(
+    const fs::path& platformDirectory,
+    std::string_view serviceName) {
+  return platformDirectory / "forwarding_stack" / "generated" / serviceName;
+}
+
+fs::path resolveAsicConfigOverridePath(
+    const fs::path& fbossRoot,
+    const AsicConfigOverrideOption& asicConfigOverride) {
+  const fs::path file{*asicConfigOverride.asicConfigFile()};
+  auto path =
+      *asicConfigOverride.relativeToFbossRoot() ? fbossRoot / file : file;
+  if (!fs::is_regular_file(path)) {
+    throw FbossError("ASIC config override does not exist: ", path.string());
+  }
+  return path;
+}
+
 std::string getOutputFileName(
     std::string_view profile,
     const std::optional<std::string>& variant) {
@@ -160,9 +179,20 @@ ConfigGenerationPlan createConfigGenerationPlan(
         platformMappingVariant = *option.platformMappingVariant();
       }
       validatePathComponent(platformMappingVariant, "platformMappingVariant");
+      std::optional<fs::path> asicConfigFile;
+      std::optional<cfg::AsicConfigType> asicConfigType;
+      if (const auto& asicConfigOverride = option.asicConfigOverride()) {
+        asicConfigFile =
+            resolveAsicConfigOverridePath(fbossRoot, *asicConfigOverride);
+        asicConfigType = *asicConfigOverride->asicConfigType();
+      }
 
-      auto outputPath = platformDirectory / "forwarding_stack" / "generated" /
-          plan.serviceName / getOutputFileName(profile, variant);
+      auto outputDirectory =
+          getServiceOutputDirectory(platformDirectory, plan.serviceName);
+      if (target.isInternal) {
+        outputDirectory /= kInternalConfigDirectoryName;
+      }
+      auto outputPath = outputDirectory / getOutputFileName(profile, variant);
       if (!plan.outputPaths.insert(outputPath).second) {
         throw FbossError(
             "Config generation declarations contain duplicate output ",
@@ -179,10 +209,13 @@ ConfigGenerationPlan createConfigGenerationPlan(
           .asicConfigVariant = std::move(asicConfigVariant),
           .linkTopologyVariant = std::move(linkTopologyVariant),
           .platformMappingVariant = std::move(platformMappingVariant),
+          .asicConfigFile = std::move(asicConfigFile),
+          .asicConfigType = asicConfigType,
           .service = service,
           .serviceName = plan.serviceName,
           .platformDirectory = platformDirectory,
           .outputPath = outputPath,
+          .internal = target.isInternal,
       };
       plan.configs.push_back(
           {.outputPath = std::move(outputPath),
@@ -203,21 +236,30 @@ std::set<fs::path> findGeneratedConfigPaths(
     const fs::path& fbossRoot,
     std::string_view serviceName,
     const std::optional<fs::path>& platformDirectoryScope) {
-  const auto addPlatformOutputs = [&](const fs::path& platformDirectory,
-                                      std::set<fs::path>& paths) {
-    const auto serviceDirectory =
-        platformDirectory / "forwarding_stack" / "generated" / serviceName;
-    if (!fs::is_directory(serviceDirectory)) {
+  const auto addOutputs = [](const fs::path& outputDirectory,
+                             bool allowInternalDirectory,
+                             std::set<fs::path>& paths) {
+    if (!fs::is_directory(outputDirectory)) {
       return;
     }
-    for (const auto& outputEntry : fs::directory_iterator(serviceDirectory)) {
-      if (!outputEntry.is_regular_file()) {
+    for (const auto& outputEntry : fs::directory_iterator(outputDirectory)) {
+      if (outputEntry.is_regular_file()) {
+        paths.insert(outputEntry.path());
+      } else if (
+          !allowInternalDirectory || !outputEntry.is_directory() ||
+          outputEntry.path().filename() != kInternalConfigDirectoryName) {
         throw FbossError(
             "Unexpected entry in generated config directory: ",
             outputEntry.path().string());
       }
-      paths.insert(outputEntry.path());
     }
+  };
+  const auto addPlatformOutputs = [&](const fs::path& platformDirectory,
+                                      std::set<fs::path>& paths) {
+    const auto serviceDirectory =
+        getServiceOutputDirectory(platformDirectory, serviceName);
+    addOutputs(serviceDirectory, true, paths);
+    addOutputs(serviceDirectory / kInternalConfigDirectoryName, false, paths);
   };
 
   std::set<fs::path> paths;

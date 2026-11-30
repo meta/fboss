@@ -30,7 +30,23 @@ CmdShowBgpTableMoreSpecifics::RetType CmdShowBgpTableMoreSpecifics::queryClient(
     return result;
   }
 
-  auto entries = runMethodWithLegacyFallback(
+  const auto vrfId = getVrfOption(kBgpTableMoreSpecificsCmdName);
+  auto entries = vrfId ? [&]() {
+    std::vector<TRibEntry> allEntries;
+    for (const auto& prefix : prefixes) {
+      TGetRibSubprefixesRequest request;
+      request.vrf_id() = *vrfId;
+      request.prefix() = prefix;
+      TGetRibSubprefixesResponse response;
+      client->sync_getRibSubprefixesInVrf(response, request);
+      allEntries.insert(
+          allEntries.end(),
+          response.entries()->begin(),
+          response.entries()->end());
+    }
+    return allEntries;
+  }()
+                       : runMethodWithLegacyFallback(
       [&]() {
         std::vector<TRibEntry> allEntries;
         for (const auto& prefix : prefixes) {

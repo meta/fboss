@@ -18,7 +18,11 @@ import unittest
 from typing import Any, NamedTuple
 
 import jsonschema
-from fboss.lib.asic_config_v3.paths import AsicConfigPaths
+from fboss.lib.asic_config_v3.paths import (
+    AsicConfigPaths,
+    discover_platforms,
+    INTERNAL_SUBDIR,
+)
 
 try:
     from referencing import Registry, Resource
@@ -26,10 +30,35 @@ except ImportError:  # jsonschema releases before the referencing package
     Registry = Resource = None
 
 
+# Each ASIC vendor declares the schemas for its inputs in a manifest beside the
+# schemas, in the schemas directory or its internal subdirectory. Manifests are
+# data, so validation never imports the generators.
+_MANIFEST_SUFFIX = ".schema_targets.json"
+DEFAULT_PLATFORM_SCHEMA = "platform_config.schema.json"
+
+
+class SchemaTarget(NamedTuple):
+    """Config files validated against one schema.
+
+    ``schema`` is relative to the schemas directory and ``patterns`` are globs
+    relative to the configs directory.
+    """
+
+    description: str
+    schema: str
+    patterns: tuple[str, ...]
+
+
+class SchemaManifests(NamedTuple):
+    schema_targets: list[SchemaTarget]
+    # Schema validating the asic_config.json of platforms using (vendor, asic).
+    platform_schemas: dict[tuple[str, str], str]
+
+
 class ValidationTarget(NamedTuple):
     description: str
     schema: str
-    files_glob: str
+    files: list[str]
 
 
 class ValidationResults(NamedTuple):
@@ -37,46 +66,106 @@ class ValidationResults(NamedTuple):
     failures: list[str]
 
 
-def get_validation_targets(paths: AsicConfigPaths) -> list[ValidationTarget]:
+# Inputs shared by every ASIC vendor.
+_COMMON_SCHEMA_TARGETS: tuple[SchemaTarget, ...] = (
+    SchemaTarget(
+        "Vendor common configs",
+        "vendor_common.schema.json",
+        ("asic_vendors/*/*/*_common.json",),
+    ),
+    SchemaTarget(
+        "OCP SAI common config",
+        "vendor_common.schema.json",
+        ("asic_vendors/common/ocp_sai_common.json",),
+    ),
+)
+
+
+def _manifest_paths(paths: AsicConfigPaths) -> list[str]:
+    return sorted(
+        path
+        for directory in (
+            paths.schemas_dir,
+            os.path.join(paths.schemas_dir, INTERNAL_SUBDIR),
+        )
+        for path in glob.glob(os.path.join(directory, f"*{_MANIFEST_SUFFIX}"))
+    )
+
+
+def load_schema_manifests(paths: AsicConfigPaths) -> SchemaManifests:
+    """Read every vendor's schema manifest."""
+    schema_targets: list[SchemaTarget] = []
+    platform_schemas: dict[tuple[str, str], str] = {}
+    for manifest_path in _manifest_paths(paths):
+        with open(manifest_path) as f:
+            manifest: dict[str, Any] = json.load(f)
+        name = os.path.relpath(manifest_path, paths.schemas_dir)
+        vendor = manifest.get("asic_vendor")
+        if not isinstance(vendor, str) or not vendor:
+            raise ValueError(f"{name}: 'asic_vendor' must be a non-empty string")
+        for asic, schema in manifest.get("platform_schemas", {}).items():
+            key = (vendor, asic)
+            if key in platform_schemas:
+                raise ValueError(
+                    f"{name}: platform schema for vendor={vendor}, asic={asic} "
+                    "is declared more than once"
+                )
+            platform_schemas[key] = schema
+        for target in manifest.get("schema_targets", []):
+            schema_targets.append(
+                SchemaTarget(
+                    target["description"], target["schema"], tuple(target["patterns"])
+                )
+            )
+    return SchemaManifests(schema_targets, platform_schemas)
+
+
+def _expand(paths: AsicConfigPaths, target: SchemaTarget) -> ValidationTarget:
+    files = sorted(
+        {
+            path
+            for pattern in target.patterns
+            for path in glob.glob(
+                os.path.join(paths.configs_dir, pattern), recursive=True
+            )
+        }
+    )
+    return ValidationTarget(target.description, target.schema, files)
+
+
+def _platform_targets(
+    paths: AsicConfigPaths, manifests: SchemaManifests
+) -> list[ValidationTarget]:
+    """Group open-source and internal platform inputs by their vendor's schema."""
+    files_by_schema: dict[str, list[str]] = {}
+    for platform in discover_platforms(paths).values():
+        key = (platform.config.get("vendor", ""), platform.config.get("asic", ""))
+        schema = manifests.platform_schemas.get(key, DEFAULT_PLATFORM_SCHEMA)
+        files_by_schema.setdefault(schema, []).append(platform.config_input.path)
     return [
-        ValidationTarget(
-            "Vendor common configs",
-            "vendor_common.schema.json",
-            os.path.join(paths.asic_vendors_dir, "*", "*", "*_common.json"),
+        ValidationTarget("Platform configs", schema, sorted(files))
+        for schema, files in sorted(files_by_schema.items())
+    ]
+
+
+def get_validation_targets(paths: AsicConfigPaths) -> list[ValidationTarget]:
+    manifests = load_schema_manifests(paths)
+    return [
+        *(
+            _expand(paths, target)
+            for target in (*_COMMON_SCHEMA_TARGETS, *manifests.schema_targets)
         ),
-        ValidationTarget(
-            "OCP SAI common config",
-            "vendor_common.schema.json",
-            os.path.join(paths.asic_vendors_dir, "common", "ocp_sai_common.json"),
-        ),
-        ValidationTarget(
-            "Broadcom XGS ASIC configs",
-            "broadcom_xgs_asic_config.schema.json",
-            os.path.join(
-                paths.asic_vendors_dir, "broadcom", "xgs", "asics", "tomahawk*.json"
-            ),
-        ),
-        ValidationTarget(
-            "Broadcom DNX ASIC configs",
-            "broadcom_dnx_asic_config.schema.json",
-            os.path.join(paths.asic_vendors_dir, "broadcom", "dnx", "asics", "*.json"),
-        ),
-        ValidationTarget(
-            "Platform configs",
-            "platform_config.schema.json",
-            os.path.join(
-                paths.platforms_dir, "*", "*", "asic_config", "asic_config.json"
-            ),
-        ),
+        *_platform_targets(paths, manifests),
     ]
 
 
 def load_schemas(paths: AsicConfigPaths) -> dict[str, dict[str, Any]]:
-    """Load every schema in the schemas directory, keyed by file name."""
+    """Load every schema, keyed by its path relative to the schemas directory."""
     schemas: dict[str, dict[str, Any]] = {}
-    for path in sorted(glob.glob(os.path.join(paths.schemas_dir, "*.schema.json"))):
+    pattern = os.path.join(paths.schemas_dir, "**", "*.schema.json")
+    for path in sorted(glob.glob(pattern, recursive=True)):
         with open(path) as f:
-            schemas[os.path.basename(path)] = json.load(f)
+            schemas[os.path.relpath(path, paths.schemas_dir)] = json.load(f)
     return schemas
 
 
@@ -109,7 +198,7 @@ def validate_asic_config_schemas(paths: AsicConfigPaths) -> ValidationResults:
     for target in get_validation_targets(paths):
         validator = make_validator(schemas[target.schema], schemas)
 
-        files = sorted(glob.glob(target.files_glob, recursive=True))
+        files = target.files
         print(f"{target.description} ({target.schema}):")
 
         if not files:

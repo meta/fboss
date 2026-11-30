@@ -177,6 +177,12 @@ MultiSwitchMapDelta<MultiSwitchQosPolicyMap> StateDelta::getQosPoliciesDelta()
       old_->getQosPolicies().get(), new_->getQosPolicies().get());
 }
 
+MultiSwitchMapDelta<MultiSwitchPolicerMap> StateDelta::getPolicersDelta()
+    const {
+  return MultiSwitchMapDelta<MultiSwitchPolicerMap>(
+      old_->getPolicers().get(), new_->getPolicers().get());
+}
+
 MultiSwitchMapDelta<MultiSwitchAggregatePortMap>
 StateDelta::getAggregatePortsDelta() const {
   return MultiSwitchMapDelta<MultiSwitchAggregatePortMap>(
@@ -242,6 +248,12 @@ StateDelta::getClassBasedPoliciesDelta() const {
 MultiSwitchMapDelta<MultiSwitchMirrorMap> StateDelta::getMirrorsDelta() const {
   return MultiSwitchMapDelta<MultiSwitchMirrorMap>(
       old_->getMirrors().get(), new_->getMirrors().get());
+}
+
+MultiSwitchMapDelta<MultiSwitchIsolationGroupMap>
+StateDelta::getIsolationGroupsDelta() const {
+  return MultiSwitchMapDelta<MultiSwitchIsolationGroupMap>(
+      old_->getIsolationGroups().get(), new_->getIsolationGroups().get());
 }
 
 MultiSwitchMapDelta<MultiSwitchMirrorOnDropReportMap>
@@ -441,9 +453,9 @@ bool isStateDeltaEmpty(const StateDelta& stateDelta) {
       }
       if (!isEmpty) {
         XLOG(INFO) << "Delta for "
-                   << apache::thrift::op::get_name_v<
-                          state::SwitchState,
-                          FieldIdTag> << " is not empty";
+                   << apache::thrift::op::
+                          get_field_name<state::SwitchState, FieldIdTag>()
+                   << " is not empty";
       }
       empty &= isEmpty;
     }

@@ -287,7 +287,8 @@ RouteNextHopEntry::RouteNextHopEntry(
     std::optional<NextHopSetID> normalizedResolvedNextHopSetID,
     std::optional<NextHopSetID> resolvedNextHopSetID,
     std::optional<NextHopSetID> clientNextHopSetID,
-    std::optional<NextHopSetID> overrideNextHopSetID) {
+    std::optional<NextHopSetID> overrideNextHopSetID,
+    std::optional<int32_t> level) {
   if (nhopSet.empty()) {
     throw FbossError("Empty nexthop set is passed to the RouteNextHopEntry");
   }
@@ -303,6 +304,9 @@ RouteNextHopEntry::RouteNextHopEntry(
       resolvedNextHopSetID,
       clientNextHopSetID,
       overrideNextHopSetID);
+  if (level) {
+    data.level() = *level;
+  }
   this->fromThrift(std::move(data));
 }
 

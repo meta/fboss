@@ -81,6 +81,8 @@
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTablePrefix.h"
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTableSummary.h"
 #include "fboss/cli/fboss2/commands/show/bgp/updategroup/CmdShowBgpUpdateGroup.h"
+#include "fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfs.h"
+#include "fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfsSummary.h"
 #include "fboss/cli/fboss2/commands/show/config/CmdShowConfigRunningAgent.h"
 #include "fboss/cli/fboss2/commands/show/cpuport/CmdShowCpuPort.h"
 #include "fboss/cli/fboss2/commands/show/dsf/CmdShowDsf.h"
@@ -137,6 +139,7 @@
 #include "fboss/cli/fboss2/commands/show/mysid/CmdShowMySid.h"
 #include "fboss/cli/fboss2/commands/show/ndp/CmdShowNdp.h"
 #include "fboss/cli/fboss2/commands/show/nexthopgroups/CmdShowNextHopGroups.h"
+#include "fboss/cli/fboss2/commands/show/pbr/CmdShowPbr.h"
 #include "fboss/cli/fboss2/commands/show/port/CmdShowPort.h"
 #include "fboss/cli/fboss2/commands/show/port/CmdShowPortQueue.h"
 #ifndef IS_OSS
@@ -236,7 +239,8 @@ const CommandTree& kCommandTree() {
        {{"changelist",
          "Show BGP changelist",
          commandHandler<CmdShowBgpChangelist>,
-         argTypeHandler<CmdShowBgpChangelistTraits>},
+         argTypeHandler<CmdShowBgpChangelistTraits>,
+         localOptionsHandler<CmdShowBgpChangelistTraits>},
 
         // show bgp config (using same handlers as `show config running bgp`)
         {"config",
@@ -247,7 +251,8 @@ const CommandTree& kCommandTree() {
         {"fib-nexthops",
          "Show unique nexthop sets in submitted BGP FIB-out state",
          commandHandler<CmdShowBgpFibNexthops>,
-         argTypeHandler<CmdShowBgpFibNexthopsTraits>},
+         argTypeHandler<CmdShowBgpFibNexthopsTraits>,
+         localOptionsHandler<CmdShowBgpFibNexthopsTraits>},
 
         {"health",
          "Show BGP health report",
@@ -346,12 +351,14 @@ const CommandTree& kCommandTree() {
         {"originated-routes",
          "Show BGP originated routes",
          commandHandler<CmdShowBgpOriginatedRoutes>,
-         argTypeHandler<CmdShowBgpOriginatedRoutesTraits>},
+         argTypeHandler<CmdShowBgpOriginatedRoutesTraits>,
+         localOptionsHandler<CmdShowBgpOriginatedRoutesTraits>},
 
         {"shadowrib",
          "Show BGP shadow RIB",
          commandHandler<CmdShowBgpShadowRib>,
-         argTypeHandler<CmdShowBgpShadowRibTraits>},
+         argTypeHandler<CmdShowBgpShadowRibTraits>,
+         localOptionsHandler<CmdShowBgpShadowRibTraits>},
 
         {"stats",
          "Show BGP statistics",
@@ -406,32 +413,47 @@ const CommandTree& kCommandTree() {
          {{"detail",
            "Show BGP RIB route details",
            commandHandler<CmdShowBgpTableDetail>,
-           argTypeHandler<CmdShowBgpTableDetailTraits>},
+           argTypeHandler<CmdShowBgpTableDetailTraits>,
+           localOptionsHandler<CmdShowBgpTableDetailTraits>},
 
           {"summary",
            "Show BGP RIB summary (per-afi aggregate and per-masklength counts)",
            commandHandler<CmdShowBgpTableSummary>,
-           argTypeHandler<CmdShowBgpTableSummaryTraits>},
+           argTypeHandler<CmdShowBgpTableSummaryTraits>,
+           localOptionsHandler<CmdShowBgpTableSummaryTraits>},
 
           {"prefix",
            "Show BGP route details of exact prefix",
            commandHandler<CmdShowBgpTablePrefix>,
-           argTypeHandler<CmdShowBgpTablePrefixTraits>},
+           argTypeHandler<CmdShowBgpTablePrefixTraits>,
+           localOptionsHandler<CmdShowBgpTablePrefixTraits>},
 
           {"more-specifics",
            "Show BGP route details within passed-in subnet",
            commandHandler<CmdShowBgpTableMoreSpecifics>,
-           argTypeHandler<CmdShowBgpTableMoreSpecificsTraits>},
+           argTypeHandler<CmdShowBgpTableMoreSpecificsTraits>,
+           localOptionsHandler<CmdShowBgpTableMoreSpecificsTraits>},
 
           {"community",
            "Show BGP routes with paths matching community value or name",
            commandHandler<CmdShowBgpTableCommunity>,
-           argTypeHandler<CmdShowBgpTableCommunityTraits>}}},
+           argTypeHandler<CmdShowBgpTableCommunityTraits>,
+           localOptionsHandler<CmdShowBgpTableCommunityTraits>}}},
 
         {"update-group",
          "Show update-group details",
          commandHandler<CmdShowBgpUpdateGroup>,
-         argTypeHandler<CmdShowBgpUpdateGroupTraits>},
+         argTypeHandler<CmdShowBgpUpdateGroupTraits>,
+         localOptionsHandler<CmdShowBgpUpdateGroupTraits>},
+
+        {"vrfs",
+         "Show BGP VRFs with their peers, update groups and RIB versions",
+         commandHandler<CmdShowBgpVrfs>,
+         argTypeHandler<CmdShowBgpVrfsTraits>,
+         {{"summary",
+           "Show one summary row per BGP VRF",
+           commandHandler<CmdShowBgpVrfsSummary>,
+           argTypeHandler<CmdShowBgpVrfsSummaryTraits>}}},
 
         // show bgp version (using same handlers as `show version bgp`)
         {"version",
@@ -771,6 +793,12 @@ const CommandTree& kCommandTree() {
        "Show named next hop groups",
        commandHandler<CmdShowNamedNextHopGroups>,
        argTypeHandler<CmdShowNamedNextHopGroupsTraits>},
+
+      {"show",
+       "pbr",
+       "Show PBR policies",
+       commandHandler<CmdShowPbr>,
+       argTypeHandler<CmdShowPbrTraits>},
 
       {
           "show",

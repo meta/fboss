@@ -350,6 +350,7 @@ struct Policer {
   1: PolicerMeterType meterType = PolicerMeterType.PACKETS;
   2: i64 committedInformationRate;
   3: i64 committedBurstSize;
+  4: string label;
 }
 
 /*
@@ -412,8 +413,8 @@ struct Mirror {
    * packets will be mirrored.
    */
   5: optional i32 samplingRate;
-  // If unset, mirrored traffic is not policed.
-  6: optional Policer policer;
+  // References a named policer in SwitchConfig. If unset, traffic is not policed.
+  6: optional string policerLabel;
 }
 
 /*
@@ -3019,4 +3020,5 @@ struct SwitchConfig {
   // Named isolation groups, referenced per-port by Port.isolationGroup.
   63: optional map<IsolationGroupName, IsolationGroup> isolationGroups;
   64: optional list<VxLanTunnel> vxlanTunnels;
+  66: list<Policer> policers;
 }

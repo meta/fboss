@@ -87,7 +87,21 @@ CmdShowBgpTablePrefix::RetType CmdShowBgpTablePrefix::queryClient(
     normalizedPrefixes.push_back(normalizePrefix(prefix));
   }
 
-  auto allEntries = runMethodWithLegacyFallback(
+  const auto vrfId = getVrfOption(kBgpTablePrefixCmdName);
+  auto allEntries = vrfId ? [&]() {
+    std::vector<TRibEntry> entries;
+    for (const auto& prefix : prefixes) {
+      TGetRibPrefixRequest request;
+      request.vrf_id() = *vrfId;
+      request.prefix() = prefix;
+      TGetRibPrefixResponse response;
+      client->sync_getRibPrefixInVrf(response, request);
+      entries.insert(
+          entries.end(), response.entries()->begin(), response.entries()->end());
+    }
+    return entries;
+  }()
+                          : runMethodWithLegacyFallback(
       [&]() {
         std::vector<TRibEntry> entries;
         for (const auto& prefix : prefixes) {
@@ -110,7 +124,9 @@ CmdShowBgpTablePrefix::RetType CmdShowBgpTablePrefix::queryClient(
 
   std::optional<bool> trackingEnabled;
   for (size_t i = 0; i < prefixes.size(); ++i) {
-    auto fibOut = queryFibOutPrefixIfSupported(*client, prefixes[i]);
+    auto fibOut = vrfId ? std::optional<TFibOutTable>(queryFibOutPrefixInVrf(
+                              *client, prefixes[i], *vrfId))
+                        : queryFibOutPrefixIfSupported(*client, prefixes[i]);
     if (!fibOut) {
       break;
     }

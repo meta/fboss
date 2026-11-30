@@ -327,7 +327,8 @@ void SaiRouteManager::addOrUpdateRoute(
               SaiNextHopGroupKey(
                   std::move(normalizedNextHops),
                   fwd.getOverrideEcmpSwitchingMode(),
-                  nextHopGroupType));
+                  nextHopGroupType),
+              fwd.getLevel());
 
       // For multi-NPU switches, if all next hops were filtered out (none have
       // router interfaces on this ASIC), the nextHopGroup will be null.

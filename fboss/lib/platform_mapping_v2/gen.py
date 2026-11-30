@@ -1,4 +1,3 @@
-# pyre-strict
 import argparse
 import json
 import os
@@ -9,6 +8,7 @@ from typing import Any, Optional, Union
 from fboss.lib.platform_mapping_v2.platform_mapping_v2 import PlatformMappingV2
 from fboss.lib.platform_mapping_v2.read_files_utils import (
     discover_platform_mapping_inputs,
+    get_generated_dir,
     PlatformMappingInputs,
     read_platform_descriptor,
 )
@@ -87,7 +87,7 @@ OSS_MULTI_NPU_SUPPORTED_PLATFORMS: dict[bool, list[str]] = {
         "m4062nhp",
         "m4062nhp_p1",
         "m4061nhp",
-        "m4061clsc",
+        "m4061clscl",
         "m5120csc",
         "wedge800bnhp",
         "wedge800cact",
@@ -95,6 +95,8 @@ OSS_MULTI_NPU_SUPPORTED_PLATFORMS: dict[bool, list[str]] = {
         "blackwolf800banw",
         "icecube800banw",
         "example_integrated_optics",
+        "example_backplane_cpo",
+        "example_backplane_retimer_cpo",
     ],
     True: [
         "meru800bfa",
@@ -110,6 +112,8 @@ OSS_MULTI_NPU_SUPPORTED_PLATFORMS: dict[bool, list[str]] = {
         "leh800bcls_rack",
         "leh800bcls_test_fixture",
         "leh800bcls_osfp_tray",
+        "leh800bcls_dual_drain",
+        "leh800bcls_evt2_drainless",
     ],
 }
 
@@ -121,11 +125,13 @@ _RAW_PLATFORM_MAPPING_FAMILIES: dict[str, tuple[str, ...]] = {
     "ladakh800bcls_rack": ("ladakh800bcls_rack",),
     "ladakh800bcls_test_fixture": ("ladakh800bcls_test_fixture",),
     "leh800bcls": ("leh800bcls",),
+    "leh800bcls_dual_drain": ("leh800bcls_dual_drain",),
+    "leh800bcls_evt2_drainless": ("leh800bcls_evt2_drainless",),
     "leh800bcls_osfp_tray": ("leh800bcls_osfp_tray",),
     "leh800bcls_rack": ("leh800bcls_rack",),
     "leh800bcls_test_fixture": ("leh800bcls_test_fixture",),
     "m4052actm": ("m4052actm",),
-    "m4061clsc": ("m4061clsc",),
+    "m4061clscl": ("m4061clscl",),
     "m4062nhp": ("m4062nhp",),
     "m4062nhp_p1": ("m4062nhp_p1",),
     "m5120csc": ("m5120csc",),
@@ -308,7 +314,7 @@ def get_platform_mapping_output_dir(
     platform_descriptor_data: Optional[PlatformDescriptorData] = None,
 ) -> str:
     if output_root is None:
-        return os.path.join(vendor_data_map[platform_name].input_dir, "generated")
+        return get_generated_dir(vendor_data_map[platform_name].input_dir)
 
     output_dir = os.path.expanduser(output_root)
     vendor = (
@@ -373,8 +379,7 @@ def write_raw_platform_mapping_artifacts(
     write_raw_mapping = True
     if platform_name != base_platform:
         base_raw_mapping_file = os.path.join(
-            vendor_data_map[base_platform].input_dir,
-            "generated",
+            get_generated_dir(vendor_data_map[base_platform].input_dir),
             "raw_platform_mapping.json",
         )
         if os.path.exists(base_raw_mapping_file):

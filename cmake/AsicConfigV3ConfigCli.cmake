@@ -9,6 +9,8 @@ set(
     "fboss/lib/asic_config_v3/base_generator.py"
     "fboss/lib/asic_config_v3/gen.py"
     "fboss/lib/asic_config_v3/paths.py"
+    "fboss/lib/asic_config_v3/platform_mapping_inputs.py"
+    "fboss/lib/asic_config_v3/registry.py"
     "fboss/lib/asic_config_v3/generators/__init__.py"
     "fboss/lib/asic_config_v3/generators/broadcom_dnx_generator.py"
     "fboss/lib/asic_config_v3/generators/broadcom_xgs_generator.py"
@@ -23,6 +25,21 @@ set(
     "fboss/lib/platform_mapping_v2/si_settings.py"
     "fboss/lib/platform_mapping_v2/static_mapping.py"
 )
+
+# Generators are discovered at runtime, so adding a vendor's sources is enough
+# to register it. Internal vendor fragments append their sources to
+# ASIC_CONFIG_V3_VENDOR_PY_SRCS; they are not exported, so the glob is empty in
+# open-source builds. The top-level glob includes these fragments again after
+# this file, so each fragment starts with include_guard(GLOBAL).
+set(ASIC_CONFIG_V3_VENDOR_PY_SRCS)
+file(
+    GLOB ASIC_CONFIG_V3_VENDOR_CMAKE_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/facebook/AsicConfigV3*.cmake"
+)
+foreach(vendor_cmake_file ${ASIC_CONFIG_V3_VENDOR_CMAKE_FILES})
+    include(${vendor_cmake_file})
+endforeach()
+list(APPEND ASIC_CONFIG_V3_PY_SRCS ${ASIC_CONFIG_V3_VENDOR_PY_SRCS})
 
 add_fb_thrift_python_executable(
     fboss-asic-config-v3-gen

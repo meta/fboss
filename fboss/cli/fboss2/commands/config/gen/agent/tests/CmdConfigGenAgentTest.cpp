@@ -397,6 +397,22 @@ void writeConfigGenerationTarget(
       contents);
 }
 
+void writeInternalConfigGenerationTarget(
+    const fs::path& platformDirectory,
+    std::string_view contents) {
+  writeTestFile(
+      platformDirectory / "forwarding_stack" / "facebook" /
+          "config_generation.json",
+      contents);
+}
+
+fs::path moveToInternalDirectory(const fs::path& path) {
+  auto internalPath = path.parent_path() / "facebook" / path.filename();
+  fs::create_directories(internalPath.parent_path());
+  fs::rename(path, internalPath);
+  return internalPath;
+}
+
 std::string readFile(const fs::path& path) {
   std::string contents;
   if (!folly::readFile(path.c_str(), contents)) {
@@ -436,6 +452,11 @@ std::string serializeAgentConfig(
   }
   return apache::thrift::SimpleJSONSerializer::serialize<std::string>(config);
 }
+
+const std::vector<std::string> kUniversalIgnoredPaths{
+    "defaultCommandLineArgs.platform_descriptor_config_path",
+    "platform.portIdToPortAssignment",
+    "sw.sdkVersion"};
 
 std::map<std::string, std::string> expectedHwTestCommandLineArgs() {
   return {
@@ -649,29 +670,6 @@ TEST(AgentConfigGenTest, SelectsGeneratedPlatformArtifacts) {
       getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor") /
           "platform_descriptor.json");
   EXPECT_EQ(*descriptor.asicType(), cfg::AsicType::ASIC_TYPE_TOMAHAWK5);
-}
-
-TEST(AgentConfigGenTest, GeneratesSingleNpuSwitchSettings) {
-  PlatformDescriptor descriptor;
-  descriptor.platformType() = PlatformType::PLATFORM_WEDGE800BACT;
-  descriptor.asicType() = cfg::AsicType::ASIC_TYPE_TOMAHAWK5;
-  descriptor.numSwitchAsics() = 1;
-
-  const auto switchSettings = generateSwitchSettings(descriptor);
-
-  EXPECT_EQ(*switchSettings.switchType(), cfg::SwitchType::NPU);
-  EXPECT_TRUE(*switchSettings.needL2EntryForNeighbor());
-  ASSERT_EQ(switchSettings.switchIdToSwitchInfo()->size(), 1);
-  const auto& switchInfo = switchSettings.switchIdToSwitchInfo()->at(0);
-  EXPECT_EQ(*switchInfo.switchType(), cfg::SwitchType::NPU);
-  EXPECT_EQ(*switchInfo.asicType(), cfg::AsicType::ASIC_TYPE_TOMAHAWK5);
-  EXPECT_EQ(*switchInfo.switchIndex(), 0);
-  EXPECT_EQ(
-      *switchInfo.portIdRange()->minimum(),
-      cfg::switch_config_constants::DEFAULT_PORT_ID_RANGE_MIN());
-  EXPECT_EQ(
-      *switchInfo.portIdRange()->maximum(),
-      cfg::switch_config_constants::DEFAULT_PORT_ID_RANGE_MAX());
 }
 
 TEST(AgentConfigGenTest, RejectsUnsupportedMultiNpuSwitchSettings) {
@@ -993,8 +991,12 @@ TEST(AgentConfigGenTest, UsesExplicitAsicConfigFile) {
   constexpr std::string_view kVendorAsicYaml = "ASIC_CONFIG: vendor\n";
   writeTestFile(overrideConfig, kVendorAsicYaml);
 
-  const auto inputs =
-      resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile, overrideConfig);
+  const auto inputs = resolveAgentConfigInputs(
+      fbossRoot,
+      kPlatform,
+      kProfile,
+      overrideConfig,
+      cfg::AsicConfigType::YAML_CONFIG);
   const auto platformConfig = generatePlatformConfig(inputs);
 
   EXPECT_EQ(
@@ -1005,6 +1007,35 @@ TEST(AgentConfigGenTest, UsesExplicitAsicConfigFile) {
           ->yamlConfig()
           .value(),
       kVendorAsicYaml);
+}
+
+TEST(AgentConfigGenTest, ReportsInternalExplicitAsicConfigFile) {
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+  const auto internalConfig =
+      fbossRoot / "lib" / "asic_config_v2" / "facebook" / "vendor_config.yml";
+  const auto externalConfig = fs::path(temporaryDirectory.path().string()) /
+      "facebook" / "vendor_config.yml";
+  writeTestFile(internalConfig, kAsicYaml);
+  writeTestFile(externalConfig, kAsicYaml);
+
+  EXPECT_EQ(
+      resolveAgentConfigInputs(
+          fbossRoot,
+          kPlatform,
+          kProfile,
+          internalConfig,
+          cfg::AsicConfigType::YAML_CONFIG)
+          .internalInputs,
+      std::vector<fs::path>{internalConfig});
+  EXPECT_TRUE(resolveAgentConfigInputs(
+                  fbossRoot,
+                  kPlatform,
+                  kProfile,
+                  externalConfig,
+                  cfg::AsicConfigType::YAML_CONFIG)
+                  .internalInputs.empty());
 }
 
 TEST(AgentConfigGenTest, UsesExplicitAsicConfigTypeWithoutMetadata) {
@@ -1033,6 +1064,20 @@ TEST(AgentConfigGenTest, UsesExplicitAsicConfigTypeWithoutMetadata) {
           ->yamlConfig()
           .value(),
       kVendorAsicYaml);
+}
+
+TEST(AgentConfigGenTest, RejectsExplicitAsicConfigFileWithoutType) {
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+
+  EXPECT_THROW(
+      resolveAgentConfigInputs(
+          fbossRoot,
+          kPlatform,
+          kProfile,
+          platformDirectory / "asic_config" / "generated" / "hw_test.yml"),
+      FbossError);
 }
 
 TEST(AgentConfigGenTest, RejectsExplicitAsicConfigTypeWithoutFile) {
@@ -1082,6 +1127,10 @@ TEST(AgentConfigGenTest, PrefersColocatedPlatformMappingBundle) {
       colocatedPath.parent_path() / "raw_platform_mapping.json", "eth1/1/2");
   writePlatformDescriptor(
       colocatedPath.parent_path() / "platform_descriptor.json", 1);
+  writePlatformDescriptor(
+      platformDirectory / "facebook" / "platform_mapping" / "generated" /
+          "platform_descriptor.json",
+      2);
 
   EXPECT_EQ(
       findPortIdToPortAssignmentConfig(fbossRoot, kPlatform), colocatedPath);
@@ -1093,6 +1142,69 @@ TEST(AgentConfigGenTest, PrefersColocatedPlatformMappingBundle) {
   EXPECT_EQ(
       *inputs.platformMapping->getPlatformPort(2).mapping()->name(),
       "eth1/1/2");
+}
+
+TEST(AgentConfigGenTest, DiscoversNestedPlatformMappingBundles) {
+  for (const auto layout :
+       {"facebook/platform_mapping/generated", "nested/resources"}) {
+    SCOPED_TRACE(layout);
+    folly::test::TemporaryDirectory temporaryDirectory;
+    const auto fbossRoot =
+        fs::path(temporaryDirectory.path().string()) / "fboss";
+    const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+    const auto originalDirectory =
+        getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor");
+    const auto nestedDirectory = platformDirectory / layout;
+    fs::create_directories(nestedDirectory.parent_path());
+    fs::rename(originalDirectory, nestedDirectory);
+    writePortAssignments(
+        nestedDirectory / "port_id_to_port_assignment.json", 2, "eth1/1/2");
+    writeRawPlatformMapping(
+        nestedDirectory / "raw_platform_mapping.json", "eth1/1/2");
+    writePlatformDescriptor(
+        platformDirectory.parent_path() / "other_platform" /
+            "platform_mapping" / "generated" / "platform_descriptor.json",
+        2);
+
+    const auto descriptorPath =
+        findPlatformDescriptorConfigWithDescriptor(fbossRoot, kPlatform).first;
+    const auto inputs =
+        resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile);
+
+    EXPECT_EQ(descriptorPath, nestedDirectory / "platform_descriptor.json");
+    EXPECT_EQ(inputs.portAssignments, makePortAssignments(2, "eth1/1/2"));
+  }
+}
+
+TEST(AgentConfigGenTest, DoesNotMixDiscoveredPlatformMappingBundles) {
+  for (const auto missingFile :
+       {"raw_platform_mapping.json", "port_id_to_port_assignment.json"}) {
+    SCOPED_TRACE(missingFile);
+    folly::test::TemporaryDirectory temporaryDirectory;
+    const auto fbossRoot =
+        fs::path(temporaryDirectory.path().string()) / "fboss";
+    const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+    const auto originalDirectory =
+        getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor");
+    const auto nestedDirectory = platformDirectory / "nested" / "resources";
+    fs::create_directories(nestedDirectory.parent_path());
+    fs::rename(originalDirectory, nestedDirectory);
+    writePortAssignments(
+        originalDirectory / "port_id_to_port_assignment.json", 1, kPortName);
+    writeRawPlatformMapping(
+        originalDirectory / "raw_platform_mapping.json", kPortName);
+    fs::remove(nestedDirectory / missingFile);
+
+    try {
+      resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile);
+      FAIL() << "Expected the selected incomplete mapping bundle to fail";
+    } catch (const FbossError& error) {
+      EXPECT_NE(
+          std::string(error.what())
+              .find((nestedDirectory / missingFile).string()),
+          std::string::npos);
+    }
+  }
 }
 
 TEST(AgentConfigGenTest, ReportsMissingRawPlatformMappingPath) {
@@ -1145,6 +1257,83 @@ TEST(AgentConfigGenTest, GeneratesJsonAsicConfig) {
 
   ASSERT_EQ(common.getType(), cfg::AsicConfigEntry::Type::jsonConfig);
   EXPECT_EQ(common.jsonConfig().value(), kAsicJson);
+}
+
+TEST(AgentConfigGenTest, NormalizesJsonAsicOverrides) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+  fs::remove_all(platformDirectory / "asic_config");
+  const auto overrideConfig =
+      fs::path(sourceDirectory.path().string()) / "asic.json";
+
+  struct JsonInput {
+    std::string_view contents;
+    std::string_view expected;
+  };
+  const std::vector<JsonInput> inputs{
+      {kAsicJson, kAsicJson},
+      {R"({"common":{"jsonConfig":"{\"ASIC_CONFIG\":\"test\"}\n"}})",
+       kAsicJson},
+      {R"({"common":{"sdk_setting":true}})",
+       R"({"common":{"sdk_setting":true}})"},
+      {R"({"metadata":"test","common":{"jsonConfig":"{\"ASIC_CONFIG\":\"test\"}\n"}})",
+       kAsicJson},
+  };
+  for (const auto& input : inputs) {
+    SCOPED_TRACE(input.contents);
+    writeTestFile(overrideConfig, input.contents);
+    const auto resolvedInputs = resolveAgentConfigInputs(
+        fbossRoot,
+        kPlatform,
+        kProfile,
+        overrideConfig,
+        cfg::AsicConfigType::JSON_CONFIG);
+    cfg::AsicConfigEntry expectedCommon;
+    expectedCommon.set_jsonConfig(std::string(input.expected));
+    cfg::AsicConfig expectedAsicConfig;
+    expectedAsicConfig.common() = std::move(expectedCommon);
+    cfg::ChipConfig expectedChip;
+    expectedChip.set_asicConfig(std::move(expectedAsicConfig));
+
+    EXPECT_EQ(resolvedInputs.chipConfig, expectedChip);
+  }
+}
+
+TEST(AgentConfigGenTest, RejectsInvalidJsonAsicOverrides) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+  fs::remove_all(platformDirectory / "asic_config");
+  const auto overrideConfig =
+      fs::path(sourceDirectory.path().string()) / "asic.json";
+  const std::vector<std::string_view> inputs{
+      "not JSON",
+      R"({"common":{"jsonConfig":42}})",
+      R"({"common":{"jsonConfig":"not JSON"}})",
+      R"({"common":{"jsonConfig":"{}","config":{}}})",
+  };
+  for (const auto& input : inputs) {
+    SCOPED_TRACE(input);
+    writeTestFile(overrideConfig, input);
+
+    try {
+      resolveAgentConfigInputs(
+          fbossRoot,
+          kPlatform,
+          kProfile,
+          overrideConfig,
+          cfg::AsicConfigType::JSON_CONFIG);
+      FAIL() << "Expected invalid ASIC JSON to fail";
+    } catch (const FbossError& error) {
+      EXPECT_NE(
+          std::string(error.what()).find(overrideConfig.string()),
+          std::string::npos);
+      EXPECT_NE(
+          std::string(error.what()).find("Invalid JSON ASIC config"),
+          std::string::npos);
+    }
+  }
 }
 
 TEST(AgentConfigGenTest, GeneratesKeyValueAsicConfig) {
@@ -1254,7 +1443,7 @@ TEST(AgentConfigComparisonTest, ReportsByteMatch) {
   const auto result = compareAgentConfigContents(config, config);
 
   EXPECT_EQ(result.status, AgentConfigComparisonStatus::BYTE_MATCH);
-  EXPECT_EQ(result.ignoredPaths, std::vector<std::string>{"sw.sdkVersion"});
+  EXPECT_EQ(result.ignoredPaths, kUniversalIgnoredPaths);
   EXPECT_TRUE(result.semanticDifferences.empty());
 }
 
@@ -1306,10 +1495,28 @@ TEST(AgentConfigComparisonTest, AppliesUniversalIgnoredPaths) {
   const auto result = compareAgentConfigContents(generated, reference);
 
   EXPECT_EQ(result.status, AgentConfigComparisonStatus::SEMANTIC_MATCH);
-  EXPECT_EQ(result.ignoredPaths, std::vector<std::string>{"sw.sdkVersion"});
+  EXPECT_EQ(result.ignoredPaths, kUniversalIgnoredPaths);
   EXPECT_EQ(
       result.semanticDifferences,
       std::vector<std::string>{".sw.sdkVersion: ignored by comparison policy"});
+}
+
+TEST(AgentConfigComparisonTest, IgnoresPlatformDescriptorRegistryPaths) {
+  cfg::AgentConfig generatedConfig;
+  generatedConfig.defaultCommandLineArgs()["platform_descriptor_config_path"] =
+      "/tmp/platform_descriptors/";
+  generatedConfig.platform()->portIdToPortAssignment() =
+      makePortAssignments(1, kPortName);
+  const auto generated =
+      apache::thrift::SimpleJSONSerializer::serialize<std::string>(
+          generatedConfig);
+  const auto reference =
+      apache::thrift::SimpleJSONSerializer::serialize<std::string>(
+          cfg::AgentConfig{});
+
+  EXPECT_EQ(
+      compareAgentConfigContents(generated, reference).status,
+      AgentConfigComparisonStatus::SEMANTIC_MATCH);
 }
 
 TEST(AgentConfigComparisonTest, AppliesAdditionalIgnoredPaths) {
@@ -1324,7 +1531,10 @@ TEST(AgentConfigComparisonTest, AppliesAdditionalIgnoredPaths) {
 
   EXPECT_EQ(result.status, AgentConfigComparisonStatus::SEMANTIC_MATCH);
   const std::vector<std::string> expectedIgnoredPaths{
-      "defaultCommandLineArgs.test_argument", "sw.sdkVersion"};
+      "defaultCommandLineArgs.platform_descriptor_config_path",
+      "defaultCommandLineArgs.test_argument",
+      "platform.portIdToPortAssignment",
+      "sw.sdkVersion"};
   EXPECT_EQ(result.ignoredPaths, expectedIgnoredPaths);
 }
 
@@ -1703,6 +1913,166 @@ TEST(AgentConfigGenTest, VerifiesMissingStaleAndObsoleteManifestOutputs) {
   EXPECT_FALSE(fs::exists(missingPath));
   EXPECT_EQ(readFile(stalePath), "stale\n");
   EXPECT_EQ(readFile(obsoletePath), "obsolete\n");
+}
+
+TEST(AgentConfigGenTest, WritesInternalManifestOutputsToInternalDirectory) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  constexpr std::string_view kManifestPlatform = "wedge800bact";
+  const auto platformDirectory =
+      createTestPlatform(fbossRoot, "test_vendor", kManifestPlatform);
+  writeInternalConfigGenerationTarget(
+      platformDirectory,
+      R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT"},{"profile":"HW_TEST"}]}})");
+  const auto serviceDirectory =
+      platformDirectory / "forwarding_stack" / "generated" / "agent";
+  const auto previousPublicPath = serviceDirectory / "default.conf";
+  writeTestFile(previousPublicPath, "previously open source\n");
+
+  const std::vector<fs::path> expectedPaths{
+      serviceDirectory / "facebook" / "default.conf",
+      serviceDirectory / "facebook" / "hw_test.conf"};
+  EXPECT_EQ(
+      generateConfigsFromManifest(
+          fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest),
+      expectedPaths);
+  EXPECT_FALSE(fs::exists(previousPublicPath));
+  EXPECT_TRUE(verifyConfigsFromManifest(
+                  fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest)
+                  .isFresh());
+
+  writeTestFile(previousPublicPath, "previously open source\n");
+  EXPECT_EQ(
+      verifyConfigsFromManifest(
+          fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest)
+          .obsolete,
+      std::vector<fs::path>{previousPublicPath});
+}
+
+TEST(AgentConfigGenTest, ReportsInternalInputs) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+  const auto asicConfigDirectory = platformDirectory / "asic_config";
+  const auto generatedMappingDirectory =
+      getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor");
+  const auto metadataPath =
+      moveToInternalDirectory(asicConfigDirectory / "asic_config.json");
+  const auto asicConfigPath = moveToInternalDirectory(
+      asicConfigDirectory / "generated" / "hw_test.yml");
+  const auto descriptorPath = moveToInternalDirectory(
+      generatedMappingDirectory / "platform_descriptor.json");
+  moveToInternalDirectory(
+      generatedMappingDirectory / "raw_platform_mapping.json");
+  moveToInternalDirectory(
+      generatedMappingDirectory / "port_id_to_port_assignment.json");
+
+  const std::vector<fs::path> expected{
+      descriptorPath, metadataPath, asicConfigPath};
+  EXPECT_EQ(
+      resolveAgentConfigInputs(fbossRoot, kPlatform, "hw_test").internalInputs,
+      expected);
+}
+
+TEST(AgentConfigGenTest, RejectsInternalInputForOpenSourceManifest) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  constexpr std::string_view kManifestPlatform = "wedge800bact";
+  const auto platformDirectory =
+      createTestPlatform(fbossRoot, "test_vendor", kManifestPlatform);
+  moveToInternalDirectory(
+      platformDirectory / "asic_config" / "generated" / "hw_test.yml");
+  writeConfigGenerationTarget(
+      platformDirectory,
+      R"({"serviceToOptions":{"AGENT":[{"profile":"HW_TEST"}]}})");
+
+  EXPECT_THROW(
+      generateConfigsFromManifest(
+          fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest),
+      FbossError);
+  EXPECT_FALSE(
+      fs::exists(platformDirectory / "forwarding_stack" / "generated"));
+
+  moveToInternalDirectory(
+      platformDirectory / "forwarding_stack" / "config_generation.json");
+  EXPECT_EQ(
+      generateConfigsFromManifest(
+          fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest),
+      std::vector<fs::path>{
+          platformDirectory / "forwarding_stack" / "generated" / "agent" /
+          "facebook" / "hw_test.conf"});
+}
+
+TEST(AgentConfigGenTest, GeneratesManifestOutputsFromAsicConfigOverride) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  constexpr std::string_view kManifestPlatform = "wedge800bact";
+  const auto platformDirectory =
+      createTestPlatform(fbossRoot, "test_vendor", kManifestPlatform);
+  fs::remove_all(platformDirectory / "asic_config");
+  constexpr std::string_view kRelativeYaml = "ASIC_CONFIG: relative\n";
+  constexpr std::string_view kAbsoluteYaml = "ASIC_CONFIG: absolute\n";
+  writeTestFile(fbossRoot / "lib" / "relative.yml", kRelativeYaml);
+  const auto absoluteConfig =
+      fs::path(sourceDirectory.path().string()) / "absolute.yml";
+  writeTestFile(absoluteConfig, kAbsoluteYaml);
+  writeConfigGenerationTarget(
+      platformDirectory,
+      R"({"serviceToOptions":{"AGENT":[{"profile":"HW_TEST","asicConfigOverride":{"asicConfigFile":"lib/relative.yml","asicConfigType":"YAML_CONFIG"}},{"profile":"BENCHMARK","asicConfigOverride":{"asicConfigFile":")" +
+          absoluteConfig.string() +
+          R"(","asicConfigType":"YAML_CONFIG","relativeToFbossRoot":false}}]}})");
+
+  const auto generatedPaths = generateConfigsFromManifest(
+      fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest);
+
+  const auto readYamlConfig = [](const fs::path& path) {
+    cfg::AgentConfig config;
+    apache::thrift::SimpleJSONSerializer::deserialize(readFile(path), config);
+    return config.platform()
+        ->chip()
+        ->asicConfig()
+        ->common()
+        ->yamlConfig()
+        .value();
+  };
+  ASSERT_EQ(generatedPaths.size(), 2);
+  EXPECT_EQ(readYamlConfig(generatedPaths.at(0)), kRelativeYaml);
+  EXPECT_EQ(readYamlConfig(generatedPaths.at(1)), kAbsoluteYaml);
+}
+
+TEST(AgentConfigGenTest, RejectsMissingAsicConfigOverride) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  constexpr std::string_view kManifestPlatform = "wedge800bact";
+  const auto platformDirectory =
+      createTestPlatform(fbossRoot, "test_vendor", kManifestPlatform);
+  writeConfigGenerationTarget(
+      platformDirectory,
+      R"({"serviceToOptions":{"AGENT":[{"profile":"HW_TEST","asicConfigOverride":{"asicConfigFile":"lib/missing.yml","asicConfigType":"YAML_CONFIG"}}]}})");
+
+  EXPECT_THROW(
+      generateConfigsFromManifest(
+          fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest),
+      FbossError);
+}
+
+TEST(
+    AgentConfigGenTest,
+    RejectsInternalAsicConfigOverrideForOpenSourceManifest) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  constexpr std::string_view kManifestPlatform = "wedge800bact";
+  const auto platformDirectory =
+      createTestPlatform(fbossRoot, "test_vendor", kManifestPlatform);
+  writeTestFile(fbossRoot / "lib" / "facebook" / "internal.yml", kAsicYaml);
+  writeConfigGenerationTarget(
+      platformDirectory,
+      R"({"serviceToOptions":{"AGENT":[{"profile":"HW_TEST","asicConfigOverride":{"asicConfigFile":"lib/facebook/internal.yml","asicConfigType":"YAML_CONFIG"}}]}})");
+
+  EXPECT_THROW(
+      generateConfigsFromManifest(
+          fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest),
+      FbossError);
 }
 
 TEST(AgentConfigGenTest, DoesNotPartiallyWriteManifestOutputs) {

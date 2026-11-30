@@ -143,6 +143,12 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
           apache::thrift::HandlerCallbackPtr<
               std::unique_ptr<std::map<std::string, int64_t>>>,
           std::unique_ptr<std::string> regex));
+  MOCK_METHOD2(
+      async_eb_getSelectedCounters,
+      void(
+          apache::thrift::HandlerCallbackPtr<
+              std::unique_ptr<std::map<std::string, int64_t>>>,
+          std::unique_ptr<std::vector<std::string>> keys));
   MOCK_METHOD(
       void,
       getTeFlowTableDetails,
@@ -159,6 +165,7 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
       std::map<int32_t, facebook::fboss::InterfaceDetail>&;
   MOCK_METHOD(void, getAllInterfaces, (InterfaceDetailMap));
   MOCK_METHOD(void, getNextHopGroups, (std::vector<NextHopGroup>&, bool));
+  MOCK_METHOD(void, getAllPolicies, (std::vector<Policy>&));
   MOCK_METHOD(
       void,
       getNamedNextHopGroups,

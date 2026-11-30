@@ -971,6 +971,179 @@ cpp_library(
 )
 
 cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
+    name = "vrf_resource_accountant",
+    srcs = [
+        "VrfResourceAccountant.cpp",
+    ],
+    headers = [
+        "VrfResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":hw_asic_table",
+        "//fboss/agent/state:nodebase",
+        "//fboss/agent/state:state",
+    ],
+    exported_deps = [
+        "fbsource//third-party/googletest:gtest",
+    ],
+)
+
+cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
+    name = "mysid_resource_accountant",
+    srcs = [
+        "MySidResourceAccountant.cpp",
+    ],
+    headers = [
+        "MySidResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":agent_features",
+        ":hw_asic_table",
+        "//fboss/agent/state:nodebase",
+        "//fboss/agent/state:state",
+    ],
+    exported_deps = [
+        "fbsource//third-party/googletest:gtest",
+    ],
+)
+
+cpp_library(
+    name = "l2_resource_accountant",
+    srcs = [
+        "L2ResourceAccountant.cpp",
+    ],
+    headers = [
+        "L2ResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":agent_features",
+        "//fboss/agent/state:nodebase",
+        "//fboss/agent/state:state",
+    ],
+)
+
+cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
+    name = "neighbor_resource_accountant",
+    srcs = [
+        "NeighborResourceAccountant.cpp",
+    ],
+    headers = [
+        "NeighborResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":agent_features",
+        ":fboss-error",
+        ":hw_asic_table",
+        ":switchid_scope_resolver",
+        "//fboss/agent/state:nodebase",
+        "//fboss/agent/state:state",
+    ],
+    exported_deps = [
+        "fbsource//third-party/googletest:gtest",
+        ":fboss-types",
+    ],
+)
+
+cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
+    name = "route_counter_resource_accountant",
+    srcs = [
+        "RouteCounterResourceAccountant.cpp",
+    ],
+    headers = [
+        "RouteCounterResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":agent_features",
+        ":hw_asic_table",
+    ],
+    exported_deps = [
+        "fbsource//third-party/googletest:gtest",
+        "//fboss/agent/state:state",
+    ],
+)
+
+cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
+    name = "route_resource_accountant",
+    srcs = [
+        "RouteResourceAccountant.cpp",
+    ],
+    headers = [
+        "RouteResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":hw_asic_table",
+    ],
+)
+
+cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
+    name = "srv6_nexthop_resource_accountant",
+    srcs = [
+        "Srv6NextHopResourceAccountant.cpp",
+    ],
+    headers = [
+        "Srv6NextHopResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":agent_features",
+        ":fib_helpers",
+        ":hw_asic_table",
+    ],
+    exported_deps = [
+        "fbsource//third-party/googletest:gtest",
+        "//fboss/agent/state:state",
+    ],
+)
+
+cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
+    name = "ecmp_resource_accountant",
+    srcs = [
+        "EcmpResourceAccountant.cpp",
+    ],
+    headers = [
+        "EcmpResourceAccountant.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":agent_features",
+        ":fib_helpers",
+        ":hw_asic_table",
+    ],
+    exported_deps = [
+        "fbsource//third-party/googletest:gtest",
+        ":switch_config-cpp2-types",
+        "//fboss/agent/state:state",
+    ],
+)
+
+cpp_library(
     name = "pbr_acl_manager",
     srcs = [
         "PbrAclManager.cpp",
@@ -2690,10 +2863,18 @@ cpp_library(
         ":acl_resource_accountant",
         ":agent_config-cpp2-types",
         ":agent_features",
+        ":ecmp_resource_accountant",
         ":fboss-types",
         ":hw_asic_table",
+        ":l2_resource_accountant",
+        ":mysid_resource_accountant",
+        ":neighbor_resource_accountant",
+        ":route_counter_resource_accountant",
+        ":route_resource_accountant",
+        ":srv6_nexthop_resource_accountant",
         ":stats",
         ":switchid_scope_resolver",
+        ":vrf_resource_accountant",
         "//fboss/agent/state:state",
         "//fboss/lib:unique_ref_map",
     ],

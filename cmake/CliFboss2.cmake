@@ -274,6 +274,19 @@ target_include_directories(show_nexthopgroups_model
   PUBLIC ${PROJECT_BINARY_DIR}
 )
 
+add_library(show_pbr_model)
+thrift_generate(
+  show_pbr_model
+  fboss/cli/fboss2/commands/show/pbr/model.thrift
+  LANGUAGE cpp2
+  OPTIONS
+    json
+  INCLUDE_DIRECTORIES
+    ${PROJECT_SOURCE_DIR}
+    ${THRIFT_INCLUDE_DIR}
+)
+target_include_directories(show_pbr_model PUBLIC ${PROJECT_BINARY_DIR})
+
 add_library(show_ndp_model)
 thrift_generate(
   show_ndp_model
@@ -894,6 +907,8 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/mysid/CmdShowMySid.cpp
   fboss/cli/fboss2/commands/show/nexthopgroups/CmdShowNextHopGroups.h
   fboss/cli/fboss2/commands/show/nexthopgroups/CmdShowNextHopGroups.cpp
+  fboss/cli/fboss2/commands/show/pbr/CmdShowPbr.h
+  fboss/cli/fboss2/commands/show/pbr/CmdShowPbr.cpp
   fboss/cli/fboss2/commands/show/interface/CmdShowInterface.h
   fboss/cli/fboss2/commands/show/interface/CmdShowInterface.cpp
   fboss/cli/fboss2/commands/show/interface/flaps/CmdShowInterfaceFlaps.h
@@ -980,6 +995,10 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/bgp/policy/CmdShowBgpPolicy.cpp
   fboss/cli/fboss2/commands/show/bgp/updategroup/CmdShowBgpUpdateGroup.h
   fboss/cli/fboss2/commands/show/bgp/updategroup/CmdShowBgpUpdateGroup.cpp
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfs.h
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfs.cpp
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfsSummary.h
+  fboss/cli/fboss2/commands/show/bgp/vrfs/CmdShowBgpVrfsSummary.cpp
   fboss/cli/fboss2/commands/show/bgp/neighbors_by_name/CmdShowBgpNeighborsByName.h
   fboss/cli/fboss2/commands/show/bgp/neighbors_by_name/CmdShowBgpNeighborsByName.cpp
   fboss/cli/fboss2/commands/show/bgp/neighbors_by_name/advertised/BgpNeighborsByNameAdvertisedRejected.h
@@ -1124,6 +1143,7 @@ target_link_libraries(fboss2_lib
   show_mysid_model
   show_nexthopgroups_model
   show_ndp_model
+  show_pbr_model
   show_port_model
   show_product_model
   show_reboot_history_model
@@ -1313,6 +1333,8 @@ add_library(fboss2_config_lib
   fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/term/CmdConfigProtocolBgpPolicyRoutingPolicyTerm.h
   fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/term/action/CmdConfigProtocolBgpPolicyRoutingPolicyTermAction.cpp
   fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/term/action/CmdConfigProtocolBgpPolicyRoutingPolicyTermAction.h
+  fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/term/match/CmdConfigProtocolBgpPolicyRoutingPolicyTermMatch.cpp
+  fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/term/match/CmdConfigProtocolBgpPolicyRoutingPolicyTermMatch.h
   fboss/cli/fboss2/commands/config/ptp/CmdConfigPtp.cpp
   fboss/cli/fboss2/commands/config/ptp/CmdConfigPtp.h
   fboss/cli/fboss2/commands/config/ptp/transparent_clock/CmdConfigPtpTransparentClock.cpp

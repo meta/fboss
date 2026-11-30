@@ -281,6 +281,93 @@ target_link_libraries(acl_resource_accountant
   state
 )
 
+add_library(vrf_resource_accountant
+  fboss/agent/VrfResourceAccountant.cpp
+)
+
+target_link_libraries(vrf_resource_accountant
+  hw_asic_table
+  state
+  ${GTEST}
+)
+
+add_library(mysid_resource_accountant
+  fboss/agent/MySidResourceAccountant.cpp
+)
+
+target_link_libraries(mysid_resource_accountant
+  agent_features
+  hw_asic_table
+  state
+  ${GTEST}
+)
+
+add_library(l2_resource_accountant
+  fboss/agent/L2ResourceAccountant.cpp
+)
+
+target_link_libraries(l2_resource_accountant
+  agent_features
+  state
+)
+
+add_library(neighbor_resource_accountant
+  fboss/agent/NeighborResourceAccountant.cpp
+)
+
+target_link_libraries(neighbor_resource_accountant
+  agent_features
+  fboss_error
+  fboss_types
+  hw_asic_table
+  switchid_scope_resolver
+  state
+  ${GTEST}
+)
+
+add_library(route_counter_resource_accountant
+  fboss/agent/RouteCounterResourceAccountant.cpp
+)
+
+target_link_libraries(route_counter_resource_accountant
+  agent_features
+  hw_asic_table
+  state
+  ${GTEST}
+)
+
+add_library(route_resource_accountant
+  fboss/agent/RouteResourceAccountant.cpp
+)
+
+target_link_libraries(route_resource_accountant
+  hw_asic_table
+)
+
+add_library(srv6_nexthop_resource_accountant
+  fboss/agent/Srv6NextHopResourceAccountant.cpp
+)
+
+target_link_libraries(srv6_nexthop_resource_accountant
+  agent_features
+  fib_helpers
+  hw_asic_table
+  state
+  ${GTEST}
+)
+
+add_library(ecmp_resource_accountant
+  fboss/agent/EcmpResourceAccountant.cpp
+)
+
+target_link_libraries(ecmp_resource_accountant
+  agent_features
+  fib_helpers
+  hw_asic_table
+  state
+  ${GTEST}
+)
+
 add_library(pbr_acl_manager
   fboss/agent/PbrAclManager.cpp
 )
@@ -975,6 +1062,14 @@ add_library(validate_state_update
 
 target_link_libraries(validate_state_update
   acl_resource_accountant
+  ecmp_resource_accountant
+  srv6_nexthop_resource_accountant
+  route_resource_accountant
+  route_counter_resource_accountant
+  neighbor_resource_accountant
+  l2_resource_accountant
+  mysid_resource_accountant
+  vrf_resource_accountant
   state
   fboss_error
   switchid_scope_resolver

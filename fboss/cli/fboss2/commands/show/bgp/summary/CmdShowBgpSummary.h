@@ -32,6 +32,8 @@
 
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/CmdLocalOptions.h"
+#include "fboss/cli/fboss2/commands/show/bgp/CanonicalRibResolver.h"
+#include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/commands/show/bgp/summary/gen-cpp2/bgp_summary_types.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/Table.h"
@@ -66,12 +68,15 @@ struct CmdShowBgpSummaryTraits : public ReadCommandTraits {
        "Comma-separated column keys to sort peers by, applied in the order "
        "given: peer, as, state, gr, pr, pa, ps, prd, ug, ugps, uptime, "
        "downtime, description, session-id, flaps. Append "
-       "':desc' to a key to reverse it, e.g. --sort-by pr:desc,peer"}};
+       "':desc' to a key to reverse it, e.g. --sort-by pr:desc,peer"},
+      {kBgpVrfOption,
+       "VRF ID whose peers, RIB version and prefix count to show. Without "
+       "it, every peer and the default VRF (0) are shown"}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.
   static std::string_view description() {
-    return "Displays a one-line-per-peer overview of every BGP session, under a global header carrying the daemon uptime, router ID, local and confederation ASNs, switch drain state, UCMP and update-group settings, aggregate path counts, loc-RIB prefix count and RIB version. EOR sent and EORs received report completed directions out of established peers, or N/A against a bgpd too old to report EoR status. For per-peer timestamps and pending status use 'show bgp neighbors <peer>'. Dynamic listen ranges render as IDLE rows but are not peers: the Peers total excludes them and a Peer Groups Configured line counts them separately. The 'BGP is up for' and 'Loc-RIB Prefix Count' header lines are omitted entirely against a bgpd too old to report them. Rows show peer address, remote AS, session state, graceful-restart support, prefixes received/accepted/sent, uptime, description, peer BGP identifier and flap count. PRD appears only when prefixes were dropped, UG/UGPS only when update-group is enabled, and Downtime only for a peer that is IDLE or admin-down and has reset at least once. Listen-range entries with no active session render as IDLE with zero counters. Rows are ordered by peer address by default; '--sort-by' accepts comma-separated keys (peer, as, state, gr, pr, pa, ps, prd, ug, ugps, uptime, downtime, description, session-id, flaps), each optionally suffixed with ':desc'. Numeric columns sort numerically, and peers that tie on every requested key stay in peer-address order.";
+    return "Displays a one-line-per-peer overview of every BGP session, under a global header carrying the daemon uptime, router ID, local and confederation ASNs, switch drain state, UCMP and update-group settings, aggregate path counts, loc-RIB prefix count and RIB version. EOR sent and EORs received report completed directions out of established peers, or N/A against a bgpd too old to report EoR status. For per-peer timestamps and pending status use 'show bgp neighbors <peer>'. Dynamic listen ranges render as IDLE rows but are not peers: the Peers total excludes them and a Peer Groups Configured line counts them separately. The 'BGP is up for' and 'Loc-RIB Prefix Count' header lines are omitted entirely against a bgpd too old to report them. Rows show peer address, remote AS, session state, graceful-restart support, prefixes received/accepted/sent, uptime, description, peer BGP identifier and flap count. PRD appears only when prefixes were dropped, UG/UGPS only when update-group is enabled, and Downtime only for a peer that is IDLE or admin-down and has reset at least once. Listen-range entries with no active session render as IDLE with zero counters. Rows are ordered by peer address by default; '--sort-by' accepts comma-separated keys (peer, as, state, gr, pr, pa, ps, prd, ug, ugps, uptime, downtime, description, session-id, flaps), each optionally suffixed with ':desc'. Numeric columns sort numerically, and peers that tie on every requested key stay in peer-address order. '--vrf <id>' limits the rows and the peer counts to that VRF's peers and reads that VRF's RIB version and prefix count.";
   }
 };
 
@@ -182,6 +187,7 @@ class CmdShowBgpSummary
     const auto sortKeys = parseSortKeys(
         CmdLocalOptions::getInstance()->getLocalOption(
             kBgpSummaryCmdName, kBgpSummarySortBy));
+    const auto vrfId = getVrfOption(kBgpSummaryCmdName);
 
     std::vector<TBgpSession> sessions;
     TBgpLocalConfig config;
@@ -194,7 +200,28 @@ class CmdShowBgpSummary
     client->sync_getBgpLocalConfig(config);
     client->sync_getDrainState(drain_state);
 
-    const int64_t ribVersion = client->sync_getRibVersion();
+    /*
+     * The peer counts in the header come from the same sessions, so they cover
+     * only the selected VRF too.
+     */
+    if (vrfId) {
+      std::erase_if(sessions, [&](const TBgpSession& session) {
+        return session.vrf_id().value_or(0) != *vrfId;
+      });
+    }
+
+    // The VRF RIB-version RPC establishes support for this scoped query. An
+    // unsupported request must not return default-VRF peers or counters.
+    int64_t ribVersion = 0;
+    if (vrfId) {
+      neteng::fboss::bgp::thrift::TGetRibVersionRequest request;
+      request.vrf_id() = *vrfId;
+      neteng::fboss::bgp::thrift::TGetRibVersionResponse response;
+      client->sync_getRibVersionInVrf(response, request);
+      ribVersion = *response.version();
+    } else {
+      ribVersion = client->sync_getRibVersion();
+    }
 
     /*
      * getProcessUptimeSeconds() and getNumPrefixes() are newer thrift methods
@@ -209,13 +236,27 @@ class CmdShowBgpSummary
     std::optional<int64_t> totalPrefixCount;
     try {
       processUptimeSeconds = client->sync_getProcessUptimeSeconds();
-      totalPrefixCount = client->sync_getNumPrefixes();
+      if (!vrfId) {
+        totalPrefixCount = client->sync_getNumPrefixes();
+      }
     } catch (const std::exception& ex) {
       XLOG(DBG2) << "process uptime / prefix count unavailable on this bgpd: "
                  << ex.what();
     }
 
-    return createModel(
+    if (vrfId) {
+      totalPrefixCount = runMethodWithLegacyFallback(
+          [&]() -> std::optional<int64_t> {
+            neteng::fboss::bgp::thrift::TGetNumPrefixesRequest request;
+            request.vrf_id() = *vrfId;
+            neteng::fboss::bgp::thrift::TGetNumPrefixesResponse response;
+            client->sync_getNumPrefixesInVrf(response, request);
+            return *response.num_prefixes();
+          },
+          []() -> std::optional<int64_t> { return std::nullopt; });
+    }
+
+    auto model = createModel(
         sessions,
         config,
         drain_state,
@@ -223,6 +264,10 @@ class CmdShowBgpSummary
         totalPrefixCount,
         ribVersion,
         sortKeys);
+    if (vrfId) {
+      model.vrf_id() = *vrfId;
+    }
+    return model;
   }
 
   // Format process uptime, omitting leading zero units so a short uptime reads
@@ -257,7 +302,11 @@ class CmdShowBgpSummary
     // prevent printing number with comma, e.g: 65,000
     out.imbue(std::locale("C"));
 
-    out << "BGP summary information for VRF default" << std::endl;
+    out << "BGP summary information for VRF "
+        << (bgpSummary.vrf_id().has_value()
+                ? std::to_string(*bgpSummary.vrf_id())
+                : std::string("default"))
+        << std::endl;
 
     /*
      * Process uptime one-liner, e.g. "BGP is up for 1d 1h 1m 1s". Omitted when

@@ -90,6 +90,7 @@ add_executable(fboss2_cmd_test
   fboss/cli/fboss2/test/CmdShowMyMacTest.cpp
   fboss/cli/fboss2/test/CmdShowMySidTest.cpp
   fboss/cli/fboss2/test/CmdShowNextHopGroupsTest.cpp
+  fboss/cli/fboss2/test/CmdShowPbrTest.cpp
   fboss/cli/fboss2/test/CmdShowPortTest.cpp
   fboss/cli/fboss2/test/CmdShowProductDetailsTest.cpp
   fboss/cli/fboss2/test/CmdShowProductTest.cpp
@@ -113,6 +114,7 @@ add_executable(fboss2_cmd_test
   fboss/cli/fboss2/test/CmdShowBgpChangelistTest.cpp
   fboss/cli/fboss2/test/CmdShowBgpConfigTest.cpp
   fboss/cli/fboss2/test/CmdShowBgpFibNexthopsTest.cpp
+  fboss/cli/fboss2/test/CmdShowBgpVrfsTest.cpp
   fboss/cli/fboss2/test/CmdShowBgpHealthTest.cpp
   fboss/cli/fboss2/test/CmdShowBgpHoldTimersWikiDocsTest.cpp
   fboss/cli/fboss2/test/CmdShowBgpInitializationEventsTest.cpp

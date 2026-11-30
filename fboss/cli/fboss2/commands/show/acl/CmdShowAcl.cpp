@@ -12,6 +12,9 @@
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
 #include <fboss/agent/if/gen-cpp2/ctrl_types.h>
+#include <fmt/format.h>
+#include <folly/MapUtil.h>
+#include <thrift/lib/cpp/util/EnumUtils.h>
 #include <iostream>
 #include <map>
 #include <string>
@@ -32,7 +35,20 @@ RetType CmdShowAcl::queryClient(const HostInfo& hostInfo) {
       utils::createClient<facebook::fboss::FbossCtrlAsyncClient>(hostInfo);
   client->sync_getAclTableGroup(entries);
 
-  return createModel(entries);
+  std::vector<std::string> counterKeys;
+  for (const auto& [_, tableEntries] : *entries.aclTableEntries()) {
+    for (const auto& entry : tableEntries) {
+      if (entry.counterName()) {
+        counterKeys.push_back(*entry.counterName() + ".packets.sum");
+        counterKeys.push_back(*entry.counterName() + ".bytes.sum");
+      }
+    }
+  }
+  if (counterKeys.empty()) {
+    return createModel(entries, {});
+  }
+  return createModel(
+      entries, utils::sumAgentFb303Counters(hostInfo, counterKeys));
 }
 
 void CmdShowAcl::printOutput(const RetType& model, std::ostream& out) {
@@ -109,7 +125,40 @@ void CmdShowAcl::printOutput(const RetType& model, std::ostream& out) {
         out << "   lookup class port: " << aclEntry.lookupClassPort().value()
             << std::endl;
       }
+      if (aclEntry.etherType()) {
+        out << "   ether type: " << *aclEntry.etherType() << std::endl;
+      }
+      if (aclEntry.dstIpV6Word3()) {
+        out << fmt::format(
+                   "   dst ipv6 word3: {:#010x}", *aclEntry.dstIpV6Word3())
+            << std::endl;
+      }
+      if (aclEntry.dstIpV6Word2()) {
+        out << fmt::format(
+                   "   dst ipv6 word2: {:#010x}", *aclEntry.dstIpV6Word2())
+            << std::endl;
+      }
+      if (aclEntry.trafficClass()) {
+        out << "   traffic class: " << *aclEntry.trafficClass() << std::endl;
+      }
+      if (aclEntry.nextHopGroupId()) {
+        out << "   route dst nhg id: " << *aclEntry.nextHopGroupId()
+            << std::endl;
+      }
       out << "   action: " << aclEntry.actionType().value() << std::endl;
+      if (aclEntry.redirectNextHopGroupId()) {
+        out << "   redirect nhg id: " << *aclEntry.redirectNextHopGroupId()
+            << std::endl;
+      }
+      if (aclEntry.counterName()) {
+        out << "   counter: " << *aclEntry.counterName() << std::endl;
+      }
+      if (aclEntry.packets()) {
+        out << "   packets: " << *aclEntry.packets() << std::endl;
+      }
+      if (aclEntry.bytes()) {
+        out << "   bytes: " << *aclEntry.bytes() << std::endl;
+      }
       if (folly::copy(aclEntry.enabled().value())) {
         out << "   enabled: " << folly::copy(aclEntry.enabled().value())
             << std::endl;
@@ -119,7 +168,9 @@ void CmdShowAcl::printOutput(const RetType& model, std::ostream& out) {
   }
 }
 
-RetType CmdShowAcl::createModel(facebook::fboss::AclTableThrift entries) {
+RetType CmdShowAcl::createModel(
+    facebook::fboss::AclTableThrift entries,
+    const std::map<std::string, int64_t>& counters) {
   RetType model;
   std::map<std::string, std::vector<facebook::fboss::AclEntryThrift>>
       aclTableEntries = entries.aclTableEntries().value();
@@ -199,6 +250,36 @@ RetType CmdShowAcl::createModel(facebook::fboss::AclTableThrift entries) {
       if (apache::thrift::get_pointer(entry.lookupClassPort())) {
         aclDetails.lookupClassPort() = utils::getAclLookupClassPortStr(
             entry.lookupClassPort().to_optional());
+      }
+      if (entry.etherType()) {
+        aclDetails.etherType() =
+            apache::thrift::util::enumNameSafe(*entry.etherType());
+      }
+      if (entry.dstIpV6Word3()) {
+        aclDetails.dstIpV6Word3() = *entry.dstIpV6Word3();
+      }
+      if (entry.dstIpV6Word2()) {
+        aclDetails.dstIpV6Word2() = *entry.dstIpV6Word2();
+      }
+      if (entry.trafficClass()) {
+        aclDetails.trafficClass() = *entry.trafficClass();
+      }
+      if (entry.nextHopGroupId()) {
+        aclDetails.nextHopGroupId() = *entry.nextHopGroupId();
+      }
+      if (entry.redirectNextHopGroupId()) {
+        aclDetails.redirectNextHopGroupId() = *entry.redirectNextHopGroupId();
+      }
+      if (entry.counterName()) {
+        aclDetails.counterName() = *entry.counterName();
+        if (auto packets = folly::get_optional(
+                counters, *entry.counterName() + ".packets.sum")) {
+          aclDetails.packets() = *packets;
+        }
+        if (auto bytes = folly::get_optional(
+                counters, *entry.counterName() + ".bytes.sum")) {
+          aclDetails.bytes() = *bytes;
+        }
       }
       aclDetails.actionType() = entry.actionType().value();
       if (apache::thrift::get_pointer(entry.enabled())) {

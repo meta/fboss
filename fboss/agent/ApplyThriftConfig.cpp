@@ -67,6 +67,8 @@
 #include "fboss/agent/state/MirrorOnDropReport.h"
 #include "fboss/agent/state/MirrorOnDropReportMap.h"
 #include "fboss/agent/state/NdpResponseTable.h"
+#include "fboss/agent/state/Policer.h"
+#include "fboss/agent/state/PolicerMap.h"
 #include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/PortFlowletConfig.h"
 #include "fboss/agent/state/PortFlowletConfigMap.h"
@@ -728,6 +730,7 @@ class ThriftConfigApplier {
   shared_ptr<QcmCfg> updateQcmCfg(bool* changed);
   shared_ptr<QcmCfg> createQcmCfg(const cfg::QcmConfig& config);
   shared_ptr<MultiControlPlane> updateControlPlane();
+  std::shared_ptr<PolicerMap> updatePolicers();
   std::shared_ptr<MultiSwitchMirrorMap> updateMirrors();
   std::shared_ptr<Mirror> createMirror(const cfg::Mirror* config);
   std::shared_ptr<Mirror> updateMirror(
@@ -804,6 +807,10 @@ class ThriftConfigApplier {
   std::shared_ptr<LlrConfig> createLlrConfig(
       const std::string& id,
       const cfg::LlrConfig& config);
+  shared_ptr<MultiSwitchIsolationGroupMap> updateIsolationGroups(bool* changed);
+  std::shared_ptr<IsolationGroup> createIsolationGroup(
+      const std::string& name,
+      const cfg::IsolationGroup& config);
 
   uint32_t generateDeterministicSeed(cfg::LoadBalancerID id);
   bool isSaiSdk() const;
@@ -887,6 +894,15 @@ shared_ptr<SwitchState> ThriftConfigApplier::run() {
     auto newLlrCfg = updateLlrConfigs(&llrConfigChanged);
     if (llrConfigChanged) {
       new_->resetLlrConfigs(newLlrCfg);
+      changed = true;
+    }
+  }
+
+  {
+    bool isolationGroupsChanged = false;
+    auto newIsolationGroups = updateIsolationGroups(&isolationGroupsChanged);
+    if (isolationGroupsChanged) {
+      new_->resetIsolationGroups(newIsolationGroups);
       changed = true;
     }
   }
@@ -984,7 +1000,13 @@ shared_ptr<SwitchState> ThriftConfigApplier::run() {
     }
   }
 
-  // updateMirrors must be called after updatePorts, mirror needs ports!
+  if (auto policers = updatePolicers()) {
+    new_->resetPolicers(
+        toMultiSwitchMap<MultiSwitchPolicerMap>(policers, scopeResolver_));
+    changed = true;
+  }
+
+  // updateMirrors uses the new ports and policer registry.
   {
     auto newMirrors = updateMirrors();
     if (newMirrors) {
@@ -3574,6 +3596,29 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
     llrConfigUnchanged = isLlrConfigUnchanged(llrConfig, orig);
   }
 
+  auto newIsolationGroup = std::optional<cfg::IsolationGroupName>();
+  if (portConf->isolationGroup().has_value()) {
+    newIsolationGroup = portConf->isolationGroup().value();
+    if (*portConf->portType() != cfg::PortType::INTERFACE_PORT) {
+      throw FbossError(
+          "Port ",
+          orig->getID(),
+          " references isolation group: ",
+          *newIsolationGroup,
+          " but is not an interface port");
+    }
+    auto isolationGroups = cfg_->isolationGroups();
+    if (!isolationGroups ||
+        isolationGroups->find(*newIsolationGroup) == isolationGroups->end()) {
+      throw FbossError(
+          "Port ",
+          orig->getID(),
+          " references isolation group: ",
+          *newIsolationGroup,
+          " which does not exist in the isolation group map");
+    }
+  }
+
   auto newFabricLinkMonSwitchId = getFabricLinkMonitoringPortSwitchId(
       PortID(*portConf->logicalID()),
       *portConf->portType(),
@@ -3671,6 +3716,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
       portConf->portUpHoldoffTimeMs().has_value() ==
           orig->getPortUpHoldoffTimeMs().has_value() &&
       newUserMetaData == orig->getUserMetaData() &&
+      newIsolationGroup == orig->getIsolationGroup() &&
       newFabricLinkMonSwitchId == orig->getPortSwitchId() &&
       newCbfcConfigName == orig->getCbfcConfigName() &&
       cbfcSenderCreditLimit == orig->getCbfcSenderCreditLimit() &&
@@ -3741,6 +3787,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
   newPort->setPortFlowletConfig(portFlowletCfg);
   newPort->setLlrConfigName(newLlrConfigName);
   newPort->setLlrConfig(llrConfig);
+  newPort->setIsolationGroup(newIsolationGroup);
   newPort->setScope(*portConf->scope());
   newPort->setConditionalEntropyRehash(*portConf->conditionalEntropyRehash());
   newPort->setPortSwitchId(newFabricLinkMonSwitchId);
@@ -6170,6 +6217,78 @@ std::shared_ptr<LlrConfig> ThriftConfigApplier::createLlrConfig(
   return cfg;
 }
 
+shared_ptr<MultiSwitchIsolationGroupMap>
+ThriftConfigApplier::updateIsolationGroups(bool* changed) {
+  *changed = false;
+  auto origIsolationGroups = orig_->getIsolationGroups();
+  IsolationGroupMap::NodeContainer newIsolationGroupMap;
+  auto newCfgedIsolationGroups = cfg_->isolationGroups();
+
+  if (!newCfgedIsolationGroups && !origIsolationGroups->numNodes()) {
+    return nullptr;
+  }
+  if (!newCfgedIsolationGroups && origIsolationGroups->numNodes()) {
+    // old cfg exists but new one doesn't
+    *changed = true;
+    return std::make_shared<MultiSwitchIsolationGroupMap>();
+  }
+  if (newCfgedIsolationGroups && !origIsolationGroups->numNodes()) {
+    *changed = true;
+  }
+  if (origIsolationGroups->numNodes() != (*newCfgedIsolationGroups).size()) {
+    *changed = true;
+  }
+  for (auto& group : *newCfgedIsolationGroups) {
+    auto newGroup = createIsolationGroup(group.first, group.second);
+    auto origGroup = origIsolationGroups->getNodeIf(group.first);
+    if (!origGroup || (*origGroup != *newGroup)) {
+      *changed = true;
+    }
+    newIsolationGroupMap.emplace(std::make_pair(group.first, newGroup));
+  }
+
+  if (*changed) {
+    auto isolationGroupMap =
+        std::make_shared<IsolationGroupMap>(std::move(newIsolationGroupMap));
+    return toMultiSwitchMap<MultiSwitchIsolationGroupMap>(
+        isolationGroupMap, scopeResolver_);
+  }
+  return nullptr;
+}
+
+std::shared_ptr<IsolationGroup> ThriftConfigApplier::createIsolationGroup(
+    const std::string& name,
+    const cfg::IsolationGroup& config) {
+  for (auto memberPort : *config.memberPorts()) {
+    const auto port = std::find_if(
+        cfg_->ports()->begin(),
+        cfg_->ports()->end(),
+        [memberPort](const auto& cfgPort) {
+          return *cfgPort.logicalID() == memberPort;
+        });
+    if (port == cfg_->ports()->end()) {
+      throw FbossError(
+          "Isolation group ",
+          name,
+          " has member port ",
+          memberPort,
+          " which is not in the port map");
+    }
+    if (*port->portType() != cfg::PortType::INTERFACE_PORT) {
+      throw FbossError(
+          "Isolation group ",
+          name,
+          " has member port ",
+          memberPort,
+          " which is not an interface port");
+    }
+  }
+  auto group = std::make_shared<IsolationGroup>(name);
+  group->setType(*config.type());
+  group->setMemberPorts(*config.memberPorts());
+  return group;
+}
+
 shared_ptr<MultiSwitchBufferPoolCfgMap>
 ThriftConfigApplier::updateBufferPoolConfigs(bool* changed) {
   *changed = false;
@@ -7194,6 +7313,34 @@ Interface::Addresses ThriftConfigApplier::getInterfaceAddresses(
   return addrs;
 }
 
+std::shared_ptr<PolicerMap> ThriftConfigApplier::updatePolicers() {
+  const auto& origPolicers = orig_->getPolicers();
+  PolicerMap::NodeContainer policers;
+  bool changed = false;
+  size_t numExistingProcessed = 0;
+  for (const auto& config : *cfg_->policers()) {
+    auto policer = std::make_shared<Policer>(config);
+    const auto& label = *config.label();
+    if (auto origPolicer = origPolicers->getNodeIf(label)) {
+      ++numExistingProcessed;
+      if (*origPolicer == *policer) {
+        policer = std::move(origPolicer);
+      } else {
+        changed = true;
+      }
+    } else {
+      changed = true;
+    }
+    if (!policers.emplace(label, std::move(policer)).second) {
+      throw FbossError("Duplicate policer label: ", label);
+    }
+  }
+  if (!changed && numExistingProcessed == origPolicers->numNodes()) {
+    return nullptr;
+  }
+  return std::make_shared<PolicerMap>(std::move(policers));
+}
+
 std::shared_ptr<MultiSwitchMirrorMap> ThriftConfigApplier::updateMirrors() {
   const auto& origMirrors = orig_->getMirrors();
   auto newMirrors = std::make_shared<MirrorMap>();
@@ -7302,7 +7449,7 @@ std::shared_ptr<MultiSwitchMirrorMap> ThriftConfigApplier::updateMirrors() {
             mirror->getDscp(),
             mirror->getTruncate(),
             mirror->getSamplingRate(),
-            mirror->getPolicer());
+            mirror->getPolicerLabel());
       }
       newMirror->setSwitchId(SwitchID(switchId));
       multiSwitchMirrors->addNode(std::move(newMirror), switchMatcher);
@@ -7428,7 +7575,18 @@ std::shared_ptr<Mirror> ThriftConfigApplier::createMirror(
     samplingRate = mirrorConfig->samplingRate().value();
   }
 
-  auto mirror = make_shared<Mirror>(
+  auto policerLabel = mirrorConfig->policerLabel().to_optional();
+  if (policerLabel) {
+    if (!new_->getPolicers()->getNodeIf(*policerLabel)) {
+      throw FbossError(
+          "Mirror ",
+          *mirrorConfig->name(),
+          " references undefined policer ",
+          *policerLabel);
+    }
+  }
+
+  return make_shared<Mirror>(
       *mirrorConfig->name(),
       egressPortDesc,
       destinationIp,
@@ -7437,8 +7595,7 @@ std::shared_ptr<Mirror> ThriftConfigApplier::createMirror(
       dscpMark,
       truncate,
       samplingRate,
-      mirrorConfig->policer().to_optional());
-  return mirror;
+      std::move(policerLabel));
 }
 
 std::shared_ptr<Mirror> ThriftConfigApplier::updateMirror(

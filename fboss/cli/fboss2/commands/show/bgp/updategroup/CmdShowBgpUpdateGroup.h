@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "fboss/cli/fboss2/CmdHandler.h"
+#include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/commands/show/bgp/updategroup/gen-cpp2/bgp_update_group_types.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/Table.h"
@@ -31,11 +32,16 @@ using facebook::neteng::fboss::bgp::thrift::TUpdateGroupPeerInfo;
 using facebook::neteng::fboss::bgp::thrift::TUpdateGroupStats;
 using facebook::neteng::fboss::bgp::thrift::TUpdateGroupSummary;
 
+inline constexpr auto kBgpUpdateGroupCmdName = "show_bgp_update-group";
+
 struct CmdShowBgpUpdateGroupTraits : public ReadCommandTraits {
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_MESSAGE;
   using ObjectArgType = std::vector<std::string>;
   using RetType = cli::ShowBgpUpdateGroupModel;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.
@@ -55,11 +61,19 @@ class CmdShowBgpUpdateGroup
     auto client = utils::createClient<apache::thrift::Client<
         facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 
+    const auto vrfId = getVrfOption(kBgpUpdateGroupCmdName);
     RetType model;
     if (args.empty()) {
       facebook::neteng::fboss::bgp::thrift::TGetUpdateGroupSummariesResponse
           response;
-      client->sync_getUpdateGroupSummaries(response);
+      if (vrfId) {
+        facebook::neteng::fboss::bgp::thrift::
+            TGetUpdateGroupSummariesInVrfRequest request;
+        request.vrf_id() = *vrfId;
+        client->sync_getUpdateGroupSummariesInVrf(response, request);
+      } else {
+        client->sync_getUpdateGroupSummaries(response);
+      }
       model.enable_update_group() = response.enable_update_group().value();
       model.update_group_summaries() = std::move(*response.update_groups());
       model.detail_mode() = false;
@@ -78,10 +92,18 @@ class CmdShowBgpUpdateGroup
           fmt::format("Invalid update-group ID '{}': {}", args[0], e.what()));
     }
 
-    facebook::neteng::fboss::bgp::thrift::TGetUpdateGroupInfoRequest request;
-    request.group_id() = targetId;
     facebook::neteng::fboss::bgp::thrift::TGetUpdateGroupInfoResponse response;
-    client->sync_getUpdateGroupInfo(response, request);
+    if (vrfId) {
+      facebook::neteng::fboss::bgp::thrift::TGetUpdateGroupInfoInVrfRequest
+          request;
+      request.vrf_id() = *vrfId;
+      request.group_id() = targetId;
+      client->sync_getUpdateGroupInfoInVrf(response, request);
+    } else {
+      facebook::neteng::fboss::bgp::thrift::TGetUpdateGroupInfoRequest request;
+      request.group_id() = targetId;
+      client->sync_getUpdateGroupInfo(response, request);
+    }
 
     model.enable_update_group() = response.enable_update_group().value();
     model.update_groups() = std::move(*response.update_groups());

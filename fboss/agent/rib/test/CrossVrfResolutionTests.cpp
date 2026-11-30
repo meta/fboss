@@ -263,6 +263,32 @@ TEST_F(CrossVrfResolutionTest, RouteLevelFromClient) {
   EXPECT_EQ(level(), std::nullopt);
 }
 
+// A level-only change rebuilds the forward info: the resolved
+// entry's level must follow the best entry's level, including
+// from set to unset, even when next hops, counter ID, and class
+// ID are unchanged.
+TEST_F(CrossVrfResolutionTest, RouteLevelChangeRebuildsForwardInfo) {
+  auto forwardLevel = [this]() {
+    auto routeAndNhops = rib_.getRouteAndNextHops(
+        folly::IPAddressV6("2001:db8:200::1"), kTenantVrf, false);
+    CHECK(routeAndNhops);
+    return routeAndNhops->first->getForwardInfo().getLevel();
+  };
+  auto route = makeRoute(
+      "2001:db8:200::/64", makeNextHop("2001:db8:55::10", std::nullopt));
+  route.level() = 1;
+  addRoute(kTenantVrf, route);
+  EXPECT_EQ(forwardLevel(), std::optional<int32_t>(1));
+
+  route.level() = 0;
+  addRoute(kTenantVrf, route);
+  EXPECT_EQ(forwardLevel(), std::optional<int32_t>(0));
+
+  route.level().reset();
+  addRoute(kTenantVrf, route);
+  EXPECT_EQ(forwardLevel(), std::nullopt);
+}
+
 // Level 0 and unset are the same level for resolution
 TEST_F(CrossVrfResolutionTest, LevelZeroResolvesThroughUnsetLevel) {
   auto route = makeUnicastRoute(

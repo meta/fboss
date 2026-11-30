@@ -65,7 +65,8 @@ class RouteNextHopEntry
       std::optional<NextHopSetID> normalizedResolvedNextHopSetID = std::nullopt,
       std::optional<NextHopSetID> resolvedNextHopSetID = std::nullopt,
       std::optional<NextHopSetID> clientNextHopSetID = std::nullopt,
-      std::optional<NextHopSetID> overrideNextHopSetID = std::nullopt);
+      std::optional<NextHopSetID> overrideNextHopSetID = std::nullopt,
+      std::optional<int32_t> level = std::nullopt);
 
   RouteNextHopEntry(
       NextHop nhop,

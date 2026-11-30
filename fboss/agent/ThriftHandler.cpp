@@ -661,6 +661,31 @@ AclEntryThrift populateAclEntryThrift(const AclEntry& aclEntry) {
   if (aclEntry.getLookupClassPort()) {
     aclEntryThrift.lookupClassPort() = aclEntry.getLookupClassPort().value();
   }
+  if (aclEntry.getEtherType()) {
+    aclEntryThrift.etherType() = aclEntry.getEtherType().value();
+  }
+  if (aclEntry.getDstIpV6Word3()) {
+    aclEntryThrift.dstIpV6Word3() = aclEntry.getDstIpV6Word3().value();
+  }
+  if (aclEntry.getDstIpV6Word2()) {
+    aclEntryThrift.dstIpV6Word2() = aclEntry.getDstIpV6Word2().value();
+  }
+  if (aclEntry.getTrafficClass()) {
+    aclEntryThrift.trafficClass() = aclEntry.getTrafficClass().value();
+  }
+  if (aclEntry.getNextHopGroupId()) {
+    aclEntryThrift.nextHopGroupId() = aclEntry.getNextHopGroupId().value();
+  }
+  if (const auto& action = aclEntry.getAclAction()) {
+    if (const auto& nhgId =
+            action->cref<switch_state_tags::redirectNextHopGroupId>()) {
+      aclEntryThrift.redirectNextHopGroupId() = nhgId->cref();
+    }
+    if (const auto& counter =
+            action->cref<switch_state_tags::trafficCounter>()) {
+      aclEntryThrift.counterName() = *counter->toThrift().name();
+    }
+  }
   return aclEntryThrift;
 }
 
@@ -1954,6 +1979,17 @@ void ThriftHandler::updateUnicastRoutesImpl(
         route.namedRouteDestination()->getType() ==
             NamedRouteDestination::Type::nextHopGroup) {
       route.counterID() = *route.namedRouteDestination()->nextHopGroup_ref();
+    }
+    // Route level is presence-based: an explicit 0 engages
+    // hierarchical ECMP grouping, unset leaves the SDK default.
+    // Normalize here so the flag alone controls that distinction
+    // for thrift clients. With the flag off, client levels are
+    // stripped; with it on, an unset level becomes an explicit 0.
+    // Resolution still treats unset as level 0.
+    if (FLAGS_enable_hierarchical_ecmp) {
+      route.level() = route.level().value_or(0);
+    } else {
+      route.level().reset();
     }
     // The request is not read again.
     updater.addRoute(routerID, clientID, std::move(route));

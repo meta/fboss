@@ -145,7 +145,7 @@ TEST_F(VxlanTunnelManagerTest, removeVxlanTunnelWithMappers) {
   EXPECT_EQ(handle->decapEntries.size(), 1);
 }
 
-TEST_F(VxlanTunnelManagerTest, addVxlanTunnelMapsDefaultVrfToVniZero) {
+TEST_F(VxlanTunnelManagerTest, addVxlanTunnelMapsDefaultVrfToMaxVni) {
   saiManagerTable->vxlanTunnelManager().addVxlanTunnel(
       makeVxlanTunnel("vxlantunnel0", intf0.id));
   auto handle = saiManagerTable->vxlanTunnelManager().getVxlanTunnelHandle(
@@ -157,7 +157,7 @@ TEST_F(VxlanTunnelManagerTest, addVxlanTunnelMapsDefaultVrfToVniZero) {
   EXPECT_EQ(handle->encapEntries.size(), 1);
   EXPECT_TRUE(handle->encapEntries.contains(0));
   EXPECT_EQ(handle->decapEntries.size(), 1);
-  EXPECT_TRUE(handle->decapEntries.contains(0));
+  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFF));
 }
 
 TEST_F(VxlanTunnelManagerTest, changeVniMapsInPlace) {
@@ -187,7 +187,7 @@ TEST_F(VxlanTunnelManagerTest, changeVniMapsInPlace) {
   EXPECT_EQ(handle->encapEntries.size(), 1);
   EXPECT_TRUE(handle->encapEntries.contains(0));
   EXPECT_EQ(handle->decapEntries.size(), 1);
-  EXPECT_TRUE(handle->decapEntries.contains(0));
+  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFF));
 }
 
 TEST_F(VxlanTunnelManagerTest, deleteVrfWithVniInOneDelta) {
@@ -217,7 +217,7 @@ TEST_F(VxlanTunnelManagerTest, deleteVrfWithVniInOneDelta) {
   EXPECT_EQ(handle->encapEntries.size(), 1);
   EXPECT_TRUE(handle->encapEntries.contains(0));
   EXPECT_EQ(handle->decapEntries.size(), 1);
-  EXPECT_TRUE(handle->decapEntries.contains(0));
+  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFF));
   EXPECT_EQ(
       saiManagerTable->virtualRouterManager().getVirtualRouterHandle(vrfId),
       nullptr);

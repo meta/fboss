@@ -7,11 +7,13 @@ from fboss.lib.asic_config_v3.base_generator import (
     BaseAsicConfigGenerator,
     GeneratedVariant,
 )
-from fboss.lib.asic_config_v3.paths import AsicConfigPaths
-from fboss.lib.platform_mapping_v2.platform_mapping_v2 import PlatformMappingParser
-from fboss.lib.platform_mapping_v2.read_files_utils import (
-    discover_platform_mapping_inputs,
+from fboss.lib.asic_config_v3.paths import AsicConfigPaths, resolve_input
+from fboss.lib.asic_config_v3.platform_mapping_inputs import (
+    is_internal_mapping,
+    load_platform_mapping_inputs,
 )
+from fboss.lib.asic_config_v3.registry import VendorRegistration
+from fboss.lib.platform_mapping_v2.platform_mapping_v2 import PlatformMappingParser
 
 
 class BroadcomXgsGenerator(BaseAsicConfigGenerator):
@@ -47,9 +49,9 @@ class BroadcomXgsGenerator(BaseAsicConfigGenerator):
         mapping_name = self.variant_config.get(
             "platform_mapping_name", self.platform_name
         )
-        self.parser = PlatformMappingParser(
-            discover_platform_mapping_inputs(self.paths.platforms_dir), mapping_name
-        )
+        mapping_inputs = load_platform_mapping_inputs(self.paths.platforms_dir)
+        self.uses_internal_inputs |= is_internal_mapping(mapping_inputs, mapping_name)
+        self.parser = PlatformMappingParser(mapping_inputs, mapping_name)
 
         self.num_ports_per_core: int = self.platform_config.get("num_ports_per_core", 2)
         self.mmu_size: int = self.asic_config.get("mmu_size", 9416)
@@ -68,34 +70,26 @@ class BroadcomXgsGenerator(BaseAsicConfigGenerator):
         vendor = self.asic_vendor
         asic = self.asic_name
 
-        ocp_sai_common_path = os.path.join(
-            self.paths.asic_vendors_dir, "common", "ocp_sai_common.json"
+        ocp_sai_common = resolve_input(
+            os.path.join(self.paths.asic_vendors_dir, "common"), "ocp_sai_common.json"
         )
-        if os.path.exists(ocp_sai_common_path):
-            with open(ocp_sai_common_path) as f:
+        if ocp_sai_common is not None:
+            self.uses_internal_inputs |= ocp_sai_common.internal
+            with open(ocp_sai_common.path) as f:
                 self.ocp_sai_common = json.load(f)
         else:
             self.ocp_sai_common = {"global": {}}
 
-        vendor_sdk_common_path = os.path.join(
-            self.paths.asic_vendors_dir, vendor, self.ASIC_FAMILY, "sdk_common.json"
-        )
-        with open(vendor_sdk_common_path) as f:
+        family = self.paths.resolve_asic_family(vendor, self.ASIC_FAMILY)
+        self.uses_internal_inputs |= family.internal
+
+        with open(os.path.join(family.path, "sdk_common.json")) as f:
             self.vendor_sdk_common = json.load(f)
 
-        vendor_sai_common_path = os.path.join(
-            self.paths.asic_vendors_dir, vendor, self.ASIC_FAMILY, "sai_common.json"
-        )
-        with open(vendor_sai_common_path) as f:
+        with open(os.path.join(family.path, "sai_common.json")) as f:
             self.vendor_sai_common = json.load(f)
 
-        asic_config_path = os.path.join(
-            self.paths.asic_vendors_dir,
-            vendor,
-            self.ASIC_FAMILY,
-            "asics",
-            f"{asic}.json",
-        )
+        asic_config_path = os.path.join(family.path, "asics", f"{asic}.json")
         with open(asic_config_path) as f:
             self.asic_config = json.load(f)
 
@@ -639,3 +633,13 @@ class BroadcomXgsGenerator(BaseAsicConfigGenerator):
                 preamble_str = self._read_preamble(preamble_file)
 
         return preamble_str + yaml_str
+
+
+def get_registration() -> VendorRegistration:
+    return VendorRegistration(
+        asic_vendor="broadcom",
+        generators={
+            "tomahawk5": BroadcomXgsGenerator,
+            "tomahawk6": BroadcomXgsGenerator,
+        },
+    )

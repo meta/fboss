@@ -11,20 +11,24 @@
 #include "fboss/cli/fboss2/commands/config/gen/agent/AgentConfigGenUtils.h"
 
 #include <algorithm>
+#include <exception>
 #include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <folly/FileUtil.h>
 #include <folly/json/json.h>
 #include <folly/logging/xlog.h>
 #include <thrift/lib/cpp/util/EnumUtils.h>
+#include <thrift/lib/cpp2/protocol/Serializer.h>
 
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/cli/fboss2/commands/config/gen/PlatformConfigPathUtils.h"
 #include "fboss/cli/fboss2/utils/ConfigFileUtils.h"
+#include "fboss/configs/platforms/generic/forwarding_stack/utils/ConfigPathUtils.h"
 #include "fboss/configs/platforms/generic/forwarding_stack/utils/FeatureDefaultCommandArgsUtils.h" // @manual=//fboss/configs/platforms/generic/forwarding_stack/utils:config_generation_utils
 #include "fboss/configs/platforms/generic/forwarding_stack/utils/LinkTopologyUtils.h"
 #include "fboss/lib/config/PlatformConfigUtils.h"
@@ -32,6 +36,7 @@
 #include "fboss/lib/config/agent/CoppConfigUtils.h"
 #include "fboss/lib/config/agent/InterfaceConfigUtils.h"
 #include "fboss/lib/config/agent/PortConfigUtils.h"
+#include "fboss/lib/config/agent/SwitchSettingsConfigUtils.h"
 #include "fboss/lib/config/agent/VlanConfigUtils.h"
 #include "fboss/lib/platforms/PlatformDescriptor.h"
 #include "fboss/lib/platforms/PlatformMappingUtils.h"
@@ -53,6 +58,7 @@ constexpr std::string_view kSaiUserDefinedTrapArg = "sai_user_defined_trap";
 struct GeneratedAsicConfigFile {
   fs::path path;
   cfg::AsicConfigType configType;
+  std::vector<fs::path> internalInputs;
 };
 
 bool isCommandLineArgEnabled(
@@ -130,7 +136,10 @@ GeneratedAsicConfigFile resolveGeneratedAsicConfig(
   if (asicConfigType && !asicConfigFile) {
     throw FbossError("ASIC config type requires an ASIC config file override");
   }
-  if (asicConfigFile && asicConfigType) {
+  if (asicConfigFile && !asicConfigType) {
+    throw FbossError("ASIC config file override requires an ASIC config type");
+  }
+  if (asicConfigFile) {
     if (!fs::is_regular_file(*asicConfigFile)) {
       throw FbossError(
           "ASIC config override does not exist: ", asicConfigFile->string());
@@ -140,10 +149,17 @@ GeneratedAsicConfigFile resolveGeneratedAsicConfig(
 
   const auto asicConfigDirectory =
       findPlatformConfigComponentDirectory(platformDirectory, "asic_config");
-  const auto metadataPath = asicConfigDirectory / "asic_config.json";
-  if (!fs::is_regular_file(metadataPath)) {
+  const auto metadataFile =
+      findConfigFile(asicConfigDirectory, "asic_config.json");
+  if (!metadataFile) {
     throw FbossError(
-        "ASIC config metadata does not exist: ", metadataPath.string());
+        "ASIC config metadata does not exist: ",
+        (asicConfigDirectory / "asic_config.json").string());
+  }
+  const auto& metadataPath = metadataFile->path;
+  std::vector<fs::path> internalInputs;
+  if (metadataFile->isInternal) {
+    internalInputs.push_back(metadataPath);
   }
 
   const auto metadata = folly::parseJson(readFile(metadataPath));
@@ -194,21 +210,22 @@ GeneratedAsicConfigFile resolveGeneratedAsicConfig(
         metadataPath.string());
   }
 
-  fs::path selectedPath;
-  if (asicConfigFile) {
-    selectedPath = *asicConfigFile;
-  } else {
-    auto fileName = variantName;
-    fileName += getGeneratedFileExtension(configType);
-    selectedPath = asicConfigDirectory / "generated" / fileName;
-  }
-  if (!fs::is_regular_file(selectedPath)) {
+  auto fileName = variantName;
+  fileName += getGeneratedFileExtension(configType);
+  const auto generatedDirectory = asicConfigDirectory / "generated";
+  auto generatedFile = findConfigFile(generatedDirectory, fileName);
+  if (!generatedFile) {
     throw FbossError(
-        asicConfigFile ? "ASIC config override does not exist: "
-                       : "Generated ASIC config does not exist: ",
-        selectedPath.string());
+        "Generated ASIC config does not exist: ",
+        (generatedDirectory / fileName).string());
   }
-  return {.path = std::move(selectedPath), .configType = configType};
+  if (generatedFile->isInternal) {
+    internalInputs.push_back(generatedFile->path);
+  }
+  return {
+      .path = std::move(generatedFile->path),
+      .configType = configType,
+      .internalInputs = std::move(internalInputs)};
 }
 
 std::map<std::string, std::string> loadKeyValueConfig(
@@ -232,6 +249,27 @@ std::map<std::string, std::string> loadKeyValueConfig(
   return config;
 }
 
+cfg::AsicConfigEntry loadJsonConfig(
+    const std::string& contents,
+    const fs::path& path) {
+  cfg::AsicConfigEntry common;
+  try {
+    const auto json = folly::parseJson(contents);
+    if (json.isObject() && json.count("common") && json["common"].isObject() &&
+        json["common"].count("jsonConfig")) {
+      apache::thrift::SimpleJSONSerializer::deserialize(
+          folly::toJson(json["common"]), common);
+      folly::parseJson(common.jsonConfig().value());
+    } else {
+      common.set_jsonConfig(contents);
+    }
+  } catch (const std::exception& error) {
+    throw FbossError(
+        "Invalid JSON ASIC config in ", path.string(), ": ", error.what());
+  }
+  return common;
+}
+
 cfg::ChipConfig loadAsicConfig(const GeneratedAsicConfigFile& generatedFile) {
   const auto contents = readFile(generatedFile.path);
   cfg::AsicConfigEntry common;
@@ -240,8 +278,7 @@ cfg::ChipConfig loadAsicConfig(const GeneratedAsicConfigFile& generatedFile) {
       common.set_config(loadKeyValueConfig(contents, generatedFile.path));
       break;
     case cfg::AsicConfigType::JSON_CONFIG:
-      folly::parseJson(contents);
-      common.set_jsonConfig(contents);
+      common = loadJsonConfig(contents, generatedFile.path);
       break;
     case cfg::AsicConfigType::YAML_CONFIG:
       common.set_yamlConfig(contents);
@@ -272,19 +309,13 @@ fs::path getGeneratedPlatformMappingArtifactPath(
 }
 
 void addMatchingPlatformDescriptors(
-    const fs::path& variantsDirectory,
+    const fs::path& platformDirectory,
     std::string_view platform,
     std::vector<std::pair<fs::path, PlatformDescriptor>>& matches) {
-  if (!fs::is_directory(variantsDirectory)) {
-    return;
-  }
-
-  for (const auto& entry : fs::directory_iterator(variantsDirectory)) {
-    const auto descriptorPath = entry.path() / "platform_mapping" /
-        "generated" / kPlatformDescriptorFileName;
-    if (!entry.is_directory() || !fs::is_regular_file(descriptorPath)) {
-      continue;
-    }
+  for (const auto& directory :
+       PlatformDescriptorRegistry::findPlatformDescriptorDirectories(
+           platformDirectory.string())) {
+    const auto descriptorPath = directory / kPlatformDescriptorFileName;
     auto descriptor =
         PlatformDescriptorRegistry::loadPlatformDescriptorFromFile(
             descriptorPath.string());
@@ -296,12 +327,11 @@ void addMatchingPlatformDescriptors(
   }
 }
 
-std::pair<fs::path, PlatformDescriptor> findPlatformDescriptorByVariantScan(
+std::pair<fs::path, PlatformDescriptor> findPlatformDescriptorByDiscovery(
     const PlatformConfigDirectory& platformDirectory,
     std::string_view platform) {
   std::vector<std::pair<fs::path, PlatformDescriptor>> matches;
-  addMatchingPlatformDescriptors(
-      platformDirectory.path / "variants", platform, matches);
+  addMatchingPlatformDescriptors(platformDirectory.path, platform, matches);
   if (matches.empty()) {
     throw FbossError(
         "Generated platform descriptor does not exist for platform '",
@@ -309,17 +339,13 @@ std::pair<fs::path, PlatformDescriptor> findPlatformDescriptorByVariantScan(
         "'");
   }
 
-  std::sort(
-      matches.begin(), matches.end(), [](const auto& lhs, const auto& rhs) {
-        return lhs.first < rhs.first;
-      });
   const auto expectedAsicType = *matches.front().second.asicType();
   const auto expectedNumSwitchAsics = *matches.front().second.numSwitchAsics();
   for (const auto& [path, descriptor] : matches) {
     if (*descriptor.asicType() != expectedAsicType ||
         *descriptor.numSwitchAsics() != expectedNumSwitchAsics) {
       throw FbossError(
-          "Platform descriptor variants disagree on switch properties for '",
+          "Platform descriptors disagree on switch properties for '",
           platform,
           "'; conflicting descriptor: ",
           path.string());
@@ -346,7 +372,7 @@ std::pair<fs::path, PlatformDescriptor> resolvePlatformDescriptor(
         *platformMappingVariant,
         "'");
   }
-  return findPlatformDescriptorByVariantScan(platformDirectory, platform);
+  return findPlatformDescriptorByDiscovery(platformDirectory, platform);
 }
 
 std::unique_ptr<HwAsic> generateHwAsic(
@@ -522,7 +548,8 @@ std::string generateAgentConfigContents(
     const std::optional<cfg::AsicConfigType>& asicConfigType,
     std::optional<std::string_view> asicConfigVariant,
     std::optional<std::string_view> linkTopologyVariant,
-    std::optional<std::string_view> platformMappingVariant) {
+    std::optional<std::string_view> platformMappingVariant,
+    bool allowInternalInputs) {
   auto inputs = resolveAgentConfigInputs(
       fbossRoot,
       platform,
@@ -532,6 +559,14 @@ std::string generateAgentConfigContents(
       asicConfigVariant,
       linkTopologyVariant,
       platformMappingVariant);
+  if (!allowInternalInputs && !inputs.internalInputs.empty()) {
+    throw FbossError(
+        "Open-source config generation declaration for '",
+        platform,
+        "' uses internal input ",
+        inputs.internalInputs.front().string(),
+        "; move the declaration to forwarding_stack/facebook/");
+  }
   auto defaultCommandLineArgs = generateFeatureDefaultCommandArgs(
       fbossRoot,
       ServiceType::AGENT,
@@ -724,10 +759,33 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
   auto platformMapping =
       std::make_unique<PlatformMapping>(reconstructPlatformMapping(
           readRawPlatformMapping(rawMappingPath), portAssignments));
+  std::vector<fs::path> internalInputs;
+  if (isInternalConfigPath(descriptorPath, platformDirectory.path)) {
+    internalInputs.push_back(descriptorPath);
+  }
   std::optional<LinkTopology> linkTopology;
   if (linkTopologyVariant) {
-    linkTopology =
-        loadLinkTopologyVariant(platformDirectory.path, *linkTopologyVariant);
+    const auto linkTopologyFile =
+        findLinkTopologyVariant(platformDirectory.path, *linkTopologyVariant);
+    if (linkTopologyFile.isInternal) {
+      internalInputs.push_back(linkTopologyFile.path);
+    }
+    linkTopology = loadLinkTopologyCsv(linkTopologyFile.path);
+  }
+  const auto asicConfig = resolveGeneratedAsicConfig(
+      platformDirectory,
+      platform,
+      normalizedAsicConfigVariant,
+      asicConfigFile,
+      asicConfigType);
+  internalInputs.insert(
+      internalInputs.end(),
+      asicConfig.internalInputs.begin(),
+      asicConfig.internalInputs.end());
+  if (asicConfigFile &&
+      isInternalConfigPath(
+          fs::absolute(*asicConfigFile), fs::absolute(fbossRoot))) {
+    internalInputs.push_back(*asicConfigFile);
   }
 
   return {
@@ -736,12 +794,8 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
       .portAssignments = std::move(portAssignments),
       .platformMapping = std::move(platformMapping),
       .linkTopology = std::move(linkTopology),
-      .chipConfig = loadAsicConfig(resolveGeneratedAsicConfig(
-          platformDirectory,
-          platform,
-          normalizedAsicConfigVariant,
-          asicConfigFile,
-          asicConfigType)),
+      .chipConfig = loadAsicConfig(asicConfig),
+      .internalInputs = std::move(internalInputs),
   };
 }
 
@@ -761,26 +815,7 @@ cfg::SwitchSettings generateSwitchSettings(
         numSwitchAsics);
   }
 
-  cfg::Range64 portIdRange;
-  portIdRange.minimum() =
-      cfg::switch_config_constants::DEFAULT_PORT_ID_RANGE_MIN();
-  portIdRange.maximum() =
-      cfg::switch_config_constants::DEFAULT_PORT_ID_RANGE_MAX();
-
-  cfg::SwitchInfo switchInfo;
-  switchInfo.switchType() = cfg::SwitchType::NPU;
-  switchInfo.asicType() = *platformDescriptor.asicType();
-  switchInfo.switchIndex() = 0;
-  switchInfo.portIdRange() = std::move(portIdRange);
-
-  cfg::SwitchSettings switchSettings;
-  switchSettings.switchType() = cfg::SwitchType::NPU;
-  switchSettings.switchIdToSwitchInfo() = {{0, std::move(switchInfo)}};
-  // TODO(@joseph5wu): Remove this legacy field through T286888882. Most SAI
-  // HW-test configs and production COOP configs set it to true; D48978980
-  // derives the production value from the presence of saiSdk.
-  switchSettings.needL2EntryForNeighbor() = true;
-  return switchSettings;
+  return utility::genNpuSwitchSettingsConfig(*platformDescriptor.asicType());
 }
 
 cfg::SwitchConfig generateSwitchConfig(
@@ -854,7 +889,8 @@ fs::path generateAgentConfig(
           asicConfigType,
           asicConfigVariant,
           std::nullopt,
-          platformMappingVariant));
+          platformMappingVariant,
+          true));
   return outputPath;
 }
 
@@ -867,8 +903,8 @@ std::string generateAgentConfigForManifest(
       request.platform,
       request.profile,
       request.fbossRoot,
-      std::nullopt,
-      std::nullopt,
+      request.asicConfigFile,
+      request.asicConfigType,
       request.asicConfigVariant
           ? std::optional<std::string_view>(*request.asicConfigVariant)
           : std::nullopt,
@@ -877,7 +913,8 @@ std::string generateAgentConfigForManifest(
           : std::nullopt,
       request.platformMappingVariant
           ? std::optional<std::string_view>(*request.platformMappingVariant)
-          : std::nullopt);
+          : std::nullopt,
+      request.internal);
 }
 
 } // namespace facebook::fboss::configgen

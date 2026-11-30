@@ -719,6 +719,21 @@ class Port : public ThriftStructNode<Port, state::PortFields> {
     ref<switch_state_tags::flowletConfig>() = flowletConfigPtr;
   }
 
+  std::optional<std::string> getIsolationGroup() const {
+    if (auto name = cref<switch_state_tags::isolationGroup>()) {
+      return name->cref();
+    }
+    return std::nullopt;
+  }
+
+  void setIsolationGroup(const std::optional<std::string>& name) {
+    if (!name) {
+      ref<switch_state_tags::isolationGroup>().reset();
+      return;
+    }
+    set<switch_state_tags::isolationGroup>(name.value());
+  }
+
   std::optional<std::string> getLlrConfigName() const {
     if (auto name = cref<switch_state_tags::llrConfigName>()) {
       return name->cref();

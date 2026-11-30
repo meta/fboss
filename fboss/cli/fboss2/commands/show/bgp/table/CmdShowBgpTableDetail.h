@@ -24,12 +24,17 @@ namespace facebook::fboss {
 using namespace neteng::fboss::bgp::thrift;
 using namespace neteng::fboss::bgp_attr;
 
+inline constexpr auto kBgpTableDetailCmdName = "show_bgp_table_detail";
+
 struct CmdShowBgpTableDetailTraits : public ReadCommandTraits {
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
   using RetType = TRibEntryWithHost;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.

@@ -19,14 +19,17 @@ CmdShowBgpTableDetail::RetType CmdShowBgpTableDetail::queryClient(
   auto client = utils::createClient<apache::thrift::Client<
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 
-  auto entries = queryCanonicalRibWithFallback(
-      *client,
-      [](auto& c, TCanonicalRibState& state, TBgpAfi afi) {
-        c.sync_getRibEntriesCanonical(state, afi);
-      },
-      [](auto& c, std::vector<TRibEntry>& out, TBgpAfi afi) {
-        c.sync_getRibEntries(out, afi);
-      });
+  const auto vrfId = getVrfOption(kBgpTableDetailCmdName);
+  auto entries = vrfId
+      ? queryRibEntriesInVrf(*client, *vrfId)
+      : queryCanonicalRibWithFallback(
+            *client,
+            [](auto& c, TCanonicalRibState& state, TBgpAfi afi) {
+              c.sync_getRibEntriesCanonical(state, afi);
+            },
+            [](auto& c, std::vector<TRibEntry>& out, TBgpAfi afi) {
+              c.sync_getRibEntries(out, afi);
+            });
 
   TRibEntryWithHost result;
   result.tRibEntries() = std::move(entries);

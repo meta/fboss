@@ -47,12 +47,31 @@ std::optional<TFibOutTable> queryFibOutPrefixIfSupported(
       []() -> std::optional<TFibOutTable> { return std::nullopt; });
 }
 
+/* FIB-out state of @prefix in @vrfId. */
+template <typename Client>
+TFibOutTable queryFibOutPrefixInVrf(
+    Client& client,
+    const std::string& prefix,
+    int32_t vrfId) {
+  TGetFibOutPrefixRequest request;
+  request.vrf_id() = vrfId;
+  request.prefix() = prefix;
+  TGetFibOutPrefixResponse response;
+  client.sync_getFibOutPrefixInVrf(response, request);
+  return std::move(*response.table());
+}
+
+inline constexpr auto kBgpTablePrefixCmdName = "show_bgp_table_prefix";
+
 struct CmdShowBgpTablePrefixTraits : public ReadCommandTraits {
   using ParentCmd = CmdShowBgpTable;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_IP_LIST;
   using ObjectArgType = std::vector<std::string>;
   using RetType = TRibEntryWithHost;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpVrfOptionHelp}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.

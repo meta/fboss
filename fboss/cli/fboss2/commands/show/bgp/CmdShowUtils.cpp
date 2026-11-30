@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -31,6 +32,7 @@
 #include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/HostInfo.h"
 #include "fboss/cli/fboss2/utils/Table.h"
+#include "folly/Conv.h"
 #include "folly/IPAddress.h"
 #include "folly/Range.h"
 #include "folly/String.h"
@@ -71,6 +73,21 @@ using facebook::neteng::fboss::bgp::thrift::TBgpAddPathNegotiated;
 using facebook::neteng::fboss::bgp::thrift::TBgpService;
 using facebook::neteng::fboss::bgp::thrift::TBgpSessionDetail;
 using neteng::fboss::bgp::thrift::TBgpPeerState;
+
+std::optional<int32_t> getVrfOption(const std::string& cmdName) {
+  const auto value =
+      CmdLocalOptions::getInstance()->getLocalOption(cmdName, kBgpVrfOption);
+  if (value.empty()) {
+    return std::nullopt;
+  }
+  auto vrfId = folly::tryTo<int32_t>(value);
+  if (!vrfId.hasValue()) {
+    throw std::invalid_argument(
+        fmt::format(
+            "{} must be an integer VRF ID, got '{}'", kBgpVrfOption, value));
+  }
+  return vrfId.value();
+}
 
 LoadedBgpPolicy getLoadedBgpPolicy(const HostInfo& hostInfo) {
   auto client = utils::createClient<Client<TBgpService>>(hostInfo);

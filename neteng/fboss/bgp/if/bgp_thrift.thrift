@@ -22,6 +22,7 @@ include "configerator/structs/neteng/bgp_policy/thrift/bgp_policy.thrift"
 include "configerator/structs/neteng/fboss/bgp/bgp_config.thrift"
 include "configerator/structs/neteng/fboss/bgp/if/bgp_attr.thrift"
 include "neteng/fboss/bgp/if/BgpStructs.thrift"
+include "neteng/fboss/bgp/if/bgp.thrift"
 include "neteng/fboss/bgp/if/bgp_route_types.thrift"
 include "neteng/fboss/bgp/if/policy_thrift.thrift"
 include "thrift/annotation/hack.thrift"
@@ -337,6 +338,8 @@ struct TBgpSession {
   // When the matching notification was sent/received, in ms since epoch
   32: optional i64 last_notification_sent_time;
   33: optional i64 last_notification_received_time;
+  /* VRF of the peer. Unset on daemons that predate VRF support. */
+  34: optional i32 vrf_id;
 }
 
 struct TPeerEgressStats {
@@ -1645,8 +1648,231 @@ struct TRejectedNetworksDetailsResponse {
   6: i32 peers_failed;
 }
 
+/**
+ * Why a VRF-qualified request could not be served.
+ */
+enum TVrfErrorCode {
+  /* No routing table exists for the requested VRF ID. */
+  NON_EXISTENT_VRF = 0,
+}
+
+/**
+ * Raised by VRF-qualified (...InVrf) RPCs instead of returning empty or
+ * default-VRF data for a VRF that cannot be served.
+ */
+exception TVrfError {
+  @thrift.ExceptionMessage
+  1: string message;
+  2: i32 vrf_id;
+  3: TVrfErrorCode code;
+}
+
+/** Request for getRibEntriesInVrf(). */
+struct TGetRibEntriesRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getRibEntriesInVrf(). */
+struct TGetRibEntriesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibPrefixInVrf(). */
+struct TGetRibPrefixRequest {
+  1: i32 vrf_id;
+  /* Exact IPv4 or IPv6 prefix to query. */
+  2: string prefix;
+}
+
+/** Response for getRibPrefixInVrf(). */
+struct TGetRibPrefixResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibSubprefixesInVrf(). */
+struct TGetRibSubprefixesRequest {
+  1: i32 vrf_id;
+  /* Covering IPv4 or IPv6 prefix; all more-specifics are returned. */
+  2: string prefix;
+}
+
+/** Response for getRibSubprefixesInVrf(). */
+struct TGetRibSubprefixesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibEntriesForCommunityInVrf(). */
+struct TGetRibEntriesForCommunityRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+  3: string community_id;
+}
+
+/** Response for getRibEntriesForCommunityInVrf(). */
+struct TGetRibEntriesForCommunityResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibSummaryInVrf(). */
+struct TGetRibSummaryRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getRibSummaryInVrf(). */
+struct TGetRibSummaryResponse {
+  1: TRibSummary summary;
+}
+
+/** Request for getFibOutPrefixInVrf(). */
+struct TGetFibOutPrefixRequest {
+  1: i32 vrf_id;
+  /* Exact IPv4 or IPv6 prefix to query. */
+  2: string prefix;
+}
+
+/** Response for getFibOutPrefixInVrf(). */
+struct TGetFibOutPrefixResponse {
+  1: bgp_route_types.TFibOutTable table;
+}
+
+/** Request for getFibNexthopDatabaseInVrf(). */
+struct TGetFibNexthopDatabaseRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getFibNexthopDatabaseInVrf(). */
+struct TGetFibNexthopDatabaseResponse {
+  1: bgp_route_types.TFibNexthopDatabase database;
+}
+
+/** Request for getOriginatedRoutesInVrf(). */
+struct TGetOriginatedRoutesRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getOriginatedRoutesInVrf(). */
+struct TGetOriginatedRoutesResponse {
+  1: list<TOriginatedRoute> routes;
+}
+
+/** Request for getShadowRibEntriesInVrf(). */
+struct TGetShadowRibEntriesRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getShadowRibEntriesInVrf(). */
+struct TGetShadowRibEntriesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getChangeListEntriesInVrf(). */
+struct TGetChangeListEntriesRequest {
+  1: i32 vrf_id;
+  2: bgp_attr.TBgpAfi afi;
+}
+
+/** Response for getChangeListEntriesInVrf(). */
+struct TGetChangeListEntriesResponse {
+  1: list<bgp_route_types.TRibEntry> entries;
+}
+
+/** Request for getRibVersionInVrf(). */
+struct TGetRibVersionRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getRibVersionInVrf(). */
+struct TGetRibVersionResponse {
+  /* Shadow RIB table version, as reported by getRibVersion(). */
+  1: i64 version;
+}
+
+/** Request for getUpdateGroupSummariesInVrf(). */
+struct TGetUpdateGroupSummariesInVrfRequest {
+  1: i32 vrf_id;
+}
+
+/** Request for getUpdateGroupInfoInVrf(). */
+struct TGetUpdateGroupInfoInVrfRequest {
+  1: i32 vrf_id;
+  2: i64 group_id;
+}
+
+/** Loc-RIB state of one VRF. */
+struct TVrfRibInfo {
+  1: i64 num_prefixes_ipv4;
+  2: i64 num_prefixes_ipv6;
+  /* Loc-RIB version of this VRF's RibVrf. */
+  3: i64 rib_version;
+}
+
+/** PeerManager state of one VRF. */
+struct TVrfPeerInfo {
+  /* Peers with an established session in this VRF. */
+  1: list<string> established_peer_addrs;
+  /* Update groups serving this VRF. */
+  2: list<i64> update_group_ids;
+  /* Shadow RIB version of this VRF's PeerManagerVrf, matching getRibVersion. */
+  3: i64 rib_version;
+}
+
+/** One routing table known to BGP++. */
+struct TVrfInfo {
+  1: i32 vrf_id;
+  /* Unset when the RIB has no routing table for this VRF. */
+  2: optional TVrfRibInfo rib;
+  /* Unset when PeerManager has no context for this VRF. */
+  3: optional TVrfPeerInfo peers;
+}
+
+/** Request for getVrfs(). Filters can be added here later. */
+struct TGetVrfsRequest {}
+
+/** Response for getVrfs(), sorted by vrf_id. */
+struct TGetVrfsResponse {
+  1: list<TVrfInfo> vrfs;
+}
+
+/** Request for getNumPrefixesInVrf(). */
+struct TGetNumPrefixesRequest {
+  1: i32 vrf_id;
+}
+
+/** Response for getNumPrefixesInVrf(). */
+struct TGetNumPrefixesResponse {
+  1: i64 num_prefixes;
+}
+
 // @lint-ignore THRIFTCHECKS facebook-service-deprecated existing service inheritance is out of scope for this API addition
 service TBgpService extends fb303.FacebookService {
+  /**
+   * [BGP++ Vrf-Aware]
+   *
+   * Create the RIB context of a VRF. When the call returns without an
+   * exception, the context exists. A context that already exists is reused.
+   *
+   * Throws BgpBaseError, for example when the VRF ID is negative, the VRF is
+   * the default VRF (0) or the quarantine VRF (1), BGP++ is exiting, or request
+   * protection rejects the request.
+   */
+  void createVrf(1: i32 vrfId) throws (1: bgp.BgpBaseError error);
+
+  /**
+   * [BGP++ Vrf-Aware]
+   *
+   * Delete the RIB context of a VRF. When the call returns without an
+   * exception, the context does not exist. A context that is already absent
+   * counts as deleted.
+   *
+   * Throws BgpBaseError, for example when the VRF is the default VRF (0) or the
+   * quarantine VRF (1), the context still has routes, BGP++ is exiting, or
+   * request protection rejects the request.
+   */
+  void deleteVrf(1: i32 vrfId) throws (1: bgp.BgpBaseError error);
+
   /**
    * [Logging]
    *
@@ -2735,6 +2961,75 @@ service TBgpService extends fb303.FacebookService {
    * Get list of prefixes currently in partial-drain state.
    */
   list<bgp_route_types.TPartiallyDrainedPrefix> getPartiallyDrainedPrefixes();
+  /**
+   * [VRF]
+   *
+   * VRF-qualified reads. Each one reads the routing table selected by
+   * request.vrf_id and raises TVrfError when that table cannot be served.
+   */
+  TGetRibEntriesResponse getRibEntriesInVrf(
+    1: TGetRibEntriesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibPrefixResponse getRibPrefixInVrf(
+    1: TGetRibPrefixRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibSubprefixesResponse getRibSubprefixesInVrf(
+    1: TGetRibSubprefixesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibEntriesForCommunityResponse getRibEntriesForCommunityInVrf(
+    1: TGetRibEntriesForCommunityRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibSummaryResponse getRibSummaryInVrf(
+    1: TGetRibSummaryRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetFibOutPrefixResponse getFibOutPrefixInVrf(
+    1: TGetFibOutPrefixRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetFibNexthopDatabaseResponse getFibNexthopDatabaseInVrf(
+    1: TGetFibNexthopDatabaseRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetOriginatedRoutesResponse getOriginatedRoutesInVrf(
+    1: TGetOriginatedRoutesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetNumPrefixesResponse getNumPrefixesInVrf(
+    1: TGetNumPrefixesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetShadowRibEntriesResponse getShadowRibEntriesInVrf(
+    1: TGetShadowRibEntriesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetChangeListEntriesResponse getChangeListEntriesInVrf(
+    1: TGetChangeListEntriesRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetRibVersionResponse getRibVersionInVrf(
+    1: TGetRibVersionRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetUpdateGroupSummariesResponse getUpdateGroupSummariesInVrf(
+    1: TGetUpdateGroupSummariesInVrfRequest request,
+  ) throws (1: TVrfError error);
+
+  TGetUpdateGroupInfoResponse getUpdateGroupInfoInVrf(
+    1: TGetUpdateGroupInfoInVrfRequest request,
+  ) throws (1: TVrfError error);
+
+  /**
+   * [VRF]
+   *
+   * List every VRF known to the RIB or PeerManager with a brief summary of
+   * each.
+   */
+  TGetVrfsResponse getVrfs(1: TGetVrfsRequest request);
 }
 
 // The following were automatically generated and may benefit from renaming.

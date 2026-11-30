@@ -127,6 +127,14 @@ class MockBgpClient : public apache::thrift::ServiceHandler<TBgpService> {
       (TCanonicalRibState&, TBgpAfi));
   MOCK_METHOD(void, getBgpStreamSessions, (std::vector<TBgpStreamSession>&));
   MOCK_METHOD(int64_t, getRibVersion, ());
+  MOCK_METHOD(
+      void,
+      getRibVersionInVrf,
+      (TGetRibVersionResponse&, std::unique_ptr<TGetRibVersionRequest>));
+  MOCK_METHOD(
+      void,
+      getNumPrefixesInVrf,
+      (TGetNumPrefixesResponse&, std::unique_ptr<TGetNumPrefixesRequest>));
   MOCK_METHOD(int64_t, getNumPrefixes, ());
   MOCK_METHOD(int64_t, getProcessUptimeSeconds, ());
   MOCK_METHOD(

@@ -36,7 +36,17 @@ CmdShowBgpTableCommunity::RetType CmdShowBgpTableCommunity::queryClient(
     return {};
   }
 
-  auto entries = runMethodWithLegacyFallback(
+  const auto vrfId = getVrfOption(kBgpTableCommunityCmdName);
+  auto entries = vrfId ? [&]() {
+    TGetRibEntriesForCommunityRequest request;
+    request.vrf_id() = *vrfId;
+    request.afi() = TBgpAfi::AFI_ALL;
+    request.community_id() = communityValues[0];
+    TGetRibEntriesForCommunityResponse response;
+    client->sync_getRibEntriesForCommunityInVrf(response, request);
+    return std::move(*response.entries());
+  }()
+                       : runMethodWithLegacyFallback(
       [&]() {
         std::vector<TRibEntry> canonicalEntries;
         for (const auto afi : {TBgpAfi::AFI_IPV4, TBgpAfi::AFI_IPV6}) {

@@ -120,6 +120,9 @@ class BaseAsicConfigGenerator(ABC):
 
         # Populated by the subclass from the per-ASIC config file.
         self.asic_config: dict[str, Any] = {}
+        # Set by the subclass when it reads any internal input. An artifact
+        # built from an internal input is internal (fboss/configs/README.md).
+        self.uses_internal_inputs: bool = False
         self._active_conditional_settings: list[dict[str, Any]] | None = None
 
     def _conditional_setting_entries(self) -> list[dict[str, Any]]:

@@ -179,6 +179,28 @@ splitHorizonEnableFor(
   return std::nullopt;
 #endif
 }
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+// The SDK defaults HIERARCHICAL_NEXTHOP to true, which allocates plain
+// IP ECMP groups in the overlay range. Level-0 route groups go to the
+// underlay range (false). Groups without a route level keep the SDK
+// default. Only an explicit level 0 engages this: no in-tree
+// production path sets a route level, so level presence comes from
+// the client (thrift normalization) or a test.
+void setHierarchicalNextHop(
+    std::optional<SaiNextHopGroupTraits::Attributes::HierarchicalNextHop>&
+        hierarchicalNextHop,
+    std::optional<int32_t> routeLevel,
+    bool hierarchicalEcmpSupported) {
+  if (!hierarchicalEcmpSupported) {
+    return;
+  }
+  if (routeLevel.has_value() && *routeLevel == 0) {
+    hierarchicalNextHop =
+        SaiNextHopGroupTraits::Attributes::HierarchicalNextHop{false};
+  }
+}
+#endif
 } // namespace
 
 bool isProtectionNextHopGroupType(
@@ -231,7 +253,9 @@ SaiNextHopGroupManager::getArsObjectId(
 #endif
 
 std::shared_ptr<SaiNextHopGroupHandle>
-SaiNextHopGroupManager::incRefOrAddNextHopGroup(const SaiNextHopGroupKey& key) {
+SaiNextHopGroupManager::incRefOrAddNextHopGroup(
+    const SaiNextHopGroupKey& key,
+    std::optional<int32_t> routeLevel) {
   auto ins = handles_.refOrEmplace(key);
   std::shared_ptr<SaiNextHopGroupHandle> nextHopGroupHandle = ins.first;
   if (!ins.second) {
@@ -241,8 +265,12 @@ SaiNextHopGroupManager::incRefOrAddNextHopGroup(const SaiNextHopGroupKey& key) {
   auto [primaryNhops, backupNhops] = checkAndGetPriAndBackupNhops(swNextHops);
   const auto nextHopGroupType = key.groupType;
   auto childNextHopGroup = isProtectionNextHopGroupType(nextHopGroupType)
-      ? incRefOrAddNextHopGroup(SaiNextHopGroupKey(
-            backupNhops, key.switchingMode, getHwProtectionNextHopGroupType()))
+      ? incRefOrAddNextHopGroup(
+            SaiNextHopGroupKey(
+                backupNhops,
+                key.switchingMode,
+                getHwProtectionNextHopGroupType()),
+            routeLevel)
       : nullptr;
   const auto& memberNhops = isHwProtectionNextHopGroupType(nextHopGroupType)
       ? backupNhops
@@ -343,6 +371,10 @@ SaiNextHopGroupManager::incRefOrAddNextHopGroup(const SaiNextHopGroupKey& key) {
       std::nullopt};
   std::optional<SaiNextHopGroupTraits::Attributes::HierarchicalNextHop>
       hierarchicalNextHop{std::nullopt};
+  setHierarchicalNextHop(
+      hierarchicalNextHop,
+      routeLevel,
+      platform_->getAsic()->isSupported(HwAsic::Feature::HIERARCHICAL_ECMP));
 #endif
 
   if (FLAGS_flowletSwitchingEnable &&
@@ -834,7 +866,7 @@ NextHopGroupMember::NextHopGroupMember(
 NextHopGroupMember::NextHopGroupMember(
     SaiNextHopGroupManager* manager,
     SaiNextHopGroupHandle* nhgroup,
-    SaiNextHopGroupTraits::AdapterKey nexthopGroupId,
+    const SaiNextHopGroupTraits::AdapterKey& nexthopGroupId,
     std::shared_ptr<SaiVxlanNextHopHandle> vxlanNextHopHandle,
     NextHopWeight nextHopWeight)
     : managedNextHopGroupMember_(

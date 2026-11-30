@@ -19,10 +19,12 @@ class VxlanTunnel
     : public ThriftStructNode<VxlanTunnel, state::VxLanTunnelFields> {
  public:
   using Base = ThriftStructNode<VxlanTunnel, state::VxLanTunnelFields>;
-  // A new tunnel maps the default VRF to VNI 0
+  // A new tunnel maps the default VRF to VNI 0xFFFFFF. VNI 0 is
+  // not programmable in hardware, so the default mapping uses the
+  // maximum VNI instead.
   explicit VxlanTunnel(const std::string& id) {
     set<switch_state_tags::vxlanTunnelId>(id);
-    setVrfVni(kDefaultVrf, 0);
+    setVrfVni(kDefaultVrf, 0xFFFFFF);
   }
   std::string getID() const {
     return get<switch_state_tags::vxlanTunnelId>()->cref();

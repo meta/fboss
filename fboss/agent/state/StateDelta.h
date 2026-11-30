@@ -27,6 +27,7 @@
 #include "fboss/agent/state/InterfaceMapDelta.h"
 #include "fboss/agent/state/InterfaceVrfMap.h"
 #include "fboss/agent/state/IpTunnelMap.h"
+#include "fboss/agent/state/IsolationGroupMap.h"
 #include "fboss/agent/state/LabelForwardingInformationBase.h"
 #include "fboss/agent/state/LoadBalancerMap.h"
 #include "fboss/agent/state/Mirror.h"
@@ -34,6 +35,7 @@
 #include "fboss/agent/state/MirrorOnDropReportMap.h"
 #include "fboss/agent/state/MySidMap.h"
 #include "fboss/agent/state/NodeMapDelta.h"
+#include "fboss/agent/state/PolicerMap.h"
 #include "fboss/agent/state/PortMap.h"
 #include "fboss/agent/state/QosPolicyMap.h"
 #include "fboss/agent/state/Srv6TunnelMap.h"
@@ -92,6 +94,7 @@ class StateDelta {
   MultiSwitchMapDelta<MultiSwitchAclTableGroupMap> getAclTableGroupsDelta()
       const;
   MultiSwitchMapDelta<MultiSwitchQosPolicyMap> getQosPoliciesDelta() const;
+  MultiSwitchMapDelta<MultiSwitchPolicerMap> getPolicersDelta() const;
   MultiSwitchMapDelta<MultiSwitchAggregatePortMap> getAggregatePortsDelta()
       const;
   MultiSwitchMapDelta<MultiSwitchSflowCollectorMap> getSflowCollectorsDelta()
@@ -105,6 +108,9 @@ class StateDelta {
   getClassBasedPoliciesDelta() const;
 
   MultiSwitchMapDelta<MultiSwitchMirrorMap> getMirrorsDelta() const;
+
+  MultiSwitchMapDelta<MultiSwitchIsolationGroupMap> getIsolationGroupsDelta()
+      const;
   MultiSwitchMapDelta<MultiSwitchMirrorOnDropReportMap>
   getMirrorOnDropReportsDelta() const;
 

@@ -27,7 +27,15 @@ CmdShowBgpOriginatedRoutes::RetType CmdShowBgpOriginatedRoutes::queryClient(
   auto client = utils::createClient<apache::thrift::Client<
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 
-  client->sync_getOriginatedRoutes(routes);
+  if (const auto vrfId = getVrfOption(kBgpOriginatedRoutesCmdName)) {
+    neteng::fboss::bgp::thrift::TGetOriginatedRoutesRequest request;
+    request.vrf_id() = *vrfId;
+    neteng::fboss::bgp::thrift::TGetOriginatedRoutesResponse response;
+    client->sync_getOriginatedRoutesInVrf(response, request);
+    routes = std::move(*response.routes());
+  } else {
+    client->sync_getOriginatedRoutes(routes);
+  }
   TOriginatedRouteWithHost result;
   result.tOriginatedRoutes() = std::move(routes);
   result.host() = hostInfo.getName();
