@@ -253,7 +253,10 @@
         {
           "configProfiles": {
             "included": [
-              "hw_test"
+              "default",
+              "hw_test",
+              "benchmark",
+              "link_test"
             ]
           },
           "asicTypes": {
