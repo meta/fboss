@@ -898,6 +898,15 @@ shared_ptr<SwitchState> ThriftConfigApplier::run() {
     }
   }
 
+  {
+    bool isolationGroupsChanged = false;
+    auto newIsolationGroups = updateIsolationGroups(&isolationGroupsChanged);
+    if (isolationGroupsChanged) {
+      new_->resetIsolationGroups(newIsolationGroups);
+      changed = true;
+    }
+  }
+
   auto newMultiSwitchSettings = updateMultiSwitchSettings();
   if (newMultiSwitchSettings) {
     new_->resetSwitchSettings(newMultiSwitchSettings);
@@ -3587,6 +3596,29 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
     llrConfigUnchanged = isLlrConfigUnchanged(llrConfig, orig);
   }
 
+  auto newIsolationGroup = std::optional<cfg::IsolationGroupName>();
+  if (portConf->isolationGroup().has_value()) {
+    newIsolationGroup = portConf->isolationGroup().value();
+    if (*portConf->portType() != cfg::PortType::INTERFACE_PORT) {
+      throw FbossError(
+          "Port ",
+          orig->getID(),
+          " references isolation group: ",
+          *newIsolationGroup,
+          " but is not an interface port");
+    }
+    auto isolationGroups = cfg_->isolationGroups();
+    if (!isolationGroups ||
+        isolationGroups->find(*newIsolationGroup) == isolationGroups->end()) {
+      throw FbossError(
+          "Port ",
+          orig->getID(),
+          " references isolation group: ",
+          *newIsolationGroup,
+          " which does not exist in the isolation group map");
+    }
+  }
+
   auto newFabricLinkMonSwitchId = getFabricLinkMonitoringPortSwitchId(
       PortID(*portConf->logicalID()),
       *portConf->portType(),
@@ -3684,6 +3716,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
       portConf->portUpHoldoffTimeMs().has_value() ==
           orig->getPortUpHoldoffTimeMs().has_value() &&
       newUserMetaData == orig->getUserMetaData() &&
+      newIsolationGroup == orig->getIsolationGroup() &&
       newFabricLinkMonSwitchId == orig->getPortSwitchId() &&
       newCbfcConfigName == orig->getCbfcConfigName() &&
       cbfcSenderCreditLimit == orig->getCbfcSenderCreditLimit() &&
@@ -3754,6 +3787,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
   newPort->setPortFlowletConfig(portFlowletCfg);
   newPort->setLlrConfigName(newLlrConfigName);
   newPort->setLlrConfig(llrConfig);
+  newPort->setIsolationGroup(newIsolationGroup);
   newPort->setScope(*portConf->scope());
   newPort->setConditionalEntropyRehash(*portConf->conditionalEntropyRehash());
   newPort->setPortSwitchId(newFabricLinkMonSwitchId);
