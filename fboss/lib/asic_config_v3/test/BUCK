@@ -16,6 +16,7 @@ python_unittest(
         "//fboss/lib/asic_config_v3:broadcom_xgs_generator",
         "//fboss/lib/asic_config_v3:gen-library",
         "//fboss/lib/asic_config_v3:paths",
+        "//fboss/lib/asic_config_v3:registry",
     ],
 )
 
@@ -39,5 +40,32 @@ python_unittest(
     deps = [
         "//fboss/lib/asic_config_v3:base_generator",
         "//fboss/lib/asic_config_v3:paths",
+    ],
+)
+
+python_unittest(
+    name = "test_internal_inputs",
+    srcs = ["test_internal_inputs.py"],
+    labels = ["autodeps2_generated"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "//fboss/lib/asic_config_v3:base_generator",
+        "//fboss/lib/asic_config_v3:gen-library",
+        "//fboss/lib/asic_config_v3:paths",
+        "//fboss/lib/asic_config_v3:platform_mapping_inputs",
+        "//fboss/lib/asic_config_v3:registry",
+    ],
+)
+
+python_unittest(
+    name = "test_schema_manifests",
+    srcs = ["test_schema_manifests.py"],
+    labels = ["autodeps2_generated"],
+    network_access = network_access_utils.none(),
+    deps = [
+        ":validate_asic_configs_schemas-library",
+        "//fboss/lib/asic_config_v3:paths",
+        "//fboss/lib/asic_config_v3:registry",
+        "//fboss/lib/asic_config_v3:vendor_generators",
     ],
 )

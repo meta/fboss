@@ -9,10 +9,12 @@ from fboss.lib.asic_config_v3.base_generator import (
     GeneratedVariant,
 )
 from fboss.lib.asic_config_v3.paths import AsicConfigPaths
-from fboss.lib.platform_mapping_v2.platform_mapping_v2 import PlatformMappingParser
-from fboss.lib.platform_mapping_v2.read_files_utils import (
-    discover_platform_mapping_inputs,
+from fboss.lib.asic_config_v3.platform_mapping_inputs import (
+    is_internal_mapping,
+    load_platform_mapping_inputs,
 )
+from fboss.lib.asic_config_v3.registry import VendorRegistration
+from fboss.lib.platform_mapping_v2.platform_mapping_v2 import PlatformMappingParser
 
 
 class BroadcomDnxGenerator(BaseAsicConfigGenerator):
@@ -55,9 +57,9 @@ class BroadcomDnxGenerator(BaseAsicConfigGenerator):
         mapping_name = self.variant_config.get(
             "platform_mapping_name", self.platform_name
         )
-        self.parser = PlatformMappingParser(
-            discover_platform_mapping_inputs(self.paths.platforms_dir), mapping_name
-        )
+        mapping_inputs = load_platform_mapping_inputs(self.paths.platforms_dir)
+        self.uses_internal_inputs |= is_internal_mapping(mapping_inputs, mapping_name)
+        self.parser = PlatformMappingParser(mapping_inputs, mapping_name)
 
     @property
     def output_extension(self) -> str:
@@ -65,13 +67,9 @@ class BroadcomDnxGenerator(BaseAsicConfigGenerator):
 
     def _load_asic_vendor_input_configs(self) -> None:
         """Load the input config files from the asic_vendors directory."""
-        asic_config_path = os.path.join(
-            self.paths.asic_vendors_dir,
-            self.asic_vendor,
-            self.ASIC_FAMILY,
-            "asics",
-            f"{self.asic_name}.json",
-        )
+        family = self.paths.resolve_asic_family(self.asic_vendor, self.ASIC_FAMILY)
+        self.uses_internal_inputs |= family.internal
+        asic_config_path = os.path.join(family.path, "asics", f"{self.asic_name}.json")
         with open(asic_config_path) as f:
             self.asic_config = json.load(f)
 
@@ -194,3 +192,9 @@ class BroadcomDnxGenerator(BaseAsicConfigGenerator):
         """Render the key-value map as JSON in the thrift AsicConfig layout."""
         asic_config = {"common": {"config": dict(sorted(self.common.items()))}}
         return json.dumps(asic_config, indent=2)
+
+
+def get_registration() -> VendorRegistration:
+    return VendorRegistration(
+        asic_vendor="broadcom", generators={"jericho3": BroadcomDnxGenerator}
+    )

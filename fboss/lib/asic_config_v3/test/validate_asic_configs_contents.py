@@ -36,13 +36,21 @@ from fboss.lib.asic_config_v3.gen import (
     generate_asic_configs,
     GeneratedAsicConfigs,
     get_generator,
+    get_output_dir,
     get_output_filename,
     get_output_files,
 )
 from fboss.lib.asic_config_v3.generators.broadcom_xgs_generator import (
     BroadcomXgsGenerator,
 )
-from fboss.lib.asic_config_v3.paths import AsicConfigPaths, discover_platforms
+from fboss.lib.asic_config_v3.paths import (
+    AsicConfigPaths,
+    discover_platforms,
+    DiscoveredPlatform,
+    INTERNAL_SUBDIR,
+    ResolvedInput,
+)
+from fboss.lib.asic_config_v3.registry import AsicConfigRegistry, load_registry
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
 
@@ -76,6 +84,8 @@ class VariantVerification(NamedTuple):
 class GeneratedOutput(NamedTuple):
     files: dict[str, str]
     stale_generated_files: tuple[str, ...] = ()
+    # Whether the artifacts are internal, which selects the reference directory.
+    internal: bool = False
 
 
 class VerificationResults(NamedTuple):
@@ -106,6 +116,14 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
     _MATERIALIZED_REFERENCE_LINK_TEST_SUFFIX = ".materialized_JSON"
     _MATERIALIZED_YAML_PATH = ("platform", "chip", "asicConfig", "common", "yamlConfig")
     _MAX_DIFF_LINES = 200
+    _registry: ClassVar[AsicConfigRegistry | None] = None
+
+    def _get_registry(self) -> AsicConfigRegistry:
+        registry = type(self)._registry
+        if registry is None:
+            registry = load_registry()
+            type(self)._registry = registry
+        return registry
 
     def _reference_filename(self, platform: str, variant: str, extension: str) -> str:
         suffix = "" if variant == "default" else f"_{variant}"
@@ -155,6 +173,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         platform: str,
         variant: str,
         output_filename: str,
+        internal: bool = False,
     ) -> tuple[str, str]:
         if materialized_relative_path:
             materialized_path = os.path.join(
@@ -170,9 +189,10 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         reference_filename = self._reference_filename(
             platform, variant, reference_extension
         )
-        synced_relative_path = os.path.join(
-            self._SYNCED_ASIC_CONFIG_DIR, reference_filename
-        )
+        synced_dir = self._SYNCED_ASIC_CONFIG_DIR
+        if internal:
+            synced_dir = os.path.join(synced_dir, INTERNAL_SUBDIR)
+        synced_relative_path = os.path.join(synced_dir, reference_filename)
         synced_path = os.path.join(paths.fboss_root, synced_relative_path)
         with open(synced_path, encoding="utf-8") as f:
             return synced_relative_path, f.read()
@@ -287,13 +307,19 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         paths: AsicConfigPaths,
         platform: str,
         variant: str,
-        platform_config: dict[str, Any],
-        output_dir: str,
+        discovered: DiscoveredPlatform,
         generated_variant: GeneratedVariant | None = None,
     ) -> tuple[Optional[GeneratedOutput], Optional[VariantVerification]]:
         display_variant = variant or "<default>"
+        platform_config = discovered.config
         try:
-            generator = get_generator(platform, variant, platform_config, paths)
+            generator = get_generator(
+                platform,
+                variant,
+                platform_config,
+                paths,
+                registry=self._get_registry(),
+            )
         except Exception as error:
             return (
                 None,
@@ -305,8 +331,19 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 ),
             )
 
+        output_dir = get_output_dir(discovered, generator)
+        internal = output_dir != discovered.output_dir(internal=False)
         checked_in = self._read_checked_in_outputs(
             output_dir, variant, generator.output_extension
+        )
+        # Artifacts of this variant in the other output directory are stale.
+        misplaced = tuple(
+            os.path.join(other_dir, filename)
+            for other_dir in discovered.output_dirs
+            if other_dir != output_dir
+            for filename in self._read_checked_in_outputs(
+                other_dir, variant, generator.output_extension
+            )
         )
         if not self._GENERATE_FRESH_OUTPUT:
             if not checked_in:
@@ -325,7 +362,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                         ),
                     ),
                 )
-            return GeneratedOutput(checked_in), None
+            return GeneratedOutput(checked_in, misplaced, internal), None
 
         try:
             generated = get_output_files(
@@ -348,12 +385,15 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 ),
             )
 
-        stale_generated_files = tuple(
-            os.path.join(output_dir, filename)
-            for filename in sorted(generated.keys() | checked_in.keys())
-            if generated.get(filename) != checked_in.get(filename)
+        stale_generated_files = (
+            tuple(
+                os.path.join(output_dir, filename)
+                for filename in sorted(generated.keys() | checked_in.keys())
+                if generated.get(filename) != checked_in.get(filename)
+            )
+            + misplaced
         )
-        return (GeneratedOutput(generated, stale_generated_files), None)
+        return (GeneratedOutput(generated, stale_generated_files, internal), None)
 
     def _read_checked_in_outputs(
         self, output_dir: str, variant: str, extension: str
@@ -389,13 +429,13 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         paths: AsicConfigPaths,
         platform: str,
         variant: str,
-        platform_config: dict[str, Any],
-        output_dir: str,
+        discovered: DiscoveredPlatform,
         generated_variant: GeneratedVariant | None = None,
     ) -> VariantVerification:
         display_variant = variant or "<default>"
+        platform_config = discovered.config
         generated_output, generation_error = self._get_generated_output(
-            paths, platform, variant, platform_config, output_dir, generated_variant
+            paths, platform, variant, discovered, generated_variant
         )
         if generation_error:
             return generation_error
@@ -427,7 +467,12 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         )
         try:
             reference_path, reference = self._read_reference(
-                paths, materialized_relative_path, platform, variant, output_filename
+                paths,
+                materialized_relative_path,
+                platform,
+                variant,
+                output_filename,
+                generated_output.internal,
             )
         except FileNotFoundError as error:
             missing_reference = str(error.filename)
@@ -481,22 +526,15 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         stale_generated_files: list[str] = []
         errors: list[str] = []
 
-        for platform, (platform_config, output_dir) in sorted(
-            discover_platforms(paths).items()
-        ):
-            for variant in platform_config.get("variants", {}):
+        for platform, discovered in sorted(discover_platforms(paths).items()):
+            for variant in discovered.config.get("variants", {}):
                 generated_variant = (
                     generated_configs[platform][variant]
                     if generated_configs is not None
                     else None
                 )
                 verification = self._verify_variant(
-                    paths,
-                    platform,
-                    variant,
-                    platform_config,
-                    output_dir,
-                    generated_variant,
+                    paths, platform, variant, discovered, generated_variant
                 )
                 records.append(verification.record)
                 if verification.mismatch:
@@ -548,7 +586,9 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
     def test_generated_files_match_available_references(self) -> None:
         paths = AsicConfigPaths.from_root(self._FBOSS_ROOT)
         generated_configs = (
-            generate_asic_configs(paths) if self._GENERATE_FRESH_OUTPUT else None
+            generate_asic_configs(paths, registry=self._get_registry())
+            if self._GENERATE_FRESH_OUTPUT
+            else None
         )
         if generated_configs is not None:
             self.assertTrue(generated_configs, "No registered ASIC configs generated")
@@ -698,8 +738,10 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 AsicConfigPaths.from_root(self._FBOSS_ROOT),
                 "new_platform",
                 "default",
-                {"variants": {"default": {}}},
-                "generated",
+                DiscoveredPlatform(
+                    {"variants": {"default": {}}},
+                    ResolvedInput("asic_config/asic_config.json", internal=False),
+                ),
             )
 
         self.assertEqual(

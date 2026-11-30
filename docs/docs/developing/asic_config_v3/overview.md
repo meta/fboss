@@ -63,19 +63,33 @@ tables. Both schemas are documented in the
 
 ### Generation pipeline
 
-The entry point, `gen.py`, discovers every
-`platforms/*/*/asic_config/asic_config.json`
-file under `fboss/configs/`, looks up the appropriate generator in a registry
-keyed on the ASIC vendor and ASIC names, and runs that generator once per
-[variant](#platform-configuration-and-variants):
+The entry point, `gen.py`, discovers every platform input under
+`fboss/configs/platforms/*/*/asic_config/`, looks up the generator registered
+for the platform's ASIC vendor and ASIC names, and runs that generator once per
+[variant](#platform-configuration-and-variants).
+
+Generators register themselves. Every module in
+`fboss/lib/asic_config_v3/generators/` that defines `get_registration()` is
+loaded at runtime, so the generators available are exactly the modules the
+build packages:
 
 ```python
-_GENERATOR_REGISTRY = {
-    ("broadcom", "tomahawk5"): BroadcomXgsGenerator,
-    ("broadcom", "tomahawk6"): BroadcomXgsGenerator,
-    ("broadcom", "jericho3"): BroadcomDnxGenerator,
-}
+def get_registration() -> VendorRegistration:
+    return VendorRegistration(
+        asic_vendor="broadcom",
+        generators={
+            "tomahawk5": BroadcomXgsGenerator,
+            "tomahawk6": BroadcomXgsGenerator,
+        },
+    )
 ```
+
+Inputs and generated artifacts follow the open-source and Meta-internal layout
+in [`fboss/configs/README.md`](https://github.com/meta/fboss/blob/main/fboss/configs/README.md).
+Each input is read from exactly one of two locations, its open-source location
+or a Meta-internal `facebook/` directory beside it, and an artifact built from
+any internal input is written to `generated/facebook/`. Open-source builds
+contain only the open-source locations.
 
 Each family applies its input layers in a fixed order that is the same for
 every platform and variant. When two steps write the same key, the later step
@@ -90,7 +104,15 @@ The configuration files are validated against the JSON Schemas stored in the
 `conditional_setting.schema.json`, and `vendor_common.schema.json`). The
 schemas reject unknown keys in most
 places, so a new configuration key with a description must be added to the
-corresponding schema in the same change. Run the validator with:
+corresponding schema in the same change.
+
+Each ASIC vendor lists its schemas in a manifest beside them, for example
+`schemas/broadcom.schema_targets.json`. `schema_targets` maps the vendor's
+input files to schemas, and `platform_schemas` names the schema for the
+`asic_config.json` of platforms using each ASIC (default
+`platform_config.schema.json`). Every registered generator must have a
+`platform_schemas` entry. Manifests are data, so schema validation does not
+load the generators. Run the validator with:
 
 ```shell
 python3 -m fboss.lib.asic_config_v3.test.validate_asic_configs_schemas \

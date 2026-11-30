@@ -17,14 +17,35 @@ python_library(
 )
 
 python_library(
+    name = "registry",
+    srcs = ["registry.py"],
+    labels = ["autodeps2_generated"],
+    deps = [
+        ":base_generator",
+        ":paths",
+    ],
+)
+
+python_library(
+    name = "platform_mapping_inputs",
+    srcs = ["platform_mapping_inputs.py"],
+    labels = ["autodeps2_generated"],
+    deps = [
+        ":paths",
+        "//fboss/lib/platform_mapping_v2:read_files_utils",
+    ],
+)
+
+python_library(
     name = "broadcom_dnx_generator",
     srcs = ["generators/broadcom_dnx_generator.py"],
     labels = ["autodeps2_generated"],
     deps = [
         ":base_generator",
         ":paths",
+        ":platform_mapping_inputs",
+        ":registry",
         "//fboss/lib/platform_mapping_v2:platform_mapping_v2",
-        "//fboss/lib/platform_mapping_v2:read_files_utils",
     ],
 )
 
@@ -36,8 +57,20 @@ python_library(
         "fbsource//third-party/pypi/pyyaml:pyyaml",
         ":base_generator",
         ":paths",
+        ":platform_mapping_inputs",
+        ":registry",
         "//fboss/lib/platform_mapping_v2:platform_mapping_v2",
-        "//fboss/lib/platform_mapping_v2:read_files_utils",
+    ],
+)
+
+# Every vendor generator packaged with the generation entry points. Generators
+# are discovered at runtime (see registry.py), so nothing imports them
+# directly; consumers declare this target with `# @dep=`.
+python_library(
+    name = "vendor_generators",
+    deps = [
+        ":broadcom_dnx_generator",
+        ":broadcom_xgs_generator",
     ],
 )
 
@@ -49,8 +82,8 @@ python_binary(
     par_style = "xar",
     deps = [
         ":base_generator",
-        ":broadcom_dnx_generator",
-        ":broadcom_xgs_generator",
         ":paths",
+        ":registry",
+        "//fboss/lib/asic_config_v3:vendor_generators",
     ],
 )

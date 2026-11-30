@@ -1,0 +1,20 @@
+{
+  "asic_vendor": "broadcom",
+  "platform_schemas": {
+    "jericho3": "platform_config.schema.json",
+    "tomahawk5": "platform_config.schema.json",
+    "tomahawk6": "platform_config.schema.json"
+  },
+  "schema_targets": [
+    {
+      "description": "Broadcom XGS ASIC configs",
+      "schema": "broadcom_xgs_asic_config.schema.json",
+      "patterns": ["asic_vendors/broadcom/xgs/asics/tomahawk*.json"]
+    },
+    {
+      "description": "Broadcom DNX ASIC configs",
+      "schema": "broadcom_dnx_asic_config.schema.json",
+      "patterns": ["asic_vendors/broadcom/dnx/asics/*.json"]
+    }
+  ]
+}

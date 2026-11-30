@@ -7,20 +7,16 @@ from fboss.lib.asic_config_v3.base_generator import (
     BaseAsicConfigGenerator,
     GeneratedVariant,
 )
-from fboss.lib.asic_config_v3.generators.broadcom_dnx_generator import (
-    BroadcomDnxGenerator,
+from fboss.lib.asic_config_v3.paths import (
+    AsicConfigPaths,
+    discover_platforms,
+    DiscoveredPlatform,
+    INTERNAL_SUBDIR,
 )
-from fboss.lib.asic_config_v3.generators.broadcom_xgs_generator import (
-    BroadcomXgsGenerator,
+from fboss.lib.asic_config_v3.registry import (  # @dep=//fboss/lib/asic_config_v3:vendor_generators
+    AsicConfigRegistry,
+    load_registry,
 )
-from fboss.lib.asic_config_v3.paths import AsicConfigPaths, discover_platforms
-
-# Add a new (vendor, asic) entry when bringing up a new ASIC family.
-_GENERATOR_REGISTRY: dict[tuple[str, str], type[BaseAsicConfigGenerator]] = {
-    ("broadcom", "tomahawk5"): BroadcomXgsGenerator,
-    ("broadcom", "tomahawk6"): BroadcomXgsGenerator,
-    ("broadcom", "jericho3"): BroadcomDnxGenerator,
-}
 
 GeneratedAsicConfigs = dict[str, dict[str, GeneratedVariant]]
 
@@ -30,15 +26,25 @@ def get_generator(
     variant: str,
     platform_config: dict[str, Any],
     paths: AsicConfigPaths,
+    *,
+    registry: AsicConfigRegistry | None = None,
 ) -> BaseAsicConfigGenerator:
-    """Instantiate the correct generator based on vendor and ASIC."""
-    vendor = platform_config["vendor"]
-    asic = platform_config["asic"]
-    key = (vendor, asic)
-    generator_cls = _GENERATOR_REGISTRY.get(key)
-    if not generator_cls:
-        raise ValueError(f"No generator registered for vendor={vendor}, asic={asic}")
-    return generator_cls(platform_name, variant, platform_config, paths)
+    """Instantiate the generator registered for the platform's vendor and ASIC."""
+    registry = registry or load_registry()
+    return registry.create(platform_name, variant, platform_config, paths)
+
+
+def get_output_dir(
+    platform: DiscoveredPlatform, generator: BaseAsicConfigGenerator
+) -> str:
+    """Return where a variant's artifacts go.
+
+    An artifact built from any internal input, including the platform's own
+    ``asic_config.json``, is written to ``generated/facebook/``.
+    """
+    return platform.output_dir(
+        platform.config_input.internal or generator.uses_internal_inputs
+    )
 
 
 def _generate_variant(
@@ -46,27 +52,31 @@ def _generate_variant(
     variant: str,
     platform_config: dict[str, Any],
     paths: AsicConfigPaths,
+    registry: AsicConfigRegistry,
 ) -> tuple[BaseAsicConfigGenerator, GeneratedVariant]:
     """Generate one variant while retaining its generator metadata."""
-    generator = get_generator(platform_name, variant, platform_config, paths)
+    generator = registry.create(platform_name, variant, platform_config, paths)
     return generator, generator.generate()
 
 
-def generate_asic_configs(paths: AsicConfigPaths) -> GeneratedAsicConfigs:
+def generate_asic_configs(
+    paths: AsicConfigPaths, *, registry: AsicConfigRegistry | None = None
+) -> GeneratedAsicConfigs:
     """Generate serialized ASIC configs without writing output files.
 
     Results are keyed first by platform and then by the variant names declared
     in that platform's ``asic_config.json``. Every discovered platform must
     have a registered generator.
     """
+    registry = registry or load_registry()
     platforms = discover_platforms(paths)
     generated_configs: GeneratedAsicConfigs = {}
     for current_platform in sorted(platforms):
-        platform_config, _ = platforms[current_platform]
+        platform_config = platforms[current_platform].config
         generated_configs[current_platform] = {}
         for variant in platform_config.get("variants", {}):
             _, generated = _generate_variant(
-                current_platform, variant, platform_config, paths
+                current_platform, variant, platform_config, paths, registry
             )
             generated_configs[current_platform][variant] = generated
 
@@ -117,20 +127,21 @@ def get_output_files(
 
 def _generate_platform(
     platform_name: str,
-    platform_config: dict[str, Any],
-    output_dir: str,
+    platform: DiscoveredPlatform,
     paths: AsicConfigPaths,
+    registry: AsicConfigRegistry,
     clean_output: bool = False,
 ) -> None:
     """Generate ASIC configs for every variant of a single platform.
 
-    Output files are written to the platform's ``generated`` directory.
+    Output files are written to the platform's ``generated`` directory, or its
+    ``generated/facebook`` directory for artifacts built from internal inputs.
     Platforms whose (vendor, asic) pair has no registered generator are skipped.
     """
-    vendor = platform_config.get("vendor", "")
-    asic = platform_config.get("asic", "")
-
-    if (vendor, asic) not in _GENERATOR_REGISTRY:
+    platform_config = platform.config
+    if not registry.supports(platform_config):
+        vendor = platform_config.get("vendor", "")
+        asic = platform_config.get("asic", "")
         print(
             f"Skipping {platform_name} (no generator for vendor={vendor}, asic={asic})",
             file=sys.stderr,
@@ -138,7 +149,8 @@ def _generate_platform(
         return
 
     if clean_output:
-        _clean_output(output_dir)
+        for output_dir in platform.output_dirs:
+            _clean_output(output_dir)
 
     variants = platform_config.get("variants", {})
 
@@ -148,8 +160,9 @@ def _generate_platform(
 
         try:
             generator, generated = _generate_variant(
-                platform_name, variant_name, platform_config, paths
+                platform_name, variant_name, platform_config, paths, registry
             )
+            output_dir = get_output_dir(platform, generator)
             outputs = get_output_files(
                 variant_name, generator.output_extension, generated
             )
@@ -166,7 +179,7 @@ def _generate_platform(
 
 
 def _clean_output(output_dir: str) -> None:
-    """Remove previously generated outputs from one platform directory."""
+    """Remove previously generated outputs from one output directory."""
     if not os.path.isdir(output_dir):
         return
 
@@ -176,32 +189,53 @@ def _clean_output(output_dir: str) -> None:
         os.remove(os.path.join(output_dir, filename))
 
 
-def _clean_all_outputs(paths: AsicConfigPaths) -> None:
-    """Remove generated outputs, including those for deleted platform configs."""
+def _clean_all_outputs(
+    paths: AsicConfigPaths,
+    platforms: dict[str, DiscoveredPlatform],
+    registry: AsicConfigRegistry,
+) -> None:
+    """Remove the generated outputs this run owns.
+
+    These are the outputs of every platform with a registered generator, and
+    outputs left behind by a deleted platform input. Outputs of a platform
+    whose vendor is not in this build are kept.
+    """
     for platform_vendor in sorted(os.listdir(paths.platforms_dir)):
         vendor_path = os.path.join(paths.platforms_dir, platform_vendor)
         if not os.path.isdir(vendor_path):
             continue
 
         for platform_name in sorted(os.listdir(vendor_path)):
-            output_dir = os.path.join(
+            platform = platforms.get(platform_name)
+            if platform is not None and not registry.supports(platform.config):
+                continue
+            generated_dir = os.path.join(
                 vendor_path, platform_name, "asic_config", "generated"
             )
-            _clean_output(output_dir)
+            _clean_output(generated_dir)
+            _clean_output(os.path.join(generated_dir, INTERNAL_SUBDIR))
 
 
-def generate_all_asic_configs(paths: AsicConfigPaths) -> None:
+def generate_all_asic_configs(
+    paths: AsicConfigPaths, *, registry: AsicConfigRegistry | None = None
+) -> None:
     """Generate ASIC configs for every discovered platform and variant."""
+    registry = registry or load_registry()
     platforms = discover_platforms(paths)
-    _clean_all_outputs(paths)
+    _clean_all_outputs(paths, platforms, registry)
 
     for platform_name in sorted(platforms):
-        platform_config, output_dir = platforms[platform_name]
-        _generate_platform(platform_name, platform_config, output_dir, paths)
+        _generate_platform(platform_name, platforms[platform_name], paths, registry)
 
 
-def generate_single_platform(platform_name: str, paths: AsicConfigPaths) -> None:
+def generate_single_platform(
+    platform_name: str,
+    paths: AsicConfigPaths,
+    *,
+    registry: AsicConfigRegistry | None = None,
+) -> None:
     """Generate ASIC configs for a single platform's variants."""
+    registry = registry or load_registry()
     platforms = discover_platforms(paths)
 
     if platform_name not in platforms:
@@ -210,13 +244,14 @@ def generate_single_platform(platform_name: str, paths: AsicConfigPaths) -> None
             f"Unknown platform '{platform_name}'.\nAvailable platforms:\n{available}"
         )
 
-    platform_config, output_dir = platforms[platform_name]
     _generate_platform(
-        platform_name, platform_config, output_dir, paths, clean_output=True
+        platform_name, platforms[platform_name], paths, registry, clean_output=True
     )
 
 
-def main() -> None:
+def main(
+    argv: list[str] | None = None, registry: AsicConfigRegistry | None = None
+) -> None:
     parser = argparse.ArgumentParser(
         description="Generate asic_config_v3 ASIC config artifacts."
     )
@@ -238,13 +273,14 @@ def main() -> None:
             "Defaults to generating all discovered platforms."
         ),
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     paths = AsicConfigPaths.from_root(args.fboss_root)
+    registry = registry or load_registry()
 
     if args.platform:
-        generate_single_platform(args.platform, paths)
+        generate_single_platform(args.platform, paths, registry=registry)
     else:
-        generate_all_asic_configs(paths)
+        generate_all_asic_configs(paths, registry=registry)
 
 
 if __name__ == "__main__":
