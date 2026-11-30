@@ -70,7 +70,7 @@ const std::array<std::string, 8>& phyConfigProfiles() {
 const char* FOLLY_NULLABLE
 saiProfileGetValue(sai_switch_profile_id_t profileId, const char* variable) {
   if (strcmp(variable, kSaiConfigFile) == 0) {
-    if (profileId >= 0 && profileId <= 7) {
+    if (profileId <= 7) {
       return phyConfigProfiles()[profileId].c_str();
     }
   } else {

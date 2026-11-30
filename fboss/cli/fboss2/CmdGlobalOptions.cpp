@@ -138,11 +138,10 @@ CmdGlobalOptions::parseAggregate(cli::CliOptionResult& aggParsingEC) const {
     return std::nullopt;
   }
 
-  unsigned first = aggregate_.find('(');
-  unsigned last = aggregate_.find_last_of(')');
+  const auto first = aggregate_.find('(');
+  const auto last = aggregate_.find_last_of(')');
 
-  if (first < 0 || first >= aggregate_.length() || last < 0 ||
-      last >= aggregate_.length()) {
+  if (first >= aggregate_.length() || last >= aggregate_.length()) {
     std::cerr << " Expected aggregate argument in the form OPERATOR(column)"
               << std::endl;
     aggParsingEC = cli::CliOptionResult::AGG_ARGUMENT_ERROR;
