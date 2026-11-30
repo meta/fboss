@@ -49,6 +49,7 @@ class BufferPoolCfg;
 class PortFlowletCfg;
 class LlrConfig;
 class Policer;
+class IsolationGroup;
 class QosPolicy;
 template <typename T>
 class Route;
@@ -184,6 +185,10 @@ class SwitchIdScopeResolver {
     return l3SwitchMatcher();
   }
   const HwSwitchMatcher& scope(const std::shared_ptr<LlrConfig>& /*l*/) const {
+    return l3SwitchMatcher();
+  }
+  const HwSwitchMatcher& scope(
+      const std::shared_ptr<IsolationGroup>& /*i*/) const {
     return l3SwitchMatcher();
   }
   const HwSwitchMatcher& scope(const std::shared_ptr<MySid>& /*m*/) const {

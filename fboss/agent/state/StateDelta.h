@@ -27,6 +27,7 @@
 #include "fboss/agent/state/InterfaceMapDelta.h"
 #include "fboss/agent/state/InterfaceVrfMap.h"
 #include "fboss/agent/state/IpTunnelMap.h"
+#include "fboss/agent/state/IsolationGroupMap.h"
 #include "fboss/agent/state/LabelForwardingInformationBase.h"
 #include "fboss/agent/state/LoadBalancerMap.h"
 #include "fboss/agent/state/Mirror.h"
@@ -107,6 +108,9 @@ class StateDelta {
   getClassBasedPoliciesDelta() const;
 
   MultiSwitchMapDelta<MultiSwitchMirrorMap> getMirrorsDelta() const;
+
+  MultiSwitchMapDelta<MultiSwitchIsolationGroupMap> getIsolationGroupsDelta()
+      const;
   MultiSwitchMapDelta<MultiSwitchMirrorOnDropReportMap>
   getMirrorOnDropReportsDelta() const;
 

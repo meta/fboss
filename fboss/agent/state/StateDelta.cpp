@@ -250,6 +250,12 @@ MultiSwitchMapDelta<MultiSwitchMirrorMap> StateDelta::getMirrorsDelta() const {
       old_->getMirrors().get(), new_->getMirrors().get());
 }
 
+MultiSwitchMapDelta<MultiSwitchIsolationGroupMap>
+StateDelta::getIsolationGroupsDelta() const {
+  return MultiSwitchMapDelta<MultiSwitchIsolationGroupMap>(
+      old_->getIsolationGroups().get(), new_->getIsolationGroups().get());
+}
+
 MultiSwitchMapDelta<MultiSwitchMirrorOnDropReportMap>
 StateDelta::getMirrorOnDropReportsDelta() const {
   return MultiSwitchMapDelta<MultiSwitchMirrorOnDropReportMap>(
