@@ -626,23 +626,20 @@ TEST(PortVcConfig, ReceiverCreditLimitWithOneReceivingVc) {
       4096);
 }
 
-TEST(PortVcConfig, ReceiverCreditLimitUnsupportedByAsic) {
+TEST(PortVcConfig, ReceiverCreditLimitAcceptedByCbfcAsic) {
   auto cbfcConfig = makeCbfcConfig();
   cbfcConfig.receiverCreditLimit() = 4096;
   auto platform = createMockPlatform();
   auto stateV0 = make_shared<SwitchState>();
   auto config = makeConfigWithCbfc(cbfcConfig);
-  // Takes the rest of this CBFC config, but not a receiver limit.
   config.switchSettings()->switchIdToSwitchInfo() = {
       {0,
        createSwitchInfo(
            cfg::SwitchType::NPU, cfg::AsicType::ASIC_TYPE_TOMAHAWKULTRA1)}};
 
-  try {
-    publishAndApplyConfig(stateV0, &config, platform.get());
-    FAIL() << "a receiver limit must be rejected on an ASIC without support";
-  } catch (const FbossError& e) {
-    EXPECT_THAT(
-        e.what(), ::testing::HasSubstr("receiverCreditLimit is not supported"));
-  }
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+  EXPECT_EQ(
+      stateV1->getPorts()->getNodeIf(PortID(1))->getCbfcReceiverCreditLimit(),
+      4096);
 }

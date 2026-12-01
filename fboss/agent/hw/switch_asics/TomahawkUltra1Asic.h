@@ -109,6 +109,9 @@ class TomahawkUltra1Asic : public BroadcomXgsAsic {
   int16_t getCbfcNumVirtualChannels() const override {
     return 16;
   }
+  bool isCbfcReceiverCreditLimitSupported() const override {
+    return true;
+  }
 };
 
 } // namespace facebook::fboss
