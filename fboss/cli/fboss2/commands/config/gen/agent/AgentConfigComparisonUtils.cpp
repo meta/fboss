@@ -26,13 +26,22 @@
 namespace facebook::fboss::configgen {
 namespace {
 
-// Generated configs always enable the platform descriptor registry, so they
-// set platform_descriptor_config_path and carry port assignments that
-// hand-maintained reference configs omit.
 const std::set<std::string> kUniversalIgnoredPaths{
+    // Generated configs always enable the platform descriptor registry, which
+    // hand-maintained reference configs omit.
     "defaultCommandLineArgs.platform_descriptor_config_path",
     "platform.portIdToPortAssignment",
-    "sw.sdkVersion"};
+    // Generated configs omit the SDK version; reference configs carry a
+    // placeholder or the deployed SDK version.
+    "sw.sdkVersion",
+    // Generated configs always set this legacy field to true to match
+    // production, where COOP sets it for every SAI platform
+    // (neteng/fboss/coop/configs/compilers/agent/common/switch_settings_config.py):
+    //   config.switchSettings.needL2EntryForNeighbor = isSai
+    // Benchmark and link test reference configs leave it unset. The agent
+    // derives the behavior at runtime instead of reading this field
+    // (T286888882).
+    "sw.switchSettings.needL2EntryForNeighbor"};
 
 std::string frame(std::string_view type, std::string_view value) {
   return std::string(type) + std::to_string(value.size()) + ":" +
