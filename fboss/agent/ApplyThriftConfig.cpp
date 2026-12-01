@@ -3334,6 +3334,27 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
       }
       configuredVcs.push_back(std::move(vcFields));
     }
+    // TU1 holds the CBFC receiver buffer in PG7 headroom, and a PG7 profile
+    // attach or unbind overwrites it.
+    constexpr int kCbfcReceiverPg = 7;
+    const bool receives = std::any_of(
+        configuredVcs.begin(), configuredVcs.end(), [](const auto& vc) {
+          return *vc.receiverEnable();
+        });
+    if (receives && portPgCfgs &&
+        std::any_of(portPgCfgs->begin(), portPgCfgs->end(), [](const auto& pg) {
+          return pg->getID() == kCbfcReceiverPg;
+        })) {
+      throw FbossError(
+          "Port ",
+          orig->getID(),
+          " cbfc config ",
+          *cbfcConfigName,
+          ": priority group ",
+          kCbfcReceiverPg,
+          " holds the CBFC receiver buffer; remove it from the port's"
+          " portPgConfig");
+    }
     if (auto limit = it->second.senderCreditLimit()) {
       if (*limit < 0 ||
           *limit > cfg::switch_config_constants::
