@@ -9,6 +9,8 @@
 #include "fboss/agent/test/utils/LoadBalancerTestUtils.h"
 #include "fboss/agent/test/utils/OlympicTestUtils.h"
 
+#include <folly/logging/xlog.h>
+
 #include <array>
 
 DECLARE_bool(disable_icmp_error_response);
@@ -38,6 +40,11 @@ std::vector<PortID> getInterfacePorts(const cfg::SwitchConfig& config) {
 int64_t queueCount(const std::map<int16_t, int64_t>& counts, int16_t queue) {
   auto it = counts.find(queue);
   return it == counts.end() ? 0 : it->second;
+}
+
+template <typename OptionalStat>
+int64_t delta(OptionalStat before, OptionalStat after) {
+  return after.value_or(0) - before.value_or(0);
 }
 } // namespace
 
@@ -118,7 +125,7 @@ class AgentEnsembleCbfcLinkTest : public AgentEnsembleLinkTest {
 };
 
 // Both lossless VCs carry traffic over the cabled links without drops, and
-// every cabled port gets credit updates from its peer.
+// every cabled port sends credit updates and gets them from its peer.
 TEST_F(AgentEnsembleCbfcLinkTest, losslessVcTraffic) {
   addVerifiedProductionFeatures(
       {link_test_production_features::LinkTestProductionFeature::
@@ -135,8 +142,11 @@ TEST_F(AgentEnsembleCbfcLinkTest, losslessVcTraffic) {
       for (const auto& port : ports) {
         const auto& b = before.at(port);
         const auto& a = after.at(port);
-        EXPECT_EVENTUALLY_GT(
-            a.cbfcCfUpdateRx_().value_or(0), b.cbfcCfUpdateRx_().value_or(0))
+        EXPECT_EVENTUALLY_GT(delta(b.cbfcCcUpdateTx_(), a.cbfcCcUpdateTx_()), 0)
+            << "port " << port;
+        EXPECT_EVENTUALLY_GT(delta(b.cbfcCfUpdateTx_(), a.cbfcCfUpdateTx_()), 0)
+            << "port " << port;
+        EXPECT_EVENTUALLY_GT(delta(b.cbfcCfUpdateRx_(), a.cbfcCfUpdateRx_()), 0)
             << "port " << port;
         for (auto queue : kLosslessVcs) {
           queueTx[queue] += queueCount(*a.queueOutPackets_(), queue) -
@@ -157,6 +167,15 @@ TEST_F(AgentEnsembleCbfcLinkTest, losslessVcTraffic) {
       }
     }
     assertNoInDiscards();
+    // Logged, not checked: on TU1 A0 this is the current fill of the VC's
+    // receive buffer, which stays near 0 unless the VC backs up.
+    for (const auto& port : ports) {
+      for (const auto& [vc, consumed] :
+           *after.at(port).cbfcVcReceiverCreditsConsumed_()) {
+        XLOG(DBG2) << "Port " << port << " VC " << vc
+                   << " receiverCreditsConsumed=" << consumed;
+      }
+    }
   };
   verifyAcrossWarmBoots([this]() { createLosslessVcFlood(); }, verify);
 }
