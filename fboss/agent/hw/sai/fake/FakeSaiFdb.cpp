@@ -12,10 +12,60 @@
 
 #include "fboss/agent/hw/sai/api/AddressUtil.h"
 
+#include <gflags/gflags.h>
+
+#include <algorithm>
+#include <array>
 #include <optional>
+
+DEFINE_uint32(
+    fake_sai_fdb_table_size,
+    8192,
+    "Number of FDB entries the fake SAI accepts before returning table full");
 
 using facebook::fboss::FakeFdb;
 using facebook::fboss::FakeSai;
+
+namespace {
+
+// Models SAI_SWITCH_ATTR_EXT_STATIC_FDB_REPLACE_DYNAMIC on a full table: drop a
+// dynamic entry and report it as aged, as Broadcom's SDK does.
+bool evictDynamicEntry(sai_object_id_t switchId) {
+  auto fs = FakeSai::getInstance();
+  auto& switches = fs->switchManager.map();
+  auto sw = switches.find(switchId);
+  if (sw == switches.end() || !sw->second.getStaticFdbReplaceDynamic()) {
+    return false;
+  }
+  auto& fdbs = fs->fdbManager.map();
+  auto victim = std::find_if(fdbs.begin(), fdbs.end(), [&](const auto& kv) {
+    return std::get<0>(kv.first) == switchId &&
+        kv.second.type == SAI_FDB_ENTRY_TYPE_DYNAMIC;
+  });
+  if (victim == fdbs.end()) {
+    return false;
+  }
+  sai_fdb_event_notification_data_t event{};
+  event.event_type = SAI_FDB_EVENT_AGED;
+  event.fdb_entry.switch_id = switchId;
+  event.fdb_entry.bv_id = std::get<1>(victim->first);
+  facebook::fboss::toSaiMacAddress(
+      std::get<2>(victim->first), event.fdb_entry.mac_address);
+  std::array<sai_attribute_t, 2> attrs{};
+  attrs[0].id = SAI_FDB_ENTRY_ATTR_BRIDGE_PORT_ID;
+  attrs[0].value.oid = victim->second.bridgePortId;
+  attrs[1].id = SAI_FDB_ENTRY_ATTR_TYPE;
+  attrs[1].value.s32 = SAI_FDB_ENTRY_TYPE_DYNAMIC;
+  event.attr_count = attrs.size();
+  event.attr = attrs.data();
+  fdbs.erase(victim);
+  if (auto notify = sw->second.getFdbEventNotify()) {
+    notify(1, &event);
+  }
+  return true;
+}
+
+} // namespace
 
 sai_status_t create_fdb_entry_fn(
     const sai_fdb_entry_t* fdb_entry,
@@ -40,6 +90,11 @@ sai_status_t create_fdb_entry_fn(
       default:
         return SAI_STATUS_INVALID_PARAMETER;
     }
+  }
+  if (fs->fdbManager.map().size() >= FLAGS_fake_sai_fdb_table_size &&
+      (type != SAI_FDB_ENTRY_TYPE_STATIC ||
+       !evictDynamicEntry(fdb_entry->switch_id))) {
+    return SAI_STATUS_TABLE_FULL;
   }
   fs->fdbManager.create(
       std::make_tuple(fdb_entry->switch_id, fdb_entry->bv_id, mac),

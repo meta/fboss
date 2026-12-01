@@ -8,13 +8,35 @@
  *
  */
 #include "fboss/agent/hw/sai/api/FdbApi.h"
+#include "fboss/agent/hw/sai/api/SaiApiError.h"
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
 
+#include <gflags/gflags.h>
 #include <gtest/gtest.h>
 
 #include <set>
+#include <utility>
+#include <vector>
 
 using namespace facebook::fboss;
+
+DECLARE_uint32(fake_sai_fdb_table_size);
+
+namespace {
+std::vector<std::pair<sai_fdb_event_t, folly::MacAddress>>& fdbEvents() {
+  static std::vector<std::pair<sai_fdb_event_t, folly::MacAddress>> events;
+  return events;
+}
+
+void recordFdbEvents(
+    uint32_t count,
+    const sai_fdb_event_notification_data_t* data) {
+  for (uint32_t i = 0; i < count; ++i) {
+    fdbEvents().emplace_back(
+        data[i].event_type, fromSaiMacAddress(data[i].fdb_entry.mac_address));
+  }
+}
+} // namespace
 
 class FdbApiTest : public ::testing::Test {
  public:
@@ -24,16 +46,18 @@ class FdbApiTest : public ::testing::Test {
     fdbApi = std::make_unique<FdbApi>();
   }
   SaiFdbTraits::FdbEntry makeFdbEntry(
-      folly::MacAddress mac = folly::MacAddress{"42:42:42:42:42:42"}) {
-    return SaiFdbTraits::FdbEntry(0, 1000, mac);
+      folly::MacAddress mac = folly::MacAddress{"42:42:42:42:42:42"},
+      sai_object_id_t switchId = 0) {
+    return SaiFdbTraits::FdbEntry(switchId, 1000, mac);
   }
 
   void createFdbEntry(
       folly::MacAddress mac,
       sai_object_id_t bridgePortId,
-      sai_fdb_entry_type_t type) {
+      sai_fdb_entry_type_t type,
+      sai_object_id_t switchId = 0) {
     fdbApi->create<SaiFdbTraits>(
-        makeFdbEntry(mac),
+        makeFdbEntry(mac, switchId),
         SaiFdbTraits::CreateAttributes{type, bridgePortId, std::nullopt});
   }
 
@@ -48,6 +72,7 @@ class FdbApiTest : public ::testing::Test {
   const folly::MacAddress kPort1Dynamic{"02:00:00:00:00:01"};
   const folly::MacAddress kPort1Static{"02:00:00:00:00:02"};
   const folly::MacAddress kPort2Dynamic{"02:00:00:00:00:03"};
+  const folly::MacAddress kPort2Static{"02:00:00:00:00:04"};
   static constexpr sai_object_id_t kBridgePort1{24};
   static constexpr sai_object_id_t kBridgePort2{25};
 
@@ -112,4 +137,41 @@ TEST_F(FdbApiTest, flushDynamicEntriesOnAllBridgePorts) {
 
   const std::set<folly::MacAddress> expected{kPort1Static};
   EXPECT_EQ(remainingMacs(), expected);
+}
+
+TEST_F(FdbApiTest, createFailsWhenTableFull) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_fake_sai_fdb_table_size = 1;
+  createFdbEntry(kPort1Dynamic, kBridgePort1, SAI_FDB_ENTRY_TYPE_DYNAMIC);
+  EXPECT_THROW(
+      createFdbEntry(kPort2Static, kBridgePort2, SAI_FDB_ENTRY_TYPE_STATIC),
+      SaiApiError);
+}
+
+TEST_F(FdbApiTest, staticEvictsDynamicWhenTableFull) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_fake_sai_fdb_table_size = 2;
+  const auto switchId = fs->switchManager.create(FakeSwitch());
+  auto& sw = fs->switchManager.get(switchId);
+  sw.setStaticFdbReplaceDynamic(true);
+  sw.setFdbEventNotify(&recordFdbEvents);
+  fdbEvents().clear();
+  createFdbEntry(
+      kPort1Dynamic, kBridgePort1, SAI_FDB_ENTRY_TYPE_DYNAMIC, switchId);
+  createFdbEntry(
+      kPort1Static, kBridgePort1, SAI_FDB_ENTRY_TYPE_STATIC, switchId);
+
+  // A dynamic entry has nothing to evict
+  EXPECT_THROW(
+      createFdbEntry(
+          kPort2Dynamic, kBridgePort2, SAI_FDB_ENTRY_TYPE_DYNAMIC, switchId),
+      SaiApiError);
+
+  createFdbEntry(
+      kPort2Static, kBridgePort2, SAI_FDB_ENTRY_TYPE_STATIC, switchId);
+  const std::set<folly::MacAddress> expected{kPort1Static, kPort2Static};
+  EXPECT_EQ(remainingMacs(), expected);
+  const std::vector<std::pair<sai_fdb_event_t, folly::MacAddress>>
+      expectedEvents{{SAI_FDB_EVENT_AGED, kPort1Dynamic}};
+  EXPECT_EQ(fdbEvents(), expectedEvents);
 }

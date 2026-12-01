@@ -15,12 +15,18 @@
 #include "fboss/agent/hw/sai/switch/tests/ManagerTestBase.h"
 #include "fboss/agent/state/MacEntry.h"
 #include "fboss/agent/state/MacTable.h"
+#include "fboss/agent/state/StateUtils.h"
+#include "fboss/agent/state/SwitchSettings.h"
+#include "fboss/agent/state/SwitchState.h"
 #include "fboss/agent/state/Vlan.h"
 #include "fboss/agent/types.h"
 
+#include <gflags/gflags.h>
 #include <gtest/gtest.h>
 
 using namespace facebook::fboss;
+
+DECLARE_uint32(fake_sai_fdb_table_size);
 
 class FdbManagerTest : public ManagerTestBase {
  public:
@@ -285,4 +291,51 @@ TEST_F(FdbManagerTest, macLimitErrorDisableRemovesManagedDynamicEntries) {
   applyNewState(newState);
 
   EXPECT_FALSE(isInHw(kMac()));
+}
+
+class FdbManagerStaticFdbEvictTest : public FdbManagerTest {
+ protected:
+  void SetUp() override {
+    FdbManagerTest::SetUp();
+    auto newState = programmedState->clone();
+    utility::getFirstNodeIf(newState->getSwitchSettings())
+        ->modify(&newState)
+        ->setStaticFdbEvictDynamic(true);
+    applyNewState(newState);
+  }
+
+  void addMac(folly::MacAddress mac, MacEntryType type) {
+    auto newState = programmedState->clone();
+    newState->getVlans()
+        ->getNode(VlanID(intf0.id))
+        ->getMacTable()
+        ->modify(VlanID(intf0.id), &newState)
+        ->addEntry(
+            std::make_shared<MacEntry>(
+                mac,
+                PortDescriptor(PortID(intf0.remoteHosts[0].port.id)),
+                std::optional<cfg::AclLookupClass>(std::nullopt),
+                type));
+    applyNewState(newState);
+  }
+
+  gflags::FlagSaver flagSaver_;
+};
+
+// With eviction enabled from switch settings, a static entry programmed through
+// SaiFdbManager into a table full of dynamic entries makes HW evict one.
+TEST_F(FdbManagerStaticFdbEvictTest, staticEntryEvictsDynamicOnFullTable) {
+  const folly::MacAddress kDynamic1{"02:00:00:00:00:01"};
+  const folly::MacAddress kDynamic2{"02:00:00:00:00:02"};
+  const folly::MacAddress kStatic{"02:00:00:00:00:10"};
+  FLAGS_fake_sai_fdb_table_size =
+      static_cast<uint32_t>(FakeSai::getInstance()->fdbManager.map().size()) +
+      2;
+  addMac(kDynamic1, MacEntryType::DYNAMIC_ENTRY);
+  addMac(kDynamic2, MacEntryType::DYNAMIC_ENTRY);
+
+  addMac(kStatic, MacEntryType::STATIC_ENTRY);
+
+  EXPECT_TRUE(isInHw(kStatic));
+  EXPECT_NE(isInHw(kDynamic1), isInHw(kDynamic2));
 }
