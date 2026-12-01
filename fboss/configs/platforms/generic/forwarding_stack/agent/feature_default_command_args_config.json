@@ -352,12 +352,6 @@
               "benchmark",
               "link_test"
             ]
-          },
-          "platforms": {
-            "included": [
-              "PLATFORM_WEDGE800BACT",
-              "PLATFORM_WEDGE800CACT"
-            ]
           }
         }
       ]

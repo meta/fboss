@@ -27,9 +27,11 @@ namespace facebook::fboss::configgen {
 namespace {
 
 const std::set<std::string> kUniversalIgnoredPaths{
-    // Generated configs always enable the platform descriptor registry, which
+    // Generated configs always enable the platform descriptor registry and
+    // reconstruct the platform mapping from its raw platform mapping, which
     // hand-maintained reference configs omit.
     "defaultCommandLineArgs.platform_descriptor_config_path",
+    "defaultCommandLineArgs.use_raw_platform_mapping",
     "platform.portIdToPortAssignment",
     // Generated configs omit the SDK version; reference configs carry a
     // placeholder or the deployed SDK version.
