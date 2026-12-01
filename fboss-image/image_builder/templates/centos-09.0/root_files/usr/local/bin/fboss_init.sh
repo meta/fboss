@@ -13,6 +13,9 @@ NPU_SDK_UTILS_TOOL="/opt/fboss/bin/npu_sdk_utils.py"
 NPU_SDK_METADATA="${FBOSS_SHARE}/npu_sdk_metadata.json"
 NPU_HW_AGENT_BINARY="fboss_hw_agent-sai_impl"
 CHASSIS_EEPROM_PARSED="/run/devmap/eeproms/CHASSIS_EEPROM_PARSED"
+# Platform name cache, the same file FBOSS platform services read before they
+# fall back to dmidecode (fboss/platform/helpers/PlatformNameLib.h, kCachePath).
+PLATFORM_NAME_CACHE="/var/facebook/fboss/platform_name"
 # Passed as --flagfile by the fboss_sw_agent, fboss_hw_agent@ and qsfp_service
 # units; on tmpfs so it cannot go stale across boots.
 VARIANT_FLAGFILE="/run/fboss/variant_flags"
@@ -27,10 +30,17 @@ error() {
 
 get_platform_dir() {
   local platform
-  # convert the platform name to lowercase and delete spaces
-  platform=$(dmidecode -s system-product-name 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]-_')
+  if [[ -s $PLATFORM_NAME_CACHE ]]; then
+    # A board whose BIOS has no usable product name (e.g. "Default string")
+    # names itself through the cache file instead of DMI.
+    platform=$(tr '[:upper:]' '[:lower:]' <"$PLATFORM_NAME_CACHE" | tr -d '[:space:]-_')
+    log "Platform name taken from $PLATFORM_NAME_CACHE"
+  else
+    # convert the platform name to lowercase and delete spaces
+    platform=$(dmidecode -s system-product-name 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]-_')
+  fi
   if [[ -z $platform ]]; then
-    error "Failed to get system-product-name from dmidecode"
+    error "Failed to get the platform name from $PLATFORM_NAME_CACHE or dmidecode"
     return 1
   fi
   log "Detected platform: $platform"

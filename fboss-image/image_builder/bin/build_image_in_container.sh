@@ -174,6 +174,14 @@ build_onie_installer() {
   cp ${templates_dir}/install.sh.tmpl onie_installer/install.sh
   chmod a+x onie_installer/install.sh
 
+  # Optional per-platform installer settings (console port and speed, extra
+  # kernel arguments, supported ONIE platforms). install.sh sources it before
+  # default_platform.conf computes its console defaults.
+  if [ -f ${templates_dir}/platform.conf ]; then
+    dprint "  Including platform.conf"
+    cp ${templates_dir}/platform.conf onie_installer/platform.conf
+  fi
+
   cp ${TARGET_DIR}/zstd/programs/zstd-frugal onie_installer/zstd
   chmod a+x onie_installer/zstd
 
