@@ -1029,6 +1029,9 @@ cpp_library(
         "//fboss/agent/state:nodebase",
         "//fboss/agent/state:state",
     ],
+    exported_deps = [
+        "fbsource//third-party/googletest:gtest_prod_headers",
+    ],
 )
 
 cpp_library(
