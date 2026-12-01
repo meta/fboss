@@ -310,13 +310,6 @@ class AgentVxlanTest : public AgentHwTest {
         {plainNextHop(folly::IPAddress(*nhop5.linkLocalNhopIp), nhop5.intf)});
   }
 
-  // TODO(CS00012485397): SIP lookup needs resolution. Decap
-  // only terminates once an overlay next hop to the remote
-  // VTEP programs the SIP->SVP match for its packets.
-  void addDecapOverlayNextHop() {
-    addVxlanRoute(0, kDecapRemoteVtep, kDecapOverlayPrefix, stationMac(), kVni);
-  }
-
   // The tunnel DMAC is written as the inner DMAC of an
   // encapped packet, and a terminated packet is routed only
   // when its inner DMAC is the my-station MAC (the switch
@@ -736,7 +729,6 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
   void setupDecap() {
     bindVrfPorts(kDecapVrfPorts);
     addDecapRoute();
-    addDecapOverlayNextHop();
   }
 
   void verifyDecap() {
@@ -801,7 +793,6 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
           plainNextHop(folly::IPAddress(*nhop.linkLocalNhopIp), nhop.intf));
     }
     addBgpRoute(kOverlayVrf, folly::IPAddress(kDecapInnerDstIp), 128, nextHops);
-    addDecapOverlayNextHop();
   }
 
   void verifyDecapEcmp() {
@@ -1132,7 +1123,6 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
     bindVrfPorts(kDecapVrfPorts);
     applyEgressMirror(decapConfig(*this->getAgentEnsemble()), {logicalPort(1)});
     addDecapRoute();
-    addDecapOverlayNextHop();
   }
 
   void verifyDecapUniformHeaderCopy() {
