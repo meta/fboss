@@ -123,6 +123,7 @@ std::map<int32_t, std::pair<std::string, std::size_t>> _SwitchMap{
 void handleExtensionAttributes() {
   SAI_EXT_ATTR_MAP(Switch, Led)
   SAI_EXT_ATTR_MAP(Switch, LedReset)
+  SAI_EXT_ATTR_MAP(Switch, CapabilityExtension)
   SAI_EXT_ATTR_MAP(Switch, AclFieldList)
   SAI_EXT_ATTR_MAP(Switch, EgressPoolAvailableSize)
   SAI_EXT_ATTR_MAP(Switch, HwEccErrorInitiate)

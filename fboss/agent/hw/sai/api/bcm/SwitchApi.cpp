@@ -31,6 +31,17 @@ SaiSwitchTraits::Attributes::AttributeLedResetIdWrapper::operator()() {
 }
 
 std::optional<sai_attr_id_t>
+SaiSwitchTraits::Attributes::AttributeCapabilityExtensionWrapper::operator()() {
+// Older SDKs do not implement GET for this attribute, which aborts
+// warm boot when switch attributes are reloaded.
+#if defined(BRCM_SAI_SDK_XGS) && defined(BRCM_SAI_SDK_GTE_16_0)
+  return SAI_SWITCH_ATTR_CAPABILITY_EXTENSION;
+#else
+  return std::nullopt;
+#endif
+}
+
+std::optional<sai_attr_id_t>
 SaiSwitchTraits::Attributes::AttributeAclFieldListWrapper::operator()() {
   return std::nullopt;
 }

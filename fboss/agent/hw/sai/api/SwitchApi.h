@@ -36,6 +36,14 @@ namespace facebook::fboss {
 
 class SwitchApi;
 
+// BRCM SAI enables VXLAN tunnel next-hop scaling (mptnl_vxlan_scaling)
+// when SAI_SWITCH_ATTR_CAPABILITY_EXTENSION is passed at switch creation
+// with this value as the first element of its u32 list. See
+// brcm_sai_create_switch_extension in the BRCM SAI implementation. The
+// value is vendor-defined and is not documented in the SAI header.
+inline constexpr sai_uint32_t kSwitchCapabilityExtensionVxlanScaling =
+    0xBF0001BF;
+
 struct SaiSwitchTraits {
   static constexpr sai_object_type_t ObjectType = SAI_OBJECT_TYPE_SWITCH;
   using SaiApiT = SwitchApi;
@@ -450,6 +458,13 @@ struct SaiSwitchTraits {
     using LedReset = SaiExtensionAttribute<
         std::vector<sai_uint32_t>,
         AttributeLedResetIdWrapper>;
+    struct AttributeCapabilityExtensionWrapper {
+      std::optional<sai_attr_id_t> operator()();
+    };
+    using CapabilityExtension = SaiExtensionAttribute<
+        std::vector<sai_uint32_t>,
+        AttributeCapabilityExtensionWrapper,
+        SaiU32ListDefault>;
 
     struct AttributeAclFieldListWrapper {
       std::optional<sai_attr_id_t> operator()();
@@ -1105,7 +1120,8 @@ struct SaiSwitchTraits {
       std::optional<Attributes::VxlanDefaultPort>,
       std::optional<Attributes::VxlanDefaultRouterMac>,
       std::optional<Attributes::UseTrapGroupForCsigRules>,
-      std::optional<Attributes::StaticFdbReplaceDynamic>>;
+      std::optional<Attributes::StaticFdbReplaceDynamic>,
+      std::optional<Attributes::CapabilityExtension>>;
 
   // Avoid using SAI_SWITCH_STAT_PACKET_INTEGRITY_DROP as that counts
   // both DramPacketError and EgressRcvPacketError. As we now have a
@@ -1194,6 +1210,7 @@ SAI_ATTRIBUTE_NAME(Switch, AvailableMySidEntry)
 
 SAI_ATTRIBUTE_NAME(Switch, Led)
 SAI_ATTRIBUTE_NAME(Switch, LedReset)
+SAI_ATTRIBUTE_NAME(Switch, CapabilityExtension)
 
 SAI_ATTRIBUTE_NAME(Switch, IngressAcl)
 SAI_ATTRIBUTE_NAME(Switch, EgressAcl)

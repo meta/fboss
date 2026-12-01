@@ -423,6 +423,7 @@ SaiSwitchTraits::CreateAttributes SaiPhyRetimer::getSwitchAttributes(
       std::nullopt, // VXLAN default router MAC
       std::nullopt, // Use trap group for CSIG rules
       std::nullopt, // static FDB replace dynamic
+      std::nullopt, // Capability extension
   };
 }
 

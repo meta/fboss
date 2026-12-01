@@ -307,6 +307,14 @@ class FakeSwitch {
     return vxlanDefaultRouterMac_;
   }
 
+  void setCapabilityExtension(std::vector<sai_uint32_t> values) {
+    capabilityExtension_ = std::move(values);
+  }
+
+  const std::vector<sai_uint32_t>& getCapabilityExtension() const {
+    return capabilityExtension_;
+  }
+
   void setTamObjectId(std::vector<sai_object_id_t> objectId) {
     tamObjectId_ = std::move(objectId);
   }
@@ -458,6 +466,7 @@ class FakeSwitch {
       cfg::switch_config_constants::kVxlanDefaultPort());
   std::vector<sai_object_id_t> tamObjectId_;
   folly::MacAddress vxlanDefaultRouterMac_;
+  std::vector<sai_uint32_t> capabilityExtension_;
   bool pfcMonitorEnable_{false};
   bool cablePropagationDelayMeasurement_{false};
   bool portCl72RetryEnable_{false};

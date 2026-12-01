@@ -14,6 +14,10 @@ std::optional<sai_attr_id_t>
 SaiSwitchTraits::Attributes::AttributeLedResetIdWrapper::operator()() {
   return std::nullopt;
 }
+std::optional<sai_attr_id_t>
+SaiSwitchTraits::Attributes::AttributeCapabilityExtensionWrapper::operator()() {
+  return std::nullopt;
+}
 
 std::optional<sai_attr_id_t>
 SaiSwitchTraits::Attributes::AttributeAclFieldListWrapper::operator()() {

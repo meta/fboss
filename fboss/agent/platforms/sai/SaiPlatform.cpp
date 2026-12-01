@@ -924,6 +924,17 @@ SaiSwitchTraits::CreateAttributes SaiPlatform::getSwitchAttributes(
   sdkDumpRateLimitWindow = FLAGS_sdk_dump_rate_limit_window_ms;
 #endif
 
+  std::optional<SaiSwitchTraits::Attributes::CapabilityExtension>
+      capabilityExtension{std::nullopt};
+#if defined(BRCM_SAI_SDK_XGS) && defined(BRCM_SAI_SDK_GTE_16_0)
+  const auto agentConfig = config();
+  auto vxlanTunnels = agentConfig->thrift.sw()->vxlanTunnels();
+  if (vxlanTunnels.has_value() && !vxlanTunnels->empty()) {
+    capabilityExtension = SaiSwitchTraits::Attributes::CapabilityExtension{
+        std::vector<sai_uint32_t>{kSwitchCapabilityExtensionVxlanScaling}};
+  }
+#endif
+
   return {
       initSwitch,
       hwInfo, // hardware info
@@ -1041,6 +1052,7 @@ SaiSwitchTraits::CreateAttributes SaiPlatform::getSwitchAttributes(
       std::nullopt, // VxlanDefaultRouterMac
       useTrapGroupForCsigRules,
       std::nullopt, // StaticFdbReplaceDynamic, set by SaiSwitchManager
+      capabilityExtension, // Capability extension (VXLAN scaling)
   };
 }
 

@@ -339,6 +339,14 @@ sai_status_t set_switch_attribute_fn(
     case SAI_SWITCH_ATTR_VXLAN_DEFAULT_ROUTER_MAC:
       sw.setVxlanDefaultRouterMac(attr->value.mac);
       break;
+    case SAI_SWITCH_ATTR_EXT_FAKE_CAPABILITY_EXTENSION:
+      sw.setCapabilityExtension(
+          attr->value.u32list.count == 0
+              ? std::vector<sai_uint32_t>{}
+              : std::vector<sai_uint32_t>(
+                    attr->value.u32list.list,
+                    attr->value.u32list.list + attr->value.u32list.count));
+      break;
     case SAI_SWITCH_ATTR_TAM_OBJECT_ID:
       sw.setTamObjectId(
           attr->value.objlist.count == 0
@@ -698,6 +706,17 @@ sai_status_t get_switch_attribute_fn(
             6,
             std::begin(attr[i].value.mac));
         break;
+      case SAI_SWITCH_ATTR_EXT_FAKE_CAPABILITY_EXTENSION: {
+        const auto& values = sw.getCapabilityExtension();
+        const auto count = static_cast<uint32_t>(values.size());
+        if (attr[i].value.u32list.count < count) {
+          attr[i].value.u32list.count = count;
+          return SAI_STATUS_BUFFER_OVERFLOW;
+        }
+        std::copy(values.begin(), values.end(), attr[i].value.u32list.list);
+        attr[i].value.u32list.count = count;
+        break;
+      }
       case SAI_SWITCH_ATTR_PFC_MONITOR_ENABLE:
         attr[i].value.booldata = sw.getPfcMonitorEnable();
         break;

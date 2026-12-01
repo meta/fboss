@@ -71,6 +71,10 @@ std::optional<sai_attr_id_t>
 SaiSwitchTraits::Attributes::AttributeLedResetIdWrapper::operator()() {
   return SAI_SWITCH_ATTR_EXT_FAKE_LED_RESET;
 }
+std::optional<sai_attr_id_t>
+SaiSwitchTraits::Attributes::AttributeCapabilityExtensionWrapper::operator()() {
+  return SAI_SWITCH_ATTR_EXT_FAKE_CAPABILITY_EXTENSION;
+}
 
 std::optional<sai_attr_id_t>
 SaiTamEventTraits::Attributes::AttributeSwitchEventType::operator()() {

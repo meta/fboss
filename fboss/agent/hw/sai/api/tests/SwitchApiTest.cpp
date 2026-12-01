@@ -758,6 +758,21 @@ TEST_F(SwitchApiTest, setGetVxlanDefaultRouterMac) {
       folly::MacAddress("02:00:00:00:00:03"));
 }
 
+TEST_F(SwitchApiTest, setGetCapabilityExtension) {
+  EXPECT_EQ(
+      switchApi->getAttribute(
+          switchId, SaiSwitchTraits::Attributes::CapabilityExtension{}),
+      std::vector<sai_uint32_t>{});
+  switchApi->setAttribute(
+      switchId,
+      SaiSwitchTraits::Attributes::CapabilityExtension{
+          std::vector<sai_uint32_t>{kSwitchCapabilityExtensionVxlanScaling}});
+  EXPECT_EQ(
+      switchApi->getAttribute(
+          switchId, SaiSwitchTraits::Attributes::CapabilityExtension{}),
+      std::vector<sai_uint32_t>{kSwitchCapabilityExtensionVxlanScaling});
+}
+
 TEST_F(SwitchApiTest, testPfcMonitorEnable) {
   // Test default value
   EXPECT_EQ(
