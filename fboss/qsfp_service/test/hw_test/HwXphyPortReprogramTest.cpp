@@ -13,6 +13,7 @@
 #include "fboss/agent/hw/sai/switch/SaiSwitch.h"
 #include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/SwitchState.h"
+#include "fboss/lib/HwWriteBehavior.h"
 #include "fboss/lib/phy/PhyManager.h"
 #include "fboss/lib/phy/SaiPhyManager.h"
 #include "fboss/qsfp_service/test/hw_test/HwPortUtils.h"
@@ -21,6 +22,7 @@
 #include <folly/logging/xlog.h>
 
 #include <map>
+#include <optional>
 #include <vector>
 
 namespace facebook::fboss {
@@ -75,6 +77,13 @@ std::map<GlobalXphyID, XphyPorts> groupPortsByXphy(
   return ports;
 }
 
+std::shared_ptr<Port> getHwPort(SaiPhyManager& saiPhyManager, PortID portId) {
+  return saiPhyManager.getSaiSwitch(portId)
+      ->getProgrammedState()
+      ->getPorts()
+      ->getNodeIf(portId);
+}
+
 } // namespace
 
 class HwXphyPortReprogramTest : public HwExternalPhyPortTest {
@@ -113,6 +122,23 @@ class HwXphyPortReprogramTest : public HwExternalPhyPortTest {
     auto xphyPorts = findAvailableXphyPorts();
     addTestedPorts(xphyPorts);
     return xphyPorts;
+  }
+
+  std::optional<TransceiverInfo> getTransceiverInfo(PortID portId) {
+    const auto tcvrId = utility::getTranscieverIdx(portId, getHwQsfpEnsemble());
+    if (!tcvrId) {
+      return std::nullopt;
+    }
+    std::map<int32_t, TransceiverInfo> transceivers;
+    getHwQsfpEnsemble()->getWedgeManager()->getTransceiversInfo(
+        transceivers,
+        std::make_unique<std::vector<int32_t>>(
+            utility::legacyTransceiverIds({*tcvrId})));
+    auto tcvr = transceivers.find(static_cast<int32_t>(*tcvrId));
+    if (tcvr == transceivers.end()) {
+      return std::nullopt;
+    }
+    return tcvr->second;
   }
 };
 
@@ -197,6 +223,35 @@ TEST_F(HwXphyPortReprogramTest, platformStateMatchesHw) {
     for (const auto& [xphyID, _] :
          groupPortsByXphy(saiPhyManager, getTestedXphyPorts())) {
       expectXphyStateMatchesHw(saiPhyManager, xphyID);
+    }
+  };
+
+  verifyAcrossWarmBoots([]() {}, verify);
+}
+
+TEST_F(HwXphyPortReprogramTest, sameConfigIsNoop) {
+  addVerifiedProductionFeatures(
+      {qsfp_production_features::QsfpProductionFeature::XPHY_PROGRAMMING});
+  auto verify = [this]() {
+    auto& saiPhyManager = getSaiPhyManager();
+    for (const auto& [portId, profile] : getTestedXphyPorts()) {
+      const auto tcvrInfo = getTransceiverInfo(portId);
+      const auto hwPortBefore = getHwPort(saiPhyManager, portId);
+      ASSERT_NE(hwPortBefore, nullptr) << "Port " << portId;
+
+      {
+        // Any SAI create/remove/set aborts with "hw writes are blocked".
+        HwWriteBehaviorRAII noHwWrites{HwWriteBehavior::FAIL};
+        saiPhyManager.programOnePort(
+            portId, profile, tcvrInfo, /*needResetDataPath=*/false);
+      }
+
+      const auto hwPortAfter = getHwPort(saiPhyManager, portId);
+      ASSERT_NE(hwPortAfter, nullptr) << "Port " << portId;
+      EXPECT_TRUE(hwPortAfter->toThrift() == hwPortBefore->toThrift())
+          << "Port " << portId;
+      EXPECT_EQ(saiPhyManager.getProgrammedProfile(portId), profile)
+          << "Port " << portId;
     }
   };
 
