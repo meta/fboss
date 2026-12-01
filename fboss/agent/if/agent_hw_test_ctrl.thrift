@@ -89,6 +89,9 @@ struct PortVcInfo {
   7: optional map<i16, i16> trafficClassToVcId;
   // The port's QUEUE_TO_VC map read back from hardware; same conventions.
   8: optional map<i16, i16> queueToVcId;
+  // The receiver credit limit as brcm-sai holds it, in receiver credits.
+  // Unset when the SAI has no such attribute or refuses the read.
+  9: optional i64 receiverCreditLimit;
 }
 
 struct AggPortInfo {

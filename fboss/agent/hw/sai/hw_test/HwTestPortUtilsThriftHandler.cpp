@@ -150,6 +150,14 @@ void HwTestThriftHandler::getPortVcInfo(
     return portApi.getAttribute(
         portKey, SaiPortTraits::Attributes::CbfcSenderPacketOverhead{});
   });
+  // Building an extension attribute whose id does not resolve CHECK-fails,
+  // which tryRead cannot catch.
+  if (SaiPortTraits::Attributes::AttributeCbfcReceiverCreditLimit()()) {
+    tryRead(portVcInfo.receiverCreditLimit(), [&] {
+      return portApi.getAttribute(
+          portKey, SaiPortTraits::Attributes::CbfcReceiverCreditLimit{});
+    });
+  }
 
   auto& qosMapApi = SaiApiTable::getInstance()->qosMapApi();
   auto readVcMap = [&](auto attr, auto keyOf) {
