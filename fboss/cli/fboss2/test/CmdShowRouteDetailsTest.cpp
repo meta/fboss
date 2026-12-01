@@ -609,6 +609,7 @@ TEST_F(CmdShowRouteDetailsTestFixture, vxlanTunnelNextHop) {
   bgpNextHops.nextHops() = {tunnelNextHop};
   bgpNextHops.adminDistance() = AdminDistance::EBGP;
   bgpNextHops.isPreferred() = true;
+  bgpNextHops.level() = 1;
 
   RouteDetails route;
   route.dest()->ip() =
@@ -626,6 +627,7 @@ TEST_F(CmdShowRouteDetailsTestFixture, vxlanTunnelNextHop) {
   ASSERT_EQ(model.routeEntries()->size(), 1);
   const auto& entry = model.routeEntries()->at(0);
   EXPECT_EQ(*entry.vrf(), 24042);
+  EXPECT_EQ(*entry.nextHopMulti()->at(0).level(), 1);
   const auto& nextHop = entry.nextHops()->at(0);
   EXPECT_EQ(*nextHop.tunnelType(), "VXLAN");
   EXPECT_EQ(*nextHop.tunnelId(), "vxlan-tunnel");
@@ -639,6 +641,7 @@ TEST_F(CmdShowRouteDetailsTestFixture, vxlanTunnelNextHop) {
   EXPECT_THAT(
       output.str(),
       HasSubstr("Network Address: fd65:42:31:2::/64 vrf 24042\n"));
+  EXPECT_THAT(output.str(), HasSubstr("      Level: 1\n"));
   EXPECT_THAT(
       output.str(),
       HasSubstr(

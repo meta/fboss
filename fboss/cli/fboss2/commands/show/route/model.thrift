@@ -66,6 +66,7 @@ struct ClientAndNextHops {
   6: string counterID;
   7: string classID;
   8: optional i64 clientNextHopSetID;
+  9: optional i32 level;
 }
 
 struct RouteEntry {

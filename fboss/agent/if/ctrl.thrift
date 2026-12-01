@@ -174,6 +174,8 @@ struct ClientAndNextHops {
   8: optional switch_config.AclLookupClass classID;
   // ID assigned by NextHopIDManager to this per-client nexthop set.
   9: optional i64 clientNextHopSetID;
+  // Route level the client set; unset means level 0.
+  10: optional i32 level;
 }
 
 struct IfAndIP {

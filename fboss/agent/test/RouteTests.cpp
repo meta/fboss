@@ -286,6 +286,29 @@ TEST_F(RouteTest, routeDetailsOfNextHopResolvedInNextLevel) {
   EXPECT_EQ(fwdInfo, expected);
 }
 
+TEST_F(RouteTest, routeDetailsOfClientLevel) {
+  RoutePrefixV6 pfx6{folly::IPAddressV6("2001::"), 64};
+  RouteNextHopEntry levelOne(makeNextHops({"2::10"}), DISTANCE);
+  levelOne.setLevel(1);
+  RouteV6 route(RouteV6::makeThrift(pfx6, kClientA, levelOne));
+  route.update(kClientB, RouteNextHopEntry(makeNextHops({"2::20"}), DISTANCE));
+  ClientNextHopsResolver readInline = [](const RouteNextHopEntry& entry) {
+    return entry.getNextHopSet();
+  };
+
+  auto details = route.toRouteDetails(
+      route.getForwardInfo().getNextHopSet(), std::nullopt, readInline);
+
+  std::map<int32_t, std::optional<int32_t>> levels;
+  for (const auto& clientNhops : *details.nextHopMulti()) {
+    levels[*clientNhops.clientId()] = clientNhops.level().to_optional();
+  }
+  std::map<int32_t, std::optional<int32_t>> expected{
+      {static_cast<int32_t>(kClientA), 1},
+      {static_cast<int32_t>(kClientB), std::nullopt}};
+  EXPECT_EQ(levels, expected);
+}
+
 TEST_F(RouteTest, routeApi) {
   RoutePrefixV6 pfx6{folly::IPAddressV6("2001::"), 64};
   RouteNextHopSet nhops = makeNextHops({"2::10"});

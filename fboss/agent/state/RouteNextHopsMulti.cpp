@@ -52,6 +52,7 @@ std::vector<ClientAndNextHops> RouteNextHopsMulti::toThriftLegacy(
     if (auto clientSetId = srcPair.second->getClientNextHopSetID()) {
       destPair.clientNextHopSetID() = static_cast<int64_t>(*clientSetId);
     }
+    destPair.level().from_optional(srcPair.second->getLevel());
     list.push_back(destPair);
   }
   return list;

@@ -140,6 +140,9 @@ void CmdShowRouteDetails::printOutput(const RetType& model, std::ostream& out) {
             "      Named Next Hop Group: {}\n",
             *clAndNxthops.namedNextHopGroup());
       }
+      if (clAndNxthops.level().has_value()) {
+        out << fmt::format("      Level: {}\n", *clAndNxthops.level());
+      }
       if (clAndNxthops.clientNextHopSetID().has_value()) {
         out << fmt::format(
             "      Client NextHop Set ID: {}\n",
@@ -277,6 +280,8 @@ CmdShowRouteDetails::RetType CmdShowRouteDetails::createModel(
           clAndNxthopsCli.clientNextHopSetID() =
               clAndNxthops.clientNextHopSetID().value();
         }
+        clAndNxthopsCli.level().from_optional(
+            clAndNxthops.level().to_optional());
         auto& nextHopAddrs = clAndNxthops.nextHopAddrs().value();
         auto& nextHops = clAndNxthops.nextHops().value();
         if (nextHopAddrs.size() > 0) {
