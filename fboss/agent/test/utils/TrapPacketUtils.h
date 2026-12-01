@@ -13,6 +13,9 @@
 
 namespace facebook::fboss::utility {
 
+// Whether the source port trap ACL added by addTrapPacketAcl(asic, config,
+// port) also traps MPLS frames arriving on that port.
+bool srcPortTrapPacketAclTrapsMpls(const HwAsic& asic);
 void addTrapPacketAcl(
     const HwAsic* asic,
     cfg::SwitchConfig* config,

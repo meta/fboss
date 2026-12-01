@@ -9,6 +9,7 @@
  */
 
 #include <folly/IPAddressV6.h>
+#include <folly/String.h>
 #include <folly/io/Cursor.h>
 #include <folly/logging/xlog.h>
 
@@ -84,6 +85,8 @@ class AgentMPLSTest : public AgentHwTest {
       }
       auto pktBuf = snooper_->waitForPacket(10);
       if (pktBuf && *pktBuf) {
+        XLOG(INFO) << "MPLS verifier trapped packet hexdump:\n"
+                   << folly::hexDump((*pktBuf)->data(), (*pktBuf)->length());
         folly::io::Cursor cursor((*pktBuf).get());
         utility::EthFrame frame(cursor);
         auto mplsPayLoad = frame.mplsPayLoad();
@@ -175,7 +178,12 @@ class AgentMPLSTest : public AgentHwTest {
         config, l3Asics, ensemble.isSai());
     utility::addCpuQueueConfig(config, l3Asics, ensemble.isSai());
 
-    utility::addTrapPacketAcl(asic, &config, masterLogicalPorts[0]);
+    // Trap on the port the tests egress on, masterLogicalInterfacePortIds()[0].
+    // On VOQ switches masterLogicalPortIds() can start with recycle ports.
+    utility::addTrapPacketAcl(
+        asic,
+        &config,
+        ensemble.masterLogicalPortIds({cfg::PortType::INTERFACE_PORT})[0]);
     return config;
   }
 
@@ -673,7 +681,15 @@ TYPED_TEST(AgentMPLSTest, MplsNoMatchPktsToLowPriQ) {
 TYPED_TEST(AgentMPLSTest, MplsMatchPktsNottrapped) {
   auto setup = [=, this]() {
     this->setup();
-    this->addRoute(LabelID(1101), this->getPortDescriptor(0), {11});
+    // Where the trap packet ACL on port 0 also traps MPLS frames, it would copy
+    // the swapped packet looped back on port 0 to the low pri queue, so egress
+    // on port 2 instead.
+    auto asic =
+        checkSameAndGetAsicForTesting(this->getAgentEnsemble()->getL3Asics());
+    auto egressPortIndex =
+        utility::srcPortTrapPacketAclTrapsMpls(*asic) ? 2 : 0;
+    this->addRoute(
+        LabelID(1101), this->getPortDescriptor(egressPortIndex), {11});
   };
 
   auto verify = [=, this]() {
