@@ -2599,7 +2599,7 @@ bool SwSwitch::handleVxlanPacket(
     portStats(pkt->getSrcPort())->pktDropped();
     return true;
   }
-  // The inner packet must be IPv4 with at least a minimal header
+  // The inner packet must be IPv4 or IPv6 with at least a minimal header
   folly::io::Cursor inner(cursor);
   if (!inner.canAdvance(EthHdr::UNTAGGED_PKT_SIZE)) {
     portStats(pkt->getSrcPort())->pktBogus();
@@ -2607,14 +2607,20 @@ bool SwSwitch::handleVxlanPacket(
   }
   inner.skip(2 * folly::MacAddress::SIZE);
   auto innerEtherType = inner.readBE<uint16_t>();
-  if (innerEtherType != static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV4)) {
+  size_t minIpHdrLen = 0;
+  if (innerEtherType == static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV4)) {
+    minIpHdrLen = IPv4Hdr::minSize();
+  } else if (
+      innerEtherType == static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV6)) {
+    minIpHdrLen = IPv6Hdr::SIZE;
+  } else {
     XLOG_EVERY_MS(DBG2, 5000)
         << "Dropping VXLAN packet with VNI " << vni << " and inner ethertype 0x"
         << std::hex << innerEtherType;
     portStats(pkt->getSrcPort())->pktDropped();
     return true;
   }
-  if (!inner.canAdvance(IPv4Hdr::minSize())) {
+  if (!inner.canAdvance(minIpHdrLen)) {
     portStats(pkt->getSrcPort())->pktBogus();
     return true;
   }

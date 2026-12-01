@@ -124,7 +124,8 @@ class IPv6Handler : public StateObserver {
       folly::MacAddress dst,
       folly::MacAddress src,
       IPv6Hdr& v6Hdr,
-      folly::io::Cursor cursor);
+      folly::io::Cursor cursor,
+      RouterID vrf);
 
   void sendICMPv6PacketTooBig(
       PortID srcPort,

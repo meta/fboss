@@ -21,6 +21,7 @@
 #include "fboss/agent/SwitchStats.h"
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/Utils.h"
+#include "fboss/agent/gen-cpp2/switch_config_constants.h"
 #include "fboss/agent/packet/Ethertype.h"
 #include "fboss/agent/packet/ICMPHdr.h"
 #include "fboss/agent/packet/IPv6Hdr.h"
@@ -270,7 +271,8 @@ void IPv6Handler::handlePacket(
 
   // retrieve the current switch state
   auto state = sw_->getState();
-  const auto vrf = getVrfFromVlanOrIntf(state, vlanOrIntf);
+  const auto ingressVrf = getVrfFromVlanOrIntf(state, vlanOrIntf);
+  const auto vrf = pkt->getVrf().value_or(ingressVrf);
   PortID port = pkt->getSrcPort();
 
   // If the outer destination matches a cached DECAPSULATE_AND_LOOKUP
@@ -328,6 +330,10 @@ void IPv6Handler::handlePacket(
     }
     XLOG(DBG4) << "DHCP UDP packet, source port :" << udpHdr.srcPort
                << " destination port: " << udpHdr.dstPort;
+    if (udpHdr.dstPort == cfg::switch_config_constants::kVxlanDefaultPort() &&
+        sw_->handleVxlanPacket(pkt, ipv6.dstAddr, udpCursor)) {
+      return;
+    }
     if (DHCPv6Handler::isForDHCPv6RelayOrServer(udpHdr)) {
       auto switchType = sw_->getSwitchInfoTable().l3SwitchType();
       if (switchType == cfg::SwitchType::VOQ) {
@@ -409,7 +415,23 @@ void IPv6Handler::handlePacket(
     auto switchId = sw_->getScopeResolver()->scope(port).switchId();
     MacAddress cpuMac =
         sw_->getHwAsicTable()->getHwAsicIf(switchId)->getAsicMac();
-    sendICMPv6TimeExceeded(port, vlanID, cpuMac, cpuMac, ipv6, cursor);
+    // Sent on the ingress VLAN, or if the packet is not in the ingress VRF, on
+    // a VLAN interface in its VRF, so that it is routed in that VRF
+    if (vrf == ingressVrf) {
+      sendICMPv6TimeExceeded(port, vlanID, cpuMac, cpuMac, ipv6, cursor, vrf);
+    } else if (auto txIntf = getVlanIntfInVrf(state, vrf)) {
+      sendICMPv6TimeExceeded(
+          port,
+          sw_->getVlanIDForTx(txIntf),
+          txIntf->getMac(),
+          cpuMac,
+          ipv6,
+          cursor,
+          vrf);
+    } else {
+      XLOG_EVERY_MS(DBG2, 5000) << "No VLAN interface in VRF " << vrf
+                                << " to send ICMPv6 time exceeded out of";
+    }
     return;
   }
 
@@ -428,14 +450,17 @@ void IPv6Handler::handlePacket(
       sw_->portStats(port)->pktDropped();
       return;
     }
-    if (ipv6.payloadLength > intf->getMtu()) {
+    // PTB is sent on the ingress VLAN, so only for packets in the ingress VRF
+    if (vrf == ingressVrf && ipv6.payloadLength > intf->getMtu()) {
       // Generate PTB as interface to dst intf has MTU smaller than payload
       sendICMPv6PacketTooBig(
           port, vlanID, src, dst, ipv6, intf->getMtu(), cursor);
       sw_->portStats(port)->pktDropped();
       return;
     }
-    if (ipv6.nextHeader == static_cast<uint8_t>(IP_PROTO::IP_PROTO_IPV6_ICMP)) {
+    // NDP is handled on the ingress interface, so only for packets in its VRF
+    if (vrf == ingressVrf &&
+        ipv6.nextHeader == static_cast<uint8_t>(IP_PROTO::IP_PROTO_IPV6_ICMP)) {
       pkt = handleICMPv6Packet(
           std::move(pkt), dst, src, ipv6, cursor, vlanOrIntf);
       if (pkt == nullptr) {
@@ -837,7 +862,8 @@ void IPv6Handler::sendICMPv6TimeExceeded(
     MacAddress dst,
     MacAddress src,
     IPv6Hdr& v6Hdr,
-    folly::io::Cursor cursor) {
+    folly::io::Cursor cursor,
+    RouterID vrf) {
   if (FLAGS_disable_icmp_error_response) {
     XLOG(DBG4)
         << "skipping sending icmpv6 time exceeded since icmp error response generation is disabled";
@@ -867,17 +893,32 @@ void IPv6Handler::sendICMPv6TimeExceeded(
     sendCursor->push(cursor, remainingLength);
   };
 
-  IPAddressV6 srcIp;
-  try {
-    srcIp = getSwitchIntfIPv6(
-        state, sw_->getState()->getInterfaceIDForPort(PortDescriptor(srcPort)));
-  } catch (const std::exception&) {
-    auto intfIdOpt = state->getInterfaceIDForPortIf(PortDescriptor(srcPort));
-    if (!intfIdOpt) {
-      throw FbossError("No interface for port ", srcPort);
+  // The ingress interface, if the packet arrived on one in vrf
+  auto ingressIntf = state->getInterfaceIDForPortIf(PortDescriptor(srcPort));
+  if (ingressIntf && state->getInterfaceVrfs()->getVrf(*ingressIntf) != vrf) {
+    ingressIntf.reset();
+  }
+  std::optional<IPAddressV6> intfIp;
+  if (ingressIntf) {
+    try {
+      intfIp = getSwitchIntfIPv6(state, *ingressIntf);
+    } catch (const std::exception&) {
+      // No IPv6 address: fall back below
     }
-    srcIp =
-        getAnyIntfIPv6(state, state->getInterfaceVrfs()->getVrf(*intfIdOpt));
+  }
+  IPAddressV6 srcIp;
+  if (intfIp) {
+    srcIp = *intfIp;
+  } else {
+    // Fall back to using a src IP of any interface in the VRF
+    try {
+      srcIp = getAnyIntfIPv6(state, vrf);
+    } catch (const FbossError&) {
+      XLOG_EVERY_MS(ERR, 5000)
+          << "No IPv6 address in VRF " << vrf
+          << " to send ICMPv6 time exceeded from, dropping";
+      return;
+    }
   }
 
   auto icmpPkt = createICMPv6Pkt(
@@ -1155,7 +1196,8 @@ void IPv6Handler::resolveDestAndHandlePacket(
         continue;
       }
 
-      if (hdr.payloadLength > intf->getMtu()) {
+      // PTB is sent on the ingress VLAN, so not for packets with their own VRF
+      if (!pkt->getVrf() && hdr.payloadLength > intf->getMtu()) {
         // Generate PTB as interface to next hop has MTU smaller than payload
         sendICMPv6PacketTooBig(
             ingressPort, vlanID, src, dst, hdr, intf->getMtu(), cursor);
