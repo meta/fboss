@@ -304,7 +304,9 @@ class AgentAqmTest : public AgentHwTest {
   uint64_t extractQueueWatermarkStats(
       const StatsT& stats,
       const uint8_t& queueId) {
-    return stats.queueWatermarkBytes_()->find(queueId)->second;
+    const auto& watermarks = *stats.queueWatermarkBytes_();
+    auto it = watermarks.find(queueId);
+    return it == watermarks.end() ? 0 : it->second;
   }
 
   /*
@@ -1084,6 +1086,9 @@ TEST_F(AgentAqmTest, verifyWred) {
 }
 
 TEST_F(AgentAqmWredDropTest, verifyWredDrop) {
+  if (!isSupportedOnAllAsics(HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS)) {
+    GTEST_SKIP() << "The test compares port queue watermarks";
+  }
   runWredDropTest();
 }
 
