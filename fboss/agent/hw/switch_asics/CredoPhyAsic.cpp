@@ -21,6 +21,7 @@ bool CredoPhyAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::XPHY_SERDES_TX_FIR_POST3:
     case HwAsic::Feature::ZERO_SDK_WRITE_WARMBOOT:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
+    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     case HwAsic::Feature::ARS_ALTERNATE_MEMBERS:
     case HwAsic::Feature::ARS_FUTURE_PORT_LOAD:

@@ -88,6 +88,7 @@ bool TomahawkAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::ACL_ENTRY_OUT_PORT_QUALIFIER:
     case HwAsic::Feature::MY_MAC:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
+    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     case HwAsic::Feature::ERSPANv6:
     case HwAsic::Feature::SFLOWv6:

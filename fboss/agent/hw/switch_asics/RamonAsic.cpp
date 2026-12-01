@@ -27,6 +27,7 @@ bool RamonAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::CPU_QUEUE_WATERMARK_STATS:
     case HwAsic::Feature::SWITCH_ISOLATE:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
+    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     case HwAsic::Feature::ARS_ALTERNATE_MEMBERS:
     case HwAsic::Feature::ARS_FUTURE_PORT_LOAD:

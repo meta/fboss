@@ -143,6 +143,7 @@ bool Jericho3Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::RX_PACKET_TYPE:
     case HwAsic::Feature::TEMPERATURE_MONITORING:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
+    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     case HwAsic::Feature::VENDOR_SWITCH_CONGESTION_MANAGEMENT_ERRORS:
       return saiSdkAtLeast("12.2.0.0_dnx_odp");

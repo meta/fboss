@@ -28,6 +28,7 @@ bool Agera3PhyAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::WARMBOOT:
     case HwAsic::Feature::OBJECT_KEY_CACHE:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
+    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     // PAI 4.1 serves RX signal detect, CDR lock and SNR with a full lane
     // diagnostics snapshot that stops the serdes micro; polled after a flap,

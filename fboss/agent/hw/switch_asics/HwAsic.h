@@ -677,6 +677,9 @@ class HwAsic {
     // Watermarks of the queues of front-panel and fabric ports. CPU queues use
     // CPU_QUEUE_WATERMARK_STATS.
     PORT_QUEUE_WATERMARK_STATS,
+    // Buffer pool shared watermark (SAI_BUFFER_POOL_STAT_WATERMARK_BYTES). The
+    // headroom watermark is BUFFER_POOL_HEADROOM_WATERMARK.
+    BUFFER_POOL_WATERMARK,
   };
 
   enum class AsicMode {
