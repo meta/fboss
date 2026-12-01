@@ -467,6 +467,10 @@ void SaiBufferManager::updateEgressBufferPoolStats() {
     // no need to derive it from buffer pool watermarks.
     return;
   }
+  if (!platform_->getAsic()->isSupported(
+          HwAsic::Feature::BUFFER_POOL_WATERMARK)) {
+    return;
+  }
   // As of now, we just need to be exporting the buffer pool stats for
   // default pool, will expose the buffer pool stats for non-default if
   // needed in future.
@@ -480,7 +484,9 @@ void SaiBufferManager::updateEgressBufferPoolStats() {
 
 void SaiBufferManager::updateIngressBufferPoolStats() {
   auto ingressBufferPoolHandle = getIngressBufferPoolHandle();
-  if (!ingressBufferPoolHandle) {
+  if (!ingressBufferPoolHandle ||
+      !platform_->getAsic()->isSupported(
+          HwAsic::Feature::BUFFER_POOL_WATERMARK)) {
     return;
   }
   static std::vector<sai_stat_id_t> counterIdsToReadAndClear;
@@ -577,6 +583,9 @@ void SaiBufferManager::updateIngressPriorityGroupWatermarkStats(
     const HwPortStats& hwPortStats) {
   const auto& ingressPriorityGroupWatermarkStats =
       supportedIngressPriorityGroupWatermarkStats();
+  if (ingressPriorityGroupWatermarkStats.empty()) {
+    return;
+  }
   const std::string& portName = *hwPortStats.portName_();
   ingressPriorityGroup->updateStats(
       ingressPriorityGroupWatermarkStats, SAI_STATS_MODE_READ_AND_CLEAR);
