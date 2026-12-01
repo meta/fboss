@@ -54,8 +54,12 @@ class AgentVoqSwitchWithMultipleDsfNodesTest : public AgentVoqSwitchTest {
           getCurrentSwitchIndexForTesting(),
           sysPortId);
       ASSERT_EVENTUALLY_TRUE(sysPortStats.has_value());
-      voqDiscardBytes =
-          sysPortStats->queueOutDiscardBytes_()->at(utility::getDefaultQueue());
+      // A freshly (re)created sys port can publish stats before its queue
+      // counters are populated.
+      const auto& discardBytes = *sysPortStats->queueOutDiscardBytes_();
+      auto discardIt = discardBytes.find(utility::getDefaultQueue());
+      ASSERT_EVENTUALLY_TRUE(discardIt != discardBytes.end());
+      voqDiscardBytes = discardIt->second;
       XLOG(INFO) << " VOQ discard bytes: " << voqDiscardBytes;
       EXPECT_EVENTUALLY_GT(voqDiscardBytes, 0);
     });
