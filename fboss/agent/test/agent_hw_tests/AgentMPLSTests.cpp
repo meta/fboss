@@ -327,13 +327,23 @@ class AgentMPLSTest : public AgentHwTest {
     }
   }
 
+  // Ingress VLAN of the port at portIndex, or nullopt on port based router
+  // interface platforms, which have no VLANs to qualify on.
+  std::optional<uint32_t> ingressVlanForPort(int portIndex) const {
+    if (!getVlanIDForTx()) {
+      return std::nullopt;
+    }
+    return utility::kBaseVlanId + portIndex;
+  }
+
   void addRedirectToNexthopAcl(
       const std::string& aclName,
-      uint32_t ingressVlanId,
+      std::optional<uint32_t> ingressVlanId,
       const std::string& dstPrefix,
       const std::vector<std::string>& redirectNexthopIps,
       const std::vector<std::pair<PortDescriptor, InterfaceID>>& portIntfs,
-      const std::vector<LabelForwardingAction::LabelStack>& stacks) {
+      const std::vector<LabelForwardingAction::LabelStack>& stacks,
+      std::optional<uint8_t> dscp = std::nullopt) {
     RouteNextHopSet recursiveNexthops;
     getNexthops(portIntfs, stacks, recursiveNexthops);
     boost::container::flat_set<PortDescriptor> ports;
@@ -352,7 +362,12 @@ class AgentMPLSTest : public AgentHwTest {
               AclTable::kDataplaneAclMaxPriority, aclName);
           newAcl->setDstIp(
               folly::IPAddress::tryCreateNetwork(dstPrefix).value());
-          newAcl->setVlanID(ingressVlanId);
+          if (ingressVlanId) {
+            newAcl->setVlanID(*ingressVlanId);
+          }
+          if (dscp) {
+            newAcl->setDscp(*dscp);
+          }
           auto cfgRedirectToNextHop = cfg::RedirectToNextHopAction();
           for (auto nhIp : redirectNexthopIps) {
             cfg::RedirectNextHop nhop;
@@ -692,7 +707,7 @@ TYPED_TEST(AgentMPLSTest, AclRedirectToNexthop) {
     std::string dstPrefix{fmt::format("{}/{}", dstIp, mask)};
     // We are using port 1 as ingress port. Which has ingress vlan_id
     // kBaseVlanId + 1
-    uint32_t ingressVlan = utility::kBaseVlanId + 1;
+    auto ingressVlan = this->ingressVlanForPort(1);
     auto config = this->initialConfig(*this->getAgentEnsemble());
     std::vector<std::pair<PortDescriptor, InterfaceID>> portIntfs{
         std::make_pair(
@@ -739,7 +754,7 @@ TYPED_TEST(AgentMPLSTest, AclRedirectToNexthopDrop) {
     std::string dstPrefix{fmt::format("{}/{}", dstIp, mask)};
     // We are using port 1 as ingress port. Which has ingress vlan_id
     // kBaseVlanId + 1
-    uint32_t ingressVlan = utility::kBaseVlanId + 1;
+    auto ingressVlan = this->ingressVlanForPort(1);
     std::vector<std::pair<PortDescriptor, InterfaceID>> portIntfs;
     this->addRedirectToNexthopAcl(
         kAclName, ingressVlan, dstPrefix, {"1000::1"}, portIntfs, {});
@@ -779,10 +794,23 @@ TYPED_TEST(AgentMPLSTest, AclRedirectToNexthopMismatch) {
             this->getPortDescriptor(0),
             InterfaceID(*config.interfaces()[0].intfID()))};
     // Use VLAN ID qualifier value that does not match the actual
-    // ingress vlan.
-    uint32_t ingressVlan = utility::kBaseVlanId + 100;
+    // ingress vlan. Port based router interface platforms have no VLAN to
+    // qualify on, so use a DSCP other than the 16 the packet carries.
+    std::optional<uint32_t> ingressVlan;
+    std::optional<uint8_t> dscp;
+    if (this->getVlanIDForTx()) {
+      ingressVlan = utility::kBaseVlanId + 100;
+    } else {
+      dscp = 17;
+    }
     this->addRedirectToNexthopAcl(
-        kAclName, ingressVlan, dstPrefix, {"1000::1"}, portIntfs, {{201, 202}});
+        kAclName,
+        ingressVlan,
+        dstPrefix,
+        {"1000::1"},
+        portIntfs,
+        {{201, 202}},
+        dscp);
   };
   auto verify = [=, this]() {
     auto expectedMplsHdr = MPLSHdr({
@@ -816,7 +844,7 @@ TYPED_TEST(AgentMPLSTest, AclRedirectToNexthopMultipleNexthops) {
     std::string dstPrefix{fmt::format("{}/{}", dstIp, mask)};
     // We are using port 2 as ingress port. Which has ingress vlan_id
     // kBaseVlanId + 2
-    uint32_t ingressVlan = utility::kBaseVlanId + 2;
+    auto ingressVlan = this->ingressVlanForPort(2);
     auto config = this->initialConfig(*this->getAgentEnsemble());
     std::vector<std::pair<PortDescriptor, InterfaceID>> portIntfs{
         std::make_pair(
