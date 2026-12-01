@@ -189,6 +189,9 @@ class AgentMPLSTest : public AgentHwTest {
 
   std::vector<ProductionFeature> getProductionFeaturesVerified()
       const override {
+    if constexpr (std::is_same_v<PortType, AggregatePortID>) {
+      return {ProductionFeature::MPLS, ProductionFeature::LAG};
+    }
     return {ProductionFeature::MPLS};
   }
 
