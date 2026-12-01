@@ -743,9 +743,10 @@ struct SaiPortTraits {
         sai_uint64_t,
         AttributeLinkDownDebounceRetriggerCount,
         SaiIntDefault<sai_uint64_t>>;
-    // CBFC receiver credit limit: the input buffer headroom pool shared by
-    // every lossless VC on the port. Hardware applies it when the first VC on
-    // the port enables CBFC_RECEIVER_ENABLE, so it must be written before that.
+    // CBFC receiver credit limit, in receiver credits: what the port reserves
+    // in the input buffer headroom pool, shared by every lossless VC on the
+    // port. brcm-sai reserves the buffer when the attribute is set, and gives
+    // it to the receiver when the first VC enables CBFC_RECEIVER_ENABLE.
     struct AttributeCbfcReceiverCreditLimit {
       std::optional<sai_attr_id_t> operator()();
     };

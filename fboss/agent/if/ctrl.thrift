@@ -496,8 +496,8 @@ struct PfcConfig {
   3: bool watchdog;
 }
 
-// CBFC profile bound to a port. The sender values are the configured ones;
-// on Tomahawk Ultra 1 the hardware credit limit differs (CS00012481990).
+// CBFC profile bound to a port, with the configured values. Limits are in
+// credits.
 struct CbfcInfo {
   1: string configName;
   2: list<i16> virtualChannels;

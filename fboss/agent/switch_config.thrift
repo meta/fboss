@@ -2418,8 +2418,7 @@ struct PortVcConfig {
   // does not cap the VC. The ceiling is CbfcConfig.senderCreditLimit, shared by
   // every VC on the port.
   //
-  // SAI and UE Spec define this in credits, but the Tomahawk Ultra 1 SAI reads
-  // it in bytes: give credits x senderCreditSize, or the VC gets 0 credits.
+  // In credits (SAI_CBFC_CREDIT_PROFILE_ATTR_RESERVED_CREDIT_SIZE).
   //
   // There is deliberately no shared-threshold field. SAI defines
   // THRESHOLD_MODE / SHARED_{DYNAMIC,STATIC}_TH on the credit profile, the
@@ -2436,9 +2435,7 @@ struct CbfcConfig {
   // and the closest analogue of the ingress buffer pool shared by every PG.
   // Optional: unset leaves the SDK default limit, not an unlimited one.
   //
-  // SAI and UE Spec define this in credits, but the Tomahawk Ultra 1 SAI reads
-  // it in bytes: give credits x senderCreditSize. The SAI maximum for the
-  // field then caps the port at about 18.7k credits.
+  // In credits, 0..PORT_CBFC_SENDER_CREDIT_LIMIT_MAX.
   2: optional i64 senderCreditLimit;
   // Bytes per credit the sender charges (SAI_PORT_ATTR_CBFC_SENDER_CREDIT_SIZE).
   // Must match the peer's receiver, or the two ends count different credits for
@@ -2450,11 +2447,13 @@ struct CbfcConfig {
   // (SAI_PORT_ATTR_CBFC_SENDER_PACKET_OVERHEAD). Same rules as
   // senderCreditSize; against another TU1, use 16.
   4: optional i16 senderPacketOverhead;
-  // Receiver input buffer headroom limit for the port, shared by every VC with
-  // receiverEnable. Hardware applies it when the first VC on the port enables
-  // its receiver, so at least one VC must set receiverEnable. Accepted only on
-  // ASICs whose SAI takes a NOS-set receiver limit. Unset leaves the SDK
-  // default.
+  // Receiver credits the port reserves in the input buffer headroom pool,
+  // shared by every VC with receiverEnable
+  // (SAI_PORT_ATTR_EXT_CBFC_RECEIVER_CREDIT_LIMIT). Each credit is
+  // SAI_PORT_ATTR_CBFC_RECEIVER_NATIVE_CREDIT_SIZE bytes, 56 on Tomahawk
+  // Ultra 1. At least one VC must set receiverEnable. Accepted only on ASICs
+  // whose SAI takes a NOS-set receiver limit. On Tomahawk Ultra 1, unset
+  // means 0 receiver credits.
   5: optional i64 receiverCreditLimit;
 }
 

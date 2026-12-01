@@ -143,10 +143,10 @@ bool StateUpdateValidator::isCbfcUpdateValid(const StateDelta& delta) const {
   // receiver credit limit, are set once, when a port takes on CBFC: on a
   // coldboot, or as the first bind on a running agent. On TU1 each size or
   // overhead write makes the SDK recompute the port credit limit, so changing
-  // them on a live port briefly resets the sender. The receiver limit reaches
-  // hardware when the first VC on the port enables its receiver, not when the
-  // port attribute changes. Changing any of them needs a coldboot, and so does
-  // removing CBFC from the port, as for LLR.
+  // them on a live port briefly resets the sender. A receiver limit write moves
+  // buffer between the input buffer headroom pool and the receiver. Changing
+  // any of them needs a coldboot, and so does removing CBFC from the port, as
+  // for LLR.
   forEachChanged(
       delta.getPortsDelta(),
       [&isValid](
