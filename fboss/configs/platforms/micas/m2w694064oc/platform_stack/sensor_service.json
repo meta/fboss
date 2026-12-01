@@ -1,0 +1,1728 @@
+{
+  "platformName": "M2W694064OC",
+  "pmUnitSensorsList": [
+    {
+      "slotPath": "/",
+      "pmUnitName": "SMB",
+      "sensors": [
+        {
+          "name": "CPU_PACKAGE_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE0_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE1_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp3_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE2_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp4_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE3_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp5_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE4_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp6_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE5_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp7_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE6_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp8_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_CORE7_TEMP",
+          "sysfsPath": "/run/devmap/sensors/CPU_CORE_TEMP/temp9_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 89.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MGMT_INLET_TEMP_01",
+          "sysfsPath": "/run/devmap/sensors/MGMT_INLET_TEMP_01/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 80.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 52
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FCB_TEMP_02",
+          "sysfsPath": "/run/devmap/sensors/FCB_TEMP_02/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 80.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 70
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FCB_TEMP_03",
+          "sysfsPath": "/run/devmap/sensors/FCB_TEMP_03/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 80.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 70
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MAC_TBOARD_TEMP_05",
+          "sysfsPath": "/run/devmap/sensors/MAC_TBOARD_TEMP_05/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 105.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 95
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MAC_TBOARD_TEMP_06",
+          "sysfsPath": "/run/devmap/sensors/MAC_TBOARD_TEMP_06/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 105.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 95
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MAC_TBOARD_TEMP_07",
+          "sysfsPath": "/run/devmap/sensors/MAC_TBOARD_TEMP_07/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 80.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MAC_TEMP_MIN",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDA/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 105.0,
+            "lowerCriticalVal": -30.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MAC_TEMP_MAX",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDA/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 105.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 100
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "TMOS_CORE_TEMP_01",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_CORE/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 125.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 115
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "TMOS_ANALOG0_TEMP",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_ANLG0/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 125.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 115
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "TMOS_ANALOG1_TEMP",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_ANLG1/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 125.0,
+            "lowerCriticalVal": -30.0,
+            "maxAlarmVal": 115
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD12V_BASE",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.2,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3_3_STBY",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD5V_USB",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 5.5,
+            "lowerCriticalVal": 4.5
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PHY_VDD1V0",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.1,
+            "lowerCriticalVal": 0.9
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3_3V_BASE",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in5_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3_3_CLK_BASE",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in6_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "BMC_VCC3_3V_OUT",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in7_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "SSD_VDD3_3V",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in8_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3V8_CLK_BASE",
+          "sysfsPath": "/run/devmap/sensors/BASE_UCD90160/in9_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 4.18,
+            "lowerCriticalVal": 3.42
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD12V_MAC1",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.2,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD1_8_CLK",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.98,
+            "lowerCriticalVal": 1.62
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3_3_CLK_MAC",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD1_0V_FPGA",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.1,
+            "lowerCriticalVal": 0.9
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD1_8V_FPGA",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in5_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.98,
+            "lowerCriticalVal": 1.62
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD1_2V_FPGA",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in6_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 1.08
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3_3V_MAC",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in7_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDDO1_2V",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in8_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 1.08
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDDO1_8V",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in9_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.98,
+            "lowerCriticalVal": 1.62
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD_CORE",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in10_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.9,
+            "lowerCriticalVal": 0.63
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDDA1_5V",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in11_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.65,
+            "lowerCriticalVal": 1.35
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD0_9V_ANLG0",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in12_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD0_9V_ANLG1",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in13_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD0_75V_ANLG0",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in14_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.825,
+            "lowerCriticalVal": 0.675
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD0_75V_ANLG1",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in15_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.825,
+            "lowerCriticalVal": 0.675
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD0_8V",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_1/in16_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.88,
+            "lowerCriticalVal": 0.72
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD12V_MAC2",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.2,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3_3V_STANDBY",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD3V8_CLK",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 4.18,
+            "lowerCriticalVal": 3.42
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD5V_VR",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 5.5,
+            "lowerCriticalVal": 4.5
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD1_5V",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in5_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.65,
+            "lowerCriticalVal": 1.35
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD1_2V",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in6_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 1.08
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD_PLL0",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in7_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD_PLL1",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in8_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD_PLL2",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in9_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VDD_PLL3",
+          "sysfsPath": "/run/devmap/sensors/MAC_UCD90160_2/in10_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "XDPE_VDD_CORE",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_CORE/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.9,
+            "lowerCriticalVal": 0.63
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "XDPE_VDD0_9V_ANLG0",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_ANLG0/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "XDPE_VDD0_75V_ANLG0",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_ANLG0/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.825,
+            "lowerCriticalVal": 0.675
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "XDPE_VDD0_9V_ANLG1",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_ANLG1/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.99,
+            "lowerCriticalVal": 0.81
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "XDPE_VDD0_75V_ANLG1",
+          "sysfsPath": "/run/devmap/sensors/MAC_XDPE_ANLG1/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.825,
+            "lowerCriticalVal": 0.675
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A1",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_1/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B1",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_1/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A2",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_2/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B2",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_2/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A3",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_3/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B3",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_3/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A4",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_4/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B4",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_4/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A5",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_5/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B5",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_5/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A6",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_6/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B6",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_6/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A7",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_7/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B7",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_7/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_A8",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_8/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "OSFP_VDD3_3V_B8",
+          "sysfsPath": "/run/devmap/sensors/OSFP_XDPE_8/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "CPU_XDPE_VCCIN_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_70/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 2.2,
+            "lowerCriticalVal": 1.35
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_P1V8_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_70/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.91,
+            "lowerCriticalVal": 1.69
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_P1V05_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_6E/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.16,
+            "lowerCriticalVal": 0.954
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_VNN_PCH_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_6E/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 0.54
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_VNN_NAC_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_68/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 0.54
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_VCC_ANA_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_68/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.1,
+            "lowerCriticalVal": 0.9
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_P1V2_VDDQ_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_5E/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.28,
+            "lowerCriticalVal": 1.12
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P1V05_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.16,
+            "lowerCriticalVal": 0.954
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_VCCIN_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 2.2,
+            "lowerCriticalVal": 1.35
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P1V2_VDDQ_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.28,
+            "lowerCriticalVal": 1.12
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P1V8_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.91,
+            "lowerCriticalVal": 1.69
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P0V6_VTT_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in5_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.682,
+            "lowerCriticalVal": 0.558
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_VNN_PCH_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in6_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 0.54
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_VNN_NAC_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in7_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 0.54
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P2V5_VPP_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in8_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 2.75,
+            "lowerCriticalVal": 2.25
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_VCC_ANA_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in9_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.1,
+            "lowerCriticalVal": 0.9
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P3V3_STBY_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in10_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P5V_AUX_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in11_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 5.75,
+            "lowerCriticalVal": 4.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P1V8_AUX_NAC_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in12_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.91,
+            "lowerCriticalVal": 1.69
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_P3V3_AUX_V",
+          "sysfsPath": "/run/devmap/sensors/CPU_UCD90160/in13_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FANA_VDD3_3V",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FANB_VDD3_3V",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in5_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FANC_VDD3_3V",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in6_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FAND_VDD3_3V",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in7_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FAN_VDD12V_1",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in0_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.2,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FAN_VDD12V_2",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.2,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FAN_VDD12V_3",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.2,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FAN_VDD12V_4",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.2,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A1",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in0_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A2",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A3",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A4",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A5",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A6",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in5_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A7",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in6_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_A8",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in7_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B1",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in8_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B2",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in9_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B3",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in10_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B4",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in11_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B5",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in12_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B6",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in13_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B7",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in14_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "OSFP_CPLD_VDD3_3V_B8",
+          "sysfsPath": "/run/devmap/sensors/MAC_CPLDC/in15_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VCC_3V3_BMC",
+          "sysfsPath": "/run/devmap/sensors/BMC_UCD9081/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "VCC_2V5_BMC",
+          "sysfsPath": "/run/devmap/sensors/BMC_UCD9081/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 2.75,
+            "lowerCriticalVal": 2.25
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "VCC_1V8_BMC",
+          "sysfsPath": "/run/devmap/sensors/BMC_UCD9081/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.98,
+            "lowerCriticalVal": 1.62
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VCC_3V3_RGM_BMC",
+          "sysfsPath": "/run/devmap/sensors/BMC_UCD9081/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@*1.5/1000"
+        },
+        {
+          "name": "VCC_DDRVDDQ_BMC",
+          "sysfsPath": "/run/devmap/sensors/BMC_UCD9081/in5_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.32,
+            "lowerCriticalVal": 1.08
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "VCC_1V0_BMC",
+          "sysfsPath": "/run/devmap/sensors/BMC_UCD9081/in6_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.1,
+            "lowerCriticalVal": 0.9
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PE_RC_VCC18A_BMC",
+          "sysfsPath": "/run/devmap/sensors/BMC_UCD9081/in7_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.98,
+            "lowerCriticalVal": 1.62
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MGMT_VDD3_3V",
+          "sysfsPath": "/run/devmap/sensors/MGMT_CPLD/in4_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MGMT_VDD3_3V_PHY",
+          "sysfsPath": "/run/devmap/sensors/MGMT_CPLD/in0_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 3.63,
+            "lowerCriticalVal": 2.97
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MGMT_PHY_VDD1_8V",
+          "sysfsPath": "/run/devmap/sensors/MGMT_CPLD/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.91,
+            "lowerCriticalVal": 1.69
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MGMT_PHY_VDD1_25V",
+          "sysfsPath": "/run/devmap/sensors/MGMT_CPLD/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 1.375,
+            "lowerCriticalVal": 1.125
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "MGMT_PHY_VDD0_8V",
+          "sysfsPath": "/run/devmap/sensors/MGMT_CPLD/in3_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 0.88,
+            "lowerCriticalVal": 0.72
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_VCCIN_C",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_70/curr3_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 147.0,
+            "lowerCriticalVal": -3.1
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_P1V8_C",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_70/curr4_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 4.1,
+            "lowerCriticalVal": -3.1
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_P1V05_C",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_6E/curr3_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 14.3,
+            "lowerCriticalVal": -3.1
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_VNN_PCH_C",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_6E/curr4_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 9.1,
+            "lowerCriticalVal": -3.1
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_VNN_NAC_C",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_68/curr3_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 22.0,
+            "lowerCriticalVal": -3.1
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_VCC_ANA_C",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_68/curr4_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 4.1,
+            "lowerCriticalVal": -3.1
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "CPU_XDPE_P1V2_VDDQ_C",
+          "sysfsPath": "/run/devmap/sensors/CPU_XDPE_5E/curr3_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 19.0,
+            "lowerCriticalVal": -3.1
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "FAN1_ROTOR1_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan1_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 23400.0,
+            "lowerCriticalVal": 3600.0
+          }
+        },
+        {
+          "name": "FAN1_ROTOR2_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan2_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 20800.0,
+            "lowerCriticalVal": 3200.0
+          }
+        },
+        {
+          "name": "FAN1_PWM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm1",
+          "type": 5,
+          "compute": "@*100/255"
+        },
+        {
+          "name": "FAN2_ROTOR1_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan3_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 23400.0,
+            "lowerCriticalVal": 3600.0
+          }
+        },
+        {
+          "name": "FAN2_ROTOR2_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan4_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 20800.0,
+            "lowerCriticalVal": 3200.0
+          }
+        },
+        {
+          "name": "FAN2_PWM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm2",
+          "type": 5,
+          "compute": "@*100/255"
+        },
+        {
+          "name": "FAN3_ROTOR1_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan5_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 23400.0,
+            "lowerCriticalVal": 3600.0
+          }
+        },
+        {
+          "name": "FAN3_ROTOR2_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan6_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 20800.0,
+            "lowerCriticalVal": 3200.0
+          }
+        },
+        {
+          "name": "FAN3_PWM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm3",
+          "type": 5,
+          "compute": "@*100/255"
+        },
+        {
+          "name": "FAN4_ROTOR1_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan7_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 23400.0,
+            "lowerCriticalVal": 3600.0
+          }
+        },
+        {
+          "name": "FAN4_ROTOR2_RPM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/fan8_input",
+          "type": 4,
+          "thresholds": {
+            "upperCriticalVal": 20800.0,
+            "lowerCriticalVal": 3200.0
+          }
+        },
+        {
+          "name": "FAN4_PWM",
+          "sysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm4",
+          "type": 5,
+          "compute": "@*100/255"
+        }
+      ]
+    },
+    {
+      "slotPath": "/PSU_SLOT@0",
+      "pmUnitName": "PSU",
+      "sensors": [
+        {
+          "name": "PSU1_IN_VOLT",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 264.0,
+            "lowerCriticalVal": 90.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU1_IN_CURR",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/curr1_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 20.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU1_IN_POWER",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/power1_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 3100.0
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU1_OUT_VOLT",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.0,
+            "lowerCriticalVal": 11.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU1_OUT_CURR",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/curr2_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 246.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU1_OUT_POWER",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/power2_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 3000.0
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU1_TEMP1",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 60.0,
+            "lowerCriticalVal": -10.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU1_TEMP2",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 60.0,
+            "lowerCriticalVal": -10.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU1_TEMP3",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/temp3_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 60.0,
+            "lowerCriticalVal": -10.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU1_FAN_RPM",
+          "sysfsPath": "/run/devmap/sensors/PSU1_PMBUS/fan1_input",
+          "type": 4
+        }
+      ]
+    },
+    {
+      "slotPath": "/PSU_SLOT@1",
+      "pmUnitName": "PSU",
+      "sensors": [
+        {
+          "name": "PSU2_IN_VOLT",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/in1_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 264.0,
+            "lowerCriticalVal": 90.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU2_IN_CURR",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/curr1_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 20.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU2_IN_POWER",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/power1_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 3100.0
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU2_OUT_VOLT",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/in2_input",
+          "type": 1,
+          "thresholds": {
+            "upperCriticalVal": 13.0,
+            "lowerCriticalVal": 11.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU2_OUT_CURR",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/curr2_input",
+          "type": 2,
+          "thresholds": {
+            "upperCriticalVal": 246.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU2_OUT_POWER",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/power2_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 3000.0
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU2_TEMP1",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 60.0,
+            "lowerCriticalVal": -10.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU2_TEMP2",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 60.0,
+            "lowerCriticalVal": -10.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU2_TEMP3",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/temp3_input",
+          "type": 3,
+          "thresholds": {
+            "upperCriticalVal": 60.0,
+            "lowerCriticalVal": -10.0
+          },
+          "compute": "@/1000"
+        },
+        {
+          "name": "PSU2_FAN_RPM",
+          "sysfsPath": "/run/devmap/sensors/PSU2_PMBUS/fan1_input",
+          "type": 4
+        }
+      ]
+    }
+  ],
+  "powerConfig": {
+    "perSlotPowerConfigs": [
+      {
+        "name": "PSU1",
+        "powerSensorName": "PSU1_IN_POWER",
+        "slotPath": "/PSU_SLOT@0"
+      },
+      {
+        "name": "PSU2",
+        "powerSensorName": "PSU2_IN_POWER",
+        "slotPath": "/PSU_SLOT@1"
+      }
+    ],
+    "inputVoltageSensors": [
+      "PSU1_IN_VOLT",
+      "PSU2_IN_VOLT"
+    ],
+    "minAcPsuCount": 1,
+    "minDcPsuCount": 1
+  },
+  "temperatureConfigs": [
+    {
+      "name": "ASIC",
+      "temperatureSensorNames": [
+        "MAC_TEMP_MAX"
+      ]
+    }
+  ]
+}

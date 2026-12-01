@@ -1,0 +1,10 @@
+{
+  "rebootCauseProviderConfigs": [
+    {
+      "name": "M2W694064OC_BASE_CPLD",
+      "priority": 1,
+      "sysfsReadPath": "/run/micas-bsp/reboot-cause.json",
+      "sysfsClearPath": "/run/micas-bsp/reboot-cause.clear"
+    }
+  ]
+}

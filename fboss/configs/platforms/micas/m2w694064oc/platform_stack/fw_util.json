@@ -1,0 +1,67 @@
+{
+  "fwConfigs": {
+    "bios": {
+      "priority": 1,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/sys/devices/virtual/dmi/id/bios_version"
+      }
+    },
+    "cpu_cpld": {
+      "priority": 2,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/cplds/CPU_CPLD/fw_ver"
+      }
+    },
+    "base_cpld": {
+      "priority": 3,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/cplds/BASE_CPLD/fw_ver"
+      }
+    },
+    "mac_cplda": {
+      "priority": 4,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/cplds/MAC_CPLDA/fw_ver"
+      }
+    },
+    "mac_cpldb": {
+      "priority": 5,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/cplds/MAC_CPLDB/fw_ver"
+      }
+    },
+    "mac_cpldc": {
+      "priority": 6,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/cplds/MAC_CPLDC/fw_ver"
+      }
+    },
+    "mgmt_cpld": {
+      "priority": 7,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/cplds/MGMT_CPLD/fw_ver"
+      }
+    },
+    "fan_cpld": {
+      "priority": 8,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/cplds/FAN_CPLD/fw_ver"
+      }
+    },
+    "mac_fpga": {
+      "priority": 9,
+      "version": {
+        "versionType": "sysfs",
+        "path": "/run/devmap/inforoms/MAC_FPGA_INFO_ROM/fw_ver"
+      }
+    }
+  }
+}

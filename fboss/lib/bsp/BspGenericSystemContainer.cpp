@@ -8,6 +8,7 @@
 #include "fboss/lib/bsp/janga800bic/Janga800bicBspPlatformMapping.h"
 #include "fboss/lib/bsp/ladakh800bcls/Ladakh800bclsBspPlatformMapping.h"
 #include "fboss/lib/bsp/leh800bcls/Leh800bclsBspPlatformMapping.h"
+#include "fboss/lib/bsp/m2w694064oc/M2w694064ocBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4052actm/M4052ACTMBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061clsc/M4061clscBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061nhp/M4061nhpBspPlatformMapping.h"
@@ -205,6 +206,15 @@ template <>
 std::shared_ptr<M4052ACTMSystemContainer>
 M4052ACTMSystemContainer::getInstance() {
   return _m4052actmSystemContainer.try_get();
+}
+
+using M2w694064ocSystemContainer =
+    BspGenericSystemContainer<M2w694064ocBspPlatformMapping>;
+folly::Singleton<M2w694064ocSystemContainer> _m2w694064ocSystemContainer;
+template <>
+std::shared_ptr<M2w694064ocSystemContainer>
+M2w694064ocSystemContainer::getInstance() {
+  return _m2w694064ocSystemContainer.try_get();
 }
 
 using M4061nhpSystemContainer =

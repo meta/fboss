@@ -117,3 +117,12 @@ const list<string> PLATFORMS_WITH_LOGICAL_EEPROMS = [
 // their management. Once we start managing these devices from PM, we can
 // add them to the PM config.
 const list<string> PLATFORMS_WITHOUT_PM_OPTICS = ["DARWIN", "DARWIN48V"];
+
+// Platforms that have no FPGA block for transceiver control and none for
+// port LEDs. The reset, low power and presence lines of their transceivers
+// are in CPLDs on I2C, whose kernel driver provides the xcvr_reset_N,
+// xcvr_low_power_N and xcvr_present_N files, and the port LEDs are driven by
+// the switch ASIC. /run/devmap/xcvrs/xcvr_ctrl_N points at the CPLD of the
+// port. The checks that every transceiver is covered by an
+// xcvrCtrlBlockConfig and a ledCtrlBlockConfig do not apply to them.
+const list<string> PLATFORMS_WITHOUT_FPGA_XCVR_BLOCKS = ["M2W694064OC"];

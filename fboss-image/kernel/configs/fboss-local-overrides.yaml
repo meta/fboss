@@ -27,3 +27,17 @@ kernel_version_overrides:
   "6.11.1": |
     # Specific overrides for kernel 6.11.1
     # Add any 6.11.1-specific config lines here
+    # Micas M2-W6940-64OC: in-tree drivers the board support uses
+    CONFIG_I2C_GPIO=m
+    CONFIG_MDIO_BITBANG=m
+    CONFIG_MDIO_GPIO=m
+    CONFIG_SPI_GPIO=m
+    CONFIG_GPIO_ICH=m
+    CONFIG_SENSORS_TMP401=m
+    CONFIG_SENSORS_INA3221=m
+    CONFIG_SENSORS_XDPE122=m
+    CONFIG_EEPROM_93CX6=m
+    # SoC GPIO (ACPI INTC3001, cedarfork-pinctrl): carries the board's i2c-gpio bus 1
+    # (system EEPROM + CPU-board mux) and the mdio-gpio pins.
+    CONFIG_PINCTRL=y
+    CONFIG_PINCTRL_CEDARFORK=y

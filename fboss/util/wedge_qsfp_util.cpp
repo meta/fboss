@@ -56,6 +56,7 @@
 #include "fboss/lib/bsp/janga800bic/Janga800bicBspPlatformMapping.h"
 #include "fboss/lib/bsp/ladakh800bcls/Ladakh800bclsBspPlatformMapping.h"
 #include "fboss/lib/bsp/leh800bcls/Leh800bclsBspPlatformMapping.h"
+#include "fboss/lib/bsp/m2w694064oc/M2w694064ocBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061clsc/M4061clscBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061nhp/M4061nhpBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4062nhp/M4062nhpBspPlatformMapping.h"
@@ -1975,7 +1976,8 @@ void printSff8472DetailService(
   printMediaInterfaceCode(
       can_throw(*tcvrState.moduleMediaInterface()),
       "    Module Media Interface: %s\n");
-  if (auto mediaInterfaceId = settings.mediaInterface()) {
+  if (auto mediaInterfaceId = settings.mediaInterface();
+      mediaInterfaceId && !mediaInterfaceId->empty()) {
     printf(
         "  Current Media Interface: %s\n",
         apache::thrift::util::enumNameSafe((*mediaInterfaceId)[0]
@@ -2320,7 +2322,10 @@ void printCmisDetailService(
   printMediaInterfaceCode(
       can_throw(*tcvrState.moduleMediaInterface()),
       "  Module Media Interface: %s\n");
-  if (auto mediaInterfaceId = settings.mediaInterface()) {
+  // The list is empty for a module whose application qsfp_service could not
+  // match (its Module Media Interface is then UNKNOWN).
+  if (auto mediaInterfaceId = settings.mediaInterface();
+      mediaInterfaceId && !mediaInterfaceId->empty()) {
     std::string mediaInterface;
     if ((*mediaInterfaceId)[0].media()->getType() ==
         MediaInterfaceUnion::Type::smfCode) {
@@ -4944,6 +4949,12 @@ std::pair<std::unique_ptr<TransceiverI2CApi>, int> getTransceiverAPI() {
               .get();
       auto ioBus = std::make_unique<BspIOBus>(systemContainer);
       return std::make_pair(std::move(ioBus), 0);
+    } else if (FLAGS_platform == "m2w694064oc") {
+      auto systemContainer = BspGenericSystemContainer<
+                                 M2w694064ocBspPlatformMapping>::getInstance()
+                                 .get();
+      auto ioBus = std::make_unique<BspIOBus>(systemContainer);
+      return std::make_pair(std::move(ioBus), 0);
     } else {
       return getTransceiverIOBusFromPlatform(FLAGS_platform);
     }
@@ -5077,6 +5088,12 @@ std::pair<std::unique_ptr<TransceiverI2CApi>, int> getTransceiverAPI() {
             .get();
     auto ioBus = std::make_unique<BspIOBus>(systemContainer);
     return std::make_pair(std::move(ioBus), 0);
+  } else if (mode == PlatformType::PLATFORM_M2W694064OC) {
+    auto systemContainer =
+        BspGenericSystemContainer<M2w694064ocBspPlatformMapping>::getInstance()
+            .get();
+    auto ioBus = std::make_unique<BspIOBus>(systemContainer);
+    return std::make_pair(std::move(ioBus), 0);
   }
 
   return getTransceiverIOBusFromMode(mode);
@@ -5144,6 +5161,8 @@ getTransceiverPlatformAPI(TransceiverI2CApi* i2cBus) {
       mode = PlatformType::PLATFORM_LADAKH800BCLS;
     } else if (FLAGS_platform == "leh800bcls") {
       mode = PlatformType::PLATFORM_LEH800BCLS;
+    } else if (FLAGS_platform == "m2w694064oc") {
+      mode = PlatformType::PLATFORM_M2W694064OC;
     }
   } else {
     // If the platform is not provided by the user then use current hardware's
@@ -5230,6 +5249,12 @@ getTransceiverPlatformAPI(TransceiverI2CApi* i2cBus) {
   } else if (mode == PlatformType::PLATFORM_LEH800BCLS) {
     auto systemContainer =
         BspGenericSystemContainer<Leh800bclsBspPlatformMapping>::getInstance()
+            .get();
+    return std::make_pair(
+        std::make_unique<BspTransceiverApi>(systemContainer), 0);
+  } else if (mode == PlatformType::PLATFORM_M2W694064OC) {
+    auto systemContainer =
+        BspGenericSystemContainer<M2w694064ocBspPlatformMapping>::getInstance()
             .get();
     return std::make_pair(
         std::make_unique<BspTransceiverApi>(systemContainer), 0);
