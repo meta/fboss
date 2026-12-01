@@ -2104,6 +2104,16 @@ void SaiSwitch::processSwitchSettingsChangeSansDrainedEntryLocked(
   }
 
   {
+    const auto oldVal = oldSwitchSettings->isStaticFdbEvictDynamic();
+    const auto newVal = newSwitchSettings->isStaticFdbEvictDynamic();
+    if (oldVal != newVal) {
+      XLOG(DBG3) << "Configuring staticFdbEvictDynamic old: " << oldVal
+                 << " new: " << newVal;
+      managerTable_->switchManager().setStaticFdbReplaceDynamic(newVal);
+    }
+  }
+
+  {
     const auto oldVal = oldSwitchSettings->isPtpTcEnable();
     const auto newVal = newSwitchSettings->isPtpTcEnable();
     if (oldVal != newVal) {

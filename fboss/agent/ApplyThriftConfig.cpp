@@ -6516,6 +6516,14 @@ shared_ptr<SwitchSettings> ThriftConfigApplier::updateSwitchSettings(
     switchSettingsChange = true;
   }
 
+  const auto newStaticFdbEvictDynamic =
+      cfg_->switchSettings()->staticFdbEvictDynamic().value_or(false);
+  if (origSwitchSettings->isStaticFdbEvictDynamic() !=
+      newStaticFdbEvictDynamic) {
+    newSwitchSettings->setStaticFdbEvictDynamic(newStaticFdbEvictDynamic);
+    switchSettingsChange = true;
+  }
+
   std::vector<state::BlockedNeighbor> cfgBlockNeighbors;
   for (const auto& blockNeighbor : *cfg_->switchSettings()->blockNeighbors()) {
     state::BlockedNeighbor neighbor{};

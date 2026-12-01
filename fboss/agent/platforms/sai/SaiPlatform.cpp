@@ -1040,6 +1040,7 @@ SaiSwitchTraits::CreateAttributes SaiPlatform::getSwitchAttributes(
       std::nullopt, // VxlanDefaultPort
       std::nullopt, // VxlanDefaultRouterMac
       useTrapGroupForCsigRules,
+      std::nullopt, // StaticFdbReplaceDynamic, set by SaiSwitchManager
   };
 }
 

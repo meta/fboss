@@ -237,6 +237,14 @@ class SwitchSettings
     }
   }
 
+  bool isStaticFdbEvictDynamic() const {
+    return cref<switch_state_tags::staticFdbEvictDynamic>()->toThrift();
+  }
+
+  void setStaticFdbEvictDynamic(bool enable) {
+    set<switch_state_tags::staticFdbEvictDynamic>(enable);
+  }
+
   /*
    * 0 or more l3 switch types {NPU, VOQ} are supported on
    * a CPU-NPUs complex

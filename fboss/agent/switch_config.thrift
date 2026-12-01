@@ -2371,6 +2371,10 @@ struct SwitchSettings {
   // User-provided per deployment; when unset, the switch attribute is not
   // programmed and the SDK default applies.
   41: optional string vxlanRouterMac;
+  // Let a static FDB entry evict a dynamic or pending entry when its L2 hash
+  // bucket is full, so NDP/ARP-created static MACs can always be installed.
+  // Only takes effect on ASICs and SDKs that support it.
+  42: optional bool staticFdbEvictDynamic;
 }
 
 // Global buffer pool

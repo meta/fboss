@@ -1104,7 +1104,8 @@ struct SaiSwitchTraits {
       ,
       std::optional<Attributes::VxlanDefaultPort>,
       std::optional<Attributes::VxlanDefaultRouterMac>,
-      std::optional<Attributes::UseTrapGroupForCsigRules>>;
+      std::optional<Attributes::UseTrapGroupForCsigRules>,
+      std::optional<Attributes::StaticFdbReplaceDynamic>>;
 
   // Avoid using SAI_SWITCH_STAT_PACKET_INTEGRITY_DROP as that counts
   // both DramPacketError and EgressRcvPacketError. As we now have a

@@ -605,6 +605,7 @@ struct SwitchSettingsFields {
   64: list<switch_config.MacAndVlan> myMacs;
   65: optional i32 maxL2EntriesPerPort;
   66: optional string vxlanRouterMac;
+  67: bool staticFdbEvictDynamic = false;
 }
 
 struct RoutePrefix {

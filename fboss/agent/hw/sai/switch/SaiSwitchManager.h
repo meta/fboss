@@ -77,6 +77,7 @@ class SaiSwitchManager {
   void setArsProfile(ArsProfileSaiId arsProfileSaiId);
   void resetArsProfile();
 
+  void setStaticFdbReplaceDynamic(bool enable);
   void setMacAgingSeconds(sai_uint32_t agingSeconds);
   void setVxlanDefaultPort();
   void setVxlanDefaultRouterMac(folly::MacAddress mac);

@@ -6006,6 +6006,7 @@ class ChildThriftPath<::facebook::fboss::state::SwitchSettingsFields, ::facebook
     STRUCT_CHILD_GETTERS(myMacs, 64);
     STRUCT_CHILD_GETTERS(maxL2EntriesPerPort, 65);
     STRUCT_CHILD_GETTERS(vxlanRouterMac, 66);
+    STRUCT_CHILD_GETTERS(staticFdbEvictDynamic, 67);
 };
 
 
@@ -8474,6 +8475,7 @@ class ChildThriftPath<::facebook::fboss::cfg::SwitchSettings, ::facebook::fboss:
     STRUCT_CHILD_GETTERS(myMacs, 39);
     STRUCT_CHILD_GETTERS(maxL2EntriesPerPort, 40);
     STRUCT_CHILD_GETTERS(vxlanRouterMac, 41);
+    STRUCT_CHILD_GETTERS(staticFdbEvictDynamic, 42);
 };
 
 

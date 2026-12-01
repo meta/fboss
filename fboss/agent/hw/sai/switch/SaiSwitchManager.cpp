@@ -330,6 +330,18 @@ SaiSwitchManager::SaiSwitchManager(
   isMplsQosSupported_ = isMplsQoSMapSupported();
 }
 
+// Not a create attribute: BRCM-SAI ignores create attributes on warm boot.
+// Skipped on ASICs the SAI doesn't implement it for, as it rejects it there.
+void SaiSwitchManager::setStaticFdbReplaceDynamic(bool enable) {
+  if (!platform_->getAsic()->isSupported(
+          HwAsic::Feature::STATIC_FDB_EVICT_DYNAMIC) ||
+      !SaiSwitchTraits::Attributes::AttributeStaticFdbReplaceDynamic()()) {
+    return;
+  }
+  switch_->setOptionalAttribute(
+      SaiSwitchTraits::Attributes::StaticFdbReplaceDynamic{enable});
+}
+
 void SaiSwitchManager::initCpuPort() {
   cpuPort_ = SaiApiTable::getInstance()->switchApi().getAttribute(
       switch_->adapterKey(), SaiSwitchTraits::Attributes::CpuPort{});

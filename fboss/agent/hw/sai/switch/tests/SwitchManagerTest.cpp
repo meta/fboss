@@ -9,13 +9,18 @@
  */
 #include "fboss/agent/hw/HwSwitchWarmBootHelper.h"
 #include "fboss/agent/hw/sai/api/AdapterKeySerializers.h"
+#include "fboss/agent/hw/sai/api/SaiApiTable.h"
 #include "fboss/agent/hw/sai/api/SwitchApi.h"
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
 #include "fboss/agent/hw/sai/switch/SaiSwitch.h"
+#include "fboss/agent/hw/sai/switch/SaiSwitchManager.h"
 #include "fboss/agent/hw/sai/switch/tests/ManagerTestBase.h"
 #include "fboss/agent/hw/switch_asics/FakeAsic.h"
 #include "fboss/agent/platforms/sai/SaiFakePlatform.h"
 #include "fboss/agent/platforms/sai/SaiPlatform.h"
+#include "fboss/agent/state/StateUtils.h"
+#include "fboss/agent/state/SwitchSettings.h"
+#include "fboss/agent/state/SwitchState.h"
 
 #include <folly/Synchronized.h>
 #include <folly/logging/LogHandler.h>
@@ -265,6 +270,90 @@ TEST_F(SaiSwitchWarmBootTest, restoreWarnsWhenSdkCannotConsumeSavedLatchState) {
     restoreSavedLatchState(makeLatchWarmBootState(), false);
   }
   EXPECT_TRUE(logCapture->contains(expectedWarning));
+}
+
+namespace {
+
+class NoStaticFdbEvictFakeAsic : public FakeAsic {
+ public:
+  NoStaticFdbEvictFakeAsic(
+      std::optional<int64_t> switchId,
+      const cfg::SwitchInfo& switchInfo)
+      : FakeAsic(switchId, switchInfo) {}
+
+  bool isSupported(Feature feature) const override {
+    if (feature == Feature::STATIC_FDB_EVICT_DYNAMIC) {
+      return false;
+    }
+    return FakeAsic::isSupported(feature);
+  }
+};
+
+class NoStaticFdbEvictFakePlatform : public SaiFakePlatform {
+ public:
+  explicit NoStaticFdbEvictFakePlatform(
+      std::unique_ptr<PlatformProductInfo> productInfo)
+      : SaiFakePlatform(std::move(productInfo)) {}
+
+  HwAsic* getAsic() const override {
+    return asic_.get();
+  }
+
+ private:
+  void setupAsic(
+      std::optional<int64_t> switchId,
+      const cfg::SwitchInfo& switchInfo,
+      std::optional<HwAsic::FabricNodeRole> /*fabricNodeRole*/) override {
+    asic_ = std::make_unique<NoStaticFdbEvictFakeAsic>(switchId, switchInfo);
+  }
+
+  std::unique_ptr<NoStaticFdbEvictFakeAsic> asic_;
+};
+
+} // namespace
+
+class StaticFdbReplaceDynamicTest : public ManagerTestBase {
+ protected:
+  bool staticFdbReplaceDynamic() const {
+    return SaiApiTable::getInstance()->switchApi().getAttribute(
+        saiManagerTable->switchManager().getSwitchSaiId(),
+        SaiSwitchTraits::Attributes::StaticFdbReplaceDynamic{});
+  }
+
+  void setStaticFdbEvictDynamic(bool enable) {
+    auto newState = programmedState->clone();
+    utility::getFirstNodeIf(newState->getSwitchSettings())
+        ->modify(&newState)
+        ->setStaticFdbEvictDynamic(enable);
+    applyNewState(newState);
+  }
+};
+
+class StaticFdbReplaceDynamicUnsupportedAsicTest
+    : public StaticFdbReplaceDynamicTest {
+ protected:
+  std::unique_ptr<SaiPlatform> createSaiPlatformForTest(
+      std::unique_ptr<PlatformProductInfo> productInfo) override {
+    return std::make_unique<NoStaticFdbEvictFakePlatform>(
+        std::move(productInfo));
+  }
+};
+
+TEST_F(StaticFdbReplaceDynamicTest, notSetByDefault) {
+  EXPECT_FALSE(staticFdbReplaceDynamic());
+}
+
+TEST_F(StaticFdbReplaceDynamicTest, followsSwitchSettings) {
+  setStaticFdbEvictDynamic(true);
+  EXPECT_TRUE(staticFdbReplaceDynamic());
+
+  setStaticFdbEvictDynamic(false);
+  EXPECT_FALSE(staticFdbReplaceDynamic());
+}
+
+TEST_F(StaticFdbReplaceDynamicUnsupportedAsicTest, notSetWhenAsicUnsupported) {
+  setStaticFdbEvictDynamic(true);
+  EXPECT_FALSE(staticFdbReplaceDynamic());
 }
 
 } // namespace facebook::fboss

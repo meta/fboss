@@ -311,6 +311,27 @@ TEST(SwitchSettingsTest, applyL2AgeTimerSeconds) {
   EXPECT_EQ(l2AgeTimerSeconds, switchSettingsV1->getL2AgeTimerSeconds());
 }
 
+TEST(SwitchSettingsTest, applyStaticFdbEvictDynamic) {
+  auto platform = createMockPlatform();
+  auto stateV0 = make_shared<SwitchState>();
+  addSwitchInfo(stateV0, cfg::SwitchType::NPU, kNpuSwitchIdBegin /* switchId*/);
+  auto evictDynamic = [](const std::shared_ptr<SwitchState>& state) {
+    return utility::getFirstNodeIf(state->getSwitchSettings())
+        ->isStaticFdbEvictDynamic();
+  };
+
+  cfg::SwitchConfig config;
+  config.switchSettings()->staticFdbEvictDynamic() = true;
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+  EXPECT_TRUE(evictDynamic(stateV1));
+
+  config.switchSettings()->staticFdbEvictDynamic().reset();
+  auto stateV2 = publishAndApplyConfig(stateV1, &config, platform.get());
+  ASSERT_NE(nullptr, stateV2);
+  EXPECT_FALSE(evictDynamic(stateV2));
+}
+
 TEST(SwitchSettingsTest, applyMaxL2EntriesPerPort) {
   auto platform = createMockPlatform();
   auto stateV0 = make_shared<SwitchState>();
