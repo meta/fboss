@@ -2,6 +2,7 @@
 
 #include <fmt/format.h>
 #include <folly/MapUtil.h>
+#include <folly/String.h>
 
 #include "fboss/agent/AgentConfig.h"
 #include "fboss/agent/AgentFeatures.h"
@@ -187,7 +188,10 @@ void validateBufferPoolWatermarkCounters(
             facebook::fboss::HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK)) {
       EXPECT_EVENTUALLY_GT(globalHeadroomWatermark, 0);
     }
-    EXPECT_EVENTUALLY_GT(globalSharedWatermark, 0);
+    if (ensemble->getSw()->getHwAsicTable()->isFeatureSupportedOnAllAsic(
+            facebook::fboss::HwAsic::Feature::BUFFER_POOL_WATERMARK)) {
+      EXPECT_EVENTUALLY_GT(globalSharedWatermark, 0);
+    }
   });
 }
 
@@ -195,14 +199,23 @@ void validateIngressPriorityGroupWatermarkCounters(
     facebook::fboss::AgentEnsemble* ensemble,
     const int pri,
     const std::vector<facebook::fboss::PortID>& portIds) {
-  std::string watermarkKeys = "shared";
-  int numKeys = 1;
-  if (ensemble->getSw()->getHwAsicTable()->isFeatureSupportedOnAllAsic(
+  std::vector<std::string> keys;
+  const auto& asicTable = ensemble->getSw()->getHwAsicTable();
+  if (asicTable->isFeatureSupportedOnAllAsic(
+          facebook::fboss::HwAsic::Feature::
+              INGRESS_PRIORITY_GROUP_SHARED_WATERMARK)) {
+    keys.emplace_back("shared");
+  }
+  if (asicTable->isFeatureSupportedOnAllAsic(
           facebook::fboss::HwAsic::Feature::
               INGRESS_PRIORITY_GROUP_HEADROOM_WATERMARK)) {
-    watermarkKeys.append("|headroom");
-    numKeys++;
+    keys.emplace_back("headroom");
   }
+  if (keys.empty()) {
+    return;
+  }
+  const auto watermarkKeys = folly::join("|", keys);
+  const auto numKeys = keys.size();
   WITH_RETRIES({
     for (const auto& portId : portIds) {
       XLOG(INFO) << "validateIngressPriorityGroupWatermarkCounters: Port "
