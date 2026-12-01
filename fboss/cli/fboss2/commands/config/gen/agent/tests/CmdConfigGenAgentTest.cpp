@@ -107,12 +107,14 @@ void writePortAssignments(
 void writePlatformDescriptor(
     const fs::path& path,
     int16_t numSwitchAsics,
-    std::string_view platform = kPlatform) {
+    std::string_view platform = kPlatform,
+    PlatformType platformType = PlatformType::PLATFORM_WEDGE800BACT,
+    cfg::AsicType asicType = cfg::AsicType::ASIC_TYPE_TOMAHAWK5) {
   PlatformDescriptor descriptor;
-  descriptor.platformType() = PlatformType::PLATFORM_WEDGE800BACT;
+  descriptor.platformType() = platformType;
   descriptor.productNamePrefixes() = {"TestPlatform"};
   descriptor.modeNames() = {std::string(platform)};
-  descriptor.asicType() = cfg::AsicType::ASIC_TYPE_TOMAHAWK5;
+  descriptor.asicType() = asicType;
   descriptor.numSwitchAsics() = numSwitchAsics;
   writeTestFile(
       path,
@@ -713,6 +715,23 @@ TEST(AgentConfigGenTest, SelectsGeneratedPlatformArtifacts) {
       getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor") /
           "platform_descriptor.json");
   EXPECT_EQ(*descriptor.asicType(), cfg::AsicType::ASIC_TYPE_TOMAHAWK5);
+}
+
+TEST(AgentConfigGenTest, GeneratesLadakhMultiNpuSwitchSettings) {
+  PlatformDescriptor descriptor;
+  descriptor.platformType() = PlatformType::PLATFORM_LADAKH800BCLS;
+  descriptor.asicType() = cfg::AsicType::ASIC_TYPE_TOMAHAWK6;
+  descriptor.numSwitchAsics() = 2;
+
+  const auto switchSettings = generateSwitchSettings(descriptor);
+
+  ASSERT_EQ(switchSettings.switchIdToSwitchInfo()->size(), 2);
+  EXPECT_EQ(
+      *switchSettings.switchIdToSwitchInfo()->at(0).connectionHandle(),
+      "0000:15:00=0");
+  EXPECT_EQ(
+      *switchSettings.switchIdToSwitchInfo()->at(1).connectionHandle(),
+      "0000:18:00=0");
 }
 
 TEST(AgentConfigGenTest, RejectsUnsupportedMultiNpuSwitchSettings) {
@@ -1644,6 +1663,95 @@ TEST(AgentConfigGenTest, GeneratesAndRefreshesManifestOutputs) {
       expectedPaths);
   EXPECT_NE(readFile(expectedPaths.front()), "stale\n");
   EXPECT_FALSE(fs::exists(obsoletePath));
+}
+
+TEST(AgentConfigGenTest, GeneratesCpuSpecificMultiNpuOutputs) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  constexpr std::string_view kLadakhPlatform = "ladakh800bcls";
+  constexpr std::string_view kPlatformMappingVariant =
+      "ladakh800bcls_test_fixture";
+  const auto platformDirectory =
+      createTestPlatform(fbossRoot, "test_vendor", kLadakhPlatform);
+  const auto asicConfigDirectory = platformDirectory / "asic_config";
+  writeTestFile(
+      asicConfigDirectory / "asic_config.json",
+      R"({"platform_name":"ladakh800bcls","defaults":{"asic_config_params":{"config_type":"YAML_CONFIG"}},"variants":{"test_fixture":{}}})");
+  writeTestFile(
+      asicConfigDirectory / "generated" / "test_fixture.yml", kAsicYaml);
+
+  const auto mappingDirectory = platformDirectory / "variants" /
+      kPlatformMappingVariant / "platform_mapping" / "generated";
+  writePlatformDescriptor(
+      mappingDirectory / "platform_descriptor.json",
+      2,
+      kLadakhPlatform,
+      PlatformType::PLATFORM_LADAKH800BCLS,
+      cfg::AsicType::ASIC_TYPE_TOMAHAWK6);
+  writePortAssignments(
+      mappingDirectory / "port_id_to_port_assignment.json", 2, "eth1/1/2");
+  writeRawPlatformMapping(
+      mappingDirectory / "raw_platform_mapping.json", "eth1/1/2");
+  writeConfigGenerationTarget(
+      platformDirectory,
+      R"({"serviceToOptions":{"AGENT":[{"profile":"HW_TEST","asicConfigVariant":"test_fixture","platformMappingVariant":"ladakh800bcls_test_fixture"},{"profile":"HW_TEST","variant":"amd_cpu","asicConfigVariant":"test_fixture","platformMappingVariant":"ladakh800bcls_test_fixture","platformCPUType":"AMD"}]}})");
+
+  const std::vector<fs::path> expectedPaths{
+      platformDirectory / "forwarding_stack" / "generated" / "agent" /
+          "hw_test.conf",
+      platformDirectory / "forwarding_stack" / "generated" / "agent" /
+          "hw_test_amd_cpu.conf"};
+  EXPECT_EQ(
+      generateConfigsFromManifest(
+          fbossRoot,
+          ServiceType::AGENT,
+          generateAgentConfigForManifest,
+          kLadakhPlatform),
+      expectedPaths);
+
+  cfg::AgentConfig intelConfig;
+  apache::thrift::SimpleJSONSerializer::deserialize(
+      readFile(expectedPaths[0]), intelConfig);
+  cfg::AgentConfig amdConfig;
+  apache::thrift::SimpleJSONSerializer::deserialize(
+      readFile(expectedPaths[1]), amdConfig);
+  const auto& intelSwitchInfos =
+      *intelConfig.sw()->switchSettings()->switchIdToSwitchInfo();
+  const auto& amdSwitchInfos =
+      *amdConfig.sw()->switchSettings()->switchIdToSwitchInfo();
+  ASSERT_EQ(intelSwitchInfos.size(), 2);
+  ASSERT_EQ(amdSwitchInfos.size(), 2);
+  EXPECT_EQ(*intelSwitchInfos.at(0).connectionHandle(), "0000:15:00=0");
+  EXPECT_EQ(*intelSwitchInfos.at(1).connectionHandle(), "0000:18:00=0");
+  EXPECT_EQ(*amdSwitchInfos.at(0).connectionHandle(), "0000:03:00=0");
+  EXPECT_EQ(*amdSwitchInfos.at(1).connectionHandle(), "0000:04:00=0");
+  EXPECT_EQ(
+      intelConfig.defaultCommandLineArgs()->at(
+          "platform_descriptor_config_path"),
+      "/tmp/platform_descriptors/");
+  EXPECT_EQ(
+      amdConfig.defaultCommandLineArgs()->at("platform_descriptor_config_path"),
+      "/tmp/platform_descriptors/");
+  EXPECT_EQ(
+      *intelConfig.platform()->portIdToPortAssignment(),
+      makePortAssignments(2, "eth1/1/2"));
+  EXPECT_EQ(
+      *amdConfig.platform()->portIdToPortAssignment(),
+      makePortAssignments(2, "eth1/1/2"));
+
+  folly::test::TemporaryDirectory directOutputDirectory;
+  const auto directOutputPath = generateAgentConfig(
+      kLadakhPlatform,
+      kProfile,
+      fbossRoot,
+      fs::path(directOutputDirectory.path().string()),
+      std::nullopt,
+      std::nullopt,
+      "test_fixture",
+      kPlatformMappingVariant,
+      {},
+      PlatformCPUType::AMD);
+  EXPECT_EQ(readFile(directOutputPath), readFile(expectedPaths[1]));
 }
 
 TEST(AgentConfigGenTest, GeneratesAddressedLinkTestVariants) {

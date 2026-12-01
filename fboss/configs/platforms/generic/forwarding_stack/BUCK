@@ -8,7 +8,10 @@ thrift_library(
     languages = ["cpp2"],
     thrift_cpp2_options = ["json"],
     thrift_srcs = {"config_generation.thrift": []},
-    deps = ["//fboss/agent/hw/config:asic_config_v2"],
+    deps = [
+        "//fboss/agent/hw/config:asic_config_v2",
+        "//fboss/lib/if:fboss_common",
+    ],
 )
 
 thrift_library(

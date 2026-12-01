@@ -46,6 +46,11 @@ void normalizeOptionEnumNames(folly::dynamic& option) {
     profileIt->second =
         parseEnumName<ConfigProfileType>(profileIt->second, "profile");
   }
+  if (const auto cpuTypeIt = option.find("platformCPUType");
+      cpuTypeIt != option.items().end()) {
+    cpuTypeIt->second =
+        parseEnumName<PlatformCPUType>(cpuTypeIt->second, "platformCPUType");
+  }
   const auto overrideIt = option.find("asicConfigOverride");
   if (overrideIt == option.items().end() || !overrideIt->second.isObject()) {
     return;
@@ -142,6 +147,9 @@ void validateSpec(const ConfigGenerationSpec& spec) {
     for (const auto& option : options) {
       const auto profile = *option.profile();
       validateThriftEnum(profile, "Config profile");
+      if (const auto cpuType = option.platformCPUType().to_optional()) {
+        validateThriftEnum(*cpuType, "Platform CPU type");
+      }
       const auto variant = option.variant().to_optional();
       if (variant && variant->empty()) {
         throw FbossError("Config option variant must not be empty");

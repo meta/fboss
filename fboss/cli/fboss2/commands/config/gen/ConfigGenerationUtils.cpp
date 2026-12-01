@@ -186,6 +186,7 @@ ConfigGenerationPlan createConfigGenerationPlan(
             resolveAsicConfigOverridePath(fbossRoot, *asicConfigOverride);
         asicConfigType = *asicConfigOverride->asicConfigType();
       }
+      const auto platformCPUType = option.platformCPUType().to_optional();
 
       auto outputDirectory =
           getServiceOutputDirectory(platformDirectory, plan.serviceName);
@@ -212,6 +213,7 @@ ConfigGenerationPlan createConfigGenerationPlan(
           .asicConfigFile = std::move(asicConfigFile),
           .asicConfigType = asicConfigType,
           .features = option.features().value_or({}),
+          .platformCPUType = platformCPUType,
           .service = service,
           .serviceName = plan.serviceName,
           .platformDirectory = platformDirectory,

@@ -9,6 +9,7 @@
  */
 
 include "fboss/agent/hw/config/asic_config_v2.thrift"
+include "fboss/lib/if/fboss_common.thrift"
 
 package "facebook.com/fboss/configs/platforms/generic/forwarding_stack"
 
@@ -74,6 +75,10 @@ struct ConfigOption {
   // to enable for this output regardless of their autoEnableWhen conditions.
   // Automatically enabled features still apply. Must not be empty when set.
   7: optional set<string> features;
+
+  // Some services generate CPU-specific configuration. For example, the
+  // agent uses this to select switch connection handles.
+  8: optional fboss_common.PlatformCPUType platformCPUType;
 }
 
 struct ConfigGenerationSpec {

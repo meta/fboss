@@ -4,8 +4,12 @@ thrift_add_library(
   LANGUAGE cpp2
   OPTIONS
     json
+  INCLUDE_DIRECTORIES
+    ${PROJECT_SOURCE_DIR}
+    ${THRIFT_INCLUDE_DIR}
   DEPENDS
     asic_config_v2_cpp2
+    fboss_common_cpp2
 )
 
 add_library(feature_default_command_args_cpp2)

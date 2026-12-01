@@ -551,6 +551,7 @@ std::string generateAgentConfigContents(
     std::optional<std::string_view> linkTopologyVariant,
     std::optional<std::string_view> platformMappingVariant,
     const std::set<std::string>& explicitFeatures,
+    std::optional<PlatformCPUType> platformCPUType,
     bool allowInternalInputs) {
   auto inputs = resolveAgentConfigInputs(
       fbossRoot,
@@ -560,7 +561,8 @@ std::string generateAgentConfigContents(
       asicConfigType,
       asicConfigVariant,
       linkTopologyVariant,
-      platformMappingVariant);
+      platformMappingVariant,
+      platformCPUType);
   if (!allowInternalInputs && !inputs.internalInputs.empty()) {
     throw FbossError(
         "Open-source config generation declaration for '",
@@ -759,7 +761,8 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
     const std::optional<cfg::AsicConfigType>& asicConfigType,
     std::optional<std::string_view> asicConfigVariant,
     std::optional<std::string_view> linkTopologyVariant,
-    std::optional<std::string_view> platformMappingVariant) {
+    std::optional<std::string_view> platformMappingVariant,
+    std::optional<PlatformCPUType> platformCPUType) {
   const auto normalizedProfile = normalizeProfile(profile);
   const auto profileName = getProfileName(normalizedProfile);
   const auto normalizedAsicConfigVariant =
@@ -807,6 +810,7 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
 
   return {
       .profile = normalizedProfile,
+      .platformCPUType = platformCPUType,
       .platformDescriptor = std::move(descriptor),
       .portAssignments = std::move(portAssignments),
       .platformMapping = std::move(platformMapping),
@@ -817,28 +821,31 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
 }
 
 cfg::SwitchSettings generateSwitchSettings(
-    const PlatformDescriptor& platformDescriptor) {
-  // TODO(@joseph5wu): Support multi-NPU platforms and non-NPU switch types.
-  // For now, only single-NPU platforms with SwitchType::NPU are supported.
-  const auto numSwitchAsics = *platformDescriptor.numSwitchAsics();
-  if (numSwitchAsics <= 0) {
+    const PlatformDescriptor& platformDescriptor,
+    std::optional<PlatformCPUType> platformCPUType) {
+  auto switchSettings = utility::genNpuSwitchSettingsConfig(
+      *platformDescriptor.asicType(),
+      *platformDescriptor.platformType(),
+      platformCPUType);
+  const auto expectedSwitchCount = *platformDescriptor.numSwitchAsics();
+  const auto generatedSwitchCount =
+      switchSettings.switchIdToSwitchInfo()->size();
+  if (generatedSwitchCount != expectedSwitchCount) {
     throw FbossError(
-        "Platform descriptor has invalid numSwitchAsics ", numSwitchAsics);
+        "Generated ",
+        generatedSwitchCount,
+        " NPU switch settings for a platform descriptor with ",
+        expectedSwitchCount,
+        " switch ASICs");
   }
-  if (numSwitchAsics > 1) {
-    throw FbossError(
-        "SwitchSettings generation does not support multi-ASIC platforms; "
-        "numSwitchAsics is ",
-        numSwitchAsics);
-  }
-
-  return utility::genNpuSwitchSettingsConfig(*platformDescriptor.asicType());
+  return switchSettings;
 }
 
 cfg::SwitchConfig generateSwitchConfig(
     const ResolvedAgentConfigInputs& inputs,
     const std::map<std::string, std::string>& defaultCommandLineArgs) {
-  auto switchSettings = generateSwitchSettings(inputs.platformDescriptor);
+  auto switchSettings =
+      generateSwitchSettings(inputs.platformDescriptor, inputs.platformCPUType);
   auto asic = generateHwAsic(switchSettings);
   if (!asic) {
     throw FbossError("Unable to construct HwAsic from switch settings");
@@ -894,7 +901,8 @@ fs::path generateAgentConfig(
     const std::optional<cfg::AsicConfigType>& asicConfigType,
     std::optional<std::string_view> asicConfigVariant,
     std::optional<std::string_view> platformMappingVariant,
-    const std::set<std::string>& explicitFeatures) {
+    const std::set<std::string>& explicitFeatures,
+    std::optional<PlatformCPUType> platformCPUType) {
   auto directory = utils::prepareOutputDirectory(outputDirectory);
   auto outputPath = directory / kAgentConfigFileName;
   utils::writeFileWithoutOverwrite(
@@ -909,6 +917,7 @@ fs::path generateAgentConfig(
           std::nullopt,
           platformMappingVariant,
           explicitFeatures,
+          platformCPUType,
           true));
   return outputPath;
 }
@@ -934,6 +943,7 @@ std::string generateAgentConfigForManifest(
           ? std::optional<std::string_view>(*request.platformMappingVariant)
           : std::nullopt,
       request.features,
+      request.platformCPUType,
       request.internal);
 }
 

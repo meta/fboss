@@ -28,7 +28,7 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::string_view kConfig =
-    R"({"serviceToOptions":{"AGENT":[{"profile":"BENCHMARK","variant":"example","asicConfigVariant":"default","linkTopologyVariant":"link_test_default","platformMappingVariant":"test_fixture"}]}})";
+    R"({"serviceToOptions":{"AGENT":[{"profile":"BENCHMARK","variant":"example","asicConfigVariant":"default","linkTopologyVariant":"link_test_default","platformMappingVariant":"test_fixture","platformCPUType":"AMD"}]}})";
 
 void writeTestFile(const fs::path& path, std::string_view contents) {
   fs::create_directories(path.parent_path());
@@ -46,6 +46,7 @@ TEST(ConfigGenerationSpecUtilsTest, ParsesEnumNamesIntoTypedConfig) {
   EXPECT_EQ(*option.asicConfigVariant(), "default");
   EXPECT_EQ(*option.linkTopologyVariant(), "link_test_default");
   EXPECT_EQ(*option.platformMappingVariant(), "test_fixture");
+  EXPECT_EQ(*option.platformCPUType(), PlatformCPUType::AMD);
 }
 
 TEST(ConfigGenerationSpecUtilsTest, ParsesAsicConfigOverride) {
@@ -141,6 +142,7 @@ TEST(ConfigGenerationSpecUtilsTest, RejectsInvalidConfigs) {
       R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","asicConfigOverride":{"asicConfigFile":"/tmp/asic.json","asicConfigType":"JSON_CONFIG"}}]}})",
       R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","asicConfigOverride":{"asicConfigFile":"../asic.json","asicConfigType":"JSON_CONFIG"}}]}})",
       R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","asicConfigOverride":{"asicConfigFile":"lib/asic.json","asicConfigType":"JSON_CONFIG","relativeToFbossRoot":false}}]}})",
+      R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","platformCPUType":"NOT_A_CPU"}]}})",
   };
 
   for (const auto config : invalidConfigs) {

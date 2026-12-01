@@ -30,6 +30,7 @@ namespace facebook::fboss::configgen {
 
 struct ResolvedAgentConfigInputs {
   ConfigProfileType profile;
+  std::optional<PlatformCPUType> platformCPUType;
   // PlatformMapping inputs
   PlatformDescriptor platformDescriptor;
   std::map<int32_t, cfg::PortAssignment> portAssignments;
@@ -107,12 +108,13 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
     const std::optional<cfg::AsicConfigType>& asicConfigType = std::nullopt,
     std::optional<std::string_view> asicConfigVariant = std::nullopt,
     std::optional<std::string_view> linkTopologyVariant = std::nullopt,
-    std::optional<std::string_view> platformMappingVariant = std::nullopt);
+    std::optional<std::string_view> platformMappingVariant = std::nullopt,
+    std::optional<PlatformCPUType> platformCPUType = std::nullopt);
 
-// Generates SwitchSettings for a single NPU platform. Multi-ASIC platforms are
-// rejected until their switch IDs and indexes can be supplied explicitly.
+// Generates static NPU SwitchSettings for the descriptor's platform and ASIC.
 cfg::SwitchSettings generateSwitchSettings(
-    const PlatformDescriptor& platformDescriptor);
+    const PlatformDescriptor& platformDescriptor,
+    std::optional<PlatformCPUType> platformCPUType = std::nullopt);
 
 // Constructs the switch section of an AgentConfig from resolved inputs and
 // command-line arguments that affect the generated switch configuration.
@@ -147,7 +149,8 @@ std::filesystem::path generateAgentConfig(
     const std::optional<cfg::AsicConfigType>& asicConfigType = std::nullopt,
     std::optional<std::string_view> asicConfigVariant = std::nullopt,
     std::optional<std::string_view> platformMappingVariant = std::nullopt,
-    const std::set<std::string>& explicitFeatures = {});
+    const std::set<std::string>& explicitFeatures = {},
+    std::optional<PlatformCPUType> platformCPUType = std::nullopt);
 
 // Produces serialized Agent config contents for a generic declaration request.
 // A request from an open-source declaration fails if it resolves an internal

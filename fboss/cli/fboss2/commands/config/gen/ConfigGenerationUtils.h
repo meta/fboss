@@ -43,6 +43,7 @@ struct ConfigGenerationRequest {
   // Resolved from the option's features: feature default command-args features
   // to enable regardless of their autoEnableWhen conditions.
   std::set<std::string> features;
+  std::optional<PlatformCPUType> platformCPUType;
   ServiceType service;
   std::string serviceName;
   std::filesystem::path platformDirectory;

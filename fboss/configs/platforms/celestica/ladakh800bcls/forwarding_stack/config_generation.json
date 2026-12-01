@@ -1,0 +1,18 @@
+{
+  "serviceToOptions": {
+    "AGENT": [
+      {
+        "profile": "HW_TEST",
+        "asicConfigVariant": "test_fixture",
+        "platformMappingVariant": "ladakh800bcls_test_fixture"
+      },
+      {
+        "profile": "HW_TEST",
+        "variant": "amd_cpu",
+        "asicConfigVariant": "test_fixture",
+        "platformMappingVariant": "ladakh800bcls_test_fixture",
+        "platformCPUType": "AMD"
+      }
+    ]
+  }
+}
