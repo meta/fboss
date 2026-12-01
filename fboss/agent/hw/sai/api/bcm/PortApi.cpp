@@ -667,9 +667,11 @@ SaiPortTraits::Attributes::AttributeCsigLinkLocatorWrapper::operator()() {
 
 std::optional<sai_attr_id_t>
 SaiPortTraits::Attributes::AttributeCbfcReceiverCreditLimit::operator()() {
-  // TODO(agrewal): return the receiver credit limit extension once the
-  // Tomahawk Ultra 1 SAI defines it.
+#if defined(BRCM_SAI_SDK_XGS_GTE_16_0)
+  return SAI_PORT_ATTR_EXT_CBFC_RECEIVER_CREDIT_LIMIT;
+#else
   return std::nullopt;
+#endif
 }
 
 const std::vector<sai_stat_id_t>&
