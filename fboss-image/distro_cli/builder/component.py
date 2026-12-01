@@ -9,6 +9,7 @@
 
 import hashlib
 import logging
+import os
 from os.path import commonpath
 from pathlib import Path
 
@@ -62,6 +63,14 @@ def _get_component_directory(component_name: str, script_path: str) -> str:
 
     # Fall back to script's parent directory
     return str(script_path_obj.parent)
+
+
+def _get_build_directory(component_dir: Path) -> Path:
+    build_root = os.environ.get("FBOSS_COMPONENT_BUILD_ROOT")
+    if not build_root:
+        return component_dir / ".build"
+    component_key = hashlib.sha256(str(component_dir).encode()).hexdigest()
+    return Path(build_root) / component_key
 
 
 class ComponentBuilder:
@@ -277,7 +286,7 @@ class ComponentBuilder:
                 f"Using generic pattern: {artifact_pattern}"
             )
 
-        build_dir = artifact_base_dir / ".build"
+        build_dir = _get_build_directory(artifact_base_dir)
         build_dir.mkdir(parents=True, exist_ok=True)
 
         dist_dir = artifact_base_dir / "dist"

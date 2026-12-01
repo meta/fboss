@@ -91,6 +91,7 @@ def _compute_dependency_checksum(root_dir: Path) -> str:
 
     This includes:
     - Dockerfile
+    - Optional Dockerfile and build script selected through the environment
     - All files in build/ directory (manifests, getdeps.py, Python modules, etc.)
 
     Args:
@@ -108,6 +109,17 @@ def _compute_dependency_checksum(root_dir: Path) -> str:
     hasher.update(dockerfile.read_bytes())
     # New COPY input controlling the boxed plugin's runtime sandbox.
     hasher.update((dockerfile.parent / "configure_kiwi_boxed.py").read_bytes())
+
+    for env_var, description in (
+        ("FBOSS_DOCKERFILE", "Dockerfile"),
+        ("FBOSS_DOCKER_BUILD_SCRIPT", "Build script"),
+    ):
+        extra_file = os.environ.get(env_var)
+        if extra_file:
+            extra_path = root_dir / extra_file
+            if not extra_path.is_file():
+                raise RuntimeError(f"{description} not found: {extra_path}")
+            hasher.update(extra_path.read_bytes())
 
     # Hash entire build/ directory (excluding ephemeral files)
     build_dir = _find_build_dir(root_dir)
@@ -212,7 +224,9 @@ def build_fboss_builder_image() -> None:
 
     # Find paths
     dockerfile = get_abs_path("fboss/oss/docker/Dockerfile")
-    build_script = get_abs_path("fboss/oss/scripts/build_docker.sh")
+    build_script = get_abs_path(
+        os.environ.get("FBOSS_DOCKER_BUILD_SCRIPT", "fboss/oss/scripts/build_docker.sh")
+    )
 
     if not dockerfile.exists():
         raise RuntimeError(f"Dockerfile not found: {dockerfile}")
