@@ -37,7 +37,10 @@ class HwSwitchThriftClientTable {
 
   void clearHwPortStats(SwitchID switchId, std::vector<int32_t>& ports);
   void clearAllHwPortStats(SwitchID switchId);
-  void getHwL2Table(SwitchID switchId, std::vector<L2EntryThrift>& l2Table);
+  void getHwL2Table(
+      SwitchID switchId,
+      std::vector<L2EntryThrift>& l2Table,
+      bool sdk = false);
   std::string diagCmd(
       SwitchID switchId,
       const std::string& cmd,

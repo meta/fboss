@@ -174,10 +174,10 @@ void SaiHandler::clearInterfacePhyCounters(
   hw_->clearInterfacePhyCounters(ports);
 }
 
-void SaiHandler::getHwL2Table(std::vector<L2EntryThrift>& l2Table) {
-  auto log = LOG_THRIFT_CALL(DBG1);
+void SaiHandler::getHwL2Table(std::vector<L2EntryThrift>& l2Table, bool sdk) {
+  auto log = LOG_THRIFT_CALL(DBG1, sdk);
   hw_->ensureConfigured(__func__);
-  hw_->fetchL2Table(&l2Table);
+  hw_->fetchL2Table(&l2Table, sdk);
 }
 
 void SaiHandler::getVirtualDeviceToConnectionGroups(

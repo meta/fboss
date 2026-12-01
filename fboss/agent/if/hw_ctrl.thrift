@@ -67,7 +67,8 @@ service FbossHwCtrl {
   /* clears stats for all ports */
   void clearAllHwPortStats();
 
-  list<ctrl.L2EntryThrift> getHwL2Table() throws (
+  /* With sdk, read from the SDK, including entries not managed by FBOSS */
+  list<ctrl.L2EntryThrift> getHwL2Table(1: bool sdk) throws (
     1: fboss.FbossBaseError error,
   );
   map<

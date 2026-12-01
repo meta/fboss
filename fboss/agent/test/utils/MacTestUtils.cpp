@@ -37,7 +37,7 @@ std::vector<L2EntryThrift> getL2Table(SwSwitch* sw_, bool sdk) {
     std::vector<L2EntryThrift> l2TableForSwitch;
     for (const auto& switchId : sw_->getSwitchInfoTable().getSwitchIDs()) {
       sw_->getHwSwitchThriftClientTable()->getHwL2Table(
-          switchId, l2TableForSwitch);
+          switchId, l2TableForSwitch, sdk);
       l2Table.insert(
           l2Table.end(), l2TableForSwitch.begin(), l2TableForSwitch.end());
     }

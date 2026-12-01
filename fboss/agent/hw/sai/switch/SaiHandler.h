@@ -67,7 +67,7 @@ class SaiHandler : public apache::thrift::ServiceHandler<SaiCtrl>,
   void clearAllHwPortStats() override;
   void clearInterfacePhyCounters(
       std::unique_ptr<std::vector<int32_t>> ports) override;
-  void getHwL2Table(std::vector<L2EntryThrift>& l2Table) override;
+  void getHwL2Table(std::vector<L2EntryThrift>& l2Table, bool sdk) override;
   void getVirtualDeviceToConnectionGroups(
       std::map<
           int64_t,

@@ -130,13 +130,19 @@ void HwSwitchThriftClientTable::clearAllHwPortStats(SwitchID switchId) {
 
 void HwSwitchThriftClientTable::getHwL2Table(
     SwitchID switchId,
-    std::vector<L2EntryThrift>& l2Table) {
+    std::vector<L2EntryThrift>& l2Table,
+    bool sdk) {
   auto client = getClient(switchId);
   try {
-    client->sync_getHwL2Table(l2Table);
+    client->sync_getHwL2Table(l2Table, sdk);
   } catch (const std::exception& ex) {
     XLOG(ERR) << "Failed to get l2 table for switch : " << switchId
               << " error: " << ex.what();
+    // Only tests read the SDK table, to check what HW holds. An empty table
+    // would look like the entries were flushed.
+    if (sdk) {
+      throw;
+    }
   }
 }
 
