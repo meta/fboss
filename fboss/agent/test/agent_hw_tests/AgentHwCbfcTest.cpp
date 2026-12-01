@@ -38,9 +38,15 @@ class AgentHwCbfcTest : public AgentHwTest {
   // The two lossless classes SUSWs run today: pg2 rdma, pg6 monitoring.
   static constexpr int16_t kRdmaVc = 2;
   static constexpr int16_t kMonitoringVc = 6;
-  static constexpr int64_t kRdmaReservedCredits = 36;
-  static constexpr int64_t kMonitoringReservedCredits = 12;
-  static constexpr int64_t kSenderCreditLimit = 8192;
+  // Broadcom's headroom calculator for a 400G TU1-to-TU1 link with a 5 m
+  // cable: 200 for each of 2 VCs (a 9,216 B MTU plus 35 cells), 902 shared by
+  // both (the calculator's VC group) and the 809 overshoot. FBOSS sets no VC
+  // groups: both VCs share the port limit. The sender may hold at most what the
+  // peer receiver reserves.
+  static constexpr int64_t kRdmaReservedCredits = 200;
+  static constexpr int64_t kMonitoringReservedCredits = 200;
+  static constexpr int64_t kReceiverCreditLimit = 2111;
+  static constexpr int64_t kSenderCreditLimit = kReceiverCreditLimit;
   // The TU1 receiver's values, so a TU1-to-TU1 link counts credits alike.
   static constexpr int16_t kSenderCreditSize = 56;
   static constexpr int16_t kSenderPacketOverhead = 16;
@@ -88,6 +94,7 @@ class AgentHwCbfcTest : public AgentHwTest {
     cbfc.senderCreditLimit() = kSenderCreditLimit;
     cbfc.senderCreditSize() = kSenderCreditSize;
     cbfc.senderPacketOverhead() = kSenderPacketOverhead;
+    cbfc.receiverCreditLimit() = kReceiverCreditLimit;
     cfg.cbfcConfigs() = {{kCbfcConfigName, cbfc}};
 
     // Traffic class and queue N map to VC N, as on SUSWs.
@@ -139,6 +146,7 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
       ASSERT_TRUE(port->getCbfcConfigName().has_value());
       EXPECT_EQ(*port->getCbfcConfigName(), kCbfcConfigName);
       EXPECT_EQ(port->getCbfcSenderCreditLimit(), kSenderCreditLimit);
+      EXPECT_EQ(port->getCbfcReceiverCreditLimit(), kReceiverCreditLimit);
 
       // Read the virtual channels back from hardware. This confirms the SAI
       // objects still exist, are bound to the port, and carry the last-applied
@@ -159,6 +167,8 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
                  << show(vcInfo.receiverNativePacketOverhead())
                  << " totalCredits="
                  << show(vcInfo.receiverNativeTotalCredits());
+      XLOG(DBG2) << "Port " << portId << " CBFC receiver credit limit: "
+                 << show(vcInfo.receiverCreditLimit());
       XLOG(DBG2) << "Port " << portId << " CBFC sender: creditSize="
                  << show(vcInfo.senderCreditSize())
                  << " pktOverhead=" << show(vcInfo.senderPacketOverhead());
@@ -185,6 +195,8 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
       // values the SAI writes for fields it was never given.
       EXPECT_EQ(vcInfo.senderCreditSize(), kSenderCreditSize);
       EXPECT_EQ(vcInfo.senderPacketOverhead(), kSenderPacketOverhead);
+      // The receiver limit as brcm-sai stored it.
+      EXPECT_EQ(vcInfo.receiverCreditLimit(), kReceiverCreditLimit);
       EXPECT_EQ(vcInfo.trafficClassToVcId(), kVcMap);
       EXPECT_EQ(vcInfo.queueToVcId(), kVcMap);
 
@@ -211,10 +223,12 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
           *byIndex[kMonitoringVc].reservedCreditSize(),
           kMonitoringReservedCredits);
 
-      // Distinct reservations must not collapse onto one profile object.
-      EXPECT_NE(
-          *byIndex[kRdmaVc].creditProfileId(),
-          *byIndex[kMonitoringVc].creditProfileId());
+      // Equal reservations share one credit profile object; distinct ones
+      // must not collapse onto one.
+      EXPECT_EQ(
+          *byIndex[kRdmaVc].creditProfileId() ==
+              *byIndex[kMonitoringVc].creditProfileId(),
+          kRdmaReservedCredits == kMonitoringReservedCredits);
 
       // Counters read 0 without induced traffic, so presence is the assertion.
       // Everything is logged before the first EXPECT so a run still yields
