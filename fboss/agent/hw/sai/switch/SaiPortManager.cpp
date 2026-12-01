@@ -3988,14 +3988,15 @@ void SaiPortManager::changeBridgePort(
 }
 
 bool SaiPortManager::isPortUp(PortID portID) const {
-  auto handle = getPortHandle(portID);
-  auto saiPortId = handle->port->adapterKey();
-  // Need to get Oper State from SDK since it's not part of the create
-  // attributes. Also in the event of link up/down, SDK would have the
-  // accurate state.
+  return isPortUp(getPortHandle(portID)->port->adapterKey());
+}
+
+bool SaiPortManager::isPortUp(PortSaiId saiPortId) const {
+  auto adminState = SaiApiTable::getInstance()->portApi().getAttribute(
+      saiPortId, SaiPortTraits::Attributes::AdminState{});
   auto operStatus = SaiApiTable::getInstance()->portApi().getAttribute(
       saiPortId, SaiPortTraits::Attributes::OperStatus{});
-  return GET_OPT_ATTR(Port, AdminState, handle->port->attributes()) &&
+  return adminState &&
       utility::isPortOperUp(static_cast<sai_port_oper_status_t>(operStatus));
 }
 
