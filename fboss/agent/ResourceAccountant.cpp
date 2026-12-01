@@ -21,6 +21,7 @@ ResourceAccountant::ResourceAccountant(
       aclResourceAccountant_(asicTable),
       vrfResourceAccountant_(asicTable),
       mySidResourceAccountant_(asicTable),
+      l2ResourceAccountant_(asicTable),
       neighborResourceAccountant_(asicTable, scopeResolver),
       routeCounterResourceAccountant_(asicTable),
       routeResourceAccountant_(asicTable),

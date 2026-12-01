@@ -14,6 +14,7 @@
 
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/ApplyThriftConfig.h"
+#include "fboss/agent/FbossHwUpdateError.h"
 #include "fboss/agent/L2Entry.h"
 #include "fboss/agent/MacTableManager.h"
 #include "fboss/agent/MacTableUtils.h"
@@ -520,6 +521,85 @@ TEST_F(
   EXPECT_EQ(getArpEntry(), nullptr);
   EXPECT_NE(getMac(kLearned), nullptr);
   EXPECT_EQ(readdsRejected() - rejectedBefore, 1);
+}
+
+class MacTableManagerStaticFdbEvictTest : public MacTableManagerTest {
+ public:
+  void SetUp() override {
+    // The mock HW switch only supports transactions if this is set when it is
+    // created, and without them a rejected learn is fatal.
+    FLAGS_enable_hw_update_protection = true;
+    MacTableManagerTest::SetUp();
+  }
+
+ protected:
+  void setUpFullTable(bool staticFdbEvictDynamic) {
+    getSw()->updateStateBlocking(
+        "set static FDB eviction", [=, this](const auto& state) {
+          auto newState = state->clone();
+          utility::getFirstNodeIf(newState->getSwitchSettings())
+              ->modify(&newState)
+              ->setStaticFdbEvictDynamic(staticFdbEvictDynamic);
+          newState->getPorts()
+              ->getNodeIf(kPortID())
+              ->modify(&newState)
+              ->setAdminState(cfg::PortState::ENABLED);
+          return newState;
+        });
+    FLAGS_max_l2_entries = 2;
+    triggerMacBulkLearnedCb({kDynamic1, kDynamic2});
+    ASSERT_EQ(dynamicMacsOnPort(), 2);
+  }
+
+  void addStaticMac() {
+    getSw()->updateStateWithHwFailureProtection(
+        "add static MAC", [this](const auto& state) {
+          return MacTableUtils::updateOrAddStaticEntry(
+              state, PortDescriptor(kPortID()), kVlan(), kStatic);
+        });
+  }
+
+  std::shared_ptr<MacEntry> getMac(folly::MacAddress mac) {
+    return getSw()
+        ->getState()
+        ->getVlans()
+        ->getNode(kVlan())
+        ->getMacTable()
+        ->getMacIf(mac);
+  }
+
+  const MacAddress kDynamic1{"02:00:00:00:00:01"};
+  const MacAddress kDynamic2{"02:00:00:00:00:02"};
+  const MacAddress kStatic{"02:00:00:00:00:10"};
+  gflags::FlagSaver flagSaver_;
+};
+
+// The table is full of learned MACs, as during a learn storm. HW evicts a
+// dynamic entry to make room for a static one, so NDP's static MAC is accepted
+// and the evicted MAC goes away when HW reports it as aged.
+TEST_F(MacTableManagerStaticFdbEvictTest, StaticEntryEvictsDynamicOnFullTable) {
+  setUpFullTable(true /* staticFdbEvictDynamic */);
+
+  // A dynamic learn has nothing to evict, so it is still rejected
+  triggerMacBulkLearnedCb({MacAddress("02:00:00:00:00:03")});
+  EXPECT_EQ(dynamicMacsOnPort(), 2);
+
+  EXPECT_NO_THROW(addStaticMac());
+  ASSERT_NE(getMac(kStatic), nullptr);
+  EXPECT_EQ(getMac(kStatic)->getType(), MacEntryType::STATIC_ENTRY);
+
+  triggerMacBulkAgedCb({kDynamic1});
+  EXPECT_EQ(getMac(kDynamic1), nullptr);
+  EXPECT_EQ(dynamicMacsOnPort(), 1);
+  EXPECT_NE(getMac(kStatic), nullptr);
+}
+
+TEST_F(MacTableManagerStaticFdbEvictTest, StaticEntryRejectedWithoutEviction) {
+  setUpFullTable(false /* staticFdbEvictDynamic */);
+
+  EXPECT_THROW(addStaticMac(), FbossHwUpdateError);
+  EXPECT_EQ(getMac(kStatic), nullptr);
+  EXPECT_EQ(dynamicMacsOnPort(), 2);
 }
 
 /*

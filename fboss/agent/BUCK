@@ -1016,6 +1016,9 @@ cpp_library(
 )
 
 cpp_library(
+    # @autodeps-skip HwAsicTable.h is compiled by both a dedicated target
+    # (:hw_asic_table) and :core; autodeps2 resolves the include to :core,
+    # which cycles back through :core. Keep the acyclic dedicated target.
     name = "l2_resource_accountant",
     srcs = [
         "L2ResourceAccountant.cpp",
@@ -1026,6 +1029,7 @@ cpp_library(
     deps = [
         "fbsource//xplat/folly/logging:logging",
         ":agent_features",
+        ":hw_asic_table",
         "//fboss/agent/state:nodebase",
         "//fboss/agent/state:state",
     ],
