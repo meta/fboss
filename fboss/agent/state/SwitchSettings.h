@@ -237,6 +237,22 @@ class SwitchSettings
     }
   }
 
+  std::optional<int32_t> getMaxNeighborsPerPort() const {
+    if (auto maxNeighborsPerPort =
+            cref<switch_state_tags::maxNeighborsPerPort>()) {
+      return maxNeighborsPerPort->toThrift();
+    }
+    return std::nullopt;
+  }
+
+  void setMaxNeighborsPerPort(std::optional<int32_t> maxNeighborsPerPort) {
+    if (!maxNeighborsPerPort) {
+      ref<switch_state_tags::maxNeighborsPerPort>().reset();
+    } else {
+      set<switch_state_tags::maxNeighborsPerPort>(*maxNeighborsPerPort);
+    }
+  }
+
   bool isStaticFdbEvictDynamic() const {
     return cref<switch_state_tags::staticFdbEvictDynamic>()->toThrift();
   }

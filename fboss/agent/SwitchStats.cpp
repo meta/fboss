@@ -470,6 +470,11 @@ SwitchStats::SwitchStats(ThreadLocalStatsMap* map, int numSwitches)
           kCounterPrefix + "neighbor.static_mac_readd_rejected",
           SUM,
           RATE),
+      neighborPortLimitDrops_(
+          map,
+          kCounterPrefix + "neighbor.port_limit_drops",
+          SUM,
+          RATE),
       fwDrainedWithHighNumActiveFabricLinks_(
           map,
           kCounterPrefix + "fw_drained_with_high_num_active_fabric_links",

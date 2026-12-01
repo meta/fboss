@@ -6537,6 +6537,13 @@ shared_ptr<SwitchSettings> ThriftConfigApplier::updateSwitchSettings(
     switchSettingsChange = true;
   }
 
+  const auto newMaxNeighborsPerPort =
+      cfg_->switchSettings()->maxNeighborsPerPort().to_optional();
+  if (origSwitchSettings->getMaxNeighborsPerPort() != newMaxNeighborsPerPort) {
+    newSwitchSettings->setMaxNeighborsPerPort(newMaxNeighborsPerPort);
+    switchSettingsChange = true;
+  }
+
   const auto newStaticFdbEvictDynamic =
       cfg_->switchSettings()->staticFdbEvictDynamic().value_or(false);
   if (origSwitchSettings->isStaticFdbEvictDynamic() !=

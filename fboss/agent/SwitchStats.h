@@ -542,6 +542,14 @@ class SwitchStats : public boost::noncopyable, public ThriftCallDurationLogger {
     return getCumulativeValue(neighborStaticMacReaddRejected_);
   }
 
+  void neighborPortLimitDrop() {
+    neighborPortLimitDrops_.addValue(1);
+  }
+
+  int64_t getNeighborPortLimitDrops() const {
+    return getCumulativeValue(neighborPortLimitDrops_);
+  }
+
   void fwDrainedWithHighNumActiveFabricLinks() {
     fwDrainedWithHighNumActiveFabricLinks_.addValue(1);
   }
@@ -1268,6 +1276,8 @@ class SwitchStats : public boost::noncopyable, public ThriftCallDurationLogger {
   TLTimeseries l2LearnPortLimitErrorDisables_;
   // Neighbor static MACs not re-added because they didn't fit.
   TLTimeseries neighborStaticMacReaddRejected_;
+  // New neighbors dropped for ports at their neighbor limit.
+  TLTimeseries neighborPortLimitDrops_;
 
   TLTimeseries fwDrainedWithHighNumActiveFabricLinks_;
 

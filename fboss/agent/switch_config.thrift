@@ -2375,6 +2375,9 @@ struct SwitchSettings {
   // bucket is full, so NDP/ARP-created static MACs can always be installed.
   // Only takes effect on ASICs and SDKs that support it.
   42: optional bool staticFdbEvictDynamic;
+  // A port that already has this many resolved ARP and NDP neighbors doesn't
+  // add new ones. Unset or 0 disables the check.
+  43: optional i32 maxNeighborsPerPort;
 }
 
 // Global buffer pool

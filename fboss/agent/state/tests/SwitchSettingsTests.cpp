@@ -367,6 +367,29 @@ TEST(SwitchSettingsTest, applyMaxL2EntriesPerPort) {
       publishAndApplyConfig(stateV3, &config, platform.get()), FbossError);
 }
 
+TEST(SwitchSettingsTest, applyMaxNeighborsPerPort) {
+  auto platform = createMockPlatform();
+  auto stateV0 = make_shared<SwitchState>();
+  addSwitchInfo(stateV0, cfg::SwitchType::NPU, kNpuSwitchIdBegin /* switchId*/);
+
+  cfg::SwitchConfig config;
+  config.switchSettings()->maxNeighborsPerPort() = 16;
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+  EXPECT_EQ(
+      std::optional<int32_t>(16),
+      utility::getFirstNodeIf(stateV1->getSwitchSettings())
+          ->getMaxNeighborsPerPort());
+
+  config.switchSettings()->maxNeighborsPerPort().reset();
+  auto stateV2 = publishAndApplyConfig(stateV1, &config, platform.get());
+  ASSERT_NE(nullptr, stateV2);
+  EXPECT_FALSE(
+      utility::getFirstNodeIf(stateV2->getSwitchSettings())
+          ->getMaxNeighborsPerPort()
+          .has_value());
+}
+
 TEST(SwitchSettingsTest, applyMacAddrsToBlock) {
   auto platform = createMockPlatform();
   auto stateV0 = make_shared<SwitchState>();

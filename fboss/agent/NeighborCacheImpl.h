@@ -125,6 +125,7 @@ class NeighborCacheImpl {
 
  private:
   bool isHwUpdateProtected();
+  bool isNewEntryOverNeighborLimit(AddressType ip, const PortDescriptor& port);
   bool isNewEntryOnMacLimitDisabledPort(
       AddressType ip,
       const PortDescriptor& port);

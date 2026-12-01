@@ -749,6 +749,70 @@ TEST_F(ArpTest, NeighborOverMacLimitErrorDisablesPort) {
   EXPECT_EQ(nullptr, arpTable->getEntryIf(IPAddressV4("10.0.0.16")));
 }
 
+TEST_F(ArpTest, NewNeighborOverPortLimitDropped) {
+  auto handle = setupTestHandle();
+  auto sw = handle->getSw();
+  VlanID vlanID(1);
+  InterfaceID intfID(1);
+  sw->updateStateBlocking("neighbor limit of 1", [](const auto& state) {
+    auto newState = state->clone();
+    utility::getFirstNodeIf(newState->getSwitchSettings())
+        ->modify(&newState)
+        ->setMaxNeighborsPerPort(1);
+    return newState;
+  });
+  // ARP request for 10.0.0.1 from 10.0.0.<ipByte>, MAC 00:02:00:01:02:03
+  auto arpRequest = [&](const std::string& ipByte) {
+    return make_unique<IOBuf>(PktUtil::parseHexData(
+        "ff ff ff ff ff ff  00 02 00 01 02 03  81 00  00 01"
+        "  08 06  00 01  08 00  06  04  00 01  00 02 00 01 02 03"
+        "  0a 00 00 " +
+        ipByte + "  00 00 00 00 00 00  0a 00 00 01"));
+  };
+  auto receive = [&](const std::string& ipByte, PortID port = PortID(1)) {
+    handle->rxPacket(arpRequest(ipByte), PortDescriptor(port), vlanID);
+    sw->getNeighborUpdater()->waitForPendingUpdates();
+    waitForStateUpdates(sw);
+  };
+  CounterCache counters(sw);
+
+  receive("0f");
+  ASSERT_NE(
+      nullptr,
+      this->getArpTable(sw, vlanID, intfID)
+          ->getEntryIf(IPAddressV4("10.0.0.15")));
+
+  receive("10");
+  EXPECT_EQ(
+      nullptr,
+      this->getArpTable(sw, vlanID, intfID)
+          ->getEntryIf(IPAddressV4("10.0.0.16")));
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "neighbor.port_limit_drops.sum", 1);
+
+  // The neighbor already on the port still refreshes
+  receive("0f");
+  EXPECT_NE(
+      nullptr,
+      this->getArpTable(sw, vlanID, intfID)
+          ->getEntryIf(IPAddressV4("10.0.0.15")));
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "neighbor.port_limit_drops.sum", 0);
+
+  // A resolved neighbor moving to a port at its limit is not a new entry
+  receive("11", PortID(2));
+  receive("0f", PortID(2));
+  auto moved = this->getArpTable(sw, vlanID, intfID)
+                   ->getEntryIf(IPAddressV4("10.0.0.15"));
+  ASSERT_NE(nullptr, moved);
+  EXPECT_EQ(PortDescriptor(PortID(2)), moved->getPort());
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "neighbor.port_limit_drops.sum", 0);
+}
+
 TEST_F(ArpTest, NotMine) {
   auto handle = setupTestHandle();
   auto sw = handle->getSw();

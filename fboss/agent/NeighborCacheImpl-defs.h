@@ -472,7 +472,8 @@ void NeighborCacheImpl<NTable>::setEntry(
   // SwitchState update is transaction protected, if HW_FAILURE_PROTECTION flag
   // is set. Thus we want to update cache only if switchState update succeeds,
   // to avoid switchState and neighbor cache inconsistency
-  if (isNewEntryOnMacLimitDisabledPort(ip, port)) {
+  if (isNewEntryOnMacLimitDisabledPort(ip, port) ||
+      isNewEntryOverNeighborLimit(ip, port)) {
     return;
   }
 
@@ -625,6 +626,60 @@ bool NeighborCacheImpl<NTable>::isNewEntryOnMacLimitDisabledPort(
   }
   XLOG(DBG2) << "Not adding neighbor " << ip.str() << " on " << port.str()
              << ", error-disabled for exceeding its MAC limit";
+  return true;
+}
+
+template <typename NTable>
+bool NeighborCacheImpl<NTable>::isNewEntryOverNeighborLimit(
+    AddressType ip,
+    const PortDescriptor& port) {
+  // Resolved neighbors, including ones moving between ports, are not new
+  auto entry = getCacheEntry(ip);
+  if ((entry && !entry->isPending()) || !port.isPhysicalPort()) {
+    return false;
+  }
+  const auto state = sw_->getState();
+  const auto switchSettings = state->getSwitchSettings()->getSwitchSettings(
+      sw_->getScopeResolver()->scope(port.phyPortID()));
+  const auto limit =
+      switchSettings ? switchSettings->getMaxNeighborsPerPort() : std::nullopt;
+  if (!limit || *limit <= 0) {
+    return false;
+  }
+  int32_t count{0};
+  auto reachesLimit = [&](const auto& nbrTable) {
+    for (const auto& [nbrIp, nbrEntry] : std::as_const(*nbrTable)) {
+      if (!nbrEntry->isPending() && nbrEntry->getPort() == port &&
+          ++count >= *limit) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const auto portNode = state->getPorts()->getNodeIf(port.phyPortID());
+  if (!portNode) {
+    return false;
+  }
+  // A port's neighbors can only be on its own interfaces: its port router
+  // interface, or the interfaces of the VLANs it is a member of.
+  const bool atLimit = [&] {
+    for (auto intfId : portNode->getInterfaceIDs()) {
+      const auto intf = state->getInterfaces()->getNodeIf(InterfaceID(intfId));
+      if (intf &&
+          (reachesLimit(intf->getArpTable()) ||
+           reachesLimit(intf->getNdpTable()))) {
+        return true;
+      }
+    }
+    return false;
+  }();
+  if (!atLimit) {
+    return false;
+  }
+  XLOG_EVERY_MS(ERR, 5000) << "Not adding neighbor " << ip.str() << ", "
+                           << port.str() << " is at its limit of " << *limit
+                           << " neighbors";
+  sw_->stats()->neighborPortLimitDrop();
   return true;
 }
 
