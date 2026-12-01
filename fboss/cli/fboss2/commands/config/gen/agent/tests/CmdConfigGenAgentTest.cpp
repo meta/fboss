@@ -48,6 +48,7 @@ namespace fs = std::filesystem;
 constexpr std::string_view kPlatform = "test_platform";
 constexpr std::string_view kProfile = "hw_test";
 constexpr std::string_view kBenchmarkProfile = "benchmark";
+constexpr std::string_view kExplicitFeature = "explicit_feature";
 constexpr std::string_view kAsicYaml = "ASIC_CONFIG: test\n";
 constexpr std::string_view kAsicJson = "{\"ASIC_CONFIG\":\"test\"}\n";
 constexpr std::string_view kKeyValueConfig =
@@ -324,6 +325,9 @@ void writeFeatureDefaultCommandArgsConfig(const fs::path& fbossRoot) {
       {},
       {},
       {"PLATFORM_WEDGE800BACT"});
+  FeatureDefaultCommandArgs explicitOnly;
+  explicitOnly.args() = {{std::string(kExplicitFeature), "true"}};
+  config.features()[std::string(kExplicitFeature)] = std::move(explicitOnly);
 
   writeTestFile(
       fbossRoot / "configs" / "platforms" / "generic" / "forwarding_stack" /
@@ -609,6 +613,49 @@ TEST(FeatureDefaultCommandArgsTest, RejectsConflictingArguments) {
           cfg::AsicType::ASIC_TYPE_TOMAHAWK5,
           PlatformType::PLATFORM_WEDGE800BACT),
       FbossError);
+}
+
+TEST(
+    FeatureDefaultCommandArgsTest,
+    EnablesExplicitFeaturesRegardlessOfConditions) {
+  FeatureDefaultCommandArgsConfig config;
+  FeatureDefaultCommandArgs explicitOnly;
+  explicitOnly.args() = {{"explicit_only", "true"}};
+  config.features()["explicit_only"] = std::move(explicitOnly);
+  config.features()["other_profile"] =
+      makeAutoFeature({{"other_profile", "true"}}, {"default"});
+  config.features()["unlisted"] =
+      makeAutoFeature({{"unlisted", "true"}}, {"default"});
+
+  const std::map<std::string, std::string> expected{
+      {"explicit_only", "true"}, {"other_profile", "true"}};
+  EXPECT_EQ(
+      resolveFeatureDefaultCommandArgs(
+          config,
+          "hw_test",
+          std::nullopt,
+          PlatformType::PLATFORM_WEDGE800BACT,
+          {"explicit_only", "other_profile"}),
+      expected);
+}
+
+TEST(FeatureDefaultCommandArgsTest, RejectsUnknownExplicitFeature) {
+  const FeatureDefaultCommandArgsConfig config;
+
+  EXPECT_THROW(
+      resolveFeatureDefaultCommandArgs(
+          config,
+          "hw_test",
+          std::nullopt,
+          PlatformType::PLATFORM_WEDGE800BACT,
+          {"unknown"}),
+      FbossError);
+}
+
+TEST(AgentConfigGenTest, ParsesFeatureNames) {
+  const std::set<std::string> expected{"first", "second"};
+  EXPECT_EQ(parseFeatureNames("first, second,first"), expected);
+  EXPECT_THROW(parseFeatureNames("first,,second"), FbossError);
 }
 
 TEST(AgentConfigGenTest, AssemblesEmptyAgentConfig) {
@@ -2014,6 +2061,28 @@ TEST(AgentConfigGenTest, GeneratesManifestOutputsFromAsicConfigOverride) {
   EXPECT_EQ(readYamlConfig(generatedPaths.at(1)), kAbsoluteYaml);
 }
 
+TEST(AgentConfigGenTest, GeneratesManifestOutputsWithExplicitFeatures) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  const auto platformDirectory =
+      createTestPlatform(fbossRoot, "test_vendor", "wedge800bact");
+  writeConfigGenerationTarget(
+      platformDirectory,
+      R"({"serviceToOptions":{"AGENT":[{"profile":"HW_TEST","features":[")" +
+          std::string(kExplicitFeature) + R"("]}]}})");
+
+  const auto generatedPaths = generateConfigsFromManifest(
+      fbossRoot, ServiceType::AGENT, generateAgentConfigForManifest);
+
+  ASSERT_EQ(generatedPaths.size(), 1);
+  cfg::AgentConfig config;
+  apache::thrift::SimpleJSONSerializer::deserialize(
+      readFile(generatedPaths.at(0)), config);
+  EXPECT_EQ(
+      config.defaultCommandLineArgs()->at(std::string(kExplicitFeature)),
+      "true");
+}
+
 TEST(AgentConfigGenTest, RejectsMissingAsicConfigOverride) {
   folly::test::TemporaryDirectory sourceDirectory;
   const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
@@ -2134,6 +2203,74 @@ TEST(CmdConfigGenAgentTest, RejectsProfileWithoutPlatform) {
 
   EXPECT_NE(error.find("--profile"), std::string::npos);
   EXPECT_NE(error.find("require --platform"), std::string::npos);
+}
+
+TEST(CmdConfigGenAgentTest, RejectsFeaturesWithoutProfile) {
+  auto localOptions = CmdLocalOptions::getInstance();
+  localOptions->clear();
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentFbossRoot,
+      "/tmp/fboss");
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentPlatform,
+      std::string(kPlatform));
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentFeatures,
+      std::string(kExplicitFeature));
+
+  testing::internal::CaptureStderr();
+  EXPECT_THROW(CmdConfigGenAgent().run(), std::runtime_error);
+  const auto error = testing::internal::GetCapturedStderr();
+  localOptions->clear();
+
+  EXPECT_NE(error.find("--features"), std::string::npos);
+  EXPECT_NE(error.find("require --profile"), std::string::npos);
+}
+
+TEST(CmdConfigGenAgentTest, EnablesExplicitFeatures) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  folly::test::TemporaryDirectory outputDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+
+  auto localOptions = CmdLocalOptions::getInstance();
+  localOptions->clear();
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentPlatform,
+      std::string(kPlatform));
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentProfile,
+      std::string(kProfile));
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentFbossRoot,
+      fbossRoot.string());
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentFeatures,
+      std::string(kExplicitFeature));
+  localOptions->setLocalOption(
+      std::string(kConfigGenAgentCommand),
+      kConfigGenAgentOutputDirectory,
+      outputDirectory.path().string());
+
+  testing::internal::CaptureStdout();
+  EXPECT_NO_THROW(CmdConfigGenAgent().run());
+  testing::internal::GetCapturedStdout();
+  localOptions->clear();
+
+  cfg::AgentConfig config;
+  apache::thrift::SimpleJSONSerializer::deserialize(
+      readFile(fs::path(outputDirectory.path().string()) / "agent.conf"),
+      config);
+  EXPECT_EQ(
+      config.defaultCommandLineArgs()->at(std::string(kExplicitFeature)),
+      "true");
 }
 
 TEST(CmdConfigGenAgentTest, UsesExplicitAsicConfigVariant) {

@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -35,12 +36,16 @@ FeatureDefaultCommandArgsConfig loadFeatureDefaultCommandArgsConfig(
 
 // Combines defaults for profile with every automatically enabled feature whose
 // configured profile, ASIC, and platform conditions all match. A missing ASIC
-// does not match an ASIC condition. Conflicting argument values are rejected.
+// does not match an ASIC condition. Features named in explicitFeatures are
+// enabled regardless of their autoEnableWhen conditions, including
+// explicit-only features; unknown names are rejected. Conflicting argument
+// values are rejected.
 std::map<std::string, std::string> resolveFeatureDefaultCommandArgs(
     const FeatureDefaultCommandArgsConfig& config,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
-    PlatformType platformType);
+    PlatformType platformType,
+    const std::set<std::string>& explicitFeatures = {});
 
 // Convenience entry point that loads the service config and resolves its
 // command-line arguments for one config-generation request.
@@ -49,6 +54,7 @@ std::map<std::string, std::string> generateFeatureDefaultCommandArgs(
     ServiceType serviceType,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
-    PlatformType platformType);
+    PlatformType platformType,
+    const std::set<std::string>& explicitFeatures = {});
 
 } // namespace facebook::fboss::configgen

@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,9 @@ struct ConfigGenerationRequest {
   // Resolved from the option's asicConfigOverride. Both are set or neither.
   std::optional<std::filesystem::path> asicConfigFile;
   std::optional<cfg::AsicConfigType> asicConfigType;
+  // Resolved from the option's features: feature default command-args features
+  // to enable regardless of their autoEnableWhen conditions.
+  std::set<std::string> features;
   ServiceType service;
   std::string serviceName;
   std::filesystem::path platformDirectory;

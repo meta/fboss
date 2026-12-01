@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <iostream>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -147,6 +148,8 @@ CmdConfigGenAgent::RetType CmdConfigGenAgent::queryClient(
       std::string(kConfigGenAgentCommand), kConfigGenAgentAsicConfigFile);
   auto asicConfigType = options->getLocalOption(
       std::string(kConfigGenAgentCommand), kConfigGenAgentAsicConfigType);
+  auto features = options->getLocalOption(
+      std::string(kConfigGenAgentCommand), kConfigGenAgentFeatures);
   auto referenceConfigFile = options->getLocalOption(
       std::string(kConfigGenAgentCommand), kConfigGenAgentReferenceConfigFile);
   auto outputDirectory = options->getLocalOption(
@@ -164,6 +167,7 @@ CmdConfigGenAgent::RetType CmdConfigGenAgent::queryClient(
            {kConfigGenAgentAsicConfigVariant, asicConfigVariant},
            {kConfigGenAgentAsicConfigFile, asicConfigFile},
            {kConfigGenAgentAsicConfigType, asicConfigType},
+           {kConfigGenAgentFeatures, features},
            {kConfigGenAgentReferenceConfigFile, referenceConfigFile},
            {kConfigGenAgentOutputDirectory, outputDirectory}},
           kConfigGenAgentPlatform);
@@ -172,6 +176,7 @@ CmdConfigGenAgent::RetType CmdConfigGenAgent::queryClient(
           {{kConfigGenAgentAsicConfigVariant, asicConfigVariant},
            {kConfigGenAgentAsicConfigFile, asicConfigFile},
            {kConfigGenAgentAsicConfigType, asicConfigType},
+           {kConfigGenAgentFeatures, features},
            {kConfigGenAgentReferenceConfigFile, referenceConfigFile},
            {kConfigGenAgentOutputDirectory, outputDirectory}},
           kConfigGenAgentProfile);
@@ -229,7 +234,10 @@ CmdConfigGenAgent::RetType CmdConfigGenAgent::queryClient(
       outputDirectoryPath,
       asicConfigFilePath,
       parsedAsicConfigType,
-      parsedAsicConfigVariant);
+      parsedAsicConfigVariant,
+      std::nullopt,
+      features.empty() ? std::set<std::string>{}
+                       : configgen::parseFeatureNames(features));
   if (referenceConfigFile.empty()) {
     return "Generated Agent configuration at " + outputPath.string();
   }

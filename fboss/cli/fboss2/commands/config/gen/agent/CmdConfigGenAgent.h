@@ -33,6 +33,7 @@ inline const std::string kConfigGenAgentAsicConfigVariant =
     "--asic-config-variant";
 inline const std::string kConfigGenAgentAsicConfigFile = "--asic-config-file";
 inline const std::string kConfigGenAgentAsicConfigType = "--asic-config-type";
+inline const std::string kConfigGenAgentFeatures = "--features";
 inline const std::string kConfigGenAgentReferenceConfigFile =
     "--reference-config-file";
 inline const std::string kConfigGenAgentOutputDirectory = "--output-dir";
@@ -59,6 +60,11 @@ struct CmdConfigGenAgentTraits : public WriteCommandTraits {
        "Type of --asic-config-file: key_value, json, or yaml; json accepts "
        "raw vendor JSON or a materialized common.jsonConfig wrapper; requires "
        "--asic-config-file"},
+      {kConfigGenAgentFeatures,
+       "Comma-separated feature names to enable regardless of their "
+       "autoEnableWhen conditions, from the features map in "
+       "configs/platforms/generic/forwarding_stack/agent/"
+       "feature_default_command_args_config.json"},
       {kConfigGenAgentReferenceConfigFile,
        "Agent configuration to compare with the generated output"},
       {kConfigGenAgentOutputDirectory,

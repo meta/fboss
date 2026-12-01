@@ -10,6 +10,7 @@
 
 #include <exception>
 #include <filesystem>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -61,6 +62,16 @@ TEST(ConfigGenerationSpecUtilsTest, ParsesAsicConfigOverride) {
           .at(0)
           .asicConfigOverride()
           .value(),
+      expected);
+}
+
+TEST(ConfigGenerationSpecUtilsTest, ParsesFeatures) {
+  const auto spec = parseConfigGenerationSpec(
+      R"({"serviceToOptions":{"AGENT":[{"profile":"BENCHMARK","features":["srv6"]}]}})");
+
+  const std::set<std::string> expected{"srv6"};
+  EXPECT_EQ(
+      spec.serviceToOptions()->at(ServiceType::AGENT).at(0).features().value(),
       expected);
 }
 
@@ -121,6 +132,8 @@ TEST(ConfigGenerationSpecUtilsTest, RejectsInvalidConfigs) {
       R"({"serviceToOptions":{"NOT_A_SERVICE":[{"profile":"DEFAULT"}]}})",
       R"({"serviceToOptions":{"AGENT":[{"profile":"NOT_A_PROFILE"}]}})",
       R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","platformMappingVariant":""}]}})",
+      R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","features":[]}]}})",
+      R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","features":[""]}]}})",
       R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","asicConfigOverride":{"asicConfigFile":"","asicConfigType":"JSON_CONFIG"}}]}})",
       R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","asicConfigOverride":{"asicConfigFile":"lib/asic.json"}}]}})",
       R"({"serviceToOptions":{"AGENT":[{"profile":"DEFAULT","asicConfigOverride":{"asicConfigFile":"lib/asic.json","asicConfigType":"NONE"}}]}})",

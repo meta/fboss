@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -58,6 +59,11 @@ cfg::AgentConfig assembleAgentConfig(
 
 // Parses a loadable ASIC config type accepted by --asic-config-type.
 cfg::AsicConfigType parseAsicConfigType(std::string_view configType);
+
+// Parses the comma-separated feature names accepted by --features. Names refer
+// to the features map in
+// configs/platforms/generic/forwarding_stack/agent/feature_default_command_args_config.json.
+std::set<std::string> parseFeatureNames(std::string_view features);
 
 // Combines the ASIC configuration and deployment-specific port assignments
 // into the platform section of an AgentConfig.
@@ -130,6 +136,8 @@ cfg::PlatformConfig generatePlatformConfig(
 
 // Generates a new agent.conf and returns its path. The output is written to a
 // unique temporary directory by default and never overwrites an existing file.
+// Features in explicitFeatures are enabled regardless of their autoEnableWhen
+// conditions.
 std::filesystem::path generateAgentConfig(
     std::string_view platform,
     std::string_view profile,
@@ -138,7 +146,8 @@ std::filesystem::path generateAgentConfig(
     const std::optional<std::filesystem::path>& asicConfigFile = std::nullopt,
     const std::optional<cfg::AsicConfigType>& asicConfigType = std::nullopt,
     std::optional<std::string_view> asicConfigVariant = std::nullopt,
-    std::optional<std::string_view> platformMappingVariant = std::nullopt);
+    std::optional<std::string_view> platformMappingVariant = std::nullopt,
+    const std::set<std::string>& explicitFeatures = {});
 
 // Produces serialized Agent config contents for a generic declaration request.
 // A request from an open-source declaration fails if it resolves an internal

@@ -165,6 +165,15 @@ void validateSpec(const ConfigGenerationSpec& spec) {
         validateAsicConfigOverride(
             *asicConfigOverride, asicConfigVariant.has_value());
       }
+      if (const auto& features = option.features()) {
+        if (features->empty()) {
+          throw FbossError("Config option features must not be empty");
+        }
+        if (features->contains("")) {
+          throw FbossError(
+              "Config option features must not contain an empty name");
+        }
+      }
       if (!uniqueOptions.emplace(profile, variant).second) {
         throw FbossError(
             "Duplicate config option for ",

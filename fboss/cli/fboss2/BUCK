@@ -1171,6 +1171,7 @@ cpp_library(
     deps = [
         "fbsource//third-party/yaml-cpp:yaml-cpp",
         "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:string",
         "fbsource//xplat/folly/json:dynamic",
         "fbsource//xplat/folly/logging:logging",
         ":fboss2-config-file-utils",

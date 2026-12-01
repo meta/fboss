@@ -68,6 +68,12 @@ struct ConfigOption {
   // Uses an existing ASIC config file for this output. Cannot be combined with
   // asicConfigVariant.
   6: optional AsicConfigOverrideOption asicConfigOverride;
+
+  // Names of features from the service's feature default command-args config
+  // (for example forwarding_stack/agent/feature_default_command_args_config.json)
+  // to enable for this output regardless of their autoEnableWhen conditions.
+  // Automatically enabled features still apply. Must not be empty when set.
+  7: optional set<string> features;
 }
 
 struct ConfigGenerationSpec {

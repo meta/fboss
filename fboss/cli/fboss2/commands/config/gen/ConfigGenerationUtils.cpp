@@ -211,6 +211,7 @@ ConfigGenerationPlan createConfigGenerationPlan(
           .platformMappingVariant = std::move(platformMappingVariant),
           .asicConfigFile = std::move(asicConfigFile),
           .asicConfigType = asicConfigType,
+          .features = option.features().value_or({}),
           .service = service,
           .serviceName = plan.serviceName,
           .platformDirectory = platformDirectory,

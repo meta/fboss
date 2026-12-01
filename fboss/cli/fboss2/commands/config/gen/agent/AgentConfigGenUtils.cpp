@@ -19,6 +19,7 @@
 #include <vector>
 
 #include <folly/FileUtil.h>
+#include <folly/String.h>
 #include <folly/json/json.h>
 #include <folly/logging/xlog.h>
 #include <thrift/lib/cpp/util/EnumUtils.h>
@@ -549,6 +550,7 @@ std::string generateAgentConfigContents(
     std::optional<std::string_view> asicConfigVariant,
     std::optional<std::string_view> linkTopologyVariant,
     std::optional<std::string_view> platformMappingVariant,
+    const std::set<std::string>& explicitFeatures,
     bool allowInternalInputs) {
   auto inputs = resolveAgentConfigInputs(
       fbossRoot,
@@ -572,7 +574,8 @@ std::string generateAgentConfigContents(
       ServiceType::AGENT,
       getProfileName(inputs.profile),
       *inputs.platformDescriptor.asicType(),
-      *inputs.platformDescriptor.platformType());
+      *inputs.platformDescriptor.platformType(),
+      explicitFeatures);
   auto switchConfig = generateSwitchConfig(inputs, defaultCommandLineArgs);
   auto config = assembleAgentConfig(
       std::move(defaultCommandLineArgs),
@@ -667,6 +670,20 @@ cfg::AsicConfigType parseAsicConfigType(std::string_view configType) {
       "Unsupported ASIC config type '",
       configType,
       "'; expected key_value, json, or yaml");
+}
+
+std::set<std::string> parseFeatureNames(std::string_view features) {
+  std::vector<std::string_view> names;
+  folly::split(',', features, names);
+  std::set<std::string> parsed;
+  for (const auto name : names) {
+    const auto trimmed = folly::trimWhitespace(name);
+    if (trimmed.empty()) {
+      throw FbossError("Invalid feature list '", features, "': empty name");
+    }
+    parsed.emplace(trimmed);
+  }
+  return parsed;
 }
 
 cfg::AgentConfig assembleAgentConfig(
@@ -876,7 +893,8 @@ fs::path generateAgentConfig(
     const std::optional<fs::path>& asicConfigFile,
     const std::optional<cfg::AsicConfigType>& asicConfigType,
     std::optional<std::string_view> asicConfigVariant,
-    std::optional<std::string_view> platformMappingVariant) {
+    std::optional<std::string_view> platformMappingVariant,
+    const std::set<std::string>& explicitFeatures) {
   auto directory = utils::prepareOutputDirectory(outputDirectory);
   auto outputPath = directory / kAgentConfigFileName;
   utils::writeFileWithoutOverwrite(
@@ -890,6 +908,7 @@ fs::path generateAgentConfig(
           asicConfigVariant,
           std::nullopt,
           platformMappingVariant,
+          explicitFeatures,
           true));
   return outputPath;
 }
@@ -914,6 +933,7 @@ std::string generateAgentConfigForManifest(
       request.platformMappingVariant
           ? std::optional<std::string_view>(*request.platformMappingVariant)
           : std::nullopt,
+      request.features,
       request.internal);
 }
 

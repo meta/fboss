@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <set>
 #include <string>
 
 #include <folly/FileUtil.h>
@@ -186,6 +187,24 @@ bool matchesAllConditions(
       matchesEnum(conditions.platforms().to_optional(), platformType);
 }
 
+bool isAutoEnabled(
+    const FeatureDefaultCommandArgs& feature,
+    std::string_view profile,
+    std::optional<cfg::AsicType> asicType,
+    PlatformType platformType) {
+  if (!feature.autoEnableWhen()) {
+    return false;
+  }
+  const auto& conditionAlternatives = *feature.autoEnableWhen();
+  return std::any_of(
+      conditionAlternatives.begin(),
+      conditionAlternatives.end(),
+      [&](const auto& conditions) {
+        return matchesAllConditions(
+            conditions, profile, asicType, platformType);
+      });
+}
+
 void mergeArgs(
     std::map<std::string, std::string>& resolved,
     const std::map<std::string, std::string>& additions,
@@ -244,10 +263,21 @@ std::map<std::string, std::string> resolveFeatureDefaultCommandArgs(
     const FeatureDefaultCommandArgsConfig& config,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
-    PlatformType platformType) {
+    PlatformType platformType,
+    const std::set<std::string>& explicitFeatures) {
   // Callers may construct the Thrift object directly instead of using the JSON
   // parser, so semantic validation also belongs at this public entry point.
   validateConfig(config);
+  for (const auto& featureName : explicitFeatures) {
+    if (!config.features()->contains(featureName)) {
+      throw FbossError(
+          "Unknown feature '",
+          featureName,
+          "'; explicit features must name an entry in the features map of the "
+          "feature default command-args config");
+    }
+  }
+
   std::map<std::string, std::string> resolved;
   const auto profileName = std::string(profile);
   if (const auto profileIt = config.profileDefaultArgs()->find(profileName);
@@ -256,17 +286,8 @@ std::map<std::string, std::string> resolveFeatureDefaultCommandArgs(
   }
 
   for (const auto& [featureName, feature] : *config.features()) {
-    if (!feature.autoEnableWhen()) {
-      continue;
-    }
-    const auto& conditionAlternatives = *feature.autoEnableWhen();
-    if (std::any_of(
-            conditionAlternatives.begin(),
-            conditionAlternatives.end(),
-            [&](const auto& conditions) {
-              return matchesAllConditions(
-                  conditions, profile, asicType, platformType);
-            })) {
+    if (explicitFeatures.contains(featureName) ||
+        isAutoEnabled(feature, profile, asicType, platformType)) {
       mergeArgs(resolved, *feature.args(), featureName);
     }
   }
@@ -278,12 +299,14 @@ std::map<std::string, std::string> generateFeatureDefaultCommandArgs(
     ServiceType serviceType,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
-    PlatformType platformType) {
+    PlatformType platformType,
+    const std::set<std::string>& explicitFeatures) {
   return resolveFeatureDefaultCommandArgs(
       loadFeatureDefaultCommandArgsConfig(fbossRoot, serviceType),
       profile,
       asicType,
-      platformType);
+      platformType,
+      explicitFeatures);
 }
 
 } // namespace facebook::fboss::configgen
