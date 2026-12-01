@@ -459,7 +459,7 @@ void AgentEnsembleLinkTest::programDefaultRouteWithDisableTTLDecrement(
       true /* disableTTLDecrement */);
 }
 
-void AgentEnsembleLinkTest::createL3DataplaneFlood(
+void AgentEnsembleLinkTest::programL3DataplaneLoop(
     const boost::container::flat_set<PortDescriptor>& ecmpPorts) {
   auto switchId = scope(ecmpPorts);
   utility::EcmpSetupTargetedPorts6 ecmp6(
@@ -476,6 +476,12 @@ void AgentEnsembleLinkTest::createL3DataplaneFlood(
     programDefaultRoute(ecmpPorts, ecmp6);
     utility::disableTTLDecrements(getSw(), ecmpPorts);
   }
+}
+
+void AgentEnsembleLinkTest::createL3DataplaneFlood(
+    const boost::container::flat_set<PortDescriptor>& ecmpPorts) {
+  programL3DataplaneLoop(ecmpPorts);
+  auto switchId = scope(ecmpPorts);
   auto vlanID = getAgentEnsemble()->getVlanIDForTx();
   utility::pumpTraffic(
       true,

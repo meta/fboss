@@ -129,6 +129,13 @@ class AgentEnsembleLinkTest : public AgentEnsembleTest {
       std::optional<folly::MacAddress> dstMac = std::nullopt);
 
   /*
+   * Program a default route over the ports that sends packets back out with no
+   * TTL decrement, so traffic sent into it loops
+   */
+  void programL3DataplaneLoop(
+      const boost::container::flat_set<PortDescriptor>& ecmpPorts);
+
+  /*
    * Create a L3 data plane loop and seed it with traffic
    */
   void createL3DataplaneFlood(
