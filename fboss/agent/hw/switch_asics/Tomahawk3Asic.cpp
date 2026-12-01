@@ -111,6 +111,7 @@ bool Tomahawk3Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::ACL_ENTRY_OUT_PORT_QUALIFIER:
     case HwAsic::Feature::ACL_DST_IP_WITH_MASK:
     case HwAsic::Feature::MY_MAC:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     case HwAsic::Feature::ISOLATION_GROUP:
     case HwAsic::Feature::CSIG:

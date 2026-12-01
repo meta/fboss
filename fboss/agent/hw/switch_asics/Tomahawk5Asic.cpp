@@ -140,6 +140,7 @@ bool Tomahawk5Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::MY_MAC:
     case HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS:
     case HwAsic::Feature::HIERARCHICAL_ECMP:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     case HwAsic::Feature::PBR_ACL:
       return saiSdkAtLeast("16.0_ea_odp");

@@ -136,6 +136,7 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::MANAGEMENT_PORT_MULTICAST_QUEUE_ALPHA:
     case HwAsic::Feature::MY_MAC:
     case HwAsic::Feature::HIERARCHICAL_ECMP:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     case HwAsic::Feature::SAI_MPLS_TTL_1_TRAP:
       // The hostif trap is only implemented from 15.4 GA onwards; the 15.4

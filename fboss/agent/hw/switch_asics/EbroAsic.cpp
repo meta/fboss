@@ -116,6 +116,7 @@ bool EbroAsic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::ANY_ACL_DROP_COUNTER:
     case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
     case HwAsic::Feature::EMPTY_ACL_MATCHER:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     case HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE:
     case HwAsic::Feature::HOSTTABLE:
@@ -317,6 +318,7 @@ bool EbroAsic::isSupportedNonFabric(Feature feature) const {
 bool EbroAsic::isSupportedFabric(Feature feature) const {
   switch (feature) {
     case HwAsic::Feature::REMOVE_PORTS_FOR_COLDBOOT:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     default:
       return false;

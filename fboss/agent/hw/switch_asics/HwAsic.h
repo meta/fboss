@@ -674,6 +674,9 @@ class HwAsic {
     // read via Cisco SAI port stat extensions and reported in PhyInfo
     // PcsStats.
     PCS_ERROR_COUNTERS,
+    // Watermarks of the queues of front-panel and fabric ports. CPU queues use
+    // CPU_QUEUE_WATERMARK_STATS.
+    PORT_QUEUE_WATERMARK_STATS,
   };
 
   enum class AsicMode {

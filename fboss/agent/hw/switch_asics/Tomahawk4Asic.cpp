@@ -135,6 +135,7 @@ bool Tomahawk4Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::MY_MAC:
     case HwAsic::Feature::ANY_ACL_DROP_COUNTER:
     case HwAsic::Feature::HIERARCHICAL_ECMP:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     // features not working well with bcmsim
     case HwAsic::Feature::MIRROR_PACKET_TRUNCATION:

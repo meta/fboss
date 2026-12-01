@@ -115,6 +115,7 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::PFC:
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::DEDICATED_CPU_BUFFER_POOL:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     case HwAsic::Feature::ACL_BYTE_COUNTER:
     case HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE:
@@ -313,6 +314,7 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
 bool P200Asic::isSupportedFabric(Feature feature) const {
   switch (feature) {
     case HwAsic::Feature::REMOVE_PORTS_FOR_COLDBOOT:
+    case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
       return true;
     default:
       return false;
