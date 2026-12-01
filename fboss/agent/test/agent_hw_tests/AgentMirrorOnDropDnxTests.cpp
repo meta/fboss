@@ -6,6 +6,7 @@
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/Utils.h"
 #include "fboss/agent/hw/test/ConfigFactory.h"
+#include "fboss/agent/packet/IPProto.h"
 #include "fboss/agent/packet/PktFactory.h"
 #include "fboss/agent/packet/PktUtil.h"
 #include "fboss/agent/test/AgentHwTest.h"
@@ -209,6 +210,8 @@ class AgentMirrorOnDropDnxTest
     // Also add an ACL for counting MOD packets
     auto* acl = utility::addAcl_DEPRECATED(config, kModPacketAcl);
     acl->dstIp() = kCollectorIp_.str();
+    acl->etherType() = cfg::EtherType::IPv6;
+    acl->proto() = static_cast<int>(IP_PROTO::IP_PROTO_UDP);
     acl->l4DstPort() = kMirrorDstPort;
     utility::addAclStat(
         config,
