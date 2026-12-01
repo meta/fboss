@@ -162,6 +162,10 @@ class SaiPhyManager : public PhyManager {
     return true;
   }
 
+  std::shared_ptr<SwitchState> getXphyState(GlobalXphyID xphyID) const {
+    return getPlatformInfo(xphyID)->getState();
+  }
+
   virtual cfg::AsicType getPhyAsicType() const = 0;
 
  protected:

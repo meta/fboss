@@ -10,6 +10,9 @@
 
 #include "fboss/qsfp_service/test/hw_test/HwExternalPhyPortTest.h"
 
+#include "fboss/agent/hw/sai/switch/SaiSwitch.h"
+#include "fboss/agent/state/Port.h"
+#include "fboss/agent/state/SwitchState.h"
 #include "fboss/lib/phy/PhyManager.h"
 #include "fboss/lib/phy/SaiPhyManager.h"
 #include "fboss/qsfp_service/test/hw_test/HwPortUtils.h"
@@ -17,7 +20,62 @@
 
 #include <folly/logging/xlog.h>
 
+#include <map>
+#include <vector>
+
 namespace facebook::fboss {
+
+namespace {
+
+using XphyPorts = std::vector<std::pair<PortID, cfg::PortProfileID>>;
+
+std::map<PortID, state::PortFields> getPortFields(
+    const std::shared_ptr<SwitchState>& state) {
+  std::map<PortID, state::PortFields> fields;
+  for (const auto& portMap : std::as_const(*state->getPorts())) {
+    for (const auto& port : std::as_const(*portMap.second)) {
+      fields.emplace(port.second->getID(), port.second->toThrift());
+    }
+  }
+  return fields;
+}
+
+std::vector<PortID> getPortIds(
+    const std::map<PortID, state::PortFields>& fields) {
+  std::vector<PortID> ids;
+  ids.reserve(fields.size());
+  for (const auto& [portId, _] : fields) {
+    ids.push_back(portId);
+  }
+  return ids;
+}
+
+void expectXphyStateMatchesHw(
+    SaiPhyManager& saiPhyManager,
+    GlobalXphyID xphyID) {
+  const auto qsfpPorts = getPortFields(saiPhyManager.getXphyState(xphyID));
+  const auto hwPorts =
+      getPortFields(saiPhyManager.getSaiSwitch(xphyID)->getProgrammedState());
+  ASSERT_EQ(getPortIds(qsfpPorts), getPortIds(hwPorts))
+      << "xphy " << static_cast<int>(xphyID);
+  for (const auto& [portId, fields] : hwPorts) {
+    EXPECT_TRUE(qsfpPorts.at(portId) == fields)
+        << "xphy " << static_cast<int>(xphyID) << " port " << portId;
+  }
+}
+
+std::map<GlobalXphyID, XphyPorts> groupPortsByXphy(
+    const PhyManager& phyManager,
+    const XphyPorts& xphyPorts) {
+  std::map<GlobalXphyID, XphyPorts> ports;
+  for (const auto& portAndProfile : xphyPorts) {
+    ports[phyManager.getGlobalXphyIDbyPortID(portAndProfile.first)].push_back(
+        portAndProfile);
+  }
+  return ports;
+}
+
+} // namespace
 
 class HwXphyPortReprogramTest : public HwExternalPhyPortTest {
  public:
@@ -25,6 +83,36 @@ class HwXphyPortReprogramTest : public HwExternalPhyPortTest {
       const override {
     static const std::vector<phy::ExternalPhy::Feature> kNeeded = {};
     return kNeeded;
+  }
+
+  std::vector<qsfp_production_features::QsfpProductionFeature>
+  getProductionFeatures() const override {
+    auto features = HwExternalPhyPortTest::getProductionFeatures();
+    features.push_back(
+        qsfp_production_features::QsfpProductionFeature::SAI_EXTERNAL_PHY);
+    return features;
+  }
+
+ protected:
+  void SetUp() override {
+    HwExternalPhyPortTest::SetUp();
+    if (IsSkipped() || HasFatalFailure()) {
+      return;
+    }
+    ASSERT_NE(
+        dynamic_cast<SaiPhyManager*>(getHwQsfpEnsemble()->getPhyManager()),
+        nullptr)
+        << "PhyManager is not a SaiPhyManager";
+  }
+
+  SaiPhyManager& getSaiPhyManager() {
+    return *dynamic_cast<SaiPhyManager*>(getHwQsfpEnsemble()->getPhyManager());
+  }
+
+  XphyPorts getTestedXphyPorts() {
+    auto xphyPorts = findAvailableXphyPorts();
+    addTestedPorts(xphyPorts);
+    return xphyPorts;
   }
 };
 
@@ -95,6 +183,20 @@ TEST_F(HwXphyPortReprogramTest, ProgramRemoveReprogramCycle) {
         utility::verifyXphyPort(
             portId, profile, std::nullopt, getHwQsfpEnsemble());
       }
+    }
+  };
+
+  verifyAcrossWarmBoots([]() {}, verify);
+}
+
+TEST_F(HwXphyPortReprogramTest, platformStateMatchesHw) {
+  addVerifiedProductionFeatures(
+      {qsfp_production_features::QsfpProductionFeature::XPHY_PROGRAMMING});
+  auto verify = [this]() {
+    auto& saiPhyManager = getSaiPhyManager();
+    for (const auto& [xphyID, _] :
+         groupPortsByXphy(saiPhyManager, getTestedXphyPorts())) {
+      expectXphyStateMatchesHw(saiPhyManager, xphyID);
     }
   };
 
