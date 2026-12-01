@@ -30,6 +30,7 @@
         20,
         18,
         25,
+        30,
         27,
         28,
         9,
@@ -40,6 +41,7 @@
         20,
         18,
         25,
+        30,
         27,
         28,
         9,
@@ -107,6 +109,7 @@
     "ladakh800bcls": [
         24,
         25,
+        30,
         26,
         28,
         9,
@@ -115,6 +118,7 @@
     "ladakh800bcls_evt": [
         24,
         25,
+        30,
         26,
         28,
         9,
@@ -123,6 +127,7 @@
     "ladakh800bcls_postevt": [
         24,
         25,
+        30,
         26,
         28,
         9,
@@ -131,6 +136,7 @@
     "leh800bcls": [
         24,
         25,
+        30,
         26,
         28,
         9,
@@ -332,6 +338,7 @@
         "VDM",
         "REMEDIATION",
         "XPHY",
+        "SAI_XPHY",
         "BMC_CLASSIC",
         "ASIC_LAG",
         "MAC_LEARNING",
@@ -342,6 +349,7 @@
         "VDM",
         "REMEDIATION",
         "XPHY",
+        "SAI_XPHY",
         "BMC_CLASSIC",
         "ASIC_LAG",
         "MAC_LEARNING",
@@ -409,6 +417,7 @@
     "ladakh800bcls": [
         "ACTIVE_TRANSCEIVER",
         "XPHY",
+        "SAI_XPHY",
         "BMC_LITE",
         "ASIC_LAG",
         "MAC_LEARNING",
@@ -417,6 +426,7 @@
     "ladakh800bcls_evt": [
         "ACTIVE_TRANSCEIVER",
         "XPHY",
+        "SAI_XPHY",
         "BMC_LITE",
         "ASIC_LAG",
         "MAC_LEARNING",
@@ -425,6 +435,7 @@
     "ladakh800bcls_postevt": [
         "ACTIVE_TRANSCEIVER",
         "XPHY",
+        "SAI_XPHY",
         "BMC_LITE",
         "ASIC_LAG",
         "MAC_LEARNING",
@@ -433,6 +444,7 @@
     "leh800bcls": [
         "ACTIVE_TRANSCEIVER",
         "XPHY",
+        "SAI_XPHY",
         "BMC_LITE",
         "ASIC_LAG",
         "MAC_LEARNING",
