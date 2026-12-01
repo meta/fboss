@@ -8,11 +8,15 @@
  *
  */
 #include <optional>
+#include "fboss/agent/FbossError.h"
+#include "fboss/agent/hw/sai/fake/FakeSai.h"
 #include "fboss/agent/hw/sai/switch/SaiMirrorManager.h"
+#include "fboss/agent/hw/sai/switch/SaiPolicerManager.h"
 #include "fboss/agent/hw/sai/switch/SaiPortManager.h"
 #include "fboss/agent/hw/sai/switch/tests/ManagerTestBase.h"
 #include "fboss/agent/hw/switch_asics/FakeAsic.h"
 #include "fboss/agent/state/Mirror.h"
+#include "fboss/agent/state/Policer.h"
 #include "fboss/agent/types.h"
 
 using namespace facebook::fboss;
@@ -328,3 +332,66 @@ TEST(MirrorPolicerCapabilityTest, enabledOnlyOnSupportedAsics) {
         << asic->getAsicTypeStr();
   }
 }
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+namespace {
+std::shared_ptr<Policer> makeManagerPolicer(const std::string& label) {
+  cfg::Policer config;
+  config.label() = label;
+  config.committedInformationRate() = 1000;
+  config.committedBurstSize() = 100;
+  return std::make_shared<Policer>(config);
+}
+} // namespace
+
+TEST_F(MirrorManagerTest, renamePolicer) {
+  auto oldPolicer = makeManagerPolicer("old");
+  auto newPolicer = makeManagerPolicer("new");
+  auto& manager = saiManagerTable->policerManager();
+  manager.addPolicer(oldPolicer);
+  const auto oldId = manager.getPolicerHandle("old")->policer->adapterKey();
+
+  ASSERT_NO_THROW(manager.changePolicer(oldPolicer, newPolicer));
+
+  EXPECT_EQ(manager.getPolicerHandle("old"), nullptr);
+  const auto* handle = manager.getPolicerHandle("new");
+  ASSERT_NE(handle, nullptr);
+  EXPECT_NE(handle->policer->adapterKey(), oldId);
+  EXPECT_FALSE(FakeSai::getInstance()->policerManager.exists(oldId));
+  const SaiCharArray32 expectedLabel{'n', 'e', 'w'};
+  EXPECT_EQ(
+      saiApiTable->policerApi().getAttribute(
+          handle->policer->adapterKey(), SaiPolicerTraits::Attributes::Label{}),
+      expectedLabel);
+}
+
+TEST_F(MirrorManagerTest, renameToExistingPolicerKeepsBoth) {
+  auto oldPolicer = makeManagerPolicer("old");
+  auto newPolicer = makeManagerPolicer("new");
+  auto& manager = saiManagerTable->policerManager();
+  manager.addPolicer(oldPolicer);
+  manager.addPolicer(newPolicer);
+  const auto oldId = manager.getPolicerHandle("old")->policer->adapterKey();
+  const auto newId = manager.getPolicerHandle("new")->policer->adapterKey();
+
+  EXPECT_THROW(manager.changePolicer(oldPolicer, newPolicer), FbossError);
+
+  ASSERT_NE(manager.getPolicerHandle("old"), nullptr);
+  ASSERT_NE(manager.getPolicerHandle("new"), nullptr);
+  EXPECT_EQ(manager.getPolicerHandle("old")->policer->adapterKey(), oldId);
+  EXPECT_EQ(manager.getPolicerHandle("new")->policer->adapterKey(), newId);
+}
+
+TEST_F(MirrorManagerTest, changeMissingPolicer) {
+  auto missingPolicer = makeManagerPolicer("missing");
+  auto newPolicer = makeManagerPolicer("new");
+  auto& manager = saiManagerTable->policerManager();
+
+  EXPECT_THROW(manager.changePolicer(missingPolicer, newPolicer), FbossError);
+  EXPECT_THROW(
+      manager.changePolicer(missingPolicer, missingPolicer), FbossError);
+
+  EXPECT_EQ(manager.getPolicerHandle("missing"), nullptr);
+  EXPECT_EQ(manager.getPolicerHandle("new"), nullptr);
+}
+#endif

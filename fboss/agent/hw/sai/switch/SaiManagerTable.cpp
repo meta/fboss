@@ -33,6 +33,7 @@
 #include "fboss/agent/hw/sai/switch/SaiNeighborManager.h"
 #include "fboss/agent/hw/sai/switch/SaiNextHopGroupManager.h"
 #include "fboss/agent/hw/sai/switch/SaiNextHopManager.h"
+#include "fboss/agent/hw/sai/switch/SaiPolicerManager.h"
 #include "fboss/agent/hw/sai/switch/SaiPortManager.h"
 #include "fboss/agent/hw/sai/switch/SaiQosMapManager.h"
 #include "fboss/agent/hw/sai/switch/SaiQueueManager.h"
@@ -91,6 +92,7 @@ void SaiManagerTable::createSaiTableManagers(
   queueManager_ = std::make_unique<SaiQueueManager>(saiStore, this, platform);
   hostifManager_ = std::make_unique<SaiHostifManager>(
       saiStore, this, platform, concurrentIndices);
+  policerManager_ = std::make_unique<SaiPolicerManager>(saiStore);
   mirrorManager_ = std::make_unique<SaiMirrorManager>(saiStore, this, platform);
   portManager_ = std::make_unique<SaiPortManager>(
       saiStore, this, platform, concurrentIndices);
@@ -176,6 +178,8 @@ void SaiManagerTable::reset(bool skipSwitchManager) {
   // dependency with mirror and can be removed. ~SaiMirrorHandle also stops
   // mirroring on ACLs, so reset it before the ACL managers below.
   mirrorManager_.reset();
+  // Mirrors reference policers, so destroy policers after mirror sessions.
+  policerManager_.reset();
   // ~SaiMacsecManager removes its ACL entries, so it too goes before them.
   macsecManager_.reset();
   // PBR ACL entries reference next-hop-group handles, so the ACL managers go
@@ -400,6 +404,14 @@ SaiMirrorManager& SaiManagerTable::mirrorManager() {
 
 const SaiMirrorManager& SaiManagerTable::mirrorManager() const {
   return *mirrorManager_;
+}
+
+SaiPolicerManager& SaiManagerTable::policerManager() {
+  return *policerManager_;
+}
+
+const SaiPolicerManager& SaiManagerTable::policerManager() const {
+  return *policerManager_;
 }
 
 SaiNeighborManager& SaiManagerTable::neighborManager() {

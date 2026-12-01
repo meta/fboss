@@ -38,6 +38,7 @@ class SaiInSegEntryManager;
 class SaiLagManager;
 class SaiMacsecManager;
 class SaiMirrorManager;
+class SaiPolicerManager;
 class SaiNeighborManager;
 class SaiNextHopManager;
 class SaiNextHopGroupManager;
@@ -125,6 +126,9 @@ class SaiManagerTable {
 
   SaiMirrorManager& mirrorManager();
   const SaiMirrorManager& mirrorManager() const;
+
+  SaiPolicerManager& policerManager();
+  const SaiPolicerManager& policerManager() const;
 
   SaiNeighborManager& neighborManager();
   const SaiNeighborManager& neighborManager() const;
@@ -222,6 +226,7 @@ class SaiManagerTable {
   std::unique_ptr<SaiHashManager> hashManager_;
   std::unique_ptr<SaiHostifManager> hostifManager_;
   std::unique_ptr<SaiMacsecManager> macsecManager_;
+  std::unique_ptr<SaiPolicerManager> policerManager_;
   std::unique_ptr<SaiMirrorManager> mirrorManager_;
   std::unique_ptr<SaiNeighborManager> neighborManager_;
   std::unique_ptr<SaiNextHopManager> nextHopManager_;
