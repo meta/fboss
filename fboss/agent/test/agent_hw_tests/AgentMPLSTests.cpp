@@ -244,17 +244,19 @@ class AgentMPLSTest : public AgentHwTest {
       PortID from,
       std::optional<DSCP> dscp = std::nullopt) {
     CHECK(getEcmpHelper());
+    // nullopt on port based router interface platforms; frame goes out untagged
     auto vlan = getVlanIDForTx();
-    if (!vlan) {
-      throw FbossError("VLAN id unavailable for test");
-    }
-    auto vlanId = *vlan;
 
     // construct eth hdr
-    const auto intfMac = utility::getInterfaceMac(getProgrammedState(), vlanId);
+    const auto intfMac = vlan
+        ? utility::getInterfaceMac(getProgrammedState(), *vlan)
+        : getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
 
-    EthHdr::VlanTags_t vlans{
-        VlanTag(vlanId, static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_VLAN))};
+    EthHdr::VlanTags_t vlans;
+    if (vlan) {
+      vlans.emplace_back(
+          *vlan, static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_VLAN));
+    }
 
     EthHdr eth{intfMac, intfMac, std::move(vlans), 0x86DD};
     // construct l3 hdr
@@ -285,12 +287,6 @@ class AgentMPLSTest : public AgentHwTest {
     const auto srcMac = utility::kLocalCpuMac();
     const auto dstMac = utility::kLocalCpuMac(); /* for l3 switching */
 
-    auto vlan = getVlanIDForTx();
-    if (!vlan) {
-      throw FbossError("VLAN id unavailable for test");
-    }
-    auto vlanId = *vlan;
-
     uint8_t tc = exp.has_value() ? static_cast<uint8_t>(exp.value()) : 0;
     MPLSHdr::Label mplsLabel{topLabel, tc, true, ttl};
 
@@ -304,7 +300,9 @@ class AgentMPLSTest : public AgentHwTest {
         dstIp,
         10000,
         20000,
-        VlanID(vlanId));
+        // nullopt on port based router interface platforms; frame goes out
+        // untagged
+        getVlanIDForTx());
 
     auto pkt = frame.getTxPacket(
         [sw = getSw()](uint32_t size) { return sw->allocatePacket(size); });
