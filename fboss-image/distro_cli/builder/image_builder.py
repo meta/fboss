@@ -472,7 +472,11 @@ class ImageBuilder:
         output_dir = self.output_dir or self.image_builder_dir / "output"
         logs_dir = self.image_builder_dir / "logs"
         boxes_dir = box_cache_dir()
-        for directory in (output_dir, logs_dir, boxes_dir):
+        # /image_builder/output is a mount point inside the read-only workspace
+        # mount, so it has to exist in the workspace even when --output-dir
+        # points somewhere else; docker cannot create it there.
+        default_output_dir = self.image_builder_dir / "output"
+        for directory in (output_dir, default_output_dir, logs_dir, boxes_dir):
             directory.mkdir(parents=True, exist_ok=True)
         volumes = {
             output_dir: Path("/image_builder/output"),

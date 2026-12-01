@@ -15,7 +15,7 @@ EOF2
 echo "HOSTNAME=FBOSS" > /etc/sysconfig/network
 
 # Disable selinux
-sed -ie "s/SELINUX=/SELINUX=disabled/g" /etc/selinux/config
+sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
 
 # Customizations
 

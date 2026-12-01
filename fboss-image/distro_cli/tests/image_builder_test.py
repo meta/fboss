@@ -413,6 +413,37 @@ class TestImageBuilder(unittest.TestCase):
 
         self.assertEqual(order, ["gate", "build_image"])
 
+    @patch("distro_cli.builder.image_builder.run_container")
+    @patch("distro_cli.builder.image_builder.build_fboss_builder_image")
+    def test_custom_output_dir_keeps_workspace_mount_point(
+        self, mock_build_image, mock_run_container
+    ):
+        """--output-dir still needs image_builder/output as a mount point.
+
+        The workspace is mounted read-only at /image_builder and the output
+        directory is mounted at /image_builder/output inside it, so the
+        directory has to exist in the workspace for docker to mount onto.
+        """
+        mock_run_container.return_value = 0
+        workspace = self.temp_dir / "image_builder"
+        workspace.mkdir()
+        custom_output = self.temp_dir / "custom-output"
+        self.builder.image_builder_dir = workspace
+        self.builder.output_dir = custom_output
+
+        with (
+            patch.object(self.builder, "_stage_component_artifacts"),
+            patch.object(self.builder, "_write_build_provenance"),
+            patch.object(self.builder, "_write_version_file"),
+            patch.object(self.builder, "_move_distro_file"),
+        ):
+            self.builder._build_base_image()
+
+        self.assertTrue((workspace / "output").is_dir())
+        self.assertTrue(custom_output.is_dir())
+        volumes = mock_run_container.call_args.kwargs["volumes"]
+        self.assertEqual(volumes[custom_output], Path("/image_builder/output"))
+
 
 if __name__ == "__main__":
     unittest.main()
