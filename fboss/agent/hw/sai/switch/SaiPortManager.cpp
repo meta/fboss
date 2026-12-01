@@ -3104,7 +3104,11 @@ void SaiPortManager::updateStats(
       {*prevPortStats.inDiscardsRaw_(), *curPortStats.inDiscardsRaw_()},
       toSubtractFromInDiscardsRaw);
   managerTable_->queueManager().updateStats(
-      handle->configuredQueues, curPortStats, updateWatermarks);
+      handle->configuredQueues,
+      curPortStats,
+      updateWatermarks &&
+          platform_->getAsic()->isSupported(
+              HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS));
   managerTable_->virtualChannelManager().updateStats(portId, curPortStats);
   managerTable_->macsecManager().updateStats(portId, curPortStats);
   managerTable_->bufferManager().updateIngressPriorityGroupStats(
@@ -3350,7 +3354,10 @@ void SaiPortManager::clearStats(PortID port) {
           }),
       statsToClear.end());
   portHandle->port->clearStats(statsToClear);
-  managerTable_->queueManager().clearStats(portHandle->configuredQueues);
+  managerTable_->queueManager().clearStats(
+      portHandle->configuredQueues,
+      platform_->getAsic()->isSupported(
+          HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS));
 
   // Reset accumulated inDiscards counter in portStats_.
   // inDiscards_ is a software-accumulated counter (+=) that is not

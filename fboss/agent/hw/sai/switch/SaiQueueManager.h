@@ -108,7 +108,9 @@ class SaiQueueManager {
       bool updateWatermarks,
       bool updateVoqStats);
   void getStats(SaiQueueHandles& queueHandles, HwPortStats& hwPortStats);
-  void clearStats(const std::vector<SaiQueueHandle*>& queueHandles);
+  void clearStats(
+      const std::vector<SaiQueueHandle*>& queueHandles,
+      bool clearWatermarks);
   QueueConfig getQueueSettings(const SaiQueueHandles& queueHandles) const;
   std::optional<std::tuple<uint8_t, PortSaiId>> getQueueIndexAndPortSaiId(
       const QueueSaiId& queueSaiId);

@@ -629,18 +629,21 @@ void SaiQueueManager::updateStats(
 }
 
 void SaiQueueManager::clearStats(
-    const std::vector<SaiQueueHandle*>& queueHandles) {
+    const std::vector<SaiQueueHandle*>& queueHandles,
+    bool clearWatermarks) {
   for (auto& queueHandle : queueHandles) {
     auto& queue = queueHandle->queue;
     auto queueType = GET_ATTR(Queue, Type, queue->attributes());
     std::vector<sai_stat_id_t> toClear =
         supportedNonWatermarkCounterIdsRead(queueType, queueHandle);
-    auto watermarkCounters =
-        supportedWatermarkCounterIdsReadAndClear(queueType);
-    toClear.insert(
-        toClear.end(),
-        std::make_move_iterator(watermarkCounters.begin()),
-        std::make_move_iterator(watermarkCounters.end()));
+    if (clearWatermarks) {
+      auto watermarkCounters =
+          supportedWatermarkCounterIdsReadAndClear(queueType);
+      toClear.insert(
+          toClear.end(),
+          std::make_move_iterator(watermarkCounters.begin()),
+          std::make_move_iterator(watermarkCounters.end()));
+    }
     queue->clearStats(toClear);
   }
 }
