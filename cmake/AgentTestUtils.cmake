@@ -133,6 +133,17 @@ target_link_libraries(olympic_qos_utils
   voq_test_utils
 )
 
+add_library(cbfc_test_utils
+  fboss/agent/test/utils/CbfcTestUtils.cpp
+)
+
+target_link_libraries(cbfc_test_utils
+  config_utils
+  fboss_types
+  olympic_qos_utils
+  switch_config_cpp2
+)
+
 add_library(network_ai_qos_utils
   fboss/agent/test/utils/NetworkAITestUtils.cpp
 )

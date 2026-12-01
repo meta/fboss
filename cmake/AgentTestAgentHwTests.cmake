@@ -266,6 +266,7 @@ target_link_libraries(agent_hw_test_src
   traffic_policy_utils
   olympic_qos_utils
   network_ai_qos_utils
+  cbfc_test_utils
   pfc_test_utils
   qos_test_utils
   queue_test_utils

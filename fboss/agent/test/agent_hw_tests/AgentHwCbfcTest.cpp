@@ -16,6 +16,7 @@
 #include "fboss/agent/test/ResourceLibUtil.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/utils/AgentTestAddressConstants.h"
+#include "fboss/agent/test/utils/CbfcTestUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
 #include "fboss/agent/test/utils/OlympicTestUtils.h"
 #include "fboss/agent/test/utils/PacketTestUtils.h"
@@ -34,26 +35,6 @@ class AgentHwCbfcTest : public AgentHwTest {
   }
 
  protected:
-  static constexpr auto kCbfcConfigName = "cbfc_default";
-  // The two lossless classes SUSWs run today: pg2 rdma, pg6 monitoring.
-  static constexpr int16_t kRdmaVc = 2;
-  static constexpr int16_t kMonitoringVc = 6;
-  // Broadcom's headroom calculator for a 400G TU1-to-TU1 link with a 5 m
-  // cable: 200 for each of 2 VCs (a 9,216 B MTU plus 35 cells), 902 shared by
-  // both (the calculator's VC group) and the 809 overshoot. FBOSS sets no VC
-  // groups: both VCs share the port limit. The sender may hold at most what the
-  // peer receiver reserves.
-  static constexpr int64_t kRdmaReservedCredits = 200;
-  static constexpr int64_t kMonitoringReservedCredits = 200;
-  static constexpr int64_t kReceiverCreditLimit = 2111;
-  static constexpr int64_t kSenderCreditLimit = kReceiverCreditLimit;
-  // The TU1 receiver's values, so a TU1-to-TU1 link counts credits alike.
-  static constexpr int16_t kSenderCreditSize = 56;
-  static constexpr int16_t kSenderPacketOverhead = 16;
-  inline static const std::map<int16_t, int16_t> kVcMap{
-      {kRdmaVc, kRdmaVc},
-      {kMonitoringVc, kMonitoringVc}};
-
   utility::PortVcInfo getPortVcInfo(PortID portId) {
     auto switchId =
         getAgentEnsemble()->scopeResolver().scope(portId).switchId();
@@ -68,47 +49,10 @@ class AgentHwCbfcTest : public AgentHwTest {
     auto cfg = AgentHwTest::initialConfig(ensemble);
     if (ensemble.getSw()->getHwAsicTable()->isFeatureSupportedOnAllAsic(
             HwAsic::Feature::CBFC)) {
-      addCbfcConfig(cfg, ensemble);
+      utility::addCbfcConfig(
+          cfg, ensemble.getL3Asics(), ensemble.masterLogicalInterfacePortIds());
     }
     return cfg;
-  }
-
-  void addCbfcConfig(cfg::SwitchConfig& cfg, const AgentEnsemble& ensemble)
-      const {
-    cfg::PortVcConfig rdma;
-    rdma.id() = kRdmaVc;
-    rdma.name() = "rdma";
-    rdma.senderEnable() = true;
-    rdma.receiverEnable() = true;
-    rdma.reservedCreditSize() = kRdmaReservedCredits;
-
-    cfg::PortVcConfig monitoring;
-    monitoring.id() = kMonitoringVc;
-    monitoring.name() = "monitoring";
-    monitoring.senderEnable() = true;
-    monitoring.receiverEnable() = true;
-    monitoring.reservedCreditSize() = kMonitoringReservedCredits;
-
-    cfg::CbfcConfig cbfc;
-    cbfc.virtualChannels() = {rdma, monitoring};
-    cbfc.senderCreditLimit() = kSenderCreditLimit;
-    cbfc.senderCreditSize() = kSenderCreditSize;
-    cbfc.senderPacketOverhead() = kSenderPacketOverhead;
-    cbfc.receiverCreditLimit() = kReceiverCreditLimit;
-    cfg.cbfcConfigs() = {{kCbfcConfigName, cbfc}};
-
-    // Traffic class and queue N map to VC N, as on SUSWs.
-    utility::addOlympicQosMaps(cfg, ensemble.getL3Asics());
-    for (auto& policy : *cfg.qosPolicies()) {
-      auto& qosMap = policy.qosMap().ensure();
-      qosMap.trafficClassToVcId() = kVcMap;
-      qosMap.queueToVcId() = kVcMap;
-    }
-
-    for (const auto& portId : ensemble.masterLogicalInterfacePortIds()) {
-      auto portCfg = utility::findCfgPort(cfg, portId);
-      portCfg->cbfcConfigName() = kCbfcConfigName;
-    }
   }
 
   void verifyCbfcProgrammed();
@@ -144,9 +88,12 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
       auto port = state->getPorts()->getNodeIf(portId);
       ASSERT_NE(port, nullptr);
       ASSERT_TRUE(port->getCbfcConfigName().has_value());
-      EXPECT_EQ(*port->getCbfcConfigName(), kCbfcConfigName);
-      EXPECT_EQ(port->getCbfcSenderCreditLimit(), kSenderCreditLimit);
-      EXPECT_EQ(port->getCbfcReceiverCreditLimit(), kReceiverCreditLimit);
+      EXPECT_EQ(*port->getCbfcConfigName(), utility::kCbfcConfigName);
+      EXPECT_EQ(
+          port->getCbfcSenderCreditLimit(), utility::kCbfcSenderCreditLimit);
+      EXPECT_EQ(
+          port->getCbfcReceiverCreditLimit(),
+          utility::kCbfcReceiverCreditLimit);
 
       // Read the virtual channels back from hardware. This confirms the SAI
       // objects still exist, are bound to the port, and carry the last-applied
@@ -193,12 +140,14 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
 
       // From the SDK sender table. 32 / 0 means the sender was left at the
       // values the SAI writes for fields it was never given.
-      EXPECT_EQ(vcInfo.senderCreditSize(), kSenderCreditSize);
-      EXPECT_EQ(vcInfo.senderPacketOverhead(), kSenderPacketOverhead);
+      EXPECT_EQ(vcInfo.senderCreditSize(), utility::kCbfcSenderCreditSize);
+      EXPECT_EQ(
+          vcInfo.senderPacketOverhead(), utility::kCbfcSenderPacketOverhead);
       // The receiver limit as brcm-sai stored it.
-      EXPECT_EQ(vcInfo.receiverCreditLimit(), kReceiverCreditLimit);
-      EXPECT_EQ(vcInfo.trafficClassToVcId(), kVcMap);
-      EXPECT_EQ(vcInfo.queueToVcId(), kVcMap);
+      EXPECT_EQ(
+          vcInfo.receiverCreditLimit(), utility::kCbfcReceiverCreditLimit);
+      EXPECT_EQ(vcInfo.trafficClassToVcId(), utility::cbfcVcMap());
+      EXPECT_EQ(vcInfo.queueToVcId(), utility::cbfcVcMap());
 
       ASSERT_EQ(vcInfo.virtualChannels()->size(), 2);
 
@@ -206,8 +155,8 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
       for (const auto& vc : *vcInfo.virtualChannels()) {
         byIndex[*vc.index()] = vc;
       }
-      ASSERT_TRUE(byIndex.contains(kRdmaVc));
-      ASSERT_TRUE(byIndex.contains(kMonitoringVc));
+      ASSERT_TRUE(byIndex.contains(utility::kCbfcRdmaVc));
+      ASSERT_TRUE(byIndex.contains(utility::kCbfcMonitoringVc));
 
       for (const auto& [index, vc] : byIndex) {
         EXPECT_NE(*vc.vcId(), 0);
@@ -218,17 +167,20 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
                 vc.reservedCreditSize()));
         EXPECT_NE(*vc.creditProfileId(), 0);
       }
-      EXPECT_EQ(*byIndex[kRdmaVc].reservedCreditSize(), kRdmaReservedCredits);
       EXPECT_EQ(
-          *byIndex[kMonitoringVc].reservedCreditSize(),
-          kMonitoringReservedCredits);
+          *byIndex[utility::kCbfcRdmaVc].reservedCreditSize(),
+          utility::kCbfcRdmaReservedCredits);
+      EXPECT_EQ(
+          *byIndex[utility::kCbfcMonitoringVc].reservedCreditSize(),
+          utility::kCbfcMonitoringReservedCredits);
 
       // Equal reservations share one credit profile object; distinct ones
       // must not collapse onto one.
       EXPECT_EQ(
-          *byIndex[kRdmaVc].creditProfileId() ==
-              *byIndex[kMonitoringVc].creditProfileId(),
-          kRdmaReservedCredits == kMonitoringReservedCredits);
+          *byIndex[utility::kCbfcRdmaVc].creditProfileId() ==
+              *byIndex[utility::kCbfcMonitoringVc].creditProfileId(),
+          utility::kCbfcRdmaReservedCredits ==
+              utility::kCbfcMonitoringReservedCredits);
 
       // Counters read 0 without induced traffic, so presence is the assertion.
       // Everything is logged before the first EXPECT so a run still yields
@@ -261,9 +213,10 @@ void AgentHwCbfcTest::verifyCbfcProgrammed() {
       // requested (see SaiVirtualChannelTraits::cbfcVcStats), so their maps
       // stay empty on A0 -- the logging above is how we find out if that
       // changes.
-      EXPECT_TRUE(stats.cbfcVcReceiverCreditsConsumed_()->contains(kRdmaVc));
-      EXPECT_TRUE(
-          stats.cbfcVcReceiverCreditsConsumed_()->contains(kMonitoringVc));
+      EXPECT_TRUE(stats.cbfcVcReceiverCreditsConsumed_()->contains(
+          utility::kCbfcRdmaVc));
+      EXPECT_TRUE(stats.cbfcVcReceiverCreditsConsumed_()->contains(
+          utility::kCbfcMonitoringVc));
     }
   };
   verifyAcrossWarmBoots(setup, verify);
@@ -302,8 +255,9 @@ TEST_F(AgentHwCbfcTrafficTest, verifyLosslessVcTraffic) {
     auto portId = ecmpHelper.ecmpPortDescriptorAt(0).phyPortID();
     const auto& queueToDscp = utility::kOlympicQueueToDscp();
     std::map<int, std::vector<uint8_t>> vcQueueToDscp{
-        {kRdmaVc, {queueToDscp.at(kRdmaVc).front()}},
-        {kMonitoringVc, {queueToDscp.at(kMonitoringVc).front()}}};
+        {utility::kCbfcRdmaVc, {queueToDscp.at(utility::kCbfcRdmaVc).front()}},
+        {utility::kCbfcMonitoringVc,
+         {queueToDscp.at(utility::kCbfcMonitoringVc).front()}}};
     utility::sendPktAndVerifyQueueHit(
         vcQueueToDscp,
         getSw(),

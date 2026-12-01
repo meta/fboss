@@ -277,6 +277,22 @@ cpp_library(
 )
 
 cpp_library(
+    name = "cbfc_test_utils",
+    srcs = [
+        "CbfcTestUtils.cpp",
+    ],
+    headers = ["CbfcTestUtils.h"],
+    deps = [
+        ":config_utils",
+        ":olympic_qos_utils",
+    ],
+    exported_deps = [
+        "//fboss/agent:fboss-types",
+        "//fboss/agent:switch_config-cpp2-types",
+    ],
+)
+
+cpp_library(
     name = "network_ai_qos_utils",
     srcs = [
         "NetworkAITestUtils.cpp",
