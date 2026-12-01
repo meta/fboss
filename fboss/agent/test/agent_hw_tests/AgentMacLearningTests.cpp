@@ -9,14 +9,18 @@
  */
 
 #include "fboss/agent/AgentFeatures.h"
+#include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/FbossHwUpdateError.h"
 #include "fboss/agent/MacTableManager.h"
 #include "fboss/agent/MacTableUtils.h"
+#include "fboss/agent/NeighborUpdater.h"
 #include "fboss/agent/ResourceAccountant.h"
+#include "fboss/agent/ThriftHandler.h"
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/packet/Ethertype.h"
+#include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/PortDescriptor.h"
 #include "fboss/agent/state/SwitchState.h"
 #include "fboss/agent/test/AgentHwTest.h"
@@ -66,10 +70,13 @@ class MacTableManager;
 // be very flaky. For now, change 7K to 5K while waiting for Broadcom to help
 // us debug this issue.
 int constexpr L2_LEARN_MAX_MAC_COUNT = 5000;
-std::set<folly::MacAddress>
-getMacsForPort(facebook::fboss::SwSwitch* sw, int port, bool isTrunk) {
+std::set<folly::MacAddress> getMacsForPort(
+    facebook::fboss::SwSwitch* sw,
+    int port,
+    bool isTrunk,
+    bool sdk = false) {
   std::set<folly::MacAddress> macs;
-  auto l2Entries = facebook::fboss::utility::getL2Table(sw);
+  auto l2Entries = facebook::fboss::utility::getL2Table(sw, sdk);
 
   for (auto& l2Entry : l2Entries) {
     if ((isTrunk && l2Entry.trunk().value_or({}) == port) ||
@@ -1897,6 +1904,164 @@ TEST_F(AgentMacLearningStaticConfigTest, VerifyStaticMacEntriesFromConfig) {
   };
 
   // Static MAC entries should be preserved across warm boots
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+class AgentMacLearningPortLimitTest : public AgentMacSwLearningModeTest {
+ protected:
+  static constexpr int32_t kMaxL2EntriesPerPort = 4;
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = AgentMacSwLearningModeTest::initialConfig(ensemble);
+    cfg.switchSettings()->maxL2EntriesPerPort() = kMaxL2EntriesPerPort;
+    return cfg;
+  }
+
+  void setCmdLineFlagOverrides() const override {
+    AgentMacSwLearningModeTest::setCmdLineFlagOverrides();
+    // The neighbor tests resolve neighbors through the neighbor cache
+    FLAGS_disable_neighbor_updates = false;
+  }
+
+  PortID learningPort() const {
+    return masterLogicalPortIds()[0];
+  }
+
+  std::shared_ptr<Port> getLearningPort() const {
+    return getProgrammedState()->getPorts()->getNodeIf(learningPort());
+  }
+
+  static MacAddress learnedMac(int i) {
+    return MacAddress::fromHBO(0x020000000100 + i);
+  }
+
+  std::set<MacAddress> learnMacs(int count) {
+    std::set<MacAddress> macs;
+    for (int i = 0; i < count; ++i) {
+      sendPkt(learnedMac(i));
+      macs.insert(learnedMac(i));
+    }
+    return macs;
+  }
+
+  void resolveNeighbor() {
+    getSw()->getNeighborUpdater()->receivedArpMineForIntf(
+        InterfaceID(static_cast<int>(kVlanID())),
+        kNeighborIp,
+        kNeighborMac,
+        PortDescriptor(learningPort()),
+        ArpOpCode::ARP_OP_REPLY);
+    waitForNeighborCacheThread(getSw());
+    waitForStateUpdates(getSw());
+  }
+
+  std::set<MacAddress> macsOnLearningPort(bool sdk) {
+    return getMacsForPort(getSw(), learningPort(), false /* isTrunk */, sdk);
+  }
+
+  // brcm-sai lists FDB entries only from 13.0
+  bool sdkListsFdbEntries() const {
+    const auto asic = checkSameAndGetAsic(getAgentEnsemble()->getL3Asics());
+    return asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_BCM ||
+        asic->saiSdkAtLeast("13.0_ea_odp");
+  }
+
+  // Before the port goes over its limit, so the flush is checked against
+  // entries known to be in FBOSS state and in HW
+  void verifyMacsOnPortWithinLimit(const std::set<MacAddress>& macs) {
+    WITH_RETRIES({
+      EXPECT_EVENTUALLY_EQ(macsOnLearningPort(false /* sdk */), macs);
+      if (sdkListsFdbEntries()) {
+        EXPECT_EVENTUALLY_EQ(macsOnLearningPort(true /* sdk */), macs);
+      }
+    });
+    EXPECT_FALSE(
+        getLearningPort()->hasError(
+            PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+  }
+
+  void verifyErrorDisabledAndFlushed() {
+    WITH_RETRIES({
+      const auto port = getLearningPort();
+      EXPECT_EVENTUALLY_EQ(port->getAdminState(), cfg::PortState::DISABLED);
+      EXPECT_EVENTUALLY_TRUE(
+          port->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+      EXPECT_EVENTUALLY_TRUE(macsOnLearningPort(false /* sdk */).empty());
+      if (sdkListsFdbEntries()) {
+        EXPECT_EVENTUALLY_TRUE(macsOnLearningPort(true /* sdk */).empty());
+      }
+    });
+  }
+
+  // Learns land only on the learning port, and nothing ages out
+  void isolateLearningPort() {
+    getAgentEnsemble()->bringDownPort(masterLogicalPortIds()[1]);
+    utility::setMacAgeTimerSeconds(getAgentEnsemble(), 0);
+  }
+
+  const folly::IPAddressV4 kNeighborIp{"1.1.1.10"};
+  const folly::MacAddress kNeighborMac{"02:00:00:00:00:20"};
+};
+
+TEST_F(AgentMacLearningPortLimitTest, ErrorDisablePortOnMacLimit) {
+  auto setup = [this]() {
+    isolateLearningPort();
+    verifyMacsOnPortWithinLimit(learnMacs(kMaxL2EntriesPerPort));
+    sendPkt(learnedMac(kMaxL2EntriesPerPort));
+  };
+
+  // Also verified after warm boot: the error-disable persists and the port's
+  // dynamic entries are flushed from HW again.
+  auto verify = [this]() { verifyErrorDisabledAndFlushed(); };
+
+  auto setupPostWarmboot = [this]() {
+    // The second port is up again after warm boot. With both loopback ports in
+    // the VLAN, the probe floods between them and its MAC keeps moving.
+    getAgentEnsemble()->bringDownPort(masterLogicalPortIds()[1]);
+    ThriftHandler(getSw()).setPortState(learningPort(), true /* enable */);
+  };
+
+  auto verifyPostWarmboot = [this]() {
+    EXPECT_FALSE(
+        getLearningPort()->hasError(
+            PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+    WITH_RETRIES({ EXPECT_EVENTUALLY_TRUE(getLearningPort()->isUp()); });
+    sendPkt();
+    EXPECT_TRUE(wasMacLearnt(physPortDescr(), kSourceMac()));
+  };
+
+  verifyAcrossWarmBoots(setup, verify, setupPostWarmboot, verifyPostWarmboot);
+}
+
+// A neighbor's static MAC counts toward the limit. When learns then take the
+// port over it, the static MAC is removed with the learned ones and stays off.
+TEST_F(AgentMacLearningPortLimitTest, NeighborStaticMacRemovedOnErrorDisable) {
+  auto setup = [this]() {
+    isolateLearningPort();
+    resolveNeighbor();
+    auto macs = learnMacs(kMaxL2EntriesPerPort - 1);
+    macs.insert(kNeighborMac);
+    verifyMacsOnPortWithinLimit(macs);
+    sendPkt(learnedMac(kMaxL2EntriesPerPort - 1));
+  };
+
+  auto verify = [this]() { verifyErrorDisabledAndFlushed(); };
+
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+// A neighbor whose MAC would take the port over its limit error-disables it,
+// as a learn would.
+TEST_F(AgentMacLearningPortLimitTest, NeighborOverMacLimitErrorDisablesPort) {
+  auto setup = [this]() {
+    isolateLearningPort();
+    verifyMacsOnPortWithinLimit(learnMacs(kMaxL2EntriesPerPort));
+    resolveNeighbor();
+  };
+
+  auto verify = [this]() { verifyErrorDisabledAndFlushed(); };
+
   verifyAcrossWarmBoots(setup, verify);
 }
 } // namespace facebook::fboss
