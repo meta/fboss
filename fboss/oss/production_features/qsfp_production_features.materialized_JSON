@@ -16,7 +16,8 @@
         3,
         4,
         5,
-        6
+        6,
+        22
     ],
     "elbert_5x16Q_3x8DD": [
         0,
@@ -25,7 +26,8 @@
         3,
         4,
         5,
-        6
+        6,
+        22
     ],
     "elbert_8x16Q": [
         2
@@ -66,25 +68,29 @@
         1,
         4,
         6,
-        8
+        8,
+        22
     ],
     "ladakh800bcls_evt": [
         1,
         4,
         6,
-        8
+        8,
+        22
     ],
     "ladakh800bcls_postevt": [
         1,
         4,
         6,
-        8
+        8,
+        22
     ],
     "leh800bcls": [
         1,
         4,
         6,
-        8
+        8,
+        22
     ],
     "meru400bfu": [
         
@@ -192,7 +198,8 @@
         "XPHY_SYSTEM_NRZ_PROFILE",
         "XPHY_SYSTEM_PAM4_PROFILE",
         "XPHY_LINE_NRZ_PROFILE",
-        "XPHY_LINE_PAM4_PROFILE"
+        "XPHY_LINE_PAM4_PROFILE",
+        "SAI_EXTERNAL_PHY"
     ],
     "elbert_5x16Q_3x8DD": [
         "MACSEC",
@@ -201,7 +208,8 @@
         "XPHY_SYSTEM_NRZ_PROFILE",
         "XPHY_SYSTEM_PAM4_PROFILE",
         "XPHY_LINE_NRZ_PROFILE",
-        "XPHY_LINE_PAM4_PROFILE"
+        "XPHY_LINE_PAM4_PROFILE",
+        "SAI_EXTERNAL_PHY"
     ],
     "elbert_8x16Q": [
         "PIM"
@@ -242,25 +250,29 @@
         "EXTERNAL_PHY",
         "XPHY_SYSTEM_PAM4_PROFILE",
         "XPHY_LINE_PAM4_PROFILE",
-        "BMC_LITE"
+        "BMC_LITE",
+        "SAI_EXTERNAL_PHY"
     ],
     "ladakh800bcls_evt": [
         "EXTERNAL_PHY",
         "XPHY_SYSTEM_PAM4_PROFILE",
         "XPHY_LINE_PAM4_PROFILE",
-        "BMC_LITE"
+        "BMC_LITE",
+        "SAI_EXTERNAL_PHY"
     ],
     "ladakh800bcls_postevt": [
         "EXTERNAL_PHY",
         "XPHY_SYSTEM_PAM4_PROFILE",
         "XPHY_LINE_PAM4_PROFILE",
-        "BMC_LITE"
+        "BMC_LITE",
+        "SAI_EXTERNAL_PHY"
     ],
     "leh800bcls": [
         "EXTERNAL_PHY",
         "XPHY_SYSTEM_PAM4_PROFILE",
         "XPHY_LINE_PAM4_PROFILE",
-        "BMC_LITE"
+        "BMC_LITE",
+        "SAI_EXTERNAL_PHY"
     ],
     "meru400bfu": [
         
