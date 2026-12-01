@@ -28,6 +28,7 @@
 #include "fboss/agent/SwitchStats.h"
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/Utils.h"
+#include "fboss/agent/gen-cpp2/switch_config_constants.h"
 #include "fboss/agent/packet/ICMPExtHdr.h"
 #include "fboss/agent/packet/ICMPHdr.h"
 #include "fboss/agent/packet/IPv4Hdr.h"
@@ -92,7 +93,8 @@ void IPv4Handler::sendICMPTimeExceeded(
     MacAddress dst,
     MacAddress src,
     IPv4Hdr& v4Hdr,
-    Cursor cursor) {
+    Cursor cursor,
+    RouterID vrf) {
   auto state = sw_->getState();
   // Send an ICMP Time Exceeded message with extension headers to show
   // the IP address used on the interface.
@@ -107,20 +109,43 @@ void IPv4Handler::sendICMPTimeExceeded(
   // Build the IP sub object and find the Src IP
   std::unique_ptr<ICMPExtIPSubObject> ipObj = nullptr;
   IPAddressV4 srcIp;
-  try {
-    auto intfId = sw_->getState()->getInterfaceIDForPort(PortDescriptor(port));
-    srcIp = getSwitchIntfIP(state, intfId);
-    ipObj = std::make_unique<ICMPExtIpSubObjectV4>(ICMPExtIpSubObjectV4(srcIp));
-
-  } catch (const std::exception&) {
-    // Fall back to using a src IP of any interface in the ingress VRF, where if
-    // none is available, the preconfigured src address
+  // The ingress interface, if the packet arrived on one in vrf
+  auto ingressIntf = state->getInterfaceIDForPortIf(PortDescriptor(port));
+  // A port without an interface is in the default VRF, handled as before
+  const bool noIntfInDefaultVrf = !ingressIntf && vrf == RouterID(0);
+  // A decapsulated VXLAN packet arrives on an underlay port, whose interface is
+  // in the underlay VRF
+  if (ingressIntf && state->getInterfaceVrfs()->getVrf(*ingressIntf) != vrf) {
+    ingressIntf.reset();
+  }
+  std::optional<IPAddressV4> intfIp;
+  if (ingressIntf) {
     try {
-      auto intfIdOpt = state->getInterfaceIDForPortIf(PortDescriptor(port));
-      srcIp = intfIdOpt
-          ? getAnyIntfIP(state, state->getInterfaceVrfs()->getVrf(*intfIdOpt))
-          : state->getIcmpV4UnavailableSrcAddress();
+      intfIp = getSwitchIntfIP(state, *ingressIntf);
+    } catch (const std::exception&) {
+      // No IPv4 address: fall back below
+    }
+  }
+  if (intfIp) {
+    srcIp = *intfIp;
+    ipObj = std::make_unique<ICMPExtIpSubObjectV4>(ICMPExtIpSubObjectV4(srcIp));
+  } else if (noIntfInDefaultVrf) {
+    srcIp = state->getIcmpV4UnavailableSrcAddress();
+  } else {
+    // Fall back to using a src IP of any interface in the VRF, where if none
+    // is available, the preconfigured src address
+    try {
+      srcIp = getAnyIntfIP(state, vrf);
     } catch (const FbossError&) {
+      // The preconfigured src address is only valid in the default VRF
+      // TODO: drop for now, need a long-term design for the src address in
+      // non-default VRFs
+      if (vrf != RouterID(0)) {
+        XLOG_EVERY_MS(ERR, 5000)
+            << "No IPv4 address in VRF " << vrf
+            << " to send ICMP time exceeded from, dropping";
+        return;
+      }
       srcIp = state->getIcmpV4UnavailableSrcAddress();
     }
   }
@@ -131,8 +156,10 @@ void IPv4Handler::sendICMPTimeExceeded(
   ICMPExtInterfaceInformationObject icmpIfaceInformation(
       std::move(ipObj), std::move(nameObj));
 
-  // Add the interface identification to the ICMP extension headers
-  icmpExtHdr.objects.push_back(&icmpIfaceInformation);
+  // Identify the ingress interface only if the packet arrived on one in vrf
+  if (ingressIntf || noIntfInDefaultVrf) {
+    icmpExtHdr.objects.push_back(&icmpIfaceInformation);
+  }
 
   uint32_t const extHdrLength =
       FLAGS_ipv4_ext_headers_enabled ? icmpExtHdr.length() : 0;
@@ -277,6 +304,10 @@ void IPv4Handler::handlePacket(
     }
     XLOG(DBG4) << "UDP packet, Source port :" << udpHdr.srcPort
                << " destination port: " << udpHdr.dstPort;
+    if (udpHdr.dstPort == cfg::switch_config_constants::kVxlanDefaultPort() &&
+        sw_->handleVxlanPacket(pkt, v4Hdr.dstAddr, udpCursor)) {
+      return;
+    }
     if (DHCPv4Handler::isDHCPv4Packet(udpHdr)) {
       auto switchType = sw_->getSwitchInfoTable().l3SwitchType();
       if (switchType == cfg::SwitchType::VOQ) {
@@ -302,7 +333,8 @@ void IPv4Handler::handlePacket(
 
   // Handle packets destined for us
   // Get the Interface to which this packet should be forwarded in host
-  const auto vrf = getVrfFromVlanOrIntf(state, vlanOrIntf);
+  const auto ingressVrf = getVrfFromVlanOrIntf(state, vlanOrIntf);
+  const auto vrf = pkt->getVrf().value_or(ingressVrf);
   std::shared_ptr<Interface> intf{nullptr};
   auto interfaceMap = state->getInterfaces();
   if (v4Hdr.dstAddr.isMulticast()) {
@@ -371,7 +403,23 @@ void IPv4Handler::handlePacket(
     auto switchId = sw_->getScopeResolver()->scope(port).switchId();
     MacAddress cpuMac =
         sw_->getHwAsicTable()->getHwAsicIf(switchId)->getAsicMac();
-    sendICMPTimeExceeded(port, vlanID, cpuMac, cpuMac, v4Hdr, cursor);
+    // Sent on the ingress VLAN, or if the packet is not in the ingress VRF, on
+    // a VLAN interface in its VRF, so that it is routed in that VRF
+    if (vrf == ingressVrf) {
+      sendICMPTimeExceeded(port, vlanID, cpuMac, cpuMac, v4Hdr, cursor, vrf);
+    } else if (auto txIntf = getVlanIntfInVrf(state, vrf)) {
+      sendICMPTimeExceeded(
+          port,
+          sw_->getVlanIDForTx(txIntf),
+          txIntf->getMac(),
+          cpuMac,
+          v4Hdr,
+          cursor,
+          vrf);
+    } else {
+      XLOG_EVERY_MS(DBG2, 5000) << "No VLAN interface in VRF " << vrf
+                                << " to send ICMP time exceeded out of";
+    }
     return;
   }
 

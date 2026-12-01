@@ -42,6 +42,7 @@
 #include <folly/SpinLock.h>
 #include <folly/ThreadLocal.h>
 #include <folly/concurrency/ConcurrentHashMap.h>
+#include <folly/io/Cursor.h>
 #include <optional>
 
 #if FOLLY_HAS_COROUTINES
@@ -612,6 +613,17 @@ class SwSwitch : public HwSwitchCallback {
    * normal calls, see packetReceived() callback from HwSwitch.
    */
   void packetReceivedThrowExceptionOnError(std::unique_ptr<RxPacket> pkt);
+
+  /*
+   * If pkt is a VXLAN packet to dstIp, a local VTEP, with a known VNI, strip
+   * its outer headers, set its VRF to that of its VNI and handle it. cursor is
+   * at the VXLAN header. Returns true if pkt was handled or dropped, false,
+   * leaving pkt untouched, otherwise.
+   */
+  bool handleVxlanPacket(
+      std::unique_ptr<RxPacket>& pkt,
+      const folly::IPAddress& dstIp,
+      folly::io::Cursor cursor);
 
   // HwSwitchCallback methods
   void packetReceived(std::unique_ptr<RxPacket> pkt) noexcept override;

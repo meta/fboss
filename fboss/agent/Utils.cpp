@@ -26,6 +26,7 @@
 #include "fboss/agent/state/NdpTable.h"
 #include "fboss/agent/state/SwitchState.h"
 #include "fboss/agent/state/Vlan.h"
+#include "fboss/agent/state/VxlanTunnelMap.h"
 
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 
@@ -177,6 +178,33 @@ IPAddressV6 getAnyIntfIPv6(
     }
   }
   throw FbossError("Cannot find IPv6 address on any interface in VRF ", vrf);
+}
+
+std::shared_ptr<Interface> getVlanIntfInVrf(
+    const std::shared_ptr<SwitchState>& state,
+    RouterID vrf) {
+  for (const auto& [_, intfMap] : std::as_const(*state->getInterfaces())) {
+    for (const auto& [intfId, intf] : std::as_const(*intfMap)) {
+      if (intf->getType() == cfg::InterfaceType::VLAN &&
+          state->getInterfaceVrfs()->getVrf(InterfaceID(intfId)) == vrf) {
+        return intf;
+      }
+    }
+  }
+  return nullptr;
+}
+
+std::optional<std::map<int64_t, int64_t>> getLocalVtepVniToVrf(
+    const std::shared_ptr<SwitchState>& state,
+    const folly::IPAddress& ip) {
+  for (const auto& [_, tunnelMap] : std::as_const(*state->getVxlanTunnels())) {
+    for (const auto& [tunnelId, tunnel] : std::as_const(*tunnelMap)) {
+      if (tunnel->getType() == TunnelType::VXLAN && tunnel->getSrcIP() == ip) {
+        return tunnel->getVniToVrf().value_or(std::map<int64_t, int64_t>{});
+      }
+    }
+  }
+  return std::nullopt;
 }
 
 IPAddressV4 getSwitchVlanIP(

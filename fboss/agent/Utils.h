@@ -165,6 +165,21 @@ folly::IPAddressV6 getAnyIntfIPv6(
     RouterID vrf);
 
 /*
+ * First VLAN interface in vrf, nullptr if there is none.
+ */
+std::shared_ptr<Interface> getVlanIntfInVrf(
+    const std::shared_ptr<SwitchState>& state,
+    RouterID vrf);
+
+/*
+ * VNI to VRF map of the VXLAN tunnel whose local VTEP is ip, nullopt if ip is
+ * not a local VTEP.
+ */
+std::optional<std::map<int64_t, int64_t>> getLocalVtepVniToVrf(
+    const std::shared_ptr<SwitchState>& state,
+    const folly::IPAddress& ip);
+
+/*
  * Increases the nice value of the calling thread by increment. Note that this
  * code relies on the fact that Linux is not POSIX compliant. Otherwise, there
  * is no way to set per-thread priorities without root privileges.

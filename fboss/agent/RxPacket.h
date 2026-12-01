@@ -73,6 +73,27 @@ class RxPacket : public Packet {
   }
 
   /*
+   * VRF of the packet, if set by the packet rather than its ingress interface,
+   * as for the inner packet of a decapsulated VXLAN packet
+   */
+  std::optional<RouterID> getVrf() const {
+    return vrf_;
+  }
+
+  /*
+   * Strip the outer headers of an encapsulated packet, leaving the inner
+   * Ethernet frame to be handled in vrf. outerLen must be less than the packet
+   * length.
+   */
+  void decapsulate(uint32_t outerLen, RouterID vrf) {
+    buf()->coalesce();
+    buf()->trimStart(outerLen);
+    len_ -= outerLen;
+    srcVlan_.reset();
+    vrf_ = vrf;
+  }
+
+  /*
    * Struct to hold reason information
    */
   struct RxReason {
@@ -95,6 +116,7 @@ class RxPacket : public Packet {
   uint32_t len_{0};
   std::optional<uint8_t> cosQueue_;
   std::optional<PacketType> packetType_;
+  std::optional<RouterID> vrf_;
 };
 
 } // namespace facebook::fboss

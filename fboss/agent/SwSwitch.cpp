@@ -2566,6 +2566,64 @@ void SwSwitch::packetReceivedThrowExceptionOnError(
   handlePacket(std::move(pkt));
 }
 
+bool SwSwitch::handleVxlanPacket(
+    std::unique_ptr<RxPacket>& pkt,
+    const folly::IPAddress& dstIp,
+    folly::io::Cursor cursor) {
+  auto vniToVrf = getLocalVtepVniToVrf(getState(), dstIp);
+  if (!vniToVrf) {
+    return false;
+  }
+  // VXLAN header (RFC 7348): flags, 3 reserved bytes, 3 byte VNI, 1 reserved
+  // byte
+  constexpr size_t kVxlanHeaderSize = 8;
+  constexpr uint8_t kVxlanFlagI = 0x08;
+  if (!cursor.canAdvance(kVxlanHeaderSize)) {
+    portStats(pkt->getSrcPort())->pktBogus();
+    return true;
+  }
+  auto flags = cursor.read<uint8_t>();
+  cursor.skip(3);
+  auto vni = cursor.readBE<uint32_t>() >> 8;
+  if (!(flags & kVxlanFlagI)) {
+    XLOG_EVERY_MS(DBG2, 5000)
+        << "Dropping VXLAN packet to " << dstIp << " with flags 0x" << std::hex
+        << static_cast<int>(flags);
+    portStats(pkt->getSrcPort())->pktBogus();
+    return true;
+  }
+  auto vrfIter = vniToVrf->find(vni);
+  if (vrfIter == vniToVrf->end()) {
+    XLOG_EVERY_MS(DBG2, 5000)
+        << "Dropping VXLAN packet to " << dstIp << " with unknown VNI " << vni;
+    portStats(pkt->getSrcPort())->pktDropped();
+    return true;
+  }
+  // The inner packet must be IPv4 with at least a minimal header
+  folly::io::Cursor inner(cursor);
+  if (!inner.canAdvance(EthHdr::UNTAGGED_PKT_SIZE)) {
+    portStats(pkt->getSrcPort())->pktBogus();
+    return true;
+  }
+  inner.skip(2 * folly::MacAddress::SIZE);
+  auto innerEtherType = inner.readBE<uint16_t>();
+  if (innerEtherType != static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV4)) {
+    XLOG_EVERY_MS(DBG2, 5000)
+        << "Dropping VXLAN packet with VNI " << vni << " and inner ethertype 0x"
+        << std::hex << innerEtherType;
+    portStats(pkt->getSrcPort())->pktDropped();
+    return true;
+  }
+  if (!inner.canAdvance(IPv4Hdr::minSize())) {
+    portStats(pkt->getSrcPort())->pktBogus();
+    return true;
+  }
+  auto outerLen = static_cast<uint32_t>(cursor - folly::io::Cursor(pkt->buf()));
+  pkt->decapsulate(outerLen, RouterID(static_cast<uint32_t>(vrfIter->second)));
+  handlePacket(std::move(pkt));
+  return true;
+}
+
 PortDescriptor SwSwitch::getPortFromPkt(const RxPacket* pkt) const {
   if (pkt->isFromAggregatePort()) {
     return PortDescriptor(AggregatePortID(pkt->getSrcAggregatePort()));
@@ -2645,8 +2703,9 @@ void SwSwitch::handlePacketImpl(
    * before the ARP packet is handed over to wedge_agent, the
    * received frame size as seen by wedge_agent will be <64B.
    */
+  // Inner frames of decapsulated packets are not padded
   auto len = pkt->getLength();
-  if (len < FLAGS_minimum_ethernet_packet_length) {
+  if (len < FLAGS_minimum_ethernet_packet_length && !pkt->getVrf()) {
     portStats(port)->pktBogus();
     return;
   }

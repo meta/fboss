@@ -63,7 +63,8 @@ class IPv4Handler {
       folly::MacAddress dst,
       folly::MacAddress src,
       IPv4Hdr& v4Hdr,
-      folly::io::Cursor cursor);
+      folly::io::Cursor cursor,
+      RouterID vrf);
 
   // Forbidden copy constructor and assignment operator
   IPv4Handler(IPv4Handler const&) = delete;
