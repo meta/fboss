@@ -22,6 +22,7 @@ add_library(agent_ensemble_link_tests
   fboss/agent/test/link_tests/AgentEnsembleQsfpServiceThriftDeadlockTest.cpp
   fboss/agent/test/link_tests/AgentEnsembleLinkDebounceTests.cpp
   fboss/agent/test/link_tests/AgentEnsembleLoopbackTest.cpp
+  fboss/agent/test/link_tests/AgentEnsembleCbfcLinkTest.cpp
   fboss/agent/test/link_tests/oss/TransceiverQuirks.cpp
 )
 
@@ -36,6 +37,7 @@ target_link_libraries(agent_ensemble_link_tests
   load_balancer_utils
   olympic_qos_utils
   network_ai_qos_utils
+  cbfc_test_utils
   port_test_utils
   copp_test_utils
   packet_snooper
