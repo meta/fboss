@@ -142,6 +142,7 @@ void SaiMirrorManager::addNode(const std::shared_ptr<Mirror>& mirror) {
   }
   auto mirrorHandle =
       std::make_unique<SaiMirrorHandle>(mirror->getID(), managerTable_);
+  mirrorHandle->policerLabel = mirror->getPolicerLabel();
   auto monitorPort = mirror->getEgressPortDesc().has_value()
       ? getMonitorPort(mirror->getEgressPortDesc().value())
       : getMonitorPort(PortDescriptor(mirror->getEgressPort().value()));

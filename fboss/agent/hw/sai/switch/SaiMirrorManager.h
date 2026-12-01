@@ -38,6 +38,7 @@ struct SaiMirrorHandle {
       std::shared_ptr<SaiMirrorSflowTunnel>>;
   std::string mirrorId;
   SaiManagerTable* managerTable;
+  std::optional<std::string> policerLabel;
   SaiMirror mirror;
   MirrorSaiId adapterKey() {
     return std::visit(
