@@ -158,6 +158,7 @@
 #include "fboss/cli/fboss2/commands/show/teflow/CmdShowTeFlow.h"
 #include "fboss/cli/fboss2/commands/show/transceiver/CmdShowTransceiver.h"
 #include "fboss/cli/fboss2/commands/show/transceiver/loopback/CmdShowTransceiverLoopback.h"
+#include "fboss/cli/fboss2/commands/show/vrf/CmdShowVrf.h"
 #include "fboss/cli/fboss2/commands/start/pcap/CmdStartPcap.h"
 #include "fboss/cli/fboss2/commands/start/port/CmdStartPort.h"
 #include "fboss/cli/fboss2/commands/start/port/cable_length_measurement/CmdStartPortCableLengthMeasurement.h"
@@ -600,6 +601,12 @@ const CommandTree& kCommandTree() {
        commandHandler<CmdShowRif>,
        validFilterHandler<CmdShowRif>,
        argTypeHandler<CmdShowRifTraits>},
+
+      {"show",
+       "vrf",
+       "Show VRFs and their ports",
+       commandHandler<CmdShowVrf>,
+       argTypeHandler<CmdShowVrfTraits>},
 
       {"show",
        "interface",

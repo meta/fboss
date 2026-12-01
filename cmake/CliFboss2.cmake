@@ -666,6 +666,19 @@ thrift_generate(
 )
 target_include_directories(show_rif PUBLIC ${PROJECT_BINARY_DIR})
 
+add_library(show_vrf_model)
+thrift_generate(
+  show_vrf_model
+  fboss/cli/fboss2/commands/show/vrf/model.thrift
+  LANGUAGE cpp2
+  OPTIONS
+    json
+  INCLUDE_DIRECTORIES
+    ${PROJECT_SOURCE_DIR}
+    ${THRIFT_INCLUDE_DIR}
+)
+target_include_directories(show_vrf_model PUBLIC ${PROJECT_BINARY_DIR})
+
 thrift_add_library(
   show_interface_counters_fec_uncorrectable
   fboss/cli/fboss2/commands/show/interface/counters/fec/uncorrectable/model.thrift
@@ -977,6 +990,8 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/bgp/CmdShowVersionBgp.cpp
   fboss/cli/fboss2/commands/show/version/CmdShowVersionDistro.h
   fboss/cli/fboss2/commands/show/version/CmdShowVersionDistro.cpp
+  fboss/cli/fboss2/commands/show/vrf/CmdShowVrf.h
+  fboss/cli/fboss2/commands/show/vrf/CmdShowVrf.cpp
   fboss/cli/fboss2/commands/show/bgp/CmdShowBgpOriginatedRoutes.h
   fboss/cli/fboss2/commands/show/bgp/CmdShowBgpOriginatedRoutes.cpp
   fboss/cli/fboss2/commands/show/bgp/CmdShowBgpInitializationEvents.h
@@ -1174,6 +1189,7 @@ target_link_libraries(fboss2_lib
   show_interface_counters_fec_tail
   show_fabric_topology_model
   show_rif
+  show_vrf_model
   show_interface_counters_fec_uncorrectable
   show_interface_transceiver_performancemonitoring
   thrift_service_client

@@ -234,6 +234,7 @@ cpp_unittest(
         "CmdShowTransceiverTest.cpp",
         "CmdShowVersionAgentTest.cpp",
         "CmdShowVersionDistroTest.cpp",
+        "CmdShowVrfTest.cpp",
         "CmdStartPcapTest.cpp",
         "CmdStartPortCableLengthMeasurementTest.cpp",
         "CmdStopPcapTest.cpp",

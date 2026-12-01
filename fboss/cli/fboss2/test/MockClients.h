@@ -164,6 +164,7 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
   using InterfaceDetailMap =
       std::map<int32_t, facebook::fboss::InterfaceDetail>&;
   MOCK_METHOD(void, getAllInterfaces, (InterfaceDetailMap));
+  MOCK_METHOD(void, getVrfs, (std::vector<VrfInfo>&));
   MOCK_METHOD(void, getNextHopGroups, (std::vector<NextHopGroup>&, bool));
   MOCK_METHOD(void, getAllPolicies, (std::vector<Policy>&));
   MOCK_METHOD(
