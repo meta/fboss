@@ -59,4 +59,5 @@ enum LinkTestProductionFeature {
   ASIC_LAG = 104,
   DSF_INTERFACE_NODE = 105,
   SAI_XPHY = 106,
+  CREDIT_BASED_FLOW_CONTROL = 107,
 }
