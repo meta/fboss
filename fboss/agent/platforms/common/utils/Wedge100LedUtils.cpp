@@ -8,6 +8,8 @@
 #include <folly/Range.h>
 #include <folly/logging/xlog.h>
 
+#include <array>
+
 namespace facebook::fboss {
 
 Wedge100LedUtils::LedColor
@@ -88,7 +90,7 @@ Wedge100LedUtils::getCompactPortIndexes(PortID port, bool isTop, bool isQuad) {
 folly::ByteRange Wedge100LedUtils::defaultLedCode() {
   // clang-format off
   /* Auto-generated using the Broadcom ledasm tool */
-static const std::vector<uint8_t> kWedge100LedCode {
+static constexpr std::array<uint8_t, 256> kWedge100LedCode {
     0x02, 0x3F, 0x12, 0xC0, 0xF8, 0x15, 0x67, 0x0D, 0x90, 0x75, 0x02, 0x3A,
     0xC0, 0x21, 0x87, 0x99, 0x21, 0x87, 0x99, 0x21, 0x87, 0x57, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
