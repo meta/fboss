@@ -10,6 +10,8 @@
 
 #include "fboss/qsfp_service/test/hw_test/HwExternalPhyPortTest.h"
 
+#include "fboss/agent/hw/sai/switch/SaiManagerTable.h"
+#include "fboss/agent/hw/sai/switch/SaiPortManager.h"
 #include "fboss/agent/hw/sai/switch/SaiSwitch.h"
 #include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/SwitchState.h"
@@ -77,11 +79,70 @@ std::map<GlobalXphyID, XphyPorts> groupPortsByXphy(
   return ports;
 }
 
+struct XphyPortSaiIds {
+  PortSaiId sysPort;
+  PortSaiId linePort;
+  PortConnectorSaiId connector;
+
+  bool operator==(const XphyPortSaiIds&) const = default;
+};
+
+std::optional<XphyPortSaiIds> getXphyPortSaiIds(
+    SaiPhyManager& saiPhyManager,
+    PortID portId) {
+  const auto* handle = saiPhyManager.getSaiSwitch(portId)
+                           ->managerTable()
+                           ->portManager()
+                           .getPortHandle(portId);
+  if (!handle) {
+    return std::nullopt;
+  }
+  return XphyPortSaiIds{
+      handle->sysPort->adapterKey(),
+      handle->port->adapterKey(),
+      handle->connector->adapterKey()};
+}
+
 std::shared_ptr<Port> getHwPort(SaiPhyManager& saiPhyManager, PortID portId) {
   return saiPhyManager.getSaiSwitch(portId)
       ->getProgrammedState()
       ->getPorts()
       ->getNodeIf(portId);
+}
+
+struct XphyPortSnapshot {
+  std::optional<XphyPortSaiIds> saiIds;
+  std::optional<state::PortFields> hwPort;
+  std::optional<cfg::PortProfileID> profile;
+
+  bool operator==(const XphyPortSnapshot&) const = default;
+};
+
+XphyPortSnapshot snapshotXphyPort(SaiPhyManager& saiPhyManager, PortID portId) {
+  const auto hwPort = getHwPort(saiPhyManager, portId);
+  return XphyPortSnapshot{
+      getXphyPortSaiIds(saiPhyManager, portId),
+      hwPort ? std::make_optional(hwPort->toThrift()) : std::nullopt,
+      saiPhyManager.getProgrammedProfile(portId)};
+}
+
+std::map<PortID, XphyPortSnapshot> snapshotXphyPorts(
+    SaiPhyManager& saiPhyManager,
+    const XphyPorts& ports) {
+  std::map<PortID, XphyPortSnapshot> snapshots;
+  for (const auto& [portId, _] : ports) {
+    snapshots.emplace(portId, snapshotXphyPort(saiPhyManager, portId));
+  }
+  return snapshots;
+}
+
+void expectXphyPortsUntouched(
+    SaiPhyManager& saiPhyManager,
+    const std::map<PortID, XphyPortSnapshot>& before) {
+  for (const auto& [portId, snapshot] : before) {
+    EXPECT_TRUE(snapshotXphyPort(saiPhyManager, portId) == snapshot)
+        << "Port " << portId << " changed";
+  }
 }
 
 } // namespace
@@ -252,6 +313,51 @@ TEST_F(HwXphyPortReprogramTest, sameConfigIsNoop) {
           << "Port " << portId;
       EXPECT_EQ(saiPhyManager.getProgrammedProfile(portId), profile)
           << "Port " << portId;
+    }
+  };
+
+  verifyAcrossWarmBoots([]() {}, verify);
+}
+
+TEST_F(HwXphyPortReprogramTest, neighborIsolation) {
+  addVerifiedProductionFeatures(
+      {qsfp_production_features::QsfpProductionFeature::XPHY_PROGRAMMING});
+  auto verify = [this]() {
+    auto& saiPhyManager = getSaiPhyManager();
+    int numTestedXphys = 0;
+    for (const auto& [xphyID, ports] :
+         groupPortsByXphy(saiPhyManager, getTestedXphyPorts())) {
+      if (ports.size() < 2) {
+        continue;
+      }
+      ++numTestedXphys;
+      const auto [targetPort, targetProfile] = ports.front();
+      const auto targetBefore = snapshotXphyPort(saiPhyManager, targetPort);
+      const auto neighbors = snapshotXphyPorts(
+          saiPhyManager, XphyPorts(ports.begin() + 1, ports.end()));
+      XLOG(INFO) << "xphy " << static_cast<int>(xphyID) << ": removing port "
+                 << targetPort << ", " << neighbors.size() << " neighbors";
+
+      saiPhyManager.removeOnePort(targetPort);
+      EXPECT_EQ(getHwPort(saiPhyManager, targetPort), nullptr)
+          << "Port " << targetPort;
+      expectXphyPortsUntouched(saiPhyManager, neighbors);
+      expectXphyStateMatchesHw(saiPhyManager, xphyID);
+
+      saiPhyManager.programOnePort(
+          targetPort,
+          targetProfile,
+          getTransceiverInfo(targetPort),
+          /*needResetDataPath=*/false);
+      const auto targetAfter = snapshotXphyPort(saiPhyManager, targetPort);
+      EXPECT_TRUE(targetAfter.hwPort == targetBefore.hwPort)
+          << "Port " << targetPort;
+      EXPECT_EQ(targetAfter.profile, targetProfile) << "Port " << targetPort;
+      expectXphyPortsUntouched(saiPhyManager, neighbors);
+      expectXphyStateMatchesHw(saiPhyManager, xphyID);
+    }
+    if (numTestedXphys == 0) {
+      GTEST_SKIP() << "No xphy carries more than one tested port";
     }
   };
 
