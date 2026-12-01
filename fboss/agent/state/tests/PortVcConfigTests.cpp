@@ -189,6 +189,42 @@ TEST(PortVcConfig, AcceptedWithPfcDisabledAndPgConfigKept) {
   EXPECT_EQ(port->getPortPgConfigs()->size(), 1);
 }
 
+TEST(PortVcConfig, RejectedWithPg7OnReceivingPort) {
+  auto platform = createMockPlatform();
+  auto config = makeConfigWithCbfcAndPfc(/*pfcTx=*/false, /*pfcRx=*/false);
+  cfg::PortPgConfig pg7;
+  pg7.id() = 7;
+  config.portPgConfigs()->at("pg_foo").push_back(pg7);
+
+  try {
+    publishAndApplyConfig(make_shared<SwitchState>(), &config, platform.get());
+    FAIL() << "PG7 on a port with a CBFC receiver must be rejected";
+  } catch (const FbossError& e) {
+    EXPECT_THAT(e.what(), ::testing::HasSubstr("priority group 7"));
+  }
+}
+
+TEST(PortVcConfig, AcceptedWithPg7WithoutReceiver) {
+  auto cbfcConfig = makeCbfcConfig();
+  for (auto& vc : *cbfcConfig.virtualChannels()) {
+    vc.receiverEnable() = false;
+  }
+  auto platform = createMockPlatform();
+  auto config = makeConfigWithCbfcAndPfc(/*pfcTx=*/false, /*pfcRx=*/false);
+  config.cbfcConfigs() = {{"cbfc_foo", cbfcConfig}};
+  cfg::PortPgConfig pg7;
+  pg7.id() = 7;
+  config.portPgConfigs()->at("pg_foo").push_back(pg7);
+
+  auto stateV1 = publishAndApplyConfig(
+      make_shared<SwitchState>(), &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+  auto port = stateV1->getPorts()->getNodeIf(PortID(1));
+  ASSERT_NE(nullptr, port);
+  ASSERT_TRUE(port->getPortPgConfigs());
+  EXPECT_EQ(port->getPortPgConfigs()->size(), 2);
+}
+
 TEST(PortVcConfig, VcIdOutOfRange) {
   auto cbfcConfig = makeCbfcConfig();
   // PORT_VC_VALUE_MAX is 31; 32 is one past the last valid index.
