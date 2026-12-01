@@ -1829,13 +1829,15 @@ void SaiPortManager::programSerdes(
      * state temporarily on Garonne to bring the port up to unblock testing.
      * NOTE this will cause flaps during warmboots and cannot be deployed.
      */
-    SaiPortTraits::Attributes::AdminState adminDisable{false};
-    SaiApiTable::getInstance()->portApi().setAttribute(
-        portHandle->port->adapterKey(), adminDisable);
-    SaiPortTraits::Attributes::AdminState adminEnable{true};
-    SaiApiTable::getInstance()->portApi().setAttribute(
-        portHandle->port->adapterKey(), adminEnable);
+    toggleAdminLink(portHandle->port->adapterKey());
   }
+}
+
+void SaiPortManager::toggleAdminLink(PortSaiId saiPortId) {
+  SaiPortTraits::Attributes::AdminState adminDisable{false};
+  SaiApiTable::getInstance()->portApi().setAttribute(saiPortId, adminDisable);
+  SaiPortTraits::Attributes::AdminState adminEnable{true};
+  SaiApiTable::getInstance()->portApi().setAttribute(saiPortId, adminEnable);
 }
 
 SaiPortSerdesTraits::CreateAttributes

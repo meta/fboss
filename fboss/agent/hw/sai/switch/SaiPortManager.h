@@ -559,6 +559,7 @@ class SaiPortManager {
   void changeZeroPreemphasis(
       const std::shared_ptr<Port>& oldPort,
       const std::shared_ptr<Port>& newPort);
+  void toggleAdminLink(PortSaiId saiPortId);
   void changeQosPolicy(
       const std::shared_ptr<Port>& oldPort,
       const std::shared_ptr<Port>& newPort);
