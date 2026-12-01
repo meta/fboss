@@ -158,7 +158,8 @@
         110,
         124,
         125,
-        129
+        129,
+        145
     ],
     "g202x": [
         2,
@@ -761,6 +762,7 @@
         146,
         144,
         135,
+        147,
         148
     ],
     "tomahawkultra1": [
@@ -1043,7 +1045,8 @@
         "IP_IN_IP_ENCAP",
         "EMPTY_ACL_MATCHER",
         "PORT_BOUND_INGRESS_ACL",
-        "BUFFER_MIN_GUARANTEE_WITH_DELAY_DROPS"
+        "BUFFER_MIN_GUARANTEE_WITH_DELAY_DROPS",
+        "DST_IPV6_WORD_WITH_MASK_ACL"
     ],
     "g202x": [
         "CPU_RX_TX",
@@ -1646,6 +1649,7 @@
         "ACL_COUNTERS_EXTENDED_LABEL",
         "MIXED_IP_SRV6_NEXT_HOP_GROUPS",
         "PBR_ACL",
+        "STATIC_FDB_EVICT_DYNAMIC",
         "CSIG_PASSTHROUGH_SUPPORT"
     ],
     "tomahawkultra1": [
@@ -2202,6 +2206,19 @@
       ]
     },
     {
+      "feature": 145,
+      "supportedFrom": [
+        {
+          "asics": [
+            "ebro"
+          ],
+          "sdk": 2,
+          "minSdkVersion": "24.8.3001",
+          "note": "Arbitrary dstIPv6 word masks under SIP/DIP compression"
+        }
+      ]
+    },
+    {
       "feature": 111,
       "supportedFrom": [
         {
@@ -2475,12 +2492,27 @@
         {
           "asics": [
             "tomahawk3",
-            "tomahawk4",
+            "tomahawk4"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "10.2.0.0_odp",
+          "note": "SAI_SWITCH_ATTR_EXT_STATIC_FDB_REPLACE_DYNAMIC is in brcm-sai 10.2, 13.3, 15.4 and 16.0"
+        },
+        {
+          "asics": [
             "tomahawk5"
           ],
           "sdk": 1,
           "minSdkVersion": "13.3.0.0_odp",
-          "note": "Static FDB entries evict dynamic ones on a full hash bucket with the Broadcom XGS 13.3 SAI patch; later SDKs mark the test known bad until they carry it"
+          "note": "SAI_SWITCH_ATTR_EXT_STATIC_FDB_REPLACE_DYNAMIC is not in brcm-sai 11.7"
+        },
+        {
+          "asics": [
+            "tomahawk6"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.0_ea_odp",
+          "note": "SAI_SWITCH_ATTR_EXT_STATIC_FDB_REPLACE_DYNAMIC is in brcm-sai 16.0 from 16.0.0.13, not in 14.2"
         }
       ]
     }
