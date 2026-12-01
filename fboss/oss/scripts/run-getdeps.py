@@ -11,6 +11,8 @@ build environment without modifying the upstream getdeps.py script.
 """
 
 import argparse
+import configparser
+import contextlib
 import glob
 import hashlib
 import http.client
@@ -62,6 +64,7 @@ ARG_PHY_PAI_SDK_TARBALL = "--phy-pai-sdk-tarball"
 ARG_BENCHMARK_INSTALL = "--benchmark-install"
 ARG_SKIP_INSTALL = "--skip-install"
 ARG_ASAN = "--asan"
+ARG_MANIFEST_OVERLAY_DIR = "--manifest-overlay-dir"
 ASAN_DEP_FLAGS = "-fsanitize=address -fno-omit-frame-pointer -g1"
 # Clang groups each file's instrumented globals in COMDATs named after the
 # file's exported symbols. fbthrift compiles one generated file into two
@@ -225,6 +228,11 @@ def parse_args():
         required=False,
         action="store_true",
         help="Set this flag to enable ASAN builds.",
+    )
+    parser.add_argument(
+        ARG_MANIFEST_OVERLAY_DIR,
+        default=os.environ.get("FBOSS_MANIFEST_OVERLAY_DIR"),
+        help="Temporarily merge additional dependency manifests from this directory.",
     )
     parser.add_argument(
         ARG_GETDEPS_HELP,
@@ -499,6 +507,53 @@ def _read_libsai_manifest():
         return None
     with open(path) as f:
         return f.read()
+
+
+@contextlib.contextmanager
+def _manifest_overlay(directory):
+    if directory is None:
+        yield
+        return
+
+    manifests_dir = Path(path_to("build", "fbcode_builder", "manifests"))
+    originals = {}
+    try:
+        for source in sorted(Path(directory).iterdir()):
+            if not source.is_file() or source.name.startswith("."):
+                continue
+            path = manifests_dir / source.name
+            originals[path] = path.read_bytes() if path.exists() else None
+            overlay = configparser.RawConfigParser(allow_no_value=True)
+            overlay.optionxform = str
+            with source.open() as stream:
+                overlay.read_file(stream)
+            base_name = overlay.get("manifest", "base", fallback=None)
+            overlay.remove_option("manifest", "base")
+            config = configparser.RawConfigParser(allow_no_value=True)
+            config.optionxform = str
+            if base_name is not None:
+                base_path = manifests_dir / base_name
+                if not base_path.is_file():
+                    raise FileNotFoundError(
+                        f"Base manifest does not exist: {base_path}"
+                    )
+                with base_path.open() as stream:
+                    config.read_file(stream)
+            config.read_dict(
+                {
+                    section: dict(overlay.items(section))
+                    for section in overlay.sections()
+                }
+            )
+            with path.open("w") as stream:
+                config.write(stream)
+        yield
+    finally:
+        for path, content in originals.items():
+            if content is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(content)
 
 
 def _restore_libsai_manifest(content):
@@ -1389,7 +1444,8 @@ def main():
         )
         gd_args = pass_spec["getdeps_args"]
         print_info(f"Executing getdeps.py with args: {gd_args}")
-        result = subprocess.run([getdeps_path, *gd_args], check=False)
+        with _manifest_overlay(args.manifest_overlay_dir):
+            result = subprocess.run([getdeps_path, *gd_args], check=False)
         if result.returncode != 0:
             print_error(
                 f"Build pass '{pass_spec['label']}' failed with exit code "
