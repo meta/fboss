@@ -134,6 +134,18 @@ void getNextHopInfoThrift(
     }
     nextHopInfo.srv6SegmentList() = std::move(sidStrs);
   }
+
+  if (nextHop.tunnelType().has_value()) {
+    nextHopInfo.tunnelType() =
+        apache::thrift::util::enumNameSafe(*nextHop.tunnelType());
+  }
+  nextHopInfo.tunnelId().from_optional(nextHop.tunnelId().to_optional());
+  nextHopInfo.tunnelVni().from_optional(nextHop.tunnelVni().to_optional());
+  nextHopInfo.overlayDstMac().from_optional(
+      nextHop.overlayDstMac().to_optional());
+  nextHopInfo.vrf().from_optional(nextHop.vrf().to_optional());
+  nextHopInfo.resolvedInNextLevel().from_optional(
+      nextHop.resolvedInNextLevel().to_optional());
 }
 
 std::string getMplsLabelStr(const cli::NextHopInfo& nextHopInfo) {
@@ -214,6 +226,29 @@ std::string getCostStr(const cli::NextHopInfo& nextHopInfo) {
   return costStr;
 }
 
+std::string getResolutionAndTunnelStr(const cli::NextHopInfo& nextHopInfo) {
+  std::string tunnelStr;
+  if (nextHopInfo.vrf().has_value()) {
+    tunnelStr += fmt::format(" vrf {}", *nextHopInfo.vrf());
+  }
+  if (nextHopInfo.resolvedInNextLevel().value_or(false)) {
+    tunnelStr += " next-level";
+  }
+  if (nextHopInfo.tunnelType().has_value()) {
+    tunnelStr += fmt::format(" tunnel {}", *nextHopInfo.tunnelType());
+  }
+  if (nextHopInfo.tunnelId().has_value()) {
+    tunnelStr += fmt::format(" {}", *nextHopInfo.tunnelId());
+  }
+  if (nextHopInfo.tunnelVni().has_value()) {
+    tunnelStr += fmt::format(" vni {}", *nextHopInfo.tunnelVni());
+  }
+  if (nextHopInfo.overlayDstMac().has_value()) {
+    tunnelStr += fmt::format(" overlay mac {}", *nextHopInfo.overlayDstMac());
+  }
+  return tunnelStr;
+}
+
 std::string getRoleStr(const cli::NextHopInfo& nextHopInfo) {
   return folly::copy(nextHopInfo.isBackup().value()) ? " (BACKUP)" : "";
 }
@@ -241,9 +276,10 @@ std::string getNextHopInfoStr(
   std::string costStr = getCostStr(nextHopInfo);
   std::string topologyStr = getTopologyInfoStr(nextHopInfo, encoding);
   std::string srv6SidStr = getSrv6SidListStr(nextHopInfo);
+  std::string tunnelStr = getResolutionAndTunnelStr(nextHopInfo);
   std::string roleStr = getRoleStr(nextHopInfo);
   auto ret = fmt::format(
-      "{}{}{}{}{}{}{}{}{}",
+      "{}{}{}{}{}{}{}{}{}{}",
       interfaceIDStr,
       nextHopInfo.addr().value(),
       viaStr,
@@ -252,6 +288,7 @@ std::string getNextHopInfoStr(
       labelStr,
       topologyStr,
       srv6SidStr,
+      tunnelStr,
       roleStr);
   return ret;
 }
@@ -304,9 +341,10 @@ std::string getNextHopInfoStr(
   std::string costStr = getCostStr(nextHopInfo);
   std::string topologyStr = getTopologyInfoStr(nextHopInfo, encoding);
   std::string srv6SidStr = getSrv6SidListStr(nextHopInfo);
+  std::string tunnelStr = getResolutionAndTunnelStr(nextHopInfo);
   std::string roleStr = getRoleStr(nextHopInfo);
   auto ret = fmt::format(
-      "{}{}{}{}{}{}{}{}{}",
+      "{}{}{}{}{}{}{}{}{}{}",
       interfaceIDStr,
       nextHopInfo.addr().value(),
       viaStr,
@@ -315,6 +353,7 @@ std::string getNextHopInfoStr(
       labelStr,
       topologyStr,
       srv6SidStr,
+      tunnelStr,
       roleStr);
   return ret;
 }

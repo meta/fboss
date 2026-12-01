@@ -593,6 +593,60 @@ TEST_F(CmdShowRouteDetailsTestFixture, queryIpRouteEntries) {
   EXPECT_THRIFT_EQ(expectedModel, model);
 }
 
+TEST_F(CmdShowRouteDetailsTestFixture, vxlanTunnelNextHop) {
+  NextHopThrift tunnelNextHop;
+  tunnelNextHop.address() = facebook::network::toBinaryAddress(
+      folly::IPAddress("fd4d:eb73:8c24:4001::2"));
+  tunnelNextHop.tunnelType() = TunnelType::VXLAN;
+  tunnelNextHop.tunnelId() = "vxlan-tunnel";
+  tunnelNextHop.tunnelVni() = 24042;
+  tunnelNextHop.overlayDstMac() = "da:49:bf:9c:d3:d3";
+  tunnelNextHop.vrf() = 0;
+  tunnelNextHop.resolvedInNextLevel() = true;
+
+  ClientAndNextHops bgpNextHops;
+  bgpNextHops.clientId() = static_cast<int32_t>(ClientID::BGPD);
+  bgpNextHops.nextHops() = {tunnelNextHop};
+  bgpNextHops.adminDistance() = AdminDistance::EBGP;
+  bgpNextHops.isPreferred() = true;
+
+  RouteDetails route;
+  route.dest()->ip() =
+      facebook::network::toBinaryAddress(folly::IPAddress("fd65:42:31:2::"));
+  route.dest()->prefixLength() = 64;
+  route.action() = "Nexthops";
+  route.vrf() = 24042;
+  route.nextHopMulti() = {bgpNextHops};
+  route.nextHops() = {tunnelNextHop};
+  std::vector<RouteDetails> routes{route};
+
+  auto cmd = CmdShowRouteDetails();
+  auto model =
+      cmd.createModel(routes, CmdShowRouteDetailsTraits::ObjectArgType());
+  ASSERT_EQ(model.routeEntries()->size(), 1);
+  const auto& entry = model.routeEntries()->at(0);
+  EXPECT_EQ(*entry.vrf(), 24042);
+  const auto& nextHop = entry.nextHops()->at(0);
+  EXPECT_EQ(*nextHop.tunnelType(), "VXLAN");
+  EXPECT_EQ(*nextHop.tunnelId(), "vxlan-tunnel");
+  EXPECT_EQ(*nextHop.tunnelVni(), 24042);
+  EXPECT_EQ(*nextHop.overlayDstMac(), "da:49:bf:9c:d3:d3");
+  EXPECT_EQ(*nextHop.vrf(), 0);
+  EXPECT_TRUE(*nextHop.resolvedInNextLevel());
+
+  std::stringstream output;
+  cmd.printOutput(model, output);
+  EXPECT_THAT(
+      output.str(),
+      HasSubstr("Network Address: fd65:42:31:2::/64 vrf 24042\n"));
+  EXPECT_THAT(
+      output.str(),
+      HasSubstr(
+          "fd4d:eb73:8c24:4001::2 weight 1 vrf 0 next-level "
+          "tunnel VXLAN vxlan-tunnel "
+          "vni 24042 overlay mac da:49:bf:9c:d3:d3"));
+}
+
 TEST_F(CmdShowRouteDetailsTestFixture, printOutput) {
   std::stringstream ss;
   CmdShowRouteDetails().printOutput(normalizedModel, ss);

@@ -118,9 +118,11 @@ CmdShowRouteDetails::RetType CmdShowRouteDetails::queryClient(
 void CmdShowRouteDetails::printOutput(const RetType& model, std::ostream& out) {
   for (const auto& entry : model.routeEntries().value()) {
     out << fmt::format(
-        "\nNetwork Address: {}/{}{}\n",
+        "\nNetwork Address: {}/{}{}{}\n",
         entry.ip().value(),
         folly::copy(entry.prefixLength().value()),
+        entry.vrf().value_or(0) != 0 ? fmt::format(" vrf {}", *entry.vrf())
+                                     : "",
         folly::copy(entry.isConnected().value()) ? " (connected)" : "");
 
     for (const auto& clAndNxthops : entry.nextHopMulti().value()) {
@@ -261,6 +263,7 @@ CmdShowRouteDetails::RetType CmdShowRouteDetails::createModel(
       routeDetails.prefixLength() = *entry.dest()->prefixLength();
       routeDetails.action() = *entry.action();
       routeDetails.isConnected() = *entry.isConnected();
+      routeDetails.vrf().from_optional(entry.vrf().to_optional());
       // Map to hold address to topologyInfo from client (NextHopsMulti
       // fields)
       std::map<std::string, NetworkTopologyInformation> nhToTopoInfo;

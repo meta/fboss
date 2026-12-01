@@ -49,6 +49,12 @@ struct NextHopInfo {
   8: optional i32 cost;
   9: bool isBackup = false;
   10: optional i32 preNormalizationWeight;
+  11: optional string tunnelType;
+  12: optional string tunnelId;
+  13: optional i32 tunnelVni;
+  14: optional string overlayDstMac;
+  15: optional i32 vrf;
+  16: optional bool resolvedInNextLevel;
 }
 
 struct ClientAndNextHops {
@@ -87,4 +93,5 @@ struct RouteDetailEntry {
   14: optional i64 resolvedNextHopSetID;
   15: optional i64 normalizedResolvedNextHopSetID;
   16: optional string namedNextHopGroup;
+  17: optional i32 vrf;
 }
