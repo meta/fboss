@@ -38,12 +38,9 @@ class AgentHwCbfcTest : public AgentHwTest {
   // The two lossless classes SUSWs run today: pg2 rdma, pg6 monitoring.
   static constexpr int16_t kRdmaVc = 2;
   static constexpr int16_t kMonitoringVc = 6;
-  // 36 and 12 cells. The Tomahawk Ultra 1 SAI reads reserved credits as bytes,
-  // so 36 alone programs 0 cells. Back to cells once the SAI fixes the unit.
-  static constexpr int64_t kRdmaReservedCredits = 36 * 56;
-  static constexpr int64_t kMonitoringReservedCredits = 12 * 56;
-  // 8192 cells, in bytes for the same reason. 8192 alone programs 146 cells.
-  static constexpr int64_t kSenderCreditLimit = 8192 * 56;
+  static constexpr int64_t kRdmaReservedCredits = 36;
+  static constexpr int64_t kMonitoringReservedCredits = 12;
+  static constexpr int64_t kSenderCreditLimit = 8192;
   // The TU1 receiver's values, so a TU1-to-TU1 link counts credits alike.
   static constexpr int16_t kSenderCreditSize = 56;
   static constexpr int16_t kSenderPacketOverhead = 16;
