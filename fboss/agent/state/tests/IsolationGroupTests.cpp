@@ -39,6 +39,11 @@ std::shared_ptr<SwitchState> makeFourPortState() {
   return state;
 }
 
+void setAsicType(cfg::SwitchConfig& config, cfg::AsicType asicType) {
+  config.switchSettings()->switchIdToSwitchInfo() = {
+      {0, createSwitchInfo(cfg::SwitchType::NPU, asicType)}};
+}
+
 cfg::SwitchConfig makeFourPortConfig() {
   cfg::SwitchConfig config;
   config.ports()->resize(4);
@@ -261,4 +266,35 @@ TEST(IsolationGroupTest, nonInterfaceAttachRejected) {
   config.ports()[0].isolationGroup() = kGroupName;
   EXPECT_THROW(
       publishAndApplyConfig(stateV1, &config, platform.get()), FbossError);
+}
+
+/*
+ * On an ASIC that cannot program isolation groups, attaching one is rejected at
+ * config time rather than accepted and silently not honoured by hardware.
+ */
+TEST(IsolationGroupTest, unsupportedAsicRejected) {
+  auto platform = createMockPlatform();
+  auto stateV0 = makeFourPortState();
+
+  auto config = makeFourPortConfig();
+  setAsicType(config, cfg::AsicType::ASIC_TYPE_TOMAHAWK4);
+  config.isolationGroups() = {{kGroupName, makeIsolationGroup({2, 3, 4})}};
+  config.ports()[0].isolationGroup() = kGroupName;
+
+  EXPECT_THROW(
+      publishAndApplyConfig(stateV0, &config, platform.get()), FbossError);
+}
+
+// A declared group is programmed even if no port attaches it, so it is
+// rejected on an ASIC that cannot program it.
+TEST(IsolationGroupTest, unattachedGroupRejectedOnUnsupportedAsic) {
+  auto platform = createMockPlatform();
+  auto stateV0 = makeFourPortState();
+
+  auto config = makeFourPortConfig();
+  setAsicType(config, cfg::AsicType::ASIC_TYPE_TOMAHAWK4);
+  config.isolationGroups() = {{kGroupName, makeIsolationGroup({2, 3, 4})}};
+
+  EXPECT_THROW(
+      publishAndApplyConfig(stateV0, &config, platform.get()), FbossError);
 }
