@@ -235,6 +235,9 @@ class SaiPortManager {
   void clearQosPolicy(PortID portID);
   void clearQosPolicy(const std::shared_ptr<QosPolicy>& qosPolicy);
   void clearQosPolicy();
+  void programIsolationGroup(
+      PortID portId,
+      const std::optional<std::string>& isolationGroupName);
 
   void clearArsConfig(PortID portID);
   void clearArsConfig();

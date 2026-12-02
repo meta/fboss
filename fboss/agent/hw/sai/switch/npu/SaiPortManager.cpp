@@ -10,6 +10,7 @@
 #include "fboss/agent/hw/sai/switch/SaiAclTableManager.h"
 #include "fboss/agent/hw/sai/switch/SaiBridgeManager.h"
 #include "fboss/agent/hw/sai/switch/SaiDebugCounterManager.h"
+#include "fboss/agent/hw/sai/switch/SaiIsolationGroupManager.h"
 #include "fboss/agent/hw/sai/switch/SaiManagerTable.h"
 #include "fboss/agent/hw/sai/switch/SaiPortUtils.h"
 #include "fboss/agent/hw/sai/switch/SaiSwitchManager.h"
@@ -1372,6 +1373,25 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
   }
 #endif
 
+  // Same four cases as the ingress ACL above. A new port has no handle;
+  // addIsolationGroup() binds it once its group exists.
+  std::optional<SaiPortTraits::Attributes::IsolationGroup> isolationGroup;
+  if (const auto* portHandle = getPortHandle(swPort->getID())) {
+    if (const auto groupName = swPort->getIsolationGroup()) {
+      if (const auto* groupHandle =
+              managerTable_->isolationGroupManager().getIsolationGroupHandleIf(
+                  *groupName)) {
+        isolationGroup = SaiPortTraits::Attributes::IsolationGroup{
+            groupHandle->isolationGroup->adapterKey()};
+      }
+    } else if (std::get<
+                   std::optional<SaiPortTraits::Attributes::IsolationGroup>>(
+                   portHandle->port->attributes())) {
+      isolationGroup =
+          SaiPortTraits::Attributes::IsolationGroup{SAI_NULL_OBJECT_ID};
+    }
+  }
+
   return SaiPortTraits::CreateAttributes{
 #if defined(BRCM_SAI_SDK_DNX)
       getPortTypeFromCfg(swPort->getPortType()),
@@ -1488,7 +1508,7 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
       std::nullopt, // PfcPauseDurationOverride
 #endif
       ingressAcl,
-      std::nullopt, // IsolationGroup
+      isolationGroup,
       metadata,
       csigTagAction,
       csigLinkLocator,

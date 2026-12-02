@@ -24,6 +24,7 @@
 #include "fboss/agent/hw/sai/switch/SaiBridgeManager.h"
 #include "fboss/agent/hw/sai/switch/SaiDebugCounterManager.h"
 #include "fboss/agent/hw/sai/switch/SaiFdbManager.h"
+#include "fboss/agent/hw/sai/switch/SaiIsolationGroupManager.h"
 #include "fboss/agent/hw/sai/switch/SaiMacsecManager.h"
 #include "fboss/agent/hw/sai/switch/SaiManagerTable.h"
 #include "fboss/agent/hw/sai/switch/SaiPortUtils.h"
@@ -3825,6 +3826,29 @@ void SaiPortManager::programSampling(
             << " sample packet oid " << std::hex << samplePacketAdapterKey
             << "destination: "
             << (destination == cfg::SampleDestination::CPU ? "cpu" : "mirror");
+}
+
+// Bind or unbind (SAI_NULL_OBJECT_ID) an ingress port's isolation group.
+void SaiPortManager::programIsolationGroup(
+    PortID portId,
+    const std::optional<std::string>& isolationGroupName) {
+  auto portHandle = getPortHandle(portId);
+  if (!portHandle) {
+    throw FbossError(
+        "Cannot program isolation group on non existent port: ", portId);
+  }
+  sai_object_id_t groupOid = SAI_NULL_OBJECT_ID;
+  if (isolationGroupName.has_value()) {
+    auto groupHandle =
+        managerTable_->isolationGroupManager().getIsolationGroupHandle(
+            *isolationGroupName);
+    groupOid = groupHandle->isolationGroup->adapterKey();
+  }
+  portHandle->port->setOptionalAttribute(
+      SaiPortTraits::Attributes::IsolationGroup{groupOid});
+  XLOG(DBG2) << "programmed isolation group "
+             << (isolationGroupName.has_value() ? *isolationGroupName : "none")
+             << " on port " << portId;
 }
 
 void SaiPortManager::programMirror(
