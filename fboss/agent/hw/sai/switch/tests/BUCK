@@ -280,6 +280,13 @@ switch_manager_unittest(
 )
 
 switch_manager_unittest(
+    name = "isolation_group_manager_test",
+    srcs = [
+        "IsolationGroupManagerTest.cpp",
+    ],
+)
+
+switch_manager_unittest(
     name = "vlan_manager_test",
     srcs = [
         "VlanManagerTest.cpp",
