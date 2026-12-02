@@ -33106,6 +33106,9 @@
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.*AgentHwAclQualifierTest.Acl(Icmp4Qualifiers|Icmp6Qualifiers|Ip4TcpQualifiers|Ip6TcpQualifiers|ModifyQualifier)$"
         },
         {
+          "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.cold_boot.AgentDstIpV6WordWithMaskAclTest.VerifyDstIpV6WordWithMaskDeny$"
+        },
+        {
           "test_name_regex": "AgentHwAclQualifierTest.AclVlanIDQualifier$"
         },
         {
