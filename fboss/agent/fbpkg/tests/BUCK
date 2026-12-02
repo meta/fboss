@@ -1,0 +1,59 @@
+load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
+load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+load("@fbcode_macros//build_defs:python_unittest.bzl", "python_unittest")
+load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
+load("//fboss/build:compressed_dwp.bzl", "compressed_dwp_dependency")
+load("//fbpkg:fbpkg.bzl", "fbpkg")
+load("//registry/builder/fbpkg/bzl:fbpkg_builder.bzl", "private_internal_builder_opts")
+
+oncall("fboss_agent_push")
+
+cpp_library(
+    name = "fixture_lib",
+    srcs = ["fixture_lib.cpp"],
+    headers = ["fixture_lib.h"],
+    preferred_linkage = "shared",
+)
+
+cpp_binary(
+    name = "fixture",
+    srcs = ["fixture.cpp"],
+    deps = [":fixture_lib"],
+)
+
+compressed_dwp_dependency(
+    name = "compressed_fixture",
+    actual = ":fixture",
+)
+
+fbpkg.builder(
+    name = "fboss_dwp_test.original",
+    _private_do_not_use_internal_builder = private_internal_builder_opts(declare_implicit_test = False),
+    architectures = ["x86_64"],
+    path_actions = {"binary": ":fixture"},
+    split_debuginfo = True,
+)
+
+fbpkg.builder(
+    name = "fboss_dwp_test.compressed",
+    _private_do_not_use_internal_builder = private_internal_builder_opts(declare_implicit_test = False),
+    architectures = ["x86_64"],
+    path_actions = {"binary": ":compressed_fixture"},
+    split_debuginfo = True,
+)
+
+python_unittest(
+    name = "test_compressed_dwp",
+    srcs = ["test_compressed_dwp.py"],
+    env = {
+        "COMPRESSED_DWP": "$(location :compressed_fixture[dwp])",
+        "COMPRESSED_ELF": "$(location :compressed_fixture)",
+        "COMPRESSED_PACKAGE": "$(location :fboss_dwp_test.compressed[debuginfo])",
+        "LLVM_NM": "$(exe fbsource//third-party/llvm-project:llvm-nm)",
+        "LLVM_SYMBOLIZER": "$(exe fbsource//third-party/llvm-project:llvm-symbolizer)",
+        "ORIGINAL_DWP": "$(location :fixture[dwp])",
+        "ORIGINAL_ELF": "$(location :fixture)",
+        "ORIGINAL_PACKAGE": "$(location :fboss_dwp_test.original[debuginfo])",
+    },
+    network_access = network_access_utils.none(),
+)
