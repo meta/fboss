@@ -112,6 +112,24 @@ std::shared_ptr<SwitchState> MacTableUtils::updateMacTable(
   //    - We don't want the callback processing to remove the 'MAC with
   //      classID' we just programmed. Checking if both MAC and classID are
   //      identical achieves that.
+  //
+  // Also leave static entries alone. The ASIC does not age static entries, so
+  // a DELETE for one is a stale report about the dynamic entry it replaced,
+  // for example:
+  //    - MAC address gets learned as a dynamic entry.
+  //    - A neighbor resolves to that MAC, and the entry is converted to
+  //      static (StaticL2ForNeighborUpdater).
+  //    - The aged callback for the old dynamic entry, already queued, is
+  //      processed now.
+  // Removing the entry here would leave the neighbor without an L2 entry
+  // until StaticL2ForNeighborUpdater re-adds it. If the agent exits for warm
+  // boot in that window, the entry is missing from the saved state and is
+  // not restored. Static entries are removed through removeEntry() instead.
+  if (node && node->getType() == MacEntryType::STATIC_ENTRY &&
+      l2EntryUpdateType == L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_DELETE) {
+    XLOG(DBG2) << "Ignoring L2 delete for static MAC entry: " << node->str();
+    return newState;
+  }
   if (node && node->getClassID() == l2Entry.getClassID() &&
       l2EntryUpdateType == L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_DELETE) {
     macTable = macTable->modify(&vlan, &newState);

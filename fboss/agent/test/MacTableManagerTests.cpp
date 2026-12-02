@@ -433,8 +433,22 @@ class StaticMacForNeighborReaddTest : public MacTableManagerTest {
     ASSERT_NE(getArpEntry(), nullptr);
   }
 
-  // HW reports the neighbor's static MAC as aged, so it is removed and the
-  // observer tries to re-add it.
+  // Remove the neighbor's static MAC from the state, as a config change or
+  // port MAC cleanup does. The observer then tries to re-add it.
+  void removeNeighborMac() {
+    getSw()->updateStateBlocking(
+        "remove neighbor MAC",
+        [vlan = kVlan(),
+         mac = kNbrMac](const std::shared_ptr<SwitchState>& in) {
+          return MacTableUtils::removeEntry(in, vlan, mac);
+        });
+    waitForBackgroundThread(getSw());
+    waitForStateUpdates(getSw());
+    waitForNeighborUpdates();
+  }
+
+  // HW reports the neighbor's MAC as aged. The ASIC does not age static
+  // entries, so this is a stale report and the static entry is kept.
   void ageNeighborMac() {
     getSw()->l2LearningUpdateReceived(
         L2Entry(
@@ -487,6 +501,21 @@ class StaticMacForNeighborReaddTest : public MacTableManagerTest {
 TEST_F(StaticMacForNeighborReaddTest, ReaddedWhenItFits) {
   const auto rejectedBefore = readdsRejected();
 
+  removeNeighborMac();
+
+  ASSERT_NE(getMac(kNbrMac), nullptr);
+  EXPECT_EQ(getMac(kNbrMac)->getType(), MacEntryType::STATIC_ENTRY);
+  EXPECT_NE(getArpEntry(), nullptr);
+  EXPECT_EQ(readdsRejected() - rejectedBefore, 0);
+}
+
+TEST_F(StaticMacForNeighborReaddTest, StaleAgeKeepsStaticMac) {
+  // Port 1 is full, so a deleted static MAC could not be re-added and the
+  // neighbor would be flushed. The entry must be kept, not deleted and
+  // re-added.
+  enablePortWithMacLimit(1);
+  const auto rejectedBefore = readdsRejected();
+
   ageNeighborMac();
 
   ASSERT_NE(getMac(kNbrMac), nullptr);
@@ -500,7 +529,7 @@ TEST_F(StaticMacForNeighborReaddTest, OverPortLimitFlushesNeighbor) {
   enablePortWithMacLimit(1);
   const auto rejectedBefore = readdsRejected();
 
-  ageNeighborMac();
+  removeNeighborMac();
 
   EXPECT_EQ(getMac(kNbrMac), nullptr);
   EXPECT_EQ(getArpEntry(), nullptr);
@@ -515,7 +544,7 @@ TEST_F(
   FLAGS_max_l2_entries = 1;
   const auto rejectedBefore = readdsRejected();
 
-  ageNeighborMac();
+  removeNeighborMac();
 
   EXPECT_EQ(getMac(kNbrMac), nullptr);
   EXPECT_EQ(getArpEntry(), nullptr);
