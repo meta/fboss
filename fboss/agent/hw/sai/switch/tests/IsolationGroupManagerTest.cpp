@@ -115,3 +115,34 @@ TEST_F(IsolationGroupManagerTest, removeUnknownIsolationGroup) {
  * The whole point of keying the group on its name: changing membership must
  * leave the group's oid alone, so any port already bound to it stays bound.
  */
+
+TEST_F(IsolationGroupManagerTest, changeMembershipKeepsGroupOid) {
+  auto oldGroup = makeIsolationGroup(kGroupName, {1, 2});
+  saiManagerTable->isolationGroupManager().addIsolationGroup(oldGroup);
+  auto handle =
+      saiManagerTable->isolationGroupManager().getIsolationGroupHandle(
+          kGroupName);
+  auto originalOid = handle->isolationGroup->adapterKey();
+
+  auto newGroup = makeIsolationGroup(kGroupName, {2, 3});
+  saiManagerTable->isolationGroupManager().changeIsolationGroup(
+      oldGroup, newGroup);
+
+  handle = saiManagerTable->isolationGroupManager().getIsolationGroupHandle(
+      kGroupName);
+  EXPECT_EQ(handle->isolationGroup->adapterKey(), originalOid);
+  EXPECT_EQ(getMemberPortOids(originalOid), portOids({2, 3}));
+}
+
+TEST_F(IsolationGroupManagerTest, changeMembershipToEmpty) {
+  auto oldGroup = makeIsolationGroup(kGroupName, {1, 2});
+  saiManagerTable->isolationGroupManager().addIsolationGroup(oldGroup);
+  auto newGroup = makeIsolationGroup(kGroupName, {});
+  saiManagerTable->isolationGroupManager().changeIsolationGroup(
+      oldGroup, newGroup);
+
+  auto handle =
+      saiManagerTable->isolationGroupManager().getIsolationGroupHandle(
+          kGroupName);
+  EXPECT_TRUE(getMemberPortOids(handle->isolationGroup->adapterKey()).empty());
+}
