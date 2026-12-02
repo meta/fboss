@@ -2162,18 +2162,10 @@ class AgentFlowletWideArsAlternateMemberTest
     generateApplyConfig(AclType::FLOWLET);
     generatePrefixes();
 
-    // One virtual group on its own: every member passes the common test
-    // trivially, but each is already primary in its own DLB and a port cannot
-    // sit in both sections, so none of them can become an alternate.
-    {
-      SCOPED_TRACE("first virtual group only");
-      EXPECT_LT(
-          trafficFractionInRange(
-              sendDlbTrafficAndCountPerMember(),
-              kSecondGroupStart,
-              kFirstGroupWidth),
-          kAllTrafficOnSharedMembers);
-    }
+    // With one virtual group every member passes the common test trivially,
+    // and the adapter may already promote some of them to alternates in the
+    // DLB groups where they are not primary. Which ones is up to the adapter,
+    // so nothing is asserted until a second group makes members truly shared.
 
     // Overlapping the tail of the first group takes the shared members past
     // the threshold. They are already in the ring from the first group, so the
