@@ -87,6 +87,7 @@ OSS_MULTI_NPU_SUPPORTED_PLATFORMS: dict[bool, list[str]] = {
         "m4062nhp",
         "m4062nhp_p1",
         "m4061nhp",
+        "m4340nhp",
         "m4061clscl",
         "m5120csc",
         "wedge800bnhp",
