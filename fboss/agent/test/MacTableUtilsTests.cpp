@@ -171,6 +171,33 @@ TEST_F(MacTableUtilsTest, VerifyUpdateMacTableDeleteMac) {
   verifyDeleteMac(state);
 }
 
+TEST_F(MacTableUtilsTest, VerifyUpdateMacTableDeleteKeepsStaticMac) {
+  // Learned as dynamic, then converted to static (e.g. a neighbor resolved to
+  // this MAC). A late aged DELETE for the dynamic entry must not remove the
+  // static entry.
+  auto state1 = verifyAddMac(testStateA());
+  auto state2 = MacTableUtils::updateOrAddStaticEntry(
+      state1, PortDescriptor(kPortID()), kVlan(), kMacAddress());
+  auto state3 = MacTableUtils::updateMacTable(
+      state2, kL2Entry(), L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_DELETE);
+
+  EXPECT_EQ(state3, state2);
+  auto node = state3->getVlans()->getNodeIf(kVlan())->getMacTable()->getMacIf(
+      kMacAddress());
+  ASSERT_NE(nullptr, node);
+  EXPECT_EQ(MacEntryType::STATIC_ENTRY, node->getType());
+}
+
+TEST_F(MacTableUtilsTest, VerifyRemoveEntryRemovesStaticMac) {
+  auto state1 = MacTableUtils::updateOrAddStaticEntry(
+      testStateA(), PortDescriptor(kPortID()), kVlan(), kMacAddress());
+  auto state2 = MacTableUtils::removeEntry(state1, kVlan(), kMacAddress());
+  EXPECT_EQ(
+      nullptr,
+      state2->getVlans()->getNodeIf(kVlan())->getMacTable()->getMacIf(
+          kMacAddress()));
+}
+
 TEST_F(MacTableUtilsTest, VerifyUpdateMacTableDeleteMacTwice) {
   auto state1 = verifyAddMac(testStateA());
   auto state2 = verifyDeleteMac(state1);
