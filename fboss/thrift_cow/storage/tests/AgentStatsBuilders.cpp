@@ -162,7 +162,7 @@ void populateSwitchWatermarkStatsMap(
 void populateFabricReachabilityStatsMap(
     AgentStats& stats,
     const AgentStatsScale& scale,
-    int64_t version) {
+    int64_t /* version */) {
   if (!scale.hasFabricReachabilityStats) {
     return;
   }
@@ -204,7 +204,7 @@ void populateSwitchPipelineStatsMap(
 void populateSysPortShelStateMap(
     AgentStats& stats,
     const AgentStatsScale& scale,
-    int64_t version) {
+    int64_t /* version */) {
   if (scale.sysPortShelStateCount == 0) {
     return;
   }
@@ -239,7 +239,7 @@ void populateAsicTemp(
 void populateFlowletStats(
     AgentStats& stats,
     const AgentStatsScale& scale,
-    int64_t version) {
+    int64_t /* version */) {
   if (!scale.hasFlowletStats) {
     return;
   }
