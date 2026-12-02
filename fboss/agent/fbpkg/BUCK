@@ -105,6 +105,8 @@ build_test_artifacts_fbpkgs(
 
 # Build BCM test artifacts fbpkg (All three product lines use the same product name (brcm))
 build_test_artifacts_fbpkgs(
+    compressed_dwp_test_types = ["link_test", "invariant_test"],
+    prefer_remote_test_types = ["link_test", "invariant_test"],
     product_lines = [
         ProductLine.SAI_SDK_BCM,
         ProductLine.BCM_DSF_SDK,
