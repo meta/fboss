@@ -1219,7 +1219,7 @@
         },
         {
           "name": "DCDC1_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC1/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC1/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1229,7 +1229,7 @@
         },
         {
           "name": "DCDC1_POS1V5_RVDD_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC1/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC1/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1337,7 +1337,7 @@
         },
         {
           "name": "DCDC2_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC2/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC2/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1347,7 +1347,7 @@
         },
         {
           "name": "DCDC2_POS0V72_PB3_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC2/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC2/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1455,7 +1455,7 @@
         },
         {
           "name": "DCDC3_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC3/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC3/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1465,7 +1465,7 @@
         },
         {
           "name": "DCDC3_POS0V72_PB1_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC3/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC3/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1573,7 +1573,7 @@
         },
         {
           "name": "DCDC4_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC4/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC4/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1583,7 +1583,7 @@
         },
         {
           "name": "DCDC4_POS0V72_PB2_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC4/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC4/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1691,7 +1691,7 @@
         },
         {
           "name": "DCDC5_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC5/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC5/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1701,7 +1701,7 @@
         },
         {
           "name": "DCDC5_POS0V8_PT0_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC5/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC5/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1809,7 +1809,7 @@
         },
         {
           "name": "DCDC6_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC6/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC6/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1819,7 +1819,7 @@
         },
         {
           "name": "DCDC6_POS0V8_PT2_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC6/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC6/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1927,7 +1927,7 @@
         },
         {
           "name": "DCDC7_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC7/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC7/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -1937,7 +1937,7 @@
         },
         {
           "name": "DCDC7_POS0V8_PT5_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC7/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC7/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -2045,7 +2045,7 @@
         },
         {
           "name": "DCDC8_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC8/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC8/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -2055,7 +2055,7 @@
         },
         {
           "name": "DCDC8_POS0V8_PT7_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC8/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC8/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -2163,7 +2163,7 @@
         },
         {
           "name": "DCDC9_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC9/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC9/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -2173,7 +2173,7 @@
         },
         {
           "name": "DCDC9_POS0V75_WEST_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC9/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC9/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -2281,7 +2281,7 @@
         },
         {
           "name": "DCDC10_CTRL_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC10/temp2_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC10/temp3_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
@@ -2291,7 +2291,7 @@
         },
         {
           "name": "DCDC10_POS0V75_EAST_TEMP",
-          "sysfsPath": "/run/devmap/sensors/DCDC10/temp3_input",
+          "sysfsPath": "/run/devmap/sensors/DCDC10/temp2_input",
           "type": 3,
           "thresholds": {
             "maxAlarmVal": 120,
