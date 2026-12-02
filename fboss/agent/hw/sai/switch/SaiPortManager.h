@@ -560,6 +560,10 @@ class SaiPortManager {
       const std::shared_ptr<Port>& oldPort,
       const std::shared_ptr<Port>& newPort);
   void toggleAdminLink(PortSaiId saiPortId);
+  void toggleLinkForPrecoding(
+      const std::shared_ptr<SaiPort>& saiPort,
+      const std::shared_ptr<Port>& swPort,
+      bool needsToggle);
   void changeQosPolicy(
       const std::shared_ptr<Port>& oldPort,
       const std::shared_ptr<Port>& newPort);

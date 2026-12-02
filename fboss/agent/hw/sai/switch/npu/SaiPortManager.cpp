@@ -56,6 +56,27 @@ bool holdAdminEnableForLlr(
   return true;
 }
 
+// Chenab SAI only applies SerDes precoding before the link comes up.
+// Ports are created admin-up, so the link must be toggled after precoding
+// is programmed. Admin-down ports need no toggle.
+// Toggling is disruptive, so it never happens on warm boot: precoding is
+// already in hardware before warm shutdown and a warm boot promises zero
+// traffic disruption. A precoding change on warm boot takes effect only
+// after a cold boot.
+bool precodingRequested(const std::shared_ptr<Port>& swPort) {
+  return swPort->getTxPrecoding().value_or(false) ||
+      swPort->getRxPrecoding().value_or(false);
+}
+
+bool precodingChanged(
+    const std::shared_ptr<Port>& oldPort,
+    const std::shared_ptr<Port>& newPort) {
+  return oldPort->getTxPrecoding().value_or(false) !=
+      newPort->getTxPrecoding().value_or(false) ||
+      oldPort->getRxPrecoding().value_or(false) !=
+      newPort->getRxPrecoding().value_or(false);
+}
+
 // Whether programLlr() would write anything at all. Every decision taken on
 // its behalf has to agree with it: holding a port down for a write that never
 // happens is an admin state down/up cycle, and so a link flap, for nothing.
@@ -393,6 +414,11 @@ PortSaiId SaiPortManager::addPortImpl(const std::shared_ptr<Port>& swPort) {
       swPort,
       attributes);
 
+  // A warm-boot restored port already has its precoding in hardware. A port
+  // created after a warm boot (breakout/reconfig) was never in the store and
+  // still needs the toggle.
+  const bool warmBootRestored = portStore.get(portKey) != nullptr &&
+      platform_->getHwSwitch()->getBootType() == BootType::WARM_BOOT;
   auto saiPort = portStore.setObject(portKey, attributes, swPort->getID());
   handle->port = saiPort;
   programSerdes(saiPort, swPort, handle.get());
@@ -403,6 +429,8 @@ PortSaiId SaiPortManager::addPortImpl(const std::shared_ptr<Port>& swPort) {
     // Through the store, so its cached admin state tracks hardware.
     saiPort->setOptionalAttribute(SaiPortTraits::Attributes::AdminState{true});
   }
+  toggleLinkForPrecoding(
+      saiPort, swPort, precodingRequested(swPort) && !warmBootRestored);
 
   if (swPort->isEnabled()) {
     HwBasePortFb303Stats::QueueId2Name queueId2Name{};
@@ -625,6 +653,11 @@ void SaiPortManager::changePortImpl(
           SaiPortTraits::Attributes::AdminState{true});
     }
   }
+  toggleLinkForPrecoding(
+      saiPort,
+      newPort,
+      precodingChanged(oldPort, newPort) &&
+          platform_->getHwSwitch()->getBootType() != BootType::WARM_BOOT);
   changeClm(oldPort, newPort);
 }
 
@@ -1838,6 +1871,18 @@ void SaiPortManager::toggleAdminLink(PortSaiId saiPortId) {
   SaiApiTable::getInstance()->portApi().setAttribute(saiPortId, adminDisable);
   SaiPortTraits::Attributes::AdminState adminEnable{true};
   SaiApiTable::getInstance()->portApi().setAttribute(saiPortId, adminEnable);
+}
+
+void SaiPortManager::toggleLinkForPrecoding(
+    [[maybe_unused]] const std::shared_ptr<SaiPort>& saiPort,
+    [[maybe_unused]] const std::shared_ptr<Port>& swPort,
+    [[maybe_unused]] bool needsToggle) {
+  if (!needsToggle || swPort->getAdminState() != cfg::PortState::ENABLED) {
+    return;
+  }
+#if defined(CHENAB_SAI_SDK)
+  toggleAdminLink(saiPort->adapterKey());
+#endif
 }
 
 SaiPortSerdesTraits::CreateAttributes
