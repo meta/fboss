@@ -26,6 +26,7 @@
 #include "fboss/agent/hw/sai/switch/SaiHashManager.h"
 #include "fboss/agent/hw/sai/switch/SaiHostifManager.h"
 #include "fboss/agent/hw/sai/switch/SaiInSegEntryManager.h"
+#include "fboss/agent/hw/sai/switch/SaiIsolationGroupManager.h"
 #include "fboss/agent/hw/sai/switch/SaiLagManager.h"
 #include "fboss/agent/hw/sai/switch/SaiMacsecManager.h"
 #include "fboss/agent/hw/sai/switch/SaiMirrorManager.h"
@@ -123,6 +124,8 @@ void SaiManagerTable::createSaiTableManagers(
       std::make_unique<SaiInSegEntryManager>(saiStore, this, platform);
   lagManager_ = std::make_unique<SaiLagManager>(
       saiStore, this, platform, concurrentIndices);
+  isolationGroupManager_ =
+      std::make_unique<SaiIsolationGroupManager>(saiStore, this, platform);
   wredManager_ = std::make_unique<SaiWredManager>(saiStore, this, platform);
   tamManager_ = std::make_unique<SaiTamManager>(saiStore, this, platform);
   tunnelManager_ = std::make_unique<SaiTunnelManager>(saiStore, this, platform);
@@ -274,6 +277,7 @@ void SaiManagerTable::reset(bool skipSwitchManager) {
   // Virtual channels carry the port OID as a create-only attribute, so they
   // must be gone before the port is.
   virtualChannelManager_.reset();
+  isolationGroupManager_.reset();
 
   // ports may be referenced in acls, reset ports after acls
   systemPortManager_.reset();
@@ -537,6 +541,13 @@ const SaiInSegEntryManager& SaiManagerTable::inSegEntryManager() const {
 
 SaiLagManager& SaiManagerTable::lagManager() {
   return *lagManager_;
+}
+
+SaiIsolationGroupManager& SaiManagerTable::isolationGroupManager() {
+  return *isolationGroupManager_;
+}
+const SaiIsolationGroupManager& SaiManagerTable::isolationGroupManager() const {
+  return *isolationGroupManager_;
 }
 const SaiLagManager& SaiManagerTable::lagManager() const {
   return *lagManager_;

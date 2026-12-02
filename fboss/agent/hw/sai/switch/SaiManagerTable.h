@@ -35,6 +35,7 @@ class SaiFdbManager;
 class SaiHashManager;
 class SaiHostifManager;
 class SaiInSegEntryManager;
+class SaiIsolationGroupManager;
 class SaiLagManager;
 class SaiMacsecManager;
 class SaiMirrorManager;
@@ -117,6 +118,9 @@ class SaiManagerTable {
 
   SaiHostifManager& hostifManager();
   const SaiHostifManager& hostifManager() const;
+
+  SaiIsolationGroupManager& isolationGroupManager();
+  const SaiIsolationGroupManager& isolationGroupManager() const;
 
   SaiLagManager& lagManager();
   const SaiLagManager& lagManager() const;
@@ -245,6 +249,7 @@ class SaiManagerTable {
   std::unique_ptr<SaiVirtualRouterManager> virtualRouterManager_;
   std::unique_ptr<SaiVlanManager> vlanManager_;
   std::unique_ptr<SaiInSegEntryManager> inSegEntryManager_;
+  std::unique_ptr<SaiIsolationGroupManager> isolationGroupManager_;
   std::unique_ptr<SaiLagManager> lagManager_;
   std::unique_ptr<SaiWredManager> wredManager_;
   std::unique_ptr<SaiTamManager> tamManager_;
