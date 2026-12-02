@@ -1086,6 +1086,15 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
     fieldDstIpV6Word2 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{
         ipV6WordField(*dstIpV6Word2, 2 /* wordIndex */)};
   }
+#if defined(BRCM_SAI_SDK_XGS)
+  if (fieldDstIpV6Word3 && !fieldDstIpV6Word2) {
+    fieldDstIpV6Word2 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{
+        ipV6WordField(0, 2 /* wordIndex */, 0 /* mask */)};
+  } else if (fieldDstIpV6Word2 && !fieldDstIpV6Word3) {
+    fieldDstIpV6Word3 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word3{
+        ipV6WordField(0, 3 /* wordIndex */, 0 /* mask */)};
+  }
+#endif
   const auto dstIpV6Word1 = addedAclEntry->getDstIpV6Word1WithMask();
   const auto dstIpV6Word0 = addedAclEntry->getDstIpV6Word0WithMask();
   const auto dstIpV6WordWithMaskSupported = platform_->getAsic()->isSupported(
