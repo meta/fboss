@@ -1617,6 +1617,30 @@
             }
           ]
       },
+      "EOLO-13T-5H-3B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.1"
+            }
+          ]
+      },
+      "EOLO-13T-5H-4B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.1"
+            }
+          ]
+      },
+      "EOLO-13T-5H-5B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.1"
+            }
+          ]
+      },
       "EOLO-13T-5H-SDR1": {
           "versions": [
             {
@@ -1830,6 +1854,22 @@
             {
               "fwType": 1,
               "version": "2.6"
+            }
+          ]
+      },
+      "FTCF2519E6PCA-FB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1"
+            }
+          ]
+      },
+      "FTCF2519E6PCAFB2": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1"
             }
           ]
       },
@@ -2122,6 +2162,22 @@
             {
               "fwType": 1,
               "version": "86.247"
+            }
+          ]
+      },
+      "T-RH8ENH-NBM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "99.162"
+            }
+          ]
+      },
+      "T-RH8ENH-NBY": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "99.162"
             }
           ]
       },
