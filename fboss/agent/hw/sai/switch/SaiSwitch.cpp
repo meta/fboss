@@ -1829,6 +1829,14 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       &SaiMirrorManager::addNode,
       &SaiMirrorManager::removeMirror);
 
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  {
+    [[maybe_unused]] const auto& lock = lockPolicy.lock();
+    managerTable_->mirrorManager().updatePolicers(
+        *delta.newState()->getMirrors(), getSwitchID());
+  }
+#endif
+
   processChangedDelta(
       delta.getMirrorOnDropReportsDelta(),
       managerTable_->tamManager(),

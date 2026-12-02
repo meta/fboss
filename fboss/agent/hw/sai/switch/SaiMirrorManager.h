@@ -24,6 +24,7 @@ namespace facebook::fboss {
 class SaiManagerTable;
 class SaiPlatform;
 class SaiStore;
+class MultiSwitchMirrorMap;
 
 using SaiMirror2Port = SaiObject<SaiLocalMirrorTraits>;
 using SaiMirror2GreTunnel = SaiObject<SaiEnhancedRemoteMirrorTraits>;
@@ -59,6 +60,11 @@ class SaiMirrorManager {
   void changeMirror(
       const std::shared_ptr<Mirror>& oldMirror,
       const std::shared_ptr<Mirror>& newMirror);
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  void updatePolicers(
+      const MultiSwitchMirrorMap& mirrorMaps,
+      SwitchID switchId);
+#endif
   const SaiMirrorHandle* FOLLY_NULLABLE
   getMirrorHandle(const std::string& mirrorId) const;
   SaiMirrorHandle* FOLLY_NULLABLE getMirrorHandle(const std::string& mirrorId);

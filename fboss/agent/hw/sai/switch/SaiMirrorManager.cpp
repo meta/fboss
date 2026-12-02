@@ -20,6 +20,9 @@
 #include "fboss/agent/hw/sai/switch/SaiSwitchManager.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/platforms/sai/SaiPlatform.h"
+#include "fboss/agent/state/MirrorMap.h"
+
+#include <utility>
 
 namespace facebook::fboss {
 
@@ -216,6 +219,33 @@ void SaiMirrorManager::changeMirror(
   removeMirror(oldMirror);
   addNode(newMirror);
 }
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+// Policer-only changes leave Mirror state unchanged, so getMirrorsDelta()
+// cannot rebind existing sessions to the replacement SAI policer.
+void SaiMirrorManager::updatePolicers(
+    const MultiSwitchMirrorMap& mirrorMaps,
+    SwitchID switchId) {
+  for (const auto& [matcher, mirrors] : mirrorMaps) {
+    if (!HwSwitchMatcher(matcher).has(switchId)) {
+      continue;
+    }
+    for (const auto& [id, mirror] : std::as_const(*mirrors)) {
+      const auto label = mirror->getPolicerLabel();
+      const auto* handle = getMirrorHandle(id);
+      if (!label || !handle) {
+        continue;
+      }
+      const auto* policer =
+          managerTable_->policerManager().getPolicerHandle(*label);
+      if (policer && handle->policer != policer->policer) {
+        changeMirror(mirror, mirror);
+      }
+    }
+  }
+}
+
+#endif
 
 SaiMirrorHandle* FOLLY_NULLABLE
 SaiMirrorManager::getMirrorHandleImpl(const std::string& mirrorId) const {
