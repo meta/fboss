@@ -78,6 +78,40 @@ void SaiIsolationGroupManager::changeIsolationGroup(
   }
 }
 
+void SaiIsolationGroupManager::addMember(
+    SaiIsolationGroupHandle* handle,
+    PortID memberPort) {
+  auto portHandle = managerTable_->portManager().getPortHandle(memberPort);
+  if (!portHandle) {
+    throw FbossError(
+        "Isolation group member port does not exist: ", memberPort);
+  }
+  auto saiPortId = portHandle->port->adapterKey();
+  auto saiGroupId = handle->isolationGroup->adapterKey();
+
+  SaiIsolationGroupMemberTraits::AdapterHostKey adapterHostKey{
+      saiGroupId, saiPortId};
+  SaiIsolationGroupMemberTraits::CreateAttributes attributes{
+      saiGroupId, saiPortId};
+  auto& store = saiStore_->get<SaiIsolationGroupMemberTraits>();
+  handle->members.emplace(
+      memberPort, store.setObject(adapterHostKey, attributes));
+}
+
+void SaiIsolationGroupManager::removeMember(
+    SaiIsolationGroupHandle* handle,
+    PortID memberPort) {
+  // Deliberately does not consult SaiPortManager: see SaiIsolationGroupHandle.
+  auto itr = handle->members.find(memberPort);
+  if (itr == handle->members.end()) {
+    throw FbossError(
+        "Attempted to remove an unknown isolation group member port: ",
+        memberPort);
+  }
+  itr->second.reset();
+  handle->members.erase(itr);
+}
+
 SaiIsolationGroupHandle* FOLLY_NULLABLE
 SaiIsolationGroupManager::getIsolationGroupHandleIf(
     const std::string& name) const {
