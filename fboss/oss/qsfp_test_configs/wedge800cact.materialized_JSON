@@ -825,7 +825,39 @@
             }
           ]
       },
+      "T-RL8ENT-N1M": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
+      "T-RL8ENT-NBM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
+      "T-RL8ENT-NML": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
       "T-RL8ENT-NMM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
+      "T-RL8ENT-NMY": {
           "versions": [
             {
               "fwType": 1,
