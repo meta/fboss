@@ -43,6 +43,7 @@
 #include "fboss/agent/hw/sai/switch/SaiHashManager.h"
 #include "fboss/agent/hw/sai/switch/SaiHostifManager.h"
 #include "fboss/agent/hw/sai/switch/SaiInSegEntryManager.h"
+#include "fboss/agent/hw/sai/switch/SaiIsolationGroupManager.h"
 #include "fboss/agent/hw/sai/switch/SaiLagManager.h"
 #include "fboss/agent/hw/sai/switch/SaiManagerTable.h"
 #include "fboss/agent/hw/sai/switch/SaiMirrorManager.h"
@@ -1313,6 +1314,36 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       lockPolicy,
       &SaiSystemPortManager::removeFabricLinkMonitoringSystemPort,
       delta.oldState());
+  /*
+   * Release every port that is dropping or changing its isolation group before
+   * the groups themselves are touched, or removing a group the port still
+   * points at fails with SAI_STATUS_OBJECT_IN_USE.
+   */
+  processChangedDelta(
+      delta.getPortsDelta(),
+      managerTable_->portManager(),
+      lockPolicy,
+      &SaiPortManager::unbindIsolationGroup);
+  processRemovedDelta(
+      delta.getPortsDelta(),
+      managerTable_->portManager(),
+      lockPolicy,
+      &SaiPortManager::unbindRemovedPortIsolationGroup);
+  /*
+   * An isolation group's members are port oids, so the group has to release
+   * them before the ports themselves are removed: removed groups go entirely,
+   * and surviving groups drop any member whose port is being removed.
+   */
+  processRemovedDelta(
+      delta.getIsolationGroupsDelta(),
+      managerTable_->isolationGroupManager(),
+      lockPolicy,
+      &SaiIsolationGroupManager::removeIsolationGroup);
+  processRemovedDelta(
+      delta.getPortsDelta(),
+      managerTable_->isolationGroupManager(),
+      lockPolicy,
+      &SaiIsolationGroupManager::removePortFromGroups);
   processRemovedDelta(
       delta.getPortsDelta(),
       managerTable_->portManager(),
@@ -1348,6 +1379,31 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       managerTable_->portManager(),
       lockPolicy,
       &SaiPortManager::addPort);
+  /*
+   * Conversely, members can only be created once their ports exist, so groups
+   * are added and updated after ports are. Binding a port to a group then has
+   * to come after that again, since it needs the group's oid.
+   */
+  processAddedDelta(
+      delta.getIsolationGroupsDelta(),
+      managerTable_->isolationGroupManager(),
+      lockPolicy,
+      &SaiIsolationGroupManager::addIsolationGroup);
+  processChangedDelta(
+      delta.getIsolationGroupsDelta(),
+      managerTable_->isolationGroupManager(),
+      lockPolicy,
+      &SaiIsolationGroupManager::changeIsolationGroup);
+  processAddedDelta(
+      delta.getPortsDelta(),
+      managerTable_->portManager(),
+      lockPolicy,
+      &SaiPortManager::addIsolationGroup);
+  processChangedDelta(
+      delta.getPortsDelta(),
+      managerTable_->portManager(),
+      lockPolicy,
+      &SaiPortManager::changeIsolationGroup);
   processAddedDelta(
       delta.getSystemPortsDelta(),
       managerTable_->systemPortManager(),
