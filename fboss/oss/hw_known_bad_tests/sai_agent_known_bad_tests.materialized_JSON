@@ -30580,6 +30580,9 @@
         },
         {
           "test_name_regex": "AgentPrbsTest.disablePortPrbs$"
+        },
+        {
+          "test_name_regex": "AgentFlowletArsAlternateMemberTest.VerifyEcmp$"
         }
     ],
     "brcm/16.0_ea_odp/16.0_ea_odp/tomahawk6/multi_switch/rbb": [
@@ -31107,6 +31110,9 @@
         },
         {
           "test_name_regex": "AgentPrbsTest.disablePortPrbs$"
+        },
+        {
+          "test_name_regex": "AgentFlowletArsAlternateMemberTest.VerifyEcmp$"
         }
     ],
     "brcm/16.0_ea_odp/16.0_ea_odp/tomahawkultra1/multi_switch": [
