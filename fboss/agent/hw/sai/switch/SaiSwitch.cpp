@@ -50,6 +50,7 @@
 #include "fboss/agent/hw/sai/switch/SaiMyMacManager.h"
 #include "fboss/agent/hw/sai/switch/SaiNeighborManager.h"
 #include "fboss/agent/hw/sai/switch/SaiNextHopGroupManager.h"
+#include "fboss/agent/hw/sai/switch/SaiPolicerManager.h"
 #include "fboss/agent/hw/sai/switch/SaiPortManager.h"
 #include "fboss/agent/hw/sai/switch/SaiPortUtils.h"
 #include "fboss/agent/hw/sai/switch/SaiRouteManager.h"
@@ -1804,6 +1805,16 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       &SaiSwitchManager::changeLoadBalancer,
       &SaiSwitchManager::addOrUpdateLoadBalancer,
       &SaiSwitchManager::removeLoadBalancer);
+#endif
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  processDelta(
+      delta.getPolicersDelta(),
+      managerTable_->policerManager(),
+      lockPolicy,
+      &SaiPolicerManager::changePolicer,
+      &SaiPolicerManager::addPolicer,
+      &SaiPolicerManager::removePolicer);
 #endif
 
   /*

@@ -16,6 +16,7 @@
 #include "fboss/agent/hw/sai/store/SaiStore.h"
 #include "fboss/agent/hw/sai/switch/SaiAclTableManager.h"
 #include "fboss/agent/hw/sai/switch/SaiManagerTable.h"
+#include "fboss/agent/hw/sai/switch/SaiPolicerManager.h"
 #include "fboss/agent/hw/sai/switch/SaiSwitchManager.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/platforms/sai/SaiPlatform.h"
@@ -40,7 +41,8 @@ SaiMirrorHandle::SaiMirror SaiMirrorManager::addNodeSpan(
 
 SaiMirrorHandle::SaiMirror SaiMirrorManager::addNodeErSpan(
     const std::shared_ptr<Mirror>& mirror,
-    sai_object_id_t monitorPort) {
+    sai_object_id_t monitorPort,
+    std::optional<sai_object_id_t> policerId) {
   auto mirrorTunnel = mirror->getMirrorTunnel().value();
   auto headerVersion = mirrorTunnel.srcIp.isV4() ? 4 : 6;
   auto truncateSize =
@@ -68,7 +70,7 @@ SaiMirrorHandle::SaiMirror SaiMirrorManager::addNodeErSpan(
       truncateSize,
       mirror->getSamplingRate(),
       tcBufferLimit,
-      std::nullopt};
+      policerId};
   SaiEnhancedRemoteMirrorTraits::AdapterHostKey k{
       SAI_MIRROR_SESSION_TYPE_ENHANCED_REMOTE,
       monitorPort,
@@ -80,7 +82,8 @@ SaiMirrorHandle::SaiMirror SaiMirrorManager::addNodeErSpan(
 
 SaiMirrorHandle::SaiMirror SaiMirrorManager::addNodeSflow(
     const std::shared_ptr<Mirror>& mirror,
-    sai_object_id_t monitorPort) {
+    sai_object_id_t monitorPort,
+    std::optional<sai_object_id_t> policerId) {
   auto mirrorTunnel = mirror->getMirrorTunnel().value();
   auto headerVersion = mirrorTunnel.srcIp.isV4() ? 4 : 6;
   auto truncateSize =
@@ -106,7 +109,7 @@ SaiMirrorHandle::SaiMirror SaiMirrorManager::addNodeSflow(
       truncateSize,
       mirror->getSamplingRate(),
       tcBufferLimit,
-      std::nullopt};
+      policerId};
   SaiSflowMirrorTraits::AdapterHostKey k{
       SAI_MIRROR_SESSION_TYPE_SFLOW,
       monitorPort,
@@ -132,6 +135,22 @@ void SaiMirrorManager::addNode(const std::shared_ptr<Mirror>& mirror) {
              << (mirror->getEgressPortDesc().has_value()
                      ? mirror->getEgressPortDesc()->str()
                      : "none");
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  auto label = mirror->getPolicerLabel();
+  const SaiPolicerHandle* policerHandle = nullptr;
+  const bool policerSupported = platform_->getAsic()->isSupported(
+      HwAsic::Feature::MIRROR_SESSION_POLICER);
+  if (label) {
+    if (!policerSupported) {
+      throw FbossError("Policing unsupported for mirror ", mirror->getID());
+    }
+    policerHandle = managerTable_->policerManager().getPolicerHandle(*label);
+    if (!policerHandle) {
+      throw FbossError(
+          "Mirror ", mirror->getID(), " references undefined policer ", *label);
+    }
+  }
+#endif
   if (!mirror->isResolved()) {
     return;
   }
@@ -143,15 +162,27 @@ void SaiMirrorManager::addNode(const std::shared_ptr<Mirror>& mirror) {
   auto mirrorHandle =
       std::make_unique<SaiMirrorHandle>(mirror->getID(), managerTable_);
   mirrorHandle->policerLabel = mirror->getPolicerLabel();
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  if (policerHandle) {
+    mirrorHandle->policer = policerHandle->policer;
+  }
+#endif
   auto monitorPort = mirror->getEgressPortDesc().has_value()
       ? getMonitorPort(mirror->getEgressPortDesc().value())
       : getMonitorPort(PortDescriptor(mirror->getEgressPort().value()));
-  if (mirror->getMirrorTunnel().has_value()) {
-    auto mirrorTunnel = mirror->getMirrorTunnel().value();
-    if (mirrorTunnel.udpPorts.has_value()) {
-      mirrorHandle->mirror = addNodeSflow(mirror, monitorPort);
+  if (auto tunnel = mirror->getMirrorTunnel()) {
+    std::optional<sai_object_id_t> policerId;
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+    if (mirrorHandle->policer) {
+      policerId = mirrorHandle->policer->adapterKey();
+    } else if (policerSupported) {
+      policerId = SAI_NULL_OBJECT_ID;
+    }
+#endif
+    if (tunnel->udpPorts.has_value()) {
+      mirrorHandle->mirror = addNodeSflow(mirror, monitorPort, policerId);
     } else {
-      mirrorHandle->mirror = addNodeErSpan(mirror, monitorPort);
+      mirrorHandle->mirror = addNodeErSpan(mirror, monitorPort, policerId);
     }
   } else {
     mirrorHandle->mirror = addNodeSpan(monitorPort);

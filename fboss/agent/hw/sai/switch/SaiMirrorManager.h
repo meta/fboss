@@ -11,6 +11,7 @@
 #pragma once
 
 #include "fboss/agent/hw/sai/api/MirrorApi.h"
+#include "fboss/agent/hw/sai/api/PolicerApi.h"
 #include "fboss/agent/hw/sai/api/Types.h"
 #include "fboss/agent/hw/sai/store/SaiObject.h"
 #include "fboss/agent/state/Mirror.h"
@@ -39,6 +40,7 @@ struct SaiMirrorHandle {
   std::string mirrorId;
   SaiManagerTable* managerTable;
   std::optional<std::string> policerLabel;
+  std::shared_ptr<SaiObject<SaiPolicerTraits>> policer;
   SaiMirror mirror;
   MirrorSaiId adapterKey() {
     return std::visit(
@@ -71,10 +73,12 @@ class SaiMirrorManager {
   SaiMirrorHandle::SaiMirror addNodeSpan(sai_object_id_t monitorPort);
   SaiMirrorHandle::SaiMirror addNodeErSpan(
       const std::shared_ptr<Mirror>& mirror,
-      sai_object_id_t monitorPort);
+      sai_object_id_t monitorPort,
+      std::optional<sai_object_id_t> policerId);
   SaiMirrorHandle::SaiMirror addNodeSflow(
       const std::shared_ptr<Mirror>& mirror,
-      sai_object_id_t monitorPort);
+      sai_object_id_t monitorPort,
+      std::optional<sai_object_id_t> policerId);
   sai_object_id_t getMonitorPort(const PortDescriptor& portDesc);
 
   SaiStore* saiStore_;
