@@ -274,6 +274,7 @@ void HwBasePortFb303Stats::queueChanged(
       ? std::nullopt
       : std::optional<std::string>(qitr->second);
   queueId2Name_[queueId] = queueName;
+  queueId2Type_[queueId] = cfg::StreamType::UNICAST;
   for (auto statKey : kQueueMonotonicCounterStatKeys()) {
     reinitStat(statKey, queueId, oldQueueName);
   }
@@ -281,6 +282,14 @@ void HwBasePortFb303Stats::queueChanged(
     utility::deleteCounter(
         statName(statKey, portName_, queueId, queueId2Name_[queueId]));
   }
+}
+
+void HwBasePortFb303Stats::queueChanged(
+    int queueId,
+    const std::string& queueName,
+    cfg::StreamType streamType) {
+  queueChanged(queueId, queueName);
+  queueId2Type_[queueId] = streamType;
 }
 
 void HwBasePortFb303Stats::queueRemoved(int queueId) {
@@ -293,6 +302,7 @@ void HwBasePortFb303Stats::queueRemoved(int queueId) {
         statName(statKey, portName_, queueId, queueId2Name_[queueId]));
   }
   queueId2Name_.erase(queueId);
+  queueId2Type_.erase(queueId);
 }
 
 void HwBasePortFb303Stats::pfcConfigChanged(
@@ -459,6 +469,11 @@ void HwBasePortFb303Stats::setPgCounter(
 void HwBasePortFb303Stats::updateQueueWatermarkStats(
     const std::map<int16_t, int64_t>& queueWatermarks) const {
   for (const auto& [queueId, queueName] : queueId2Name_) {
+    auto typeItr = queueId2Type_.find(queueId);
+    if (typeItr != queueId2Type_.end() &&
+        typeItr->second == cfg::StreamType::MULTICAST) {
+      continue;
+    }
     auto watermarkItr = queueWatermarks.find(queueId);
     CHECK(watermarkItr != queueWatermarks.end());
     STATS_buffer_watermark_ucast.addValue(
@@ -472,6 +487,11 @@ void HwBasePortFb303Stats::updateQueueWatermarkStats(
 void HwBasePortFb303Stats::updateEgressGvoqWatermarkStats(
     const std::map<int16_t, int64_t>& gvoqWatermarks) const {
   for (const auto& [queueId, queueName] : queueId2Name_) {
+    auto typeItr = queueId2Type_.find(queueId);
+    if (typeItr != queueId2Type_.end() &&
+        typeItr->second == cfg::StreamType::MULTICAST) {
+      continue;
+    }
     auto watermarkItr = gvoqWatermarks.find(queueId);
     CHECK(watermarkItr != gvoqWatermarks.end());
     STATS_egress_gvoq_watermark.addValue(

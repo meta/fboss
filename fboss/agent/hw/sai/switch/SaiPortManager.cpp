@@ -1154,7 +1154,8 @@ void SaiPortManager::loadPortQueues(const Port& swPort) {
           : folly::to<std::string>("queue", portQueue->getID());
       // Port stats map is sparse, since we don't maintain/publish stats
       // for disabled ports
-      pitr->second->queueChanged(portQueue->getID(), queueName);
+      pitr->second->queueChanged(
+          portQueue->getID(), queueName, portQueue->getStreamType());
     }
     updatedPortQueue.push_back(clonedPortQueue);
   }
@@ -2077,7 +2078,8 @@ void SaiPortManager::changeQueue(
     if (pitr != portStats_.end()) {
       // Port stats map is sparse, since we don't maintain/publish stats
       // for disabled ports
-      pitr->second->queueChanged(newPortQueue->getID(), queueName);
+      pitr->second->queueChanged(
+          newPortQueue->getID(), queueName, newPortQueue->getStreamType());
     }
     portHandle->configuredQueues.push_back(queueHandle);
   }

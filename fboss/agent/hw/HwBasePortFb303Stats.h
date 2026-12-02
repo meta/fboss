@@ -55,6 +55,9 @@ class HwBasePortFb303Stats {
             linkDebounceRetriggerCounterSupported),
         sllHllDiscardCounterSupported_(sllHllDiscardCounterSupported),
         portCounters_(HwFb303Stats(std::move(multiSwitchStatsPrefix))) {
+    for (const auto& queue : queueId2Name_) {
+      queueId2Type_[queue.first] = cfg::StreamType::UNICAST;
+    }
     pfcInfo_.inCongestionDiscardCountSupported =
         inCongestionDiscardCountSupported;
     pfcInfo_.inCongestionDiscardSeenSupported =
@@ -82,6 +85,10 @@ class HwBasePortFb303Stats {
     reinitStats(oldPortName);
   }
   virtual void queueChanged(int queueId, const std::string& queueName);
+  void queueChanged(
+      int queueId,
+      const std::string& queueName,
+      cfg::StreamType streamType);
   virtual void queueRemoved(int queueId);
   void pfcConfigChanged(
       std::vector<PfcPriority> enabledPriorities,
@@ -256,6 +263,7 @@ class HwBasePortFb303Stats {
       std::optional<std::string> oldQueueName);
 
   std::string portName_;
+  folly::F14FastMap<int, cfg::StreamType> queueId2Type_;
   bool srv6MysidDiscardCounterSupported_{false};
   bool mplsLabelLookupFailCounterSupported_{false};
   bool linkDebounceRetriggerCounterSupported_{false};

@@ -891,6 +891,67 @@ TEST(HwPortFb303StatsTest, AddQueue) {
   }
 }
 
+TEST(HwPortFb303StatsTest, AddMulticastQueuesWithUnicastWatermarks) {
+  HwPortFb303Stats::QueueId2Name queueNames;
+  auto counters = getEmptyStats();
+  counters.queueWatermarkBytes_()->clear();
+  counters.egressGvoqWatermarkBytes_()->clear();
+  for (int queueId = 0; queueId < 8; ++queueId) {
+    queueNames[queueId] = folly::to<std::string>("queue", queueId);
+    counters.queueWatermarkBytes_()[queueId] = 420;
+    counters.egressGvoqWatermarkBytes_()[queueId] = 0;
+  }
+  HwPortFb303Stats stats(kPortName, queueNames);
+  auto now = duration_cast<seconds>(system_clock::now().time_since_epoch());
+  stats.updateStats(counters, now);
+  for (int queueId = 8; queueId < 12; ++queueId) {
+    stats.queueChanged(
+        queueId,
+        folly::to<std::string>("queue", queueId),
+        cfg::StreamType::MULTICAST);
+    counters.queueOutPackets_()[queueId] = 0;
+    counters.queueOutBytes_()[queueId] = 0;
+    counters.queueOutDiscardPackets_()[queueId] = 0;
+    counters.queueOutDiscardBytes_()[queueId] = 0;
+  }
+  stats.updateStats(counters, now);
+  counters.queueOutPackets_()[11] = 10;
+  counters.queueOutBytes_()[11] = 900;
+  counters.queueOutDiscardPackets_()[11] = 2;
+  counters.queueOutDiscardBytes_()[11] = 180;
+  stats.updateStats(counters, now + seconds(1));
+  for (auto [statKey, expected] :
+       {std::pair{kOutPkts(), 10},
+        std::pair{kOutBytes(), 900},
+        std::pair{kOutCongestionDiscards(), 2},
+        std::pair{kOutCongestionDiscardsBytes(), 180}}) {
+    EXPECT_EQ(
+        stats.getCounterLastIncrement(
+            HwPortFb303Stats::statName(statKey, kPortName, 11, "queue11")),
+        expected);
+  }
+}
+
+TEST(HwPortFb303StatsTest, MissingUnicastWatermarkStillFails) {
+  HwPortFb303Stats stats(kPortName, kQueue2Name);
+  stats.queueChanged(8, "queue8", cfg::StreamType::MULTICAST);
+  auto counters = getEmptyStats();
+  counters.queueWatermarkBytes_()->erase(2);
+  auto now = duration_cast<seconds>(system_clock::now().time_since_epoch());
+  EXPECT_DEATH(stats.updateStats(counters, now), "watermarkItr");
+}
+
+TEST(HwPortFb303StatsTest, MulticastQueueChangedToUnicastRequiresWatermark) {
+  HwPortFb303Stats stats(kPortName, kQueue2Name);
+  stats.queueChanged(3, "queue3", cfg::StreamType::MULTICAST);
+  auto counters = getEmptyStats();
+  auto now = duration_cast<seconds>(system_clock::now().time_since_epoch());
+  stats.updateStats(counters, now);
+  stats.queueRemoved(3);
+  stats.queueChanged(3, "queue3", cfg::StreamType::UNICAST);
+  EXPECT_DEATH(stats.updateStats(counters, now), "watermarkItr");
+}
+
 TEST(HwPortFb303StatsTest, RemoveQueue) {
   HwPortFb303Stats stats(kPortName, kQueue2Name);
   stats.queueRemoved(1);
