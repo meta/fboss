@@ -41,6 +41,7 @@ add_executable(switch_test
 )
 
 target_link_libraries(switch_test
+    agent_hw_test_thrift_handler
     agent_test_utils
     switchid_scope_resolver
     sai_platform

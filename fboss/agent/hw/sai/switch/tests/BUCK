@@ -127,6 +127,9 @@ switch_manager_unittest(
     srcs = [
         "MirrorManagerTest.cpp",
     ],
+    extra_deps = [
+        "//fboss/agent/hw/sai/hw_test:agent_hw_test_thrift_handler-fake",
+    ],
 )
 
 switch_manager_unittest(
