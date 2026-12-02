@@ -2729,20 +2729,29 @@ void ThriftHandler::patchCurrentStateJSONForPaths(
         "Both remoteSystemPorts and remoteRifs must be provided together for every switchID");
   }
 
-  auto updateDsfStateFn = [this, switchId2SystemPorts, switchId2Rifs](
+  auto updateDsfStateFn = [sw = sw_, switchId2SystemPorts, switchId2Rifs](
                               const std::shared_ptr<SwitchState>& in) {
     auto newState = DsfStateUpdaterUtil::getUpdatedState(
         in,
-        sw_->getScopeResolver(),
-        sw_->getRib(),
+        sw->getScopeResolver(),
+        sw->getRib(),
         switchId2SystemPorts,
         switchId2Rifs);
     return newState;
   };
 
-  sw_->updateState(
-      fmt::format("Update state by patchCurrentStateJSONForPaths: "),
-      std::move(updateDsfStateFn));
+  // DsfStateUpdaterUtil changes the RIB from within the state update, so the
+  // RIB thread has to queue it, as in DsfSubscription. Without waiting: this
+  // call never did.
+  auto* rib = sw_->getRib();
+  if (!rib) {
+    throw FbossError("RIB not initialized");
+  }
+  rib->updateStateInRibThreadAsync(
+      [sw = sw_, updateDsfStateFn = std::move(updateDsfStateFn)]() {
+        sw->updateStateBlocking(
+            "Update state by patchCurrentStateJSONForPaths", updateDsfStateFn);
+      });
 }
 
 void ThriftHandler::getPortStatusImpl(

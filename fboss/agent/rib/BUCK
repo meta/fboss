@@ -56,6 +56,7 @@ cpp_library(
     ],
     deps = [
         "fbsource//xplat/folly:conv",
+        "fbsource//xplat/folly:exception_string",
         "fbsource//xplat/folly:scope_guard",
         "fbsource//xplat/folly/logging:logging",
         "//fboss/agent:address_utils",
@@ -109,6 +110,7 @@ cpp_unittest(
         "test/NextHopMapPopulationTests.cpp",
         "test/PolicyRouteBindingTests.cpp",
         "test/ReconstructRibFromSwitchStateTests.cpp",
+        "test/RibLockingTests.cpp",
         "test/RibLpmTests.cpp",
         "test/RibMySidUpdateTests.cpp",
         "test/RibMySidUpdaterTests.cpp",
@@ -127,6 +129,7 @@ cpp_unittest(
         "fbsource//xplat/folly/json:dynamic",
         "fbsource//xplat/folly/logging:logging",
         "fbsource//xplat/folly/portability:gflags",
+        "fbsource//xplat/folly/synchronization:baton",
         ":fib_updater",
         ":network_to_route_map",
         ":nexthop_id_manager",
@@ -154,6 +157,7 @@ cpp_unittest(
         "//fboss/agent/test:label_forwarding_utils",
         "//fboss/agent/test:utils",
         "//fboss/agent/test/utils:nexthop_id_test_utils",
+        "//fboss/thrift_cow/nodes:serializer",
     ],
     external_deps = [
         "gflags",
