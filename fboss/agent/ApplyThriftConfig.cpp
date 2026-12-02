@@ -3638,6 +3638,21 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
           *newIsolationGroup,
           " which does not exist in the isolation group map");
     }
+    // Loud rejection on an ASIC that cannot program isolation groups, rather
+    // than accepting config the hardware will silently not honour.
+    const auto portSwitchIds =
+        scopeResolver_.scope(PortID(*portConf->logicalID())).switchIds();
+    for (const auto& switchId : portSwitchIds) {
+      if (!hwAsicTable_->isFeatureSupported(
+              switchId, HwAsic::Feature::ISOLATION_GROUP)) {
+        throw FbossError(
+            "Port ",
+            orig->getID(),
+            " references isolation group: ",
+            *newIsolationGroup,
+            " but its ASIC does not support ISOLATION_GROUP");
+      }
+    }
   }
 
   auto newFabricLinkMonSwitchId = getFabricLinkMonitoringPortSwitchId(
@@ -6307,6 +6322,15 @@ std::shared_ptr<IsolationGroup> ThriftConfigApplier::createIsolationGroup(
   auto group = std::make_shared<IsolationGroup>(name);
   group->setType(*config.type());
   group->setMemberPorts(*config.memberPorts());
+  for (const auto& switchId : scopeResolver_.scope(group).switchIds()) {
+    if (!hwAsicTable_->isFeatureSupported(
+            switchId, HwAsic::Feature::ISOLATION_GROUP)) {
+      throw FbossError(
+          "Isolation group ",
+          name,
+          " is configured but its ASIC does not support ISOLATION_GROUP");
+    }
+  }
   return group;
 }
 
