@@ -97,11 +97,16 @@ class AgentVrfTest : public AgentHwTest {
     return getProgrammedState()->getInterfaceIDForPort(PortDescriptor(port));
   }
 
+  folly::MacAddress packetSrcMac() const {
+    auto intfMac =
+        getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
+    return utility::MacAddressGenerator().get(intfMac.u64HBO() + 1);
+  }
+
   // Sent out of port and looped back, so routed in port's VRF
   std::unique_ptr<TxPacket> makePacket(PortID port) const {
     auto intfMac =
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
-    auto srcMac = utility::MacAddressGenerator().get(intfMac.u64HBO() + 1);
     std::optional<VlanID> vlan;
     if (getVlanIDForTx()) {
       vlan =
@@ -110,7 +115,7 @@ class AgentVrfTest : public AgentHwTest {
     return utility::makeUDPTxPacket(
         getSw(),
         vlan,
-        srcMac,
+        packetSrcMac(),
         intfMac,
         folly::IPAddressV6(kTestSrcIpV6),
         folly::IPAddressV6("2001:db8:100::1"),
@@ -141,6 +146,7 @@ TEST_F(AgentVrfTest, RouteInVrf) {
             ecmpHelper(RouterID(0)).ip(PortDescriptor(defaultVrfEgressPort())),
             *getAgentEnsemble()));
 
+    learnL2EntryIfPending(packetSrcMac(), ingressPort());
     auto vrfOutBefore =
         utility::getPortOutPkts(getLatestPortStats(vrfEgressPort()));
     auto defaultVrfOutBefore =
@@ -212,6 +218,7 @@ TEST_F(AgentVrfTest, MoveInterfaceAtRuntime) {
 
     // The kTestVrf ECMP route keeps its next hop on the other interface
     getSw()->updateInterfaceVrfs({{movingIntf, RouterID(0)}});
+    learnL2EntryIfPending(packetSrcMac(), ingressPort());
     auto vrfBefore = outPkts(vrfEgressPort());
     auto movedBefore = outPkts(vrfSecondEgressPort());
     for (int i = 0; i < 10; ++i) {
@@ -223,6 +230,7 @@ TEST_F(AgentVrfTest, MoveInterfaceAtRuntime) {
     EXPECT_EQ(outPkts(vrfSecondEgressPort()), movedBefore);
 
     // The moved interface routes in the default VRF
+    learnL2EntryIfPending(packetSrcMac(), vrfSecondEgressPort());
     auto defaultBefore = outPkts(defaultVrfEgressPort());
     getSw()->sendPacketOutOfPortAsync(
         makePacket(vrfSecondEgressPort()), vrfSecondEgressPort());
