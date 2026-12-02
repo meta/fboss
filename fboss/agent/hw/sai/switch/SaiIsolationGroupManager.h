@@ -16,6 +16,7 @@
 namespace facebook::fboss {
 
 class SaiManagerTable;
+class Port;
 class SaiPlatform;
 class SaiStore;
 
@@ -61,6 +62,9 @@ class SaiIsolationGroupManager {
   void changeIsolationGroup(
       const std::shared_ptr<IsolationGroup>& oldGroup,
       const std::shared_ptr<IsolationGroup>& newGroup);
+  // Drop a port that is about to be removed from every group it is a member
+  // of, since the SDK cannot remove a port that a member still points at.
+  void removePortFromGroups(const std::shared_ptr<Port>& removedPort);
 
   SaiIsolationGroupHandle* FOLLY_NULLABLE
   getIsolationGroupHandleIf(const std::string& name) const;

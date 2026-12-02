@@ -6,6 +6,7 @@
 #include "fboss/agent/hw/sai/store/SaiStore.h"
 #include "fboss/agent/hw/sai/switch/SaiManagerTable.h"
 #include "fboss/agent/hw/sai/switch/SaiPortManager.h"
+#include "fboss/agent/state/Port.h"
 
 #include <folly/logging/xlog.h>
 
@@ -110,6 +111,15 @@ void SaiIsolationGroupManager::removeMember(
   }
   itr->second.reset();
   handle->members.erase(itr);
+}
+
+void SaiIsolationGroupManager::removePortFromGroups(
+    const std::shared_ptr<Port>& removedPort) {
+  for (auto& [name, handle] : handles_) {
+    if (handle->members.contains(removedPort->getID())) {
+      removeMember(handle.get(), removedPort->getID());
+    }
+  }
 }
 
 SaiIsolationGroupHandle* FOLLY_NULLABLE

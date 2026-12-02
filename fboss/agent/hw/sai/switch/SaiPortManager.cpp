@@ -3851,6 +3851,79 @@ void SaiPortManager::programIsolationGroup(
              << " on port " << portId;
 }
 
+void SaiPortManager::addIsolationGroup(const std::shared_ptr<Port>& swPort) {
+  if (!swPort->getIsolationGroup().has_value()) {
+    return;
+  }
+  programIsolationGroup(swPort->getID(), swPort->getIsolationGroup());
+}
+
+void SaiPortManager::changeIsolationGroup(
+    const std::shared_ptr<Port>& oldPort,
+    const std::shared_ptr<Port>& newPort) {
+  if (oldPort->getIsolationGroup() == newPort->getIsolationGroup()) {
+    return;
+  }
+  programIsolationGroup(newPort->getID(), newPort->getIsolationGroup());
+}
+
+/*
+ * Drop the port's reference to its old isolation group, ahead of that group
+ * being removed. Binding and unbinding are separate passes because the
+ * ordering constraints point in opposite directions: a group cannot be removed
+ * while a port still points at it, and a port cannot be bound to a group that
+ * does not exist yet. So unbind runs before isolation group removes, and bind
+ * runs after isolation group adds. A port moving to a group that already exists
+ * is bound to it directly, so it is never left unisolated in between.
+ */
+void SaiPortManager::unbindIsolationGroup(
+    const std::shared_ptr<Port>& oldPort,
+    const std::shared_ptr<Port>& newPort) {
+  if (oldPort->getIsolationGroup() == newPort->getIsolationGroup()) {
+    return;
+  }
+  if (!oldPort->getIsolationGroup().has_value()) {
+    // Nothing was bound, so there is nothing to release.
+    return;
+  }
+  const auto& newGroup = newPort->getIsolationGroup();
+  if (newGroup.has_value() &&
+      managerTable_->isolationGroupManager().getIsolationGroupHandleIf(
+          *newGroup)) {
+    programIsolationGroup(newPort->getID(), newGroup);
+    return;
+  }
+  programIsolationGroup(newPort->getID(), std::nullopt);
+}
+
+void SaiPortManager::unbindRemovedPortIsolationGroup(
+    const std::shared_ptr<Port>& removedPort) {
+  if (removedPort->getIsolationGroup().has_value()) {
+    programIsolationGroup(removedPort->getID(), std::nullopt);
+  }
+}
+
+void SaiPortManager::clearIsolationGroups() {
+  auto clear = [](const Handles& handles) {
+    for (const auto& portIdAndHandle : handles) {
+      auto& port = portIdAndHandle.second->port;
+      auto isolationGroup =
+          std::get<std::optional<SaiPortTraits::Attributes::IsolationGroup>>(
+              port->attributes());
+      // Read the cached value rather than asking the asic whether it supports
+      // isolation groups: this runs during SaiManagerTable teardown, where the
+      // pure virtual HwAsic::isSupported() is not callable.
+      if (isolationGroup && isolationGroup->value() != SAI_NULL_OBJECT_ID) {
+        port->setOptionalAttribute(
+            SaiPortTraits::Attributes::IsolationGroup{SAI_NULL_OBJECT_ID});
+      }
+    }
+  };
+  clear(handles_);
+  // Some SDKs keep a removed port alive until its lanes are reused.
+  clear(removedHandles_);
+}
+
 void SaiPortManager::programMirror(
     PortID portId,
     MirrorDirection direction,

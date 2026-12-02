@@ -235,9 +235,21 @@ class SaiPortManager {
   void clearQosPolicy(PortID portID);
   void clearQosPolicy(const std::shared_ptr<QosPolicy>& qosPolicy);
   void clearQosPolicy();
+  void addIsolationGroup(const std::shared_ptr<Port>& swPort);
+  void unbindIsolationGroup(
+      const std::shared_ptr<Port>& oldPort,
+      const std::shared_ptr<Port>& newPort);
+  void unbindRemovedPortIsolationGroup(
+      const std::shared_ptr<Port>& removedPort);
+  void changeIsolationGroup(
+      const std::shared_ptr<Port>& oldPort,
+      const std::shared_ptr<Port>& newPort);
   void programIsolationGroup(
       PortID portId,
       const std::optional<std::string>& isolationGroupName);
+  // Unbind every port from its isolation group, so the groups can be torn down
+  // without any port still holding their oid.
+  void clearIsolationGroups();
 
   void clearArsConfig(PortID portID);
   void clearArsConfig();

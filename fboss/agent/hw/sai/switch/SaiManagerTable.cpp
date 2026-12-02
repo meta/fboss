@@ -277,6 +277,12 @@ void SaiManagerTable::reset(bool skipSwitchManager) {
   // Virtual channels carry the port OID as a create-only attribute, so they
   // must be gone before the port is.
   virtualChannelManager_.reset();
+
+  // Isolation groups and ports have a circular dependency, as mirrors do: a
+  // group's members are port oids, and the group's oid is a port attribute.
+  // Unbind every port first, then drop the groups, so neither side holds a
+  // reference to the other by the time ports are removed.
+  portManager_->clearIsolationGroups();
   isolationGroupManager_.reset();
 
   // ports may be referenced in acls, reset ports after acls
