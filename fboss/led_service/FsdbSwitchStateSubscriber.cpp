@@ -18,7 +18,11 @@ namespace facebook::fboss {
  * callback will update the Led Manager synchronized port info map
  */
 void FsdbSwitchStateSubscriber::subscribeToStates(LedManager* ledManager) {
-  subscribeToState(getSwitchStatePath(), getTransceiverStatePath(), ledManager);
+  subscribeToState(
+      getSwitchStatePortMapsPath(),
+      getSwitchSettingsMapPath(),
+      getTransceiverStatePath(),
+      ledManager);
 }
 
 /*
@@ -27,7 +31,10 @@ void FsdbSwitchStateSubscriber::subscribeToStates(LedManager* ledManager) {
  * This function removes the subscriptions to FSDB
  */
 void FsdbSwitchStateSubscriber::removeStateSubscriptions() {
-  removeStateSubscribe(getSwitchStatePath(), getTransceiverStatePath());
+  removeStateSubscribe(
+      getSwitchStatePortMapsPath(),
+      getSwitchSettingsMapPath(),
+      getTransceiverStatePath());
 }
 
 /*
@@ -37,7 +44,8 @@ void FsdbSwitchStateSubscriber::removeStateSubscriptions() {
  * a given path.
  */
 void FsdbSwitchStateSubscriber::subscribeToState(
-    const std::vector<std::string>& switchStatePath,
+    const std::vector<std::string>& portMapsPath,
+    const std::vector<std::string>& switchSettingsPath,
     const std::vector<std::string>& transceiverStatePath,
     LedManager* ledManager) {
   // Subscribe to FSDB only if the LED config is enabled
@@ -49,70 +57,96 @@ void FsdbSwitchStateSubscriber::subscribeToState(
   auto stateCb = [](fsdb::SubscriptionState /*old*/,
                     fsdb::SubscriptionState /*new*/,
                     std::optional<bool> /*initialSyncHasData*/) {};
-  auto switchDataCb = [=](fsdb::OperState&& state) {
-    if (auto contents = state.contents()) {
-      // Deserialize the FSDB update to switch state struct. This will be
-      // used by LED manager thread later
-      auto newSwitchStateData = apache::thrift::BinarySerializer::deserialize<
-          fboss::state::SwitchState>(*contents);
-      auto& swSettings = newSwitchStateData.switchSettingsMap().value();
-      auto swPortMaps = newSwitchStateData.portMaps().value();
+  // Called with the cache locked, so updates from the port map and switch
+  // settings subscriptions reach the LED manager in order.
+  auto sendLedSwitchStateUpdate = [ledManager](const SwitchStateCache& cache) {
+    std::map<short, LedManager::LedSwitchStateUpdate> ledSwitchStateUpdate;
 
-      std::map<short, LedManager::LedSwitchStateUpdate> ledSwitchStateUpdate;
-
-      for (auto& [switchStr, oneSwPortMap] : swPortMaps) {
-        bool switchDrained = false;
-        if (swSettings.find(switchStr) != swSettings.end()) {
-          switchDrained =
-              swSettings[switchStr].actualSwitchDrainState().value() ==
-              cfg::SwitchDrainState::DRAINED;
-        }
-        for (auto& [onePortId, onePortInfo] : oneSwPortMap) {
-          ledSwitchStateUpdate[onePortId].swPortId = onePortId;
-          ledSwitchStateUpdate[onePortId].portName =
-              onePortInfo.portName().value();
-          ledSwitchStateUpdate[onePortId].portProfile =
-              onePortInfo.portProfileID().value();
-          ledSwitchStateUpdate[onePortId].operState =
-              onePortInfo.portOperState().value();
-          if (onePortInfo.portLedExternalState().has_value()) {
-            ledSwitchStateUpdate[onePortId].ledExternalState =
-                onePortInfo.portLedExternalState().value();
-          }
-
-          // We consider the port drained if either the local port is
-          // drained or the local switch is drained.
-          bool localPortDrained =
-              folly::copy(onePortInfo.drainState().value()) ==
-                  cfg::PortDrainState::DRAINED ||
-              switchDrained;
-          ledSwitchStateUpdate[onePortId].drained = localPortDrained;
-          ledSwitchStateUpdate[onePortId].mismatchedNeighbor =
-              std::find(
-                  onePortInfo.activeErrors()->begin(),
-                  onePortInfo.activeErrors()->end(),
-                  PortError::MISMATCHED_NEIGHBOR) !=
-              onePortInfo.activeErrors()->end();
-        }
+    for (auto& [switchStr, oneSwPortMap] : cache.portMaps) {
+      bool switchDrained = false;
+      if (cache.switchDrained.find(switchStr) != cache.switchDrained.end()) {
+        switchDrained = cache.switchDrained.at(switchStr);
       }
+      for (auto& [onePortId, onePortInfo] : oneSwPortMap) {
+        ledSwitchStateUpdate[onePortId].swPortId = onePortId;
+        ledSwitchStateUpdate[onePortId].portName =
+            onePortInfo.portName().value();
+        ledSwitchStateUpdate[onePortId].portProfile =
+            onePortInfo.portProfileID().value();
+        ledSwitchStateUpdate[onePortId].operState =
+            onePortInfo.portOperState().value();
+        if (onePortInfo.portLedExternalState().has_value()) {
+          ledSwitchStateUpdate[onePortId].ledExternalState =
+              onePortInfo.portLedExternalState().value();
+        }
 
-      if (ledManager) {
-        folly::via(ledManager->getEventBase()).thenValue([=](auto&&) {
-          ledManager->updateLedStatus(ledSwitchStateUpdate);
-        });
-
-      } else {
-        XLOG(ERR) << "Subscribed data came for invalid LED Manager";
+        // We consider the port drained if either the local port is
+        // drained or the local switch is drained.
+        bool localPortDrained = folly::copy(onePortInfo.drainState().value()) ==
+                cfg::PortDrainState::DRAINED ||
+            switchDrained;
+        ledSwitchStateUpdate[onePortId].drained = localPortDrained;
+        ledSwitchStateUpdate[onePortId].mismatchedNeighbor =
+            std::find(
+                onePortInfo.activeErrors()->begin(),
+                onePortInfo.activeErrors()->end(),
+                PortError::MISMATCHED_NEIGHBOR) !=
+            onePortInfo.activeErrors()->end();
       }
     }
+
+    if (ledManager) {
+      folly::via(ledManager->getEventBase()).thenValue([=](auto&&) {
+        ledManager->updateLedStatus(ledSwitchStateUpdate);
+      });
+
+    } else {
+      XLOG(ERR) << "Subscribed data came for invalid LED Manager";
+    }
   };
-  pubSubMgr()->addStatePathSubscription(switchStatePath, stateCb, switchDataCb);
+
+  auto portMapsDataCb = [cache = switchStateCache_,
+                         sendLedSwitchStateUpdate](fsdb::OperState&& state) {
+    if (auto contents = state.contents()) {
+      auto lockedCache = cache->wlock();
+      lockedCache->portMaps = apache::thrift::BinarySerializer::deserialize<
+          decltype(SwitchStateCache::portMaps)>(*contents);
+      sendLedSwitchStateUpdate(*lockedCache);
+    }
+  };
+  pubSubMgr()->addStatePathSubscription(portMapsPath, stateCb, portMapsDataCb);
   std::string fullPathSwitch;
-  for (auto& path : switchStatePath) {
+  for (auto& path : portMapsPath) {
     fullPathSwitch += "/" + path;
   }
   XLOG(INFO) << "LED Service Subscribed to FSDB switch state path"
              << fullPathSwitch;
+
+  auto switchSettingsDataCb = [cache = switchStateCache_,
+                               sendLedSwitchStateUpdate](
+                                  fsdb::OperState&& state) {
+    if (auto contents = state.contents()) {
+      auto swSettings = apache::thrift::BinarySerializer::deserialize<std::map<
+          fboss::state::SwitchIdList,
+          fboss::state::SwitchSettingsFields>>(*contents);
+      auto lockedCache = cache->wlock();
+      lockedCache->switchDrained.clear();
+      for (const auto& [switchStr, settings] : swSettings) {
+        lockedCache->switchDrained[switchStr] =
+            settings.actualSwitchDrainState().value() ==
+            cfg::SwitchDrainState::DRAINED;
+      }
+      sendLedSwitchStateUpdate(*lockedCache);
+    }
+  };
+  pubSubMgr()->addStatePathSubscription(
+      switchSettingsPath, stateCb, switchSettingsDataCb);
+  std::string fullPathSwitchSettings;
+  for (auto& path : switchSettingsPath) {
+    fullPathSwitchSettings += "/" + path;
+  }
+  XLOG(INFO) << "LED Service Subscribed to FSDB switch state path"
+             << fullPathSwitchSettings;
 
   auto tcvrStateCb = [](fsdb::SubscriptionState /*old*/,
                         fsdb::SubscriptionState /*new*/,
@@ -159,11 +193,13 @@ void FsdbSwitchStateSubscriber::subscribeToState(
  * path
  */
 void FsdbSwitchStateSubscriber::removeStateSubscribe(
-    const std::vector<std::string>& switchPath,
+    const std::vector<std::string>& portMapsPath,
+    const std::vector<std::string>& switchSettingsPath,
     const std::vector<std::string>& transceiverPath) {
-  pubSubMgr()->removeStatePathSubscription(switchPath);
+  pubSubMgr()->removeStatePathSubscription(portMapsPath);
+  pubSubMgr()->removeStatePathSubscription(switchSettingsPath);
   std::string fullPathSwitch;
-  for (auto& path : switchPath) {
+  for (auto& path : portMapsPath) {
     fullPathSwitch += "/" + path;
   }
   XLOG(INFO) << "LED Service Removed from FSDB subscription" << fullPathSwitch;
