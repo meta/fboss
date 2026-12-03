@@ -1814,6 +1814,17 @@ void SaiPortManager::programSerdes(
     createSerdesWithZeroPreemphasis(portHandle, swPort->getPinConfigs());
   }
   if (platform_->getAsic()->getAsicType() ==
+          cfg::AsicType::ASIC_TYPE_TOMAHAWK4 &&
+      !serdes && swPort->getZeroPreemphasis() && supportsZeroPreemphasis &&
+      std::get<std::optional<SaiPortSerdesTraits::Attributes::TxFirMain>>(
+          serdesAttributes)
+          .has_value()) {
+    // TH4 rejects creating a serdes object with both the legacy Preemphasis
+    // and the TX FIR taps (INVALID_PARAMETER). Create it with Preemphasis
+    // only; the setObject() below then programs the zeroed taps as an update.
+    createSerdesWithZeroPreemphasis(portHandle, swPort->getPinConfigs());
+  }
+  if (platform_->getAsic()->getAsicType() ==
           cfg::AsicType::ASIC_TYPE_TOMAHAWK5 ||
       platform_->getAsic()->getAsicType() ==
           cfg::AsicType::ASIC_TYPE_TOMAHAWK6 ||
