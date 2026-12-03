@@ -460,7 +460,6 @@ class AgentCoppTest : public AgentHwTest {
     if constexpr (!isTrunk) {
       utility::EcmpSetupAnyNPorts6 ecmpHelper(
           getProgrammedState(),
-          getSw()->needL2EntryForNeighbor(),
           useInterfaceMac
               ? getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())
               : getLocalMacAddress());
@@ -468,7 +467,6 @@ class AgentCoppTest : public AgentHwTest {
     } else {
       utility::EcmpSetupTargetedPorts6 ecmpHelper(
           getProgrammedState(),
-          getSw()->needL2EntryForNeighbor(),
           useInterfaceMac
               ? getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())
               : getLocalMacAddress());
@@ -1284,8 +1282,7 @@ TYPED_TEST(AgentCoppTest, NdpAdvertisementToHighPriQ) {
 TYPED_TEST(AgentCoppTest, UnresolvedRoutesToLowPriQueue) {
   auto setup = [=, this]() {
     this->setup();
-    utility::EcmpSetupAnyNPorts6 ecmp6(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmp6(this->getProgrammedState());
     auto wrapper = this->getSw()->getRouteUpdater();
     ecmp6.programRoutes(&wrapper, 1);
   };
@@ -1322,8 +1319,7 @@ TYPED_TEST(AgentCoppTest, UnresolvedRouteNextHopToLowPriQueue) {
     FLAGS_classid_for_unresolved_routes =
         (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
     this->setup();
-    utility::EcmpSetupAnyNPorts6 ecmp6(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmp6(this->getProgrammedState());
     auto wrapper = this->getSw()->getRouteUpdater();
     ecmp6.programRoutes(&wrapper, 1, routePrefixes);
   };
@@ -1356,7 +1352,6 @@ TYPED_TEST(AgentCoppTest, JumboFramesToQueues) {
     // getInSubnetNonSwitchIP() has a route to be punted to CPU
     utility::EcmpSetupAnyNPorts6 ecmp6(
         this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
         std::nullopt,
         RouterID(0),
         false /* forProdConfig */,
@@ -1559,8 +1554,7 @@ class AgentCoppQosTest : public AgentHwTest {
     auto dstMac =
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
 
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), dstMac);
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState(), dstMac);
     resolveNeighborAndProgramRoutes(ecmpHelper, 1, true);
     utility::disablePortTTLDecrementIfSupported(
         getAgentEnsemble(),

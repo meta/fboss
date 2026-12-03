@@ -48,8 +48,7 @@ class AgentNetworkAIQosSchedulerTest : public AgentQosSchedulerTestBase {
 };
 
 void AgentNetworkAIQosSchedulerTest::verifySP(bool frontPanelTraffic) {
-  utility::EcmpSetupAnyNPorts6 ecmpHelper6(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor(), dstMac());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper6(getProgrammedState(), dstMac());
 
   auto setup = [=, this]() { _setup(ecmpHelper6); };
 

@@ -63,10 +63,8 @@ TEST_F(AgentHwResourceStatsTest, l3Stats) {
     // Trigger a stats collection
     this->getLatestPortStats(this->masterLogicalPortIds());
     auto constexpr kEcmpWidth = 2;
-    utility::EcmpSetupAnyNPorts4 ecmp4(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
-    utility::EcmpSetupAnyNPorts6 ecmp6(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts4 ecmp4(this->getProgrammedState());
+    utility::EcmpSetupAnyNPorts6 ecmp6(this->getProgrammedState());
 
     // lamda to get stats from fbData for multi switch
     auto getStatsFn = [this]() {

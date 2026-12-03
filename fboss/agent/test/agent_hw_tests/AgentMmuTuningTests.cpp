@@ -49,8 +49,7 @@ class AgentMmuTuningTest : public AgentHwTest {
   }
 
   void setup() {
-    utility::EcmpSetupAnyNPorts6 helper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), dstMac());
+    utility::EcmpSetupAnyNPorts6 helper(getProgrammedState(), dstMac());
     resolveNeighborAndProgramRoutes(helper, kDefaultEcmpWidth);
     utility::setCreditWatchdogAndPortTx(
         getAgentEnsemble(), masterLogicalPortIds()[0], false);

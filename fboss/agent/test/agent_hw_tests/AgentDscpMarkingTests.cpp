@@ -116,7 +116,6 @@ class AgentDscpMarkingTest : public AgentHwTest {
     auto setup = [=, this]() {
       utility::EcmpSetupAnyNPorts6 ecmpHelper(
           getProgrammedState(),
-          getSw()->needL2EntryForNeighbor(),
           getMacForFirstInterfaceWithPortsForTesting(getProgrammedState()),
           RouterID(0));
       resolveNeighborAndProgramRoutes(ecmpHelper, kDefaultEcmpWidth);
@@ -132,7 +131,6 @@ class AgentDscpMarkingTest : public AgentHwTest {
     auto verify = [=, this]() {
       utility::EcmpSetupAnyNPorts6 ecmpHelper(
           getProgrammedState(),
-          getSw()->needL2EntryForNeighbor(),
           getMacForFirstInterfaceWithPortsForTesting(getProgrammedState()),
           RouterID(0));
       auto portId = ecmpHelper.ecmpPortDescriptorAt(0).phyPortID();
@@ -274,7 +272,6 @@ class AgentDscpMarkingTest : public AgentHwTest {
     if (frontPanel) {
       utility::EcmpSetupAnyNPorts6 ecmpHelper(
           getProgrammedState(),
-          getSw()->needL2EntryForNeighbor(),
           getMacForFirstInterfaceWithPortsForTesting(getProgrammedState()),
           RouterID(0));
       auto outPort =

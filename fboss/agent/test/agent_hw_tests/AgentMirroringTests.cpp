@@ -236,10 +236,7 @@ class AgentMirroringTest : public AgentHwTest {
       ecmpPortTypes = {cfg::PortType::INTERFACE_PORT};
     }
     utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        RouterID(0),
-        ecmpPortTypes);
+        getProgrammedState(), RouterID(0), ecmpPortTypes);
     PortID trafficPort = getTrafficPort<AddrT>(*getAgentEnsemble());
     PortID mirrorToPort = getMirrorToPort<AddrT>(
         *getAgentEnsemble(), baseMirrorToPortIndex, isUpdate);
@@ -293,11 +290,7 @@ class AgentMirroringTest : public AgentHwTest {
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       boost::container::flat_set<PortDescriptor> nhopPorts{
           PortDescriptor(mirrorToPort)};
-      return utility::EcmpSetupAnyNPorts<AddrT>(
-                 in,
-                 getSw()->needL2EntryForNeighbor(),
-                 RouterID(0),
-                 ecmpPortTypes)
+      return utility::EcmpSetupAnyNPorts<AddrT>(in, RouterID(0), ecmpPortTypes)
           .resolveNextHops(in, nhopPorts);
     });
     getSw()->getUpdateEvb()->runInFbossEventBaseThreadAndWait([] {});
@@ -1370,10 +1363,7 @@ class AgentAclMirrorWarmbootOnUnresolvedTest : public AgentMirroringTest {
       ecmpPortTypes = {cfg::PortType::INTERFACE_PORT};
     }
     utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        RouterID(0),
-        ecmpPortTypes);
+        this->getProgrammedState(), RouterID(0), ecmpPortTypes);
     auto wrapper = this->getSw()->getRouteUpdater();
     ecmpHelper.unprogramRoutes(&wrapper, {prefix});
 

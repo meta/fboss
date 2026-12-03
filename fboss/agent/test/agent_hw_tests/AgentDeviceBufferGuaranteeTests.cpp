@@ -114,7 +114,6 @@ class AgentDeviceBufferGuaranteeTest : public AgentHwTest {
     auto ensemble = getAgentEnsemble();
     utility::EcmpSetupTargetedPorts6 ecmpHelper(
         ensemble->getProgrammedState(),
-        ensemble->getSw()->needL2EntryForNeighbor(),
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState()));
     std::vector<PortDescriptor> descriptors;
     descriptors.reserve(targets.congested.size());

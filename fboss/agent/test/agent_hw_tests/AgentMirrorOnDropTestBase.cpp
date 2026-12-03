@@ -59,8 +59,7 @@ void AgentMirrorOnDropTestBase::setupEcmpTraffic(
     const folly::IPAddressV6& addr,
     const folly::MacAddress& nextHopMac,
     bool disableTtlDecrement) {
-  utility::EcmpSetupTargetedPorts6 ecmpHelper{
-      getProgrammedState(), getSw()->needL2EntryForNeighbor(), nextHopMac};
+  utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState(), nextHopMac};
   const PortDescriptor port{portId};
   RoutePrefixV6 route{addr, 128};
   applyNewState([&](const std::shared_ptr<SwitchState>& state) {
@@ -85,16 +84,13 @@ void AgentMirrorOnDropTestBase::setupEcmpTraffic(
 void AgentMirrorOnDropTestBase::unprogramEcmpTraffic(
     const folly::IPAddressV6& addr) {
   utility::EcmpSetupTargetedPorts6 ecmpHelper{
-      getProgrammedState(),
-      getSw()->needL2EntryForNeighbor(),
-      kCollectorNextHopMac_};
+      getProgrammedState(), kCollectorNextHopMac_};
   auto routeUpdater = getSw()->getRouteUpdater();
   ecmpHelper.unprogramRoutes(&routeUpdater, {RoutePrefixV6{addr, 128}});
 }
 
 void AgentMirrorOnDropTestBase::unresolveEcmpTraffic(const PortID& portId) {
-  utility::EcmpSetupTargetedPorts6 ecmpHelper{
-      getProgrammedState(), getSw()->needL2EntryForNeighbor()};
+  utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState()};
   applyNewState([&](const std::shared_ptr<SwitchState>& state) {
     return ecmpHelper.unresolveNextHops(state, {PortDescriptor(portId)});
   });

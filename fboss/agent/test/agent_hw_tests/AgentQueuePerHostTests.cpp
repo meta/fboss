@@ -543,8 +543,7 @@ class AgentQueuePerHostTest : public AgentHwTest {
     // Since it is not re-written, it should hit the pipeline as if it
     // ingressed on the port, and be properly queued.
     if (frontPanel) {
-      utility::EcmpSetupAnyNPorts6 ecmpHelper(
-          getProgrammedState(), getSw()->needL2EntryForNeighbor());
+      utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
       auto outPort =
           ecmpHelper.ecmpPortDescriptorAt(kDefaultEcmpWidth).phyPortID();
       getSw()->sendPacketOutOfPortAsync(std::move(txPacket), outPort);

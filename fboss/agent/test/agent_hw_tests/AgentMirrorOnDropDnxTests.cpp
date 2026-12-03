@@ -254,7 +254,7 @@ class AgentMirrorOnDropDnxTest
     applyNewState(
         [&](const std::shared_ptr<SwitchState>& state) {
           utility::EcmpSetupTargetedPorts<T> ecmpHelper(
-              state, getSw()->needL2EntryForNeighbor(), RouterID(0), portTypes);
+              state, RouterID(0), portTypes);
           auto newState = ecmpHelper.resolveNextHops(state, nhopPorts);
           return newState;
         },
@@ -265,10 +265,7 @@ class AgentMirrorOnDropDnxTest
 
     RoutePrefix<T> prefix(T(dip->str()), dip->bitCount());
     utility::EcmpSetupTargetedPorts<T> ecmpHelper(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        RouterID(0),
-        portTypes);
+        getProgrammedState(), RouterID(0), portTypes);
 
     ecmpHelper.programRoutes(
         getAgentEnsemble()->getRouteUpdaterWrapper(), nhopPorts, {prefix});

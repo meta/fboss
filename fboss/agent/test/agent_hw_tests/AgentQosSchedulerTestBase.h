@@ -33,8 +33,7 @@ class AgentQosSchedulerTestBase : public AgentHwTest {
     return getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
   }
   PortID outPort() const {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper6(getProgrammedState());
     return ecmpHelper6.nhop(0).portDesc.phyPortID();
   }
 

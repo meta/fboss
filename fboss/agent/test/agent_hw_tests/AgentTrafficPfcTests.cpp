@@ -424,7 +424,7 @@ class AgentTrafficPfcTest : public AgentHwTest {
 
   void setupEcmpTraffic(const PortID& portId, const folly::IPAddressV6& ip) {
     utility::EcmpSetupTargetedPorts6 ecmpHelper{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), getIntfMac()};
+        getProgrammedState(), getIntfMac()};
 
     const PortDescriptor port(portId);
     RoutePrefixV6 route{ip, 128};
@@ -781,7 +781,7 @@ class AgentTrafficPfcGenTest : public AgentTrafficPfcTest {
             .u64HBO() +
         1);
     utility::EcmpSetupTargetedPorts6 ecmpHelper{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), noLoopMac};
+        getProgrammedState(), noLoopMac};
 
     const PortDescriptor port(portId);
     RoutePrefixV6 route{ip, 128};

@@ -89,7 +89,7 @@ class AgentPortBandwidthTest : public AgentHwTest {
 
   void setupHelper() {
     utility::EcmpSetupTargetedPorts6 ecmpHelper6{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), dstMac()};
+        getProgrammedState(), dstMac()};
     const auto& portDesc = PortDescriptor(getPort0());
     auto placeholder = getProgrammedState();
     this->applyNewState(

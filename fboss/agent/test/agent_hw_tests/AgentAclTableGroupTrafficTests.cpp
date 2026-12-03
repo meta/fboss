@@ -302,8 +302,7 @@ class AgentAclTableGroupTrafficTest : public AgentHwTest {
       utility::addTtlAclTable(&newCfg, 2 /*priority*/);
       applyNewConfig(newCfg);
 
-      utility::EcmpSetupAnyNPorts6 ecmpHelper(
-          getProgrammedState(), getSw()->needL2EntryForNeighbor());
+      utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
       resolveNeighborAndProgramRoutes(ecmpHelper, kEcmpWidth);
 
       addResolvedNeighborWithClassID<folly::IPAddressV4>();
@@ -412,8 +411,7 @@ class AgentAclTableGroupTrafficTest : public AgentHwTest {
       utility::addTtlAclTable(&newCfg, 2);
       applyNewConfig(newCfg);
 
-      utility::EcmpSetupAnyNPorts6 ecmpHelper(
-          getProgrammedState(), getSw()->needL2EntryForNeighbor());
+      utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
       resolveNeighborAndProgramRoutes(ecmpHelper, kEcmpWidth);
 
       addResolvedNeighborWithClassID<folly::IPAddressV4>();
@@ -503,8 +501,7 @@ class AgentAclTableGroupTrafficTest : public AgentHwTest {
           ttl);
     }
     if (frontPanel) {
-      utility::EcmpSetupAnyNPorts6 ecmpHelper(
-          getProgrammedState(), getSw()->needL2EntryForNeighbor());
+      utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
       auto outPort = ecmpHelper.ecmpPortDescriptorAt(kEcmpWidth).phyPortID();
       getSw()->sendPacketOutOfPortAsync(std::move(txPacket), outPort);
     } else {

@@ -187,8 +187,8 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
   }
 
   void programBindingSidRoutes() {
-    auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     auto routeUpdater = getSw()->getRouteUpdater();
 
     auto getNhopIp = [&ecmpHelper](int idx) {
@@ -226,8 +226,8 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
       const folly::IPAddressV6& prefix,
       uint8_t prefixLen,
       const folly::IPAddressV6& sid) {
-    auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     auto nhop = ecmpHelper.nhop(0);
     CHECK(nhop.linkLocalNhopIp.has_value());
     RouteNextHopSet nhops{ResolvedNextHop(
@@ -252,8 +252,8 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
   }
 
   void addPlainRoute(const folly::IPAddressV6& prefix, uint8_t prefixLen) {
-    auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     auto nhop = ecmpHelper.nhop(0);
     CHECK(nhop.linkLocalNhopIp.has_value());
     RouteNextHopSet nhops{ResolvedNextHop(
@@ -276,8 +276,8 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
     config.srv6Tunnels() = {utility::makeSrv6TunnelConfig(
         "srv6Tunnel0", InterfaceID(config.interfaces()[0].intfID().value()))};
 
-    auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     const auto encapEgressPort = ecmpHelper.nhop(0).portDesc;
     const auto encapEgressIntf = ecmpHelper.nhop(0).intf;
     for (auto& intf : *config.interfaces()) {
@@ -292,8 +292,8 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
     // the collector neighbor (so MoD exports are delivered). Use the default
     // (synthetic) next-hop MAC, not my_mac, so a forwarded packet that loops
     // back is not re-routed.
-    auto resolveHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto resolveHelper =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     applyNewState(
         [&, collectorPortId](std::shared_ptr<SwitchState> in) {
           return resolveHelper.resolveNextHops(
@@ -327,8 +327,8 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
 
     // This is an egress drop (MTU exceeded after encap), so the Tajo punt
     // header reports the egress system port
-    auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     const auto egressPort = ecmpHelper.nhop(0).portDesc.phyPortID();
     captureAndValidateModDrop(
         snooper,
@@ -344,8 +344,8 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
       const PortID& injectionPortId,
       const folly::IPAddressV6& dstIp,
       size_t payloadSize) {
-    auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     const auto egressPort = ecmpHelper.nhop(0).portDesc.phyPortID();
     const auto bytesBefore = *getLatestPortStats(egressPort).outBytes_();
 
@@ -384,9 +384,7 @@ TEST_F(AgentMirrorOnDropSrv6Test, Srv6Drops) {
     setupModAndCollector(config, collectorPortId);
 
     auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        getLocalMacAddress());
+        getProgrammedState(), getLocalMacAddress());
     PortDescriptor portDesc{mySidPortId};
     applyNewState(
         [&ecmpHelper, &portDesc](std::shared_ptr<SwitchState> in) {
@@ -400,8 +398,8 @@ TEST_F(AgentMirrorOnDropSrv6Test, Srv6Drops) {
         kMidpointMySidPrefixLen,
         /*resolved=*/true);
 
-    auto ecmpHelper2 = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper2 =
+        utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(getProgrammedState());
     applyNewState(
         [&ecmpHelper2, collectorPortId](std::shared_ptr<SwitchState> in) {
           return ecmpHelper2.resolveNextHops(
@@ -443,9 +441,7 @@ TEST_F(AgentMirrorOnDropSrv6Test, Srv6Drops) {
 
     XLOG(INFO) << "--- Midpoint unresolved neighbor drop ---";
     auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        getLocalMacAddress());
+        getProgrammedState(), getLocalMacAddress());
     PortDescriptor portDesc{mySidPortId};
     applyNewState(
         [&ecmpHelper, &portDesc](std::shared_ptr<SwitchState> in) {
@@ -467,9 +463,7 @@ TEST_F(AgentMirrorOnDropSrv6Test, Srv6Drops) {
     // Re-resolve so the next warmboot iteration starts from the same state
     // as setup() established.
     auto ecmpHelper2 = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        getLocalMacAddress());
+        getProgrammedState(), getLocalMacAddress());
     applyNewState(
         [&ecmpHelper2, &portDesc](std::shared_ptr<SwitchState> in) {
           return ecmpHelper2.resolveNextHops(

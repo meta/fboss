@@ -19,14 +19,12 @@ namespace facebook::fboss {
 void AgentQosTestBase::verifyDscpQueueMapping(
     const std::map<int, std::vector<uint8_t>>& queueToDscp) {
   auto setup = [=, this]() {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     resolveNeighborAndProgramRoutes(ecmpHelper, kDefaultEcmpWidth);
   };
 
   auto verify = [=, this]() {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     auto portId = ecmpHelper.ecmpPortDescriptorAt(0).phyPortID();
     std::optional<SystemPortID> sysPortId;
     if (getSw()->getSwitchInfoTable().haveVoqSwitches()) {
@@ -71,8 +69,7 @@ void AgentQosTestBase::sendPacket(uint8_t dscp, bool frontPanel) {
   // Since it is not re-written, it should hit the pipeline as if it
   // ingressed on the port, and be properly queued.
   if (frontPanel) {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     auto outPort =
         ecmpHelper.ecmpPortDescriptorAt(kDefaultEcmpWidth).phyPortID();
     getSw()->sendPacketOutOfPortAsync(std::move(txPacket), outPort);

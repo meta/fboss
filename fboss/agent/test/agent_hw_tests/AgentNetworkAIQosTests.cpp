@@ -137,7 +137,6 @@ class AgentNetworkAILossyQueueTests : public AgentQosTestBase {
   void setupEcmpTraffic(const PortID& portId, const folly::IPAddressV6& ip) {
     utility::EcmpSetupTargetedPorts6 ecmpHelper{
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())};
 
     const PortDescriptor port(portId);

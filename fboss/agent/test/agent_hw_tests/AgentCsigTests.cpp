@@ -76,7 +76,6 @@ class AgentCsigTest : public AgentHwTest {
   utility::EcmpSetupTargetedPorts6 makeEcmpHelper() {
     return utility::EcmpSetupTargetedPorts6(
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         getMacForFirstInterfaceWithPorts(getProgrammedState()));
   }
 

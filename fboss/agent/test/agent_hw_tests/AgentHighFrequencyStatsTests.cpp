@@ -163,7 +163,7 @@ class AgentHighFrequencyStatsTest : public AgentHwTest {
       const folly::MacAddress& nextHopMac,
       bool disableTtlDecrement = false) {
     utility::EcmpSetupTargetedPorts6 ecmpHelper{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), nextHopMac};
+        getProgrammedState(), nextHopMac};
     const PortDescriptor port{portId};
     applyNewState([&](const std::shared_ptr<SwitchState>& state) {
       return ecmpHelper.resolveNextHops(state, {port});

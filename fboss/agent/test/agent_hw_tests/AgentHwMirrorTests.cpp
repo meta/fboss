@@ -229,10 +229,7 @@ class AgentHwMirrorTest : public AgentHwTest {
       const std::string& mirrorName,
       const PortDescriptor& mirrorToPort) {
     utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        RouterID(0),
-        getEcmpPortTypes());
+        getProgrammedState(), RouterID(0), getEcmpPortTypes());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.resolveNextHops(
           in, boost::container::flat_set<PortDescriptor>{mirrorToPort});
@@ -247,10 +244,7 @@ class AgentHwMirrorTest : public AgentHwTest {
 
   void resolveAllMirrors(PortID mirrorToPort) {
     utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        RouterID(0),
-        getEcmpPortTypes());
+        getProgrammedState(), RouterID(0), getEcmpPortTypes());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.resolveNextHops(
           in,
@@ -276,7 +270,7 @@ class AgentHwMirrorTest : public AgentHwTest {
         this->getProgrammedState()->getMirrors()->getNodeIf(mirrorName);
     if (mirror && mirror->getDestinationIp().has_value()) {
       utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-          getProgrammedState(), getSw()->needL2EntryForNeighbor(), RouterID(0));
+          getProgrammedState(), RouterID(0));
       auto wrapper = getSw()->getRouteUpdater();
       auto dip = mirror->getDestinationIp().value();
       if constexpr (std::is_same_v<AddrT, folly::IPAddressV4>) {

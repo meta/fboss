@@ -119,7 +119,7 @@ class AgentAclCounterTest : public AgentHwTest {
       return;
     }
     helper_ = std::make_unique<utility::EcmpSetupAnyNPorts6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), RouterID(0));
+        getProgrammedState(), RouterID(0));
   }
   cfg::SwitchConfig initialConfig(
       const AgentEnsemble& ensemble) const override {
@@ -1041,7 +1041,7 @@ class AgentDstIpWithMaskAclTest : public AgentAclCounterTest {
       return;
     }
     helperV4_ = std::make_unique<utility::EcmpSetupAnyNPorts4>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), RouterID(0));
+        getProgrammedState(), RouterID(0));
   }
 
   cfg::SwitchConfig initialConfig(
@@ -1377,7 +1377,7 @@ class AgentPortUserMetaMultiAclTableTest : public AgentPortUserMetaAclTest {
       return;
     }
     helper_ = std::make_unique<utility::EcmpSetupAnyNPorts6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), RouterID(0));
+        getProgrammedState(), RouterID(0));
   }
 
   void setupRoute() {

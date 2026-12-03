@@ -94,10 +94,8 @@ class AgentCsigPassthroughTest : public AgentHwTest {
   void setupLoop() {
     const auto port = loopPort();
     const auto intfMac = getMacForFirstInterfaceWithPorts(getProgrammedState());
-    utility::EcmpSetupTargetedPorts4 helper4(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), intfMac);
-    utility::EcmpSetupTargetedPorts6 helper6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), intfMac);
+    utility::EcmpSetupTargetedPorts4 helper4(getProgrammedState(), intfMac);
+    utility::EcmpSetupTargetedPorts6 helper6(getProgrammedState(), intfMac);
     applyNewState([&](const std::shared_ptr<SwitchState>& state) {
       return helper6.resolveNextHops(
           helper4.resolveNextHops(state, {PortDescriptor(port)}),

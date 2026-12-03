@@ -56,8 +56,7 @@ PortID AgentDropTestBase::injectionPort() const {
 }
 
 void AgentDropTestBase::setupRouteToEgressPort() {
-  utility::EcmpSetupTargetedPorts6 helper(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupTargetedPorts6 helper(getProgrammedState());
   applyNewState([&](const std::shared_ptr<SwitchState>& in) {
     return helper.resolveNextHops(in, {egressPort()});
   });

@@ -34,8 +34,7 @@ class AgentDeepPacketInspectionTest : public AgentHwTest {
 
  protected:
   utility::EcmpSetupTargetedPorts6 ecmpHelper() const {
-    return utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    return utility::EcmpSetupTargetedPorts6(getProgrammedState());
   }
   PortDescriptor kPort() const {
     return PortDescriptor(getTestPortId(0));

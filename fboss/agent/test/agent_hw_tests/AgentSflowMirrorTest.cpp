@@ -480,10 +480,7 @@ device:
     this->getAgentEnsemble()->applyNewState(
         [&](const std::shared_ptr<SwitchState>& state) {
           utility::EcmpSetupTargetedPorts<T> ecmpHelper(
-              state,
-              getSw()->needL2EntryForNeighbor(),
-              RouterID(0),
-              {getNonSflowSampledInterfacePortType()});
+              state, RouterID(0), {getNonSflowSampledInterfacePortType()});
           auto newState = ecmpHelper.resolveNextHops(state, nhopPorts);
           return newState;
         },
@@ -495,7 +492,6 @@ device:
     RoutePrefix<T> prefix(T(dip->str()), dip->bitCount());
     utility::EcmpSetupTargetedPorts<T> ecmpHelper(
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         kMirrorDstMac,
         RouterID(0),
         false /*forProdConfig*/,
@@ -521,7 +517,6 @@ device:
   void setupEcmpTraffic() {
     utility::EcmpSetupTargetedPorts6 ecmpHelper{
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())};
 
     const PortDescriptor port(getDataTrafficPort());
@@ -1595,8 +1590,7 @@ class AgentSflowMirrorRemoteSystemPortTest
     // Use a different MAC to avoid looping - add 10 to the last byte
     auto nbrMac = folly::MacAddress::fromHBO(intfMac.u64HBO() + 10);
 
-    utility::EcmpSetupTargetedPorts6 ecmpHelper{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), nbrMac};
+    utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState(), nbrMac};
 
     const PortDescriptor port(egressPort);
     RoutePrefixV6 route{folly::IPAddressV6(getTrafficDestinationIp(1)), 128};
@@ -1855,9 +1849,7 @@ class AgentSflowMirrorEventorTest
     auto intfMac = getMacForFirstInterfaceWithPortsForTesting(
         getAgentEnsemble()->getProgrammedState());
     utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getAgentEnsemble()->getProgrammedState(),
-        getAgentEnsemble()->getSw()->needL2EntryForNeighbor(),
-        intfMac);
+        getAgentEnsemble()->getProgrammedState(), intfMac);
     for (auto portId : getAllPorts()) {
       applyNewState([&](const std::shared_ptr<SwitchState>& in) {
         return ecmpHelper.unresolveNextHops(in, {PortDescriptor(portId)});

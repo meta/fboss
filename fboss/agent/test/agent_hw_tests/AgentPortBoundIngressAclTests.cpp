@@ -47,8 +47,7 @@ class AgentPortBoundIngressAclTest : public AgentHwTest {
   }
 
   void setupL3Forwarding() {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.resolveNextHops(in, 1);
     });
