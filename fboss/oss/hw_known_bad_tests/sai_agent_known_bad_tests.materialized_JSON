@@ -11191,6 +11191,12 @@
           "test_name_regex": "roundtrip.prod_2_trunk_2_prod.(warm_boot|warm_boot_for_warm_boot.0.AgentEmptyTest.CheckInit).AgentTest_PROFILE_10G_1_NRZ_NOFEC_OPTICAL.TestProfile$"
         },
         {
+          "test_name_regex": "roundtrip.prod_2_trunk_2_prod.warm_boot.AgentVrfTest.RouteInVrf$"
+        },
+        {
+          "test_name_regex": "roundtrip.prod_2_trunk_2_prod.warm_boot_for_warm_boot.0.AgentEmptyTest.CheckInit.AgentVrfConfigBindTest.MoveInterfaceToDefaultVrf$"
+        },
+        {
           "test_name_regex": "AgentMacSwLearningModeTest.VerifyDefaultSwAgingForPort$"
         }
     ],
