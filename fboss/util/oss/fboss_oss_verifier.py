@@ -18,7 +18,6 @@
 # 7. Copy P832580816 to /var/FBOSS/runner.sh and run chmod +x /var/FBOSS/runner.sh
 # 8. Copy https://github.com/meta/fboss/blob/main/fboss/oss/hw_test_configs/fuji.agent.materialized_JSON to /var/FBOSS/fuji.materialized_JSON
 # 9. Copy https://github.com/meta/fboss/blob/main/fboss/oss/scripts/run_configs/th4/fruid.json to /var/facebook/fboss/fruid.json
-# 10. Run pip3 install pytz
 #
 #
 # This script automates verification of stable commits in OSS.
@@ -32,8 +31,7 @@ import tarfile
 from datetime import datetime
 from enum import Enum
 from typing import Optional
-
-import pytz
+from zoneinfo import ZoneInfo
 
 OUTPUT_DIR = "x86-xgsall-bcmsim-deb-static-fboss"
 SAI_SDK_VERSION = "SAI_VERSION_10_0_EA_SIM_ODP"
@@ -154,7 +152,7 @@ class FBOSSOSSVerifier:
 
     def print_result(self, build_result, verify_result=ResultType.FAILED):
         self._timestamp = datetime.fromtimestamp(
-            datetime.now().timestamp(), pytz.timezone("US/Pacific")
+            datetime.now().timestamp(), ZoneInfo("US/Pacific")
         ).strftime("%m-%d-%Y %H:%M:%S")
         print(
             f"RESULTS:\nTimestamp: {self._timestamp} PDT\nBuild: {build_result.value}"
