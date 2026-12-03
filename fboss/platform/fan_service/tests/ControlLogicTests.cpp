@@ -279,8 +279,10 @@ TEST_F(ControlLogicTests, FansSharingAnLedShowTheFailureOfEither) {
           .WillOnce(Return(kDefaultRpm));
     }
   }
+  // Both fans write the shared LED, and both choose the fail color.
   EXPECT_CALL(*mockBsp_, turnOnLedSysfs(*fans[0].failLedSysfsPath()))
-      .WillOnce(Return(true));
+      .Times(2)
+      .WillRepeatedly(Return(true));
   EXPECT_CALL(*mockBsp_, turnOnLedSysfs(*fans[0].goodLedSysfsPath())).Times(0);
   for (size_t i = 2; i < fans.size(); ++i) {
     EXPECT_CALL(*mockBsp_, turnOnLedSysfs(*fans[i].goodLedSysfsPath()))
@@ -320,7 +322,8 @@ TEST_F(ControlLogicTests, FansSharingAnLedBothReportItsWriteFailure) {
     }
   }
   EXPECT_CALL(*mockBsp_, turnOnLedSysfs(*fans[0].failLedSysfsPath()))
-      .WillOnce(Return(false));
+      .Times(2)
+      .WillRepeatedly(Return(false));
   for (size_t i = 2; i < fans.size(); ++i) {
     EXPECT_CALL(*mockBsp_, turnOnLedSysfs(*fans[i].goodLedSysfsPath()))
         .WillOnce(Return(true));
