@@ -244,6 +244,16 @@ target_link_libraries(leh800bcls_bsp
   thrift::rpc
 )
 
+add_library(m2w694064oc_bsp
+  fboss/lib/bsp/m2w694064oc/M2w694064ocBspPlatformMapping.cpp
+)
+
+target_link_libraries(m2w694064oc_bsp
+  bsp_platform_mapping
+  bsp_platform_mapping_cpp2
+  thrift::rpc
+)
+
 add_library(m4061nhp_bsp
   fboss/lib/bsp/m4061nhp/M4061nhpBspPlatformMapping.cpp
 )
@@ -337,6 +347,7 @@ target_link_libraries(qsfp_bsp_core
   leh800bcls_bsp
   m4052actm_bsp
   m4061nhp_bsp
+  m2w694064oc_bsp
   m4062nhp_bsp
   m4340nhp_bsp
   m5120csc_bsp

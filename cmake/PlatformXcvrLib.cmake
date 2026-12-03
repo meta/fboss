@@ -12,6 +12,7 @@ target_link_libraries(xcvr_lib
   platform_config_lib
   platform_manager_config_cpp2
   platform_manager_system_interface
+  platform_manager_validators_cpp2
   Folly::folly
   thrift::rpc
 )

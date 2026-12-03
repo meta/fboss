@@ -1,0 +1,863 @@
+{
+  "platformName": "M2W694064OC",
+  "rootPmUnitName": "SMB",
+  "rootSlotType": "SMB_SLOT",
+  "slotTypeConfigs": {
+    "SMB_SLOT": {
+      "numOutgoingI2cBuses": 0,
+      "pmUnitName": "SMB"
+    },
+    "PSU_SLOT": {
+      "numOutgoingI2cBuses": 1,
+      "pmUnitName": "PSU"
+    },
+    "FAN_SLOT": {
+      "numOutgoingI2cBuses": 1,
+      "pmUnitName": "FAN_TRAY"
+    }
+  },
+  "pmUnitConfigs": {
+    "SMB": {
+      "pluggedInSlotType": "SMB_SLOT",
+      "pciDeviceConfigs": [
+        {
+          "pmUnitScopedName": "MAC_FPGA",
+          "vendorId": "0x10ee",
+          "deviceId": "0x7011",
+          "subSystemVendorId": "0x10ee",
+          "subSystemDeviceId": "0x0007",
+          "desiredDriver": "fboss_iob_pci",
+          "i2cAdapterBlockConfigs": [
+            {
+              "pmUnitScopedNamePrefix": "MAC_FPGA_I2C",
+              "deviceName": "i2c_master_micas",
+              "csrOffsetCalc": "0x1400 + ({adapterIndex} - {startAdapterIndex}) * 0x100",
+              "startAdapterIndex": 1,
+              "numAdapters": 2
+            },
+            {
+              "pmUnitScopedNamePrefix": "MAC_FPGA_I2C",
+              "deviceName": "i2c_master_micas",
+              "csrOffsetCalc": "0x1800 + ({adapterIndex} - {startAdapterIndex}) * 0x100",
+              "startAdapterIndex": 3,
+              "numAdapters": 2
+            },
+            {
+              "pmUnitScopedNamePrefix": "MAC_FPGA_XCVR_I2C",
+              "deviceName": "i2c_master_micas",
+              "csrOffsetCalc": "0x2000 + ({adapterIndex} - {startAdapterIndex}) * 0x100",
+              "startAdapterIndex": 1,
+              "numAdapters": 16
+            }
+          ],
+          "infoRomConfigs": [
+            {
+              "pmUnitScopedName": "MAC_FPGA_INFO_ROM",
+              "deviceName": "fpga_info_iob",
+              "csrOffset": "0x0"
+            }
+          ]
+        }
+      ],
+      "i2cDeviceConfigs": [
+        {
+          "busName": "Micas BASE CPLD I2C master 1",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in1",
+          "pmUnitScopedName": "PSU_IMUX",
+          "numOutgoingChannels": 1
+        },
+        {
+          "busName": "PSU_IMUX@0",
+          "address": "0x76",
+          "kernelDeviceName": "micas_i2c_ext8",
+          "pmUnitScopedName": "PSU_MUX",
+          "numOutgoingChannels": 8
+        },
+        {
+          "busName": "Micas BASE CPLD I2C master 4",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in1",
+          "pmUnitScopedName": "FCB_IMUX",
+          "numOutgoingChannels": 1
+        },
+        {
+          "busName": "FCB_IMUX@0",
+          "address": "0x77",
+          "kernelDeviceName": "micas_i2c_ext8",
+          "pmUnitScopedName": "FCB_MUX",
+          "numOutgoingChannels": 8
+        },
+        {
+          "busName": "Micas BASE CPLD I2C master 2",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in1",
+          "pmUnitScopedName": "MGMT_IMUX",
+          "numOutgoingChannels": 1
+        },
+        {
+          "busName": "MGMT_IMUX@0",
+          "address": "0x77",
+          "kernelDeviceName": "micas_i2c_ext8",
+          "pmUnitScopedName": "MGMT_MUX",
+          "numOutgoingChannels": 8
+        },
+        {
+          "busName": "Micas BASE CPLD I2C master 3",
+          "address": "0x71",
+          "kernelDeviceName": "micas_i2c_in1",
+          "pmUnitScopedName": "BASE_IMUX",
+          "numOutgoingChannels": 1
+        },
+        {
+          "busName": "BASE_IMUX@0",
+          "address": "0x77",
+          "kernelDeviceName": "micas_i2c_ext8",
+          "pmUnitScopedName": "BASE_MUX",
+          "numOutgoingChannels": 8
+        },
+        {
+          "busName": "MAC_FPGA_I2C_1",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in1",
+          "pmUnitScopedName": "MAC_IMUX_1",
+          "numOutgoingChannels": 1
+        },
+        {
+          "busName": "MAC_IMUX_1@0",
+          "address": "0x76",
+          "kernelDeviceName": "micas_i2c_ext8",
+          "pmUnitScopedName": "MAC_MUX_1",
+          "numOutgoingChannels": 8
+        },
+        {
+          "busName": "MAC_FPGA_I2C_2",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in1",
+          "pmUnitScopedName": "MAC_IMUX_2",
+          "numOutgoingChannels": 1
+        },
+        {
+          "busName": "MAC_IMUX_2@0",
+          "address": "0x76",
+          "kernelDeviceName": "micas_i2c_ext8",
+          "pmUnitScopedName": "MAC_MUX_2",
+          "numOutgoingChannels": 8
+        },
+        {
+          "busName": "MAC_FPGA_I2C_3",
+          "address": "0x71",
+          "kernelDeviceName": "micas_i2c_in1",
+          "pmUnitScopedName": "MAC_IMUX_3",
+          "numOutgoingChannels": 1
+        },
+        {
+          "busName": "MAC_IMUX_3@0",
+          "address": "0x76",
+          "kernelDeviceName": "micas_i2c_ext8",
+          "pmUnitScopedName": "MAC_MUX_3",
+          "numOutgoingChannels": 8
+        },
+        {
+          "busName": "MAC_FPGA_I2C_4",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "MAC_IMUX_4",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_1",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_1",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_2",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_2",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_3",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_3",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_4",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_4",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_5",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_5",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_6",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_6",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_7",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_7",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_8",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_8",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_9",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_9",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_10",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_10",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_11",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_11",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_12",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_12",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_13",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_13",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_14",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_14",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_15",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_15",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "MAC_FPGA_XCVR_I2C_16",
+          "address": "0x70",
+          "kernelDeviceName": "micas_i2c_in4",
+          "pmUnitScopedName": "XCVR_IMUX_16",
+          "numOutgoingChannels": 4
+        },
+        {
+          "busName": "i2c-gpio-1",
+          "address": "0x56",
+          "kernelDeviceName": "24c02",
+          "pmUnitScopedName": "CHASSIS_EEPROM"
+        },
+        {
+          "busName": "Micas BASE CPLD I2C master 3",
+          "address": "0x1a",
+          "kernelDeviceName": "m2w6940_mgmtcpld",
+          "pmUnitScopedName": "MGMT_CPLD",
+          "initRegSettings": [
+            {
+              "regOffset": 128,
+              "ioBuf": [
+                3
+              ]
+            },
+            {
+              "regOffset": 88,
+              "ioBuf": [
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "busName": "BASE_MUX@0",
+          "address": "0x57",
+          "kernelDeviceName": "24c02",
+          "pmUnitScopedName": "BASE_EEPROM"
+        },
+        {
+          "busName": "BASE_MUX@2",
+          "address": "0x5b",
+          "kernelDeviceName": "ucd90160",
+          "pmUnitScopedName": "BASE_UCD90160"
+        },
+        {
+          "busName": "BASE_MUX@3",
+          "address": "0x5f",
+          "kernelDeviceName": "ucd90160",
+          "pmUnitScopedName": "CPU_UCD90160"
+        },
+        {
+          "busName": "BASE_MUX@3",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "CPU_XDPE_70"
+        },
+        {
+          "busName": "BASE_MUX@3",
+          "address": "0x6e",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "CPU_XDPE_6E"
+        },
+        {
+          "busName": "BASE_MUX@3",
+          "address": "0x68",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "CPU_XDPE_68"
+        },
+        {
+          "busName": "BASE_MUX@3",
+          "address": "0x5e",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "CPU_XDPE_5E"
+        },
+        {
+          "busName": "BASE_MUX@6",
+          "address": "0x68",
+          "kernelDeviceName": "wb_ucd9081",
+          "pmUnitScopedName": "BMC_UCD9081"
+        },
+        {
+          "busName": "FCB_MUX@0",
+          "address": "0x0d",
+          "kernelDeviceName": "m2w6940_fancpld",
+          "pmUnitScopedName": "FAN_CPLD"
+        },
+        {
+          "busName": "FCB_MUX@1",
+          "address": "0x4b",
+          "kernelDeviceName": "lm75",
+          "pmUnitScopedName": "FCB_TEMP_03"
+        },
+        {
+          "busName": "FCB_MUX@6",
+          "address": "0x4e",
+          "kernelDeviceName": "lm75",
+          "pmUnitScopedName": "FCB_TEMP_02"
+        },
+        {
+          "busName": "FCB_MUX@7",
+          "address": "0x57",
+          "kernelDeviceName": "24c02",
+          "pmUnitScopedName": "FANBOARD_EEPROM"
+        },
+        {
+          "busName": "MGMT_MUX@0",
+          "address": "0x4b",
+          "kernelDeviceName": "lm75",
+          "pmUnitScopedName": "MGMT_INLET_TEMP_01"
+        },
+        {
+          "busName": "MGMT_MUX@3",
+          "address": "0x57",
+          "kernelDeviceName": "24c02",
+          "pmUnitScopedName": "MGMT_EEPROM"
+        },
+        {
+          "busName": "MAC_MUX_1@2",
+          "address": "0x4f",
+          "kernelDeviceName": "lm75",
+          "pmUnitScopedName": "MAC_TBOARD_TEMP_07"
+        },
+        {
+          "busName": "MAC_MUX_1@3",
+          "address": "0x4c",
+          "kernelDeviceName": "ct7318",
+          "pmUnitScopedName": "MAC_TBOARD_TEMP_05"
+        },
+        {
+          "busName": "MAC_MUX_1@4",
+          "address": "0x4c",
+          "kernelDeviceName": "ct7318",
+          "pmUnitScopedName": "MAC_TBOARD_TEMP_06"
+        },
+        {
+          "busName": "MAC_MUX_2@0",
+          "address": "0x5b",
+          "kernelDeviceName": "ucd90160",
+          "pmUnitScopedName": "MAC_UCD90160_1"
+        },
+        {
+          "busName": "MAC_MUX_2@1",
+          "address": "0x5b",
+          "kernelDeviceName": "ucd90160",
+          "pmUnitScopedName": "MAC_UCD90160_2"
+        },
+        {
+          "busName": "MAC_MUX_2@2",
+          "address": "0x40",
+          "kernelDeviceName": "wb_xdpe132g5c_pmbus",
+          "pmUnitScopedName": "MAC_XDPE_CORE"
+        },
+        {
+          "busName": "MAC_MUX_2@3",
+          "address": "0x4d",
+          "kernelDeviceName": "wb_xdpe132g5c_pmbus",
+          "pmUnitScopedName": "MAC_XDPE_ANLG0"
+        },
+        {
+          "busName": "MAC_MUX_2@4",
+          "address": "0x4d",
+          "kernelDeviceName": "wb_xdpe132g5c_pmbus",
+          "pmUnitScopedName": "MAC_XDPE_ANLG1"
+        },
+        {
+          "busName": "MAC_MUX_3@0",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_1"
+        },
+        {
+          "busName": "MAC_MUX_3@1",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_2"
+        },
+        {
+          "busName": "MAC_MUX_3@2",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_3"
+        },
+        {
+          "busName": "MAC_MUX_3@3",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_4"
+        },
+        {
+          "busName": "MAC_MUX_3@4",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_5"
+        },
+        {
+          "busName": "MAC_MUX_3@5",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_6"
+        },
+        {
+          "busName": "MAC_MUX_3@6",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_7"
+        },
+        {
+          "busName": "MAC_MUX_3@7",
+          "address": "0x70",
+          "kernelDeviceName": "xdpe12284",
+          "pmUnitScopedName": "OSFP_XDPE_8"
+        },
+        {
+          "busName": "MAC_IMUX_4@0",
+          "address": "0x1d",
+          "kernelDeviceName": "m2w6940_maccpld_a",
+          "pmUnitScopedName": "MAC_CPLDA",
+          "initRegSettings": [
+            {
+              "regOffset": 239,
+              "ioBuf": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "busName": "MAC_IMUX_4@1",
+          "address": "0x2d",
+          "kernelDeviceName": "m2w6940_maccpld_b",
+          "pmUnitScopedName": "MAC_CPLDB",
+          "initRegSettings": [
+            {
+              "regOffset": 239,
+              "ioBuf": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "busName": "MAC_IMUX_4@2",
+          "address": "0x3d",
+          "kernelDeviceName": "m2w6940_maccpld_c",
+          "pmUnitScopedName": "MAC_CPLDC",
+          "initRegSettings": [
+            {
+              "regOffset": 128,
+              "ioBuf": [
+                -1
+              ]
+            },
+            {
+              "regOffset": 129,
+              "ioBuf": [
+                -1
+              ]
+            }
+          ]
+        }
+      ],
+      "embeddedSensorConfigs": [
+        {
+          "pmUnitScopedName": "BASE_CPLD",
+          "sysfsPath": "/sys/bus/platform/devices/m2w6940_basecpld"
+        },
+        {
+          "pmUnitScopedName": "CPU_CPLD",
+          "sysfsPath": "/sys/bus/platform/devices/m2w6940_cpucpld"
+        },
+        {
+          "pmUnitScopedName": "CPU_CORE_TEMP",
+          "sysfsPath": "/sys/bus/platform/devices/coretemp.0"
+        }
+      ],
+      "outgoingSlotConfigs": {
+        "PSU_SLOT@0": {
+          "slotType": "PSU_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/[BASE_CPLD]",
+              "presenceFileName": "psu1_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "PSU_MUX@0"
+          ]
+        },
+        "PSU_SLOT@1": {
+          "slotType": "PSU_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/[BASE_CPLD]",
+              "presenceFileName": "psu2_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "PSU_MUX@1"
+          ]
+        },
+        "FAN_SLOT@0": {
+          "slotType": "FAN_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/[FAN_CPLD]",
+              "presenceFileName": "fan1_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "FCB_MUX@2"
+          ]
+        },
+        "FAN_SLOT@1": {
+          "slotType": "FAN_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/[FAN_CPLD]",
+              "presenceFileName": "fan2_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "FCB_MUX@3"
+          ]
+        },
+        "FAN_SLOT@2": {
+          "slotType": "FAN_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/[FAN_CPLD]",
+              "presenceFileName": "fan3_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "FCB_MUX@4"
+          ]
+        },
+        "FAN_SLOT@3": {
+          "slotType": "FAN_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/[FAN_CPLD]",
+              "presenceFileName": "fan4_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "FCB_MUX@5"
+          ]
+        }
+      }
+    },
+    "PSU": {
+      "pluggedInSlotType": "PSU_SLOT",
+      "i2cDeviceConfigs": [
+        {
+          "busName": "INCOMING@0",
+          "address": "0x58",
+          "kernelDeviceName": "wb_fsp1200",
+          "pmUnitScopedName": "PSU_PMBUS"
+        },
+        {
+          "busName": "INCOMING@0",
+          "address": "0x50",
+          "kernelDeviceName": "24c02",
+          "pmUnitScopedName": "PSU_EEPROM"
+        }
+      ]
+    },
+    "FAN_TRAY": {
+      "pluggedInSlotType": "FAN_SLOT",
+      "i2cDeviceConfigs": [
+        {
+          "busName": "INCOMING@0",
+          "address": "0x50",
+          "kernelDeviceName": "24c64",
+          "pmUnitScopedName": "FAN_EEPROM"
+        }
+      ]
+    }
+  },
+  "i2cAdaptersFromCpu": [
+    "i2c-gpio-1",
+    "Micas BASE CPLD I2C master 1",
+    "Micas BASE CPLD I2C master 2",
+    "Micas BASE CPLD I2C master 3",
+    "Micas BASE CPLD I2C master 4"
+  ],
+  "symbolicLinkToDevicePath": {
+    "/run/devmap/eeproms/CHASSIS_EEPROM": "/[CHASSIS_EEPROM]",
+    "/run/devmap/eeproms/BASE_EEPROM": "/[BASE_EEPROM]",
+    "/run/devmap/eeproms/FANBOARD_EEPROM": "/[FANBOARD_EEPROM]",
+    "/run/devmap/eeproms/MGMT_EEPROM": "/[MGMT_EEPROM]",
+    "/run/devmap/eeproms/PSU1_EEPROM": "/PSU_SLOT@0/[PSU_EEPROM]",
+    "/run/devmap/eeproms/PSU2_EEPROM": "/PSU_SLOT@1/[PSU_EEPROM]",
+    "/run/devmap/eeproms/FAN1_EEPROM": "/FAN_SLOT@0/[FAN_EEPROM]",
+    "/run/devmap/eeproms/FAN2_EEPROM": "/FAN_SLOT@1/[FAN_EEPROM]",
+    "/run/devmap/eeproms/FAN3_EEPROM": "/FAN_SLOT@2/[FAN_EEPROM]",
+    "/run/devmap/eeproms/FAN4_EEPROM": "/FAN_SLOT@3/[FAN_EEPROM]",
+    "/run/devmap/sensors/CPU_CORE_TEMP": "/[CPU_CORE_TEMP]",
+    "/run/devmap/sensors/MGMT_CPLD": "/[MGMT_CPLD]",
+    "/run/devmap/sensors/BASE_UCD90160": "/[BASE_UCD90160]",
+    "/run/devmap/sensors/CPU_UCD90160": "/[CPU_UCD90160]",
+    "/run/devmap/sensors/CPU_XDPE_70": "/[CPU_XDPE_70]",
+    "/run/devmap/sensors/CPU_XDPE_6E": "/[CPU_XDPE_6E]",
+    "/run/devmap/sensors/CPU_XDPE_68": "/[CPU_XDPE_68]",
+    "/run/devmap/sensors/CPU_XDPE_5E": "/[CPU_XDPE_5E]",
+    "/run/devmap/sensors/BMC_UCD9081": "/[BMC_UCD9081]",
+    "/run/devmap/sensors/FAN_CPLD": "/[FAN_CPLD]",
+    "/run/devmap/sensors/FCB_TEMP_03": "/[FCB_TEMP_03]",
+    "/run/devmap/sensors/FCB_TEMP_02": "/[FCB_TEMP_02]",
+    "/run/devmap/sensors/MGMT_INLET_TEMP_01": "/[MGMT_INLET_TEMP_01]",
+    "/run/devmap/sensors/MAC_TBOARD_TEMP_07": "/[MAC_TBOARD_TEMP_07]",
+    "/run/devmap/sensors/MAC_TBOARD_TEMP_05": "/[MAC_TBOARD_TEMP_05]",
+    "/run/devmap/sensors/MAC_TBOARD_TEMP_06": "/[MAC_TBOARD_TEMP_06]",
+    "/run/devmap/sensors/MAC_UCD90160_1": "/[MAC_UCD90160_1]",
+    "/run/devmap/sensors/MAC_UCD90160_2": "/[MAC_UCD90160_2]",
+    "/run/devmap/sensors/MAC_XDPE_CORE": "/[MAC_XDPE_CORE]",
+    "/run/devmap/sensors/MAC_XDPE_ANLG0": "/[MAC_XDPE_ANLG0]",
+    "/run/devmap/sensors/MAC_XDPE_ANLG1": "/[MAC_XDPE_ANLG1]",
+    "/run/devmap/sensors/OSFP_XDPE_1": "/[OSFP_XDPE_1]",
+    "/run/devmap/sensors/OSFP_XDPE_2": "/[OSFP_XDPE_2]",
+    "/run/devmap/sensors/OSFP_XDPE_3": "/[OSFP_XDPE_3]",
+    "/run/devmap/sensors/OSFP_XDPE_4": "/[OSFP_XDPE_4]",
+    "/run/devmap/sensors/OSFP_XDPE_5": "/[OSFP_XDPE_5]",
+    "/run/devmap/sensors/OSFP_XDPE_6": "/[OSFP_XDPE_6]",
+    "/run/devmap/sensors/OSFP_XDPE_7": "/[OSFP_XDPE_7]",
+    "/run/devmap/sensors/OSFP_XDPE_8": "/[OSFP_XDPE_8]",
+    "/run/devmap/sensors/MAC_CPLDA": "/[MAC_CPLDA]",
+    "/run/devmap/sensors/MAC_CPLDC": "/[MAC_CPLDC]",
+    "/run/devmap/sensors/PSU1_PMBUS": "/PSU_SLOT@0/[PSU_PMBUS]",
+    "/run/devmap/sensors/PSU2_PMBUS": "/PSU_SLOT@1/[PSU_PMBUS]",
+    "/run/devmap/cplds/CPU_CPLD": "/[CPU_CPLD]",
+    "/run/devmap/cplds/BASE_CPLD": "/[BASE_CPLD]",
+    "/run/devmap/cplds/MAC_CPLDA": "/[MAC_CPLDA]",
+    "/run/devmap/cplds/MAC_CPLDB": "/[MAC_CPLDB]",
+    "/run/devmap/cplds/MAC_CPLDC": "/[MAC_CPLDC]",
+    "/run/devmap/cplds/MGMT_CPLD": "/[MGMT_CPLD]",
+    "/run/devmap/cplds/FAN_CPLD": "/[FAN_CPLD]",
+    "/run/devmap/fpgas/MAC_FPGA": "/[MAC_FPGA]",
+    "/run/devmap/inforoms/MAC_FPGA_INFO_ROM": "/[MAC_FPGA_INFO_ROM]",
+    "/run/devmap/i2c-busses/PSU1_BUS": "/[PSU_MUX@0]",
+    "/run/devmap/i2c-busses/PSU2_BUS": "/[PSU_MUX@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_1": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_1": "/[XCVR_IMUX_1@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_2": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_2": "/[XCVR_IMUX_1@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_3": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_3": "/[XCVR_IMUX_1@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_4": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_4": "/[XCVR_IMUX_1@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_5": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_5": "/[XCVR_IMUX_2@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_6": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_6": "/[XCVR_IMUX_2@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_7": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_7": "/[XCVR_IMUX_2@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_8": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_8": "/[XCVR_IMUX_2@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_9": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_9": "/[XCVR_IMUX_3@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_10": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_10": "/[XCVR_IMUX_3@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_11": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_11": "/[XCVR_IMUX_3@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_12": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_12": "/[XCVR_IMUX_3@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_13": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_13": "/[XCVR_IMUX_4@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_14": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_14": "/[XCVR_IMUX_4@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_15": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_15": "/[XCVR_IMUX_4@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_16": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_16": "/[XCVR_IMUX_4@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_17": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_17": "/[XCVR_IMUX_5@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_18": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_18": "/[XCVR_IMUX_5@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_19": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_19": "/[XCVR_IMUX_5@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_20": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_20": "/[XCVR_IMUX_5@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_21": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_21": "/[XCVR_IMUX_6@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_22": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_22": "/[XCVR_IMUX_6@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_23": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_23": "/[XCVR_IMUX_6@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_24": "/[MAC_CPLDA]",
+    "/run/devmap/xcvrs/xcvr_io_24": "/[XCVR_IMUX_6@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_25": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_25": "/[XCVR_IMUX_7@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_26": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_26": "/[XCVR_IMUX_7@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_27": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_27": "/[XCVR_IMUX_7@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_28": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_28": "/[XCVR_IMUX_7@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_29": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_29": "/[XCVR_IMUX_8@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_30": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_30": "/[XCVR_IMUX_8@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_31": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_31": "/[XCVR_IMUX_8@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_32": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_32": "/[XCVR_IMUX_8@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_33": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_33": "/[XCVR_IMUX_9@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_34": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_34": "/[XCVR_IMUX_9@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_35": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_35": "/[XCVR_IMUX_9@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_36": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_36": "/[XCVR_IMUX_9@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_37": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_37": "/[XCVR_IMUX_10@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_38": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_38": "/[XCVR_IMUX_10@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_39": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_39": "/[XCVR_IMUX_10@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_40": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_40": "/[XCVR_IMUX_10@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_41": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_41": "/[XCVR_IMUX_11@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_42": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_42": "/[XCVR_IMUX_11@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_43": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_43": "/[XCVR_IMUX_11@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_44": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_44": "/[XCVR_IMUX_11@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_45": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_45": "/[XCVR_IMUX_12@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_46": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_46": "/[XCVR_IMUX_12@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_47": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_47": "/[XCVR_IMUX_12@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_48": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_48": "/[XCVR_IMUX_12@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_49": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_49": "/[XCVR_IMUX_13@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_50": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_50": "/[XCVR_IMUX_13@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_51": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_51": "/[XCVR_IMUX_13@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_52": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_52": "/[XCVR_IMUX_13@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_53": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_53": "/[XCVR_IMUX_14@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_54": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_54": "/[XCVR_IMUX_14@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_55": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_55": "/[XCVR_IMUX_14@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_56": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_56": "/[XCVR_IMUX_14@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_57": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_57": "/[XCVR_IMUX_15@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_58": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_58": "/[XCVR_IMUX_15@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_59": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_59": "/[XCVR_IMUX_15@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_60": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_60": "/[XCVR_IMUX_15@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_61": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_61": "/[XCVR_IMUX_16@0]",
+    "/run/devmap/xcvrs/xcvr_ctrl_62": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_62": "/[XCVR_IMUX_16@1]",
+    "/run/devmap/xcvrs/xcvr_ctrl_63": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_63": "/[XCVR_IMUX_16@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_64": "/[MAC_CPLDB]",
+    "/run/devmap/xcvrs/xcvr_io_64": "/[XCVR_IMUX_16@3]",
+    "/run/devmap/xcvrs/xcvr_ctrl_65": "/[MGMT_CPLD]",
+    "/run/devmap/xcvrs/xcvr_io_65": "/[MGMT_MUX@2]",
+    "/run/devmap/xcvrs/xcvr_ctrl_66": "/[MGMT_CPLD]",
+    "/run/devmap/xcvrs/xcvr_io_66": "/[MGMT_MUX@1]"
+  },
+  "chassisEepromDevicePath": "/[CHASSIS_EEPROM]",
+  "numXcvrs": 66,
+  "bspKmodsRpmName": "micas_bsp_kmods",
+  "bspKmodsRpmVersion": "0.1.0-1",
+  "nonBspKmodsToLoad": [
+    "coretemp",
+    "i2c_gpio",
+    "xdpe12284"
+  ]
+}

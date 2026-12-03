@@ -64,6 +64,15 @@ constexpr auto kSpiDevModaliases = {
     "si3210"};
 constexpr auto kXcvrDeviceName = "xcvr_ctrl";
 
+// True for a platform whose transceiver control lines and port LEDs are not
+// FPGA blocks (see PLATFORMS_WITHOUT_FPGA_XCVR_BLOCKS).
+bool isPlatformWithoutFpgaXcvrBlocks(const std::string& platformName) {
+  const auto& platforms =
+      platform_manager_validators_constants::PLATFORMS_WITHOUT_FPGA_XCVR_BLOCKS();
+  return std::find(platforms.begin(), platforms.end(), platformName) !=
+      platforms.end();
+}
+
 bool containsLower(const std::string& s) {
   return std::any_of(s.begin(), s.end(), ::islower);
 }
@@ -1612,6 +1621,10 @@ bool ConfigValidator::isValidLedCtrlBlockXcvrCoverage(
     return true;
   }
 
+  if (isPlatformWithoutFpgaXcvrBlocks(platformName)) {
+    return true;
+  }
+
   // Collect all ledCtrlBlockConfigs across all PmUnits/PciDevices
   std::vector<const LedCtrlBlockConfig*> allLedBlocks;
   for (const auto& [_, pmUnitConfig] : *config.pmUnitConfigs()) {
@@ -1653,6 +1666,10 @@ bool ConfigValidator::isValidXcvrCtrlBlockXcvrCoverage(
   }
 
   const auto& platformName = *config.platformName();
+
+  if (isPlatformWithoutFpgaXcvrBlocks(platformName)) {
+    return true;
+  }
 
   std::set<int16_t> coveredPorts;
   for (const auto& [_, pmUnitConfig] : *config.pmUnitConfigs()) {

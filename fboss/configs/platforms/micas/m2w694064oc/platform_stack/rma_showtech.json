@@ -1,0 +1,117 @@
+{
+  "i2cBusIgnore": [],
+  "psus": [
+    "/run/devmap/sensors/PSU1_PMBUS",
+    "/run/devmap/sensors/PSU2_PMBUS"
+  ],
+  "hasPsuBlackbox": false,
+  "gpios": [],
+  "pems": [],
+  "fanspinners": [
+    {
+      "path": "/run/devmap/sensors/FAN_CPLD",
+      "sysfsAttributes": [
+        {
+          "name": "FAN1_PRESENT",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan1_present"
+        },
+        {
+          "name": "FAN1_PWM",
+          "path": "/run/devmap/sensors/FAN_CPLD/pwm1"
+        },
+        {
+          "name": "FAN1_MOTOR1_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan1_input"
+        },
+        {
+          "name": "FAN1_MOTOR2_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan2_input"
+        },
+        {
+          "name": "FAN2_PRESENT",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan2_present"
+        },
+        {
+          "name": "FAN2_PWM",
+          "path": "/run/devmap/sensors/FAN_CPLD/pwm2"
+        },
+        {
+          "name": "FAN2_MOTOR1_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan3_input"
+        },
+        {
+          "name": "FAN2_MOTOR2_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan4_input"
+        },
+        {
+          "name": "FAN3_PRESENT",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan3_present"
+        },
+        {
+          "name": "FAN3_PWM",
+          "path": "/run/devmap/sensors/FAN_CPLD/pwm3"
+        },
+        {
+          "name": "FAN3_MOTOR1_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan5_input"
+        },
+        {
+          "name": "FAN3_MOTOR2_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan6_input"
+        },
+        {
+          "name": "FAN4_PRESENT",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan4_present"
+        },
+        {
+          "name": "FAN4_PWM",
+          "path": "/run/devmap/sensors/FAN_CPLD/pwm4"
+        },
+        {
+          "name": "FAN4_MOTOR1_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan7_input"
+        },
+        {
+          "name": "FAN4_MOTOR2_SPEED",
+          "path": "/run/devmap/sensors/FAN_CPLD/fan8_input"
+        }
+      ]
+    }
+  ],
+  "i2cDumpDevices": [
+    "/run/devmap/eeproms/CHASSIS_EEPROM",
+    "/run/devmap/eeproms/BASE_EEPROM",
+    "/run/devmap/eeproms/FANBOARD_EEPROM",
+    "/run/devmap/eeproms/MGMT_EEPROM",
+    "/run/devmap/eeproms/PSU1_EEPROM",
+    "/run/devmap/eeproms/PSU2_EEPROM"
+  ],
+  "scPowerGood": {
+    "sysfsAttributes": [
+      {
+        "name": "PSU1_PRESENT",
+        "path": "/run/devmap/cplds/BASE_CPLD/psu1_present"
+      },
+      {
+        "name": "PSU1_OUTPUT_OK",
+        "path": "/run/devmap/cplds/BASE_CPLD/psu1_output_ok"
+      },
+      {
+        "name": "PSU1_ALERT",
+        "path": "/run/devmap/cplds/BASE_CPLD/psu1_alert"
+      },
+      {
+        "name": "PSU2_PRESENT",
+        "path": "/run/devmap/cplds/BASE_CPLD/psu2_present"
+      },
+      {
+        "name": "PSU2_OUTPUT_OK",
+        "path": "/run/devmap/cplds/BASE_CPLD/psu2_output_ok"
+      },
+      {
+        "name": "PSU2_ALERT",
+        "path": "/run/devmap/cplds/BASE_CPLD/psu2_alert"
+      }
+    ]
+  }
+}

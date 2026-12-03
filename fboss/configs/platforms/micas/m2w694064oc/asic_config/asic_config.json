@@ -1,0 +1,81 @@
+{
+  "platform_name": "m2w694064oc",
+  "vendor": "broadcom",
+  "asic": "tomahawk5",
+  "num_ports_per_core": 1,
+  "defaults": {
+    "asic_config_params": {
+      "config_type": "YAML_CONFIG",
+      "exact_match": false,
+      "mmu_lossless": false,
+      "config_gen_type": "DEFAULT"
+    },
+    "port_config": {
+      "default_speed": 800000,
+      "pc_port_overrides": {
+        "LINK_TRAINING": 0
+      },
+      "speed_to_fec": {
+        "100000": "PC_FEC_RS544",
+        "200000": "PC_FEC_RS544_2XN",
+        "400000": "PC_FEC_RS544_2XN",
+        "800000": "PC_FEC_RS544_2XN"
+      }
+    },
+    "cpu_port": {
+      "speed": 10000,
+      "num_lanes": 1
+    },
+    "mgmt_port": {
+      "enabled": true,
+      "speed_variants": {
+        "25000": {
+          "num_lanes": 1,
+          "fec": "PC_FEC_NONE"
+        }
+      }
+    },
+    "mgmt_port_overrides": {
+      "num_ports": 2,
+      "speed": 25000,
+      "breakout_ports": [
+        {
+          "logical_id": 76,
+          "physical_id": 513
+        },
+        {
+          "logical_id": 274,
+          "physical_id": 515
+        }
+      ]
+    },
+    "port_mapping_overrides": {
+      "num_lp_ports_on_even_core": 4
+    },
+    "platform_sai_overrides": {
+      "sai_postinit_cmd_file": "/usr/share/micas-bsp/led/postinit_cmd_file.soc",
+      "sai_postinit_warmboot_cmd_file": "/usr/share/micas-bsp/led/postinit_cmd_file.soc"
+    },
+    "features": {
+      "generate_dlb_config": true,
+      "generate_autoload_board_settings": true
+    }
+  },
+  "variants": {
+    "default": {},
+    "benchmark": {
+      "asic_config_params": {
+        "config_gen_type": "BENCHMARK"
+      }
+    },
+    "hw_test": {
+      "asic_config_params": {
+        "config_gen_type": "HW_TEST"
+      },
+      "features": {
+        "enable_sai_managed_udf_groups": true,
+        "enable_uncached_port_stats": true
+      }
+    }
+  }
+}

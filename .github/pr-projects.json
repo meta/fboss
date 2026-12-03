@@ -6,6 +6,7 @@
     "arista",
     "cisco",
     "nvidia",
+    "micas",
     "meta"
   ],
   "npiProjects": [
@@ -19,6 +20,7 @@
     "janga800bic",
     "ladakh800bcls",
     "leh800bcls",
+    "m2w694064oc",
     "m4052clsi",
     "m4061clscl",
     "m4061nhp",

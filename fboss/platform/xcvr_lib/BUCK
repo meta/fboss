@@ -10,6 +10,7 @@ cpp_library(
         "fbsource//third-party/fmt:fmt",
         "fbsource//xplat/folly/logging:logging",
         "//fboss/platform/config_lib:config_lib",
+        "//fboss/platform/platform_manager:platform_manager_validators-cpp2-types",
         "//thrift/lib/cpp2/protocol:protocol",
     ],
     exported_deps = [

@@ -1,0 +1,322 @@
+{
+  "controlInterval": {
+    "sensorReadInterval": 5,
+    "pwmUpdateInterval": 5
+  },
+  "pwmBoostOnNumDeadFan": 1,
+  "pwmBoostOnNumDeadSensor": 1,
+  "pwmBoostOnNoQsfpAfterInSec": 0,
+  "pwmBoostValue": 100,
+  "pwmTransitionValue": 100,
+  "pwmUpperThreshold": 100,
+  "pwmLowerThreshold": 50,
+  "shutdownCmd": "/usr/local/sbin/micas-thermal-action reboot fan_service",
+  "shutdownCondition": {
+    "numOvertempSensorForShutdown": 1,
+    "conditions": [
+      {
+        "sensorName": "MAC_TEMP_MAX",
+        "overtempThreshold": 105.0,
+        "slidingWindowSize": 12
+      }
+    ]
+  },
+  "optics": [
+    {
+      "opticName": "qsfp_group_1",
+      "aggregationType": "OPTIC_AGGREGATION_TYPE_INCREMENTAL_PID",
+      "pidSettings": {
+        "OPTIC_TYPE_100_GENERIC": {
+          "kp": 2,
+          "ki": 0.3,
+          "kd": 0,
+          "setPoint": 65.0,
+          "posHysteresis": 0.0,
+          "negHysteresis": 0.0
+        },
+        "OPTIC_TYPE_200_GENERIC": {
+          "kp": 2,
+          "ki": 0.3,
+          "kd": 0,
+          "setPoint": 65.0,
+          "posHysteresis": 0.0,
+          "negHysteresis": 0.0
+        },
+        "OPTIC_TYPE_400_GENERIC": {
+          "kp": 2,
+          "ki": 0.3,
+          "kd": 0,
+          "setPoint": 65.0,
+          "posHysteresis": 0.0,
+          "negHysteresis": 0.0
+        },
+        "OPTIC_TYPE_800_GENERIC": {
+          "kp": 2,
+          "ki": 0.3,
+          "kd": 0,
+          "setPoint": 65.0,
+          "posHysteresis": 0.0,
+          "negHysteresis": 0.0
+        },
+        "OPTIC_TYPE_800_ZR": {
+          "kp": 2,
+          "ki": 0.3,
+          "kd": 0,
+          "setPoint": 65.0,
+          "posHysteresis": 0.0,
+          "negHysteresis": 0.0
+        },
+        "OPTIC_TYPE_1600_GENERIC": {
+          "kp": 2,
+          "ki": 0.3,
+          "kd": 0,
+          "setPoint": 65.0,
+          "posHysteresis": 0.0,
+          "negHysteresis": 0.0
+        }
+      }
+    }
+  ],
+  "sensors": [
+    {
+      "sensorName": "MGMT_INLET_TEMP_01",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
+      "normalUpTable": {
+        "-60": 50,
+        "29": 66,
+        "30": 71,
+        "31": 75,
+        "32": 79,
+        "33": 83,
+        "34": 87,
+        "35": 90,
+        "36": 93,
+        "37": 96,
+        "38": 98,
+        "39": 100
+      },
+      "normalDownTable": {
+        "-60": 50,
+        "28": 66,
+        "29": 71,
+        "30": 75,
+        "31": 79,
+        "32": 83,
+        "33": 87,
+        "34": 90,
+        "35": 93,
+        "36": 96,
+        "37": 98,
+        "38": 100
+      },
+      "failUpTable": {
+        "-60": 100
+      },
+      "failDownTable": {
+        "-60": 100
+      }
+    },
+    {
+      "sensorName": "CPU_PACKAGE_TEMP",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_INCREMENTAL_PID",
+      "pidSetting": {
+        "kp": 1.5,
+        "ki": 0.3,
+        "kd": 0.3,
+        "setPoint": 80.0,
+        "posHysteresis": 0.0,
+        "negHysteresis": 0.0
+      }
+    },
+    {
+      "sensorName": "MAC_TEMP_MAX",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_INCREMENTAL_PID",
+      "pidSetting": {
+        "kp": 1.5,
+        "ki": 0.3,
+        "kd": 0.3,
+        "setPoint": 90.0,
+        "posHysteresis": 0.0,
+        "negHysteresis": 0.0
+      }
+    },
+    {
+      "sensorName": "FCB_TEMP_02",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_INCREMENTAL_PID",
+      "pidSetting": {
+        "kp": 2,
+        "ki": 0.4,
+        "kd": 0.3,
+        "setPoint": 65.0,
+        "posHysteresis": 0.0,
+        "negHysteresis": 0.0
+      }
+    },
+    {
+      "sensorName": "FCB_TEMP_03",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_INCREMENTAL_PID",
+      "pidSetting": {
+        "kp": 2,
+        "ki": 0.4,
+        "kd": 0.3,
+        "setPoint": 65.0,
+        "posHysteresis": 0.0,
+        "negHysteresis": 0.0
+      }
+    },
+    {
+      "sensorName": "TMOS_CORE_TEMP_01",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_INCREMENTAL_PID",
+      "pidSetting": {
+        "kp": 1,
+        "ki": 0.1,
+        "kd": 0.3,
+        "setPoint": 97.0,
+        "posHysteresis": 0.0,
+        "negHysteresis": 0.0
+      }
+    },
+    {
+      "sensorName": "TMOS_ANALOG0_TEMP",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_INCREMENTAL_PID",
+      "pidSetting": {
+        "kp": 1,
+        "ki": 0.1,
+        "kd": 0.3,
+        "setPoint": 97.0,
+        "posHysteresis": 0.0,
+        "negHysteresis": 0.0
+      }
+    },
+    {
+      "sensorName": "TMOS_ANALOG1_TEMP",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_INCREMENTAL_PID",
+      "pidSetting": {
+        "kp": 1,
+        "ki": 0.1,
+        "kd": 0.3,
+        "setPoint": 97.0,
+        "posHysteresis": 0.0,
+        "negHysteresis": 0.0
+      }
+    }
+  ],
+  "fans": [
+    {
+      "fanName": "FAN1_ROTOR1",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan1_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm1",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan1_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3600
+    },
+    {
+      "fanName": "FAN1_ROTOR2",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan2_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm1",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan1_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3200
+    },
+    {
+      "fanName": "FAN2_ROTOR1",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan3_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm2",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan2_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3600
+    },
+    {
+      "fanName": "FAN2_ROTOR2",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan4_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm2",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan2_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3200
+    },
+    {
+      "fanName": "FAN3_ROTOR1",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan5_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm3",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan3_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3600
+    },
+    {
+      "fanName": "FAN3_ROTOR2",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan6_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm3",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan3_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3200
+    },
+    {
+      "fanName": "FAN4_ROTOR1",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan7_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm4",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan4_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3600
+    },
+    {
+      "fanName": "FAN4_ROTOR2",
+      "rpmSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan8_input",
+      "pwmSysfsPath": "/run/devmap/sensors/FAN_CPLD/pwm4",
+      "presenceSysfsPath": "/run/devmap/sensors/FAN_CPLD/fan4_present",
+      "pwmMin": 0,
+      "pwmMax": 255,
+      "fanPresentVal": 1,
+      "fanMissingVal": 0,
+      "rpmMin": 3200
+    }
+  ],
+  "zones": [
+    {
+      "zoneType": "ZONE_TYPE_MAX",
+      "zoneName": "zone1",
+      "sensorNames": [
+        "MGMT_INLET_TEMP_01",
+        "CPU_PACKAGE_TEMP",
+        "MAC_TEMP_MAX",
+        "FCB_TEMP_02",
+        "FCB_TEMP_03",
+        "TMOS_CORE_TEMP_01",
+        "TMOS_ANALOG0_TEMP",
+        "TMOS_ANALOG1_TEMP",
+        "qsfp_group_1"
+      ],
+      "fanNames": [
+        "FAN1_ROTOR1",
+        "FAN1_ROTOR2",
+        "FAN2_ROTOR1",
+        "FAN2_ROTOR2",
+        "FAN3_ROTOR1",
+        "FAN3_ROTOR2",
+        "FAN4_ROTOR1",
+        "FAN4_ROTOR2"
+      ],
+      "slope": 0
+    }
+  ]
+}

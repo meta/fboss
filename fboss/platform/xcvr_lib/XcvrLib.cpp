@@ -2,6 +2,7 @@
 
 #include "fboss/platform/xcvr_lib/XcvrLib.h"
 
+#include <algorithm>
 #include <string>
 #include <unordered_map>
 
@@ -9,6 +10,7 @@
 #include <folly/logging/xlog.h>
 #include <thrift/lib/cpp2/protocol/Serializer.h>
 #include "fboss/platform/config_lib/ConfigLib.h"
+#include "fboss/platform/platform_manager/gen-cpp2/platform_manager_validators_constants.h"
 
 namespace {
 
@@ -272,6 +274,16 @@ void XcvrLib::validateXcvrInfos() {
   // TODO: Remove once ladakh/lei ledCtrlBlockConfigs cover all xcvrs
   if (platformName == "LADAKH800BCLS" || platformName == "LEH800BCLS" ||
       platformName == "LADAKH800BCLSM") {
+    return;
+  }
+
+  // These platforms have no port LED block: their port LEDs are driven by the
+  // switch ASIC.
+  const auto& noXcvrBlocks = platform::platform_manager::
+      platform_manager_validators_constants::
+          PLATFORMS_WITHOUT_FPGA_XCVR_BLOCKS();
+  if (std::find(noXcvrBlocks.begin(), noXcvrBlocks.end(), platformName) !=
+      noXcvrBlocks.end()) {
     return;
   }
 
