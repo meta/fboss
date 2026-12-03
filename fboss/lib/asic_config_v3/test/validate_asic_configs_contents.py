@@ -145,18 +145,27 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
     def _synced_dir(self, component_dir: str) -> str:
         return os.path.join(component_dir, self._SYNCED_SUBDIR)
 
-    def _read_materialized_reference(self, path: str) -> str:
+    def _read_materialized_reference(self, path: str, extension: str) -> str:
         with open(path, encoding="utf-8") as f:
             value: Any = json.load(f)
 
-        for key in self._MATERIALIZED_YAML_PATH:
+        keys = self._MATERIALIZED_YAML_PATH
+        if extension == ".json":
+            # Stop at "common": the DNX config is a mapping, not a YAML string.
+            keys = keys[:-1]
+        for key in keys:
             if not isinstance(value, dict) or key not in value:
                 raise ValueError(
-                    f"Materialized config {path} does not contain "
-                    f"{'.'.join(self._MATERIALIZED_YAML_PATH)}"
+                    f"Materialized config {path} does not contain {'.'.join(keys)}"
                 )
             value = value[key]
 
+        if extension == ".json":
+            if not isinstance(value, dict):
+                raise ValueError(
+                    f"Materialized config {path} has a non-mapping ASIC config"
+                )
+            return json.dumps({"common": value}, indent=2)
         if not isinstance(value, str):
             raise ValueError(f"Materialized config {path} has a non-string YAML config")
         return value
@@ -202,7 +211,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 paths.fboss_root, materialized_relative_path
             )
             return materialized_relative_path, self._read_materialized_reference(
-                materialized_path
+                materialized_path, os.path.splitext(output_filename)[1]
             )
 
         reference_extension = os.path.splitext(output_filename)[1]
@@ -352,11 +361,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         platform_config = discovered.config
         try:
             generator = get_generator(
-                platform,
-                variant,
-                platform_config,
-                paths,
-                registry=self._get_registry(),
+                platform, variant, platform_config, paths, registry=self._get_registry()
             )
         except Exception as error:
             return (
@@ -470,7 +475,6 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         discovered: DiscoveredPlatform,
         generated_variant: GeneratedVariant | None = None,
     ) -> VariantVerification:
-        display_variant = variant or "<default>"
         generated_output, generation_error = self._get_generated_output(
             paths, platform, variant, discovered, generated_variant
         )
@@ -781,9 +785,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             paths = AsicConfigPaths.from_root(root)
             component_dir = self._test_component_dir(paths)
-            synced_dir = os.path.join(
-                self._synced_dir(component_dir), INTERNAL_SUBDIR
-            )
+            synced_dir = os.path.join(self._synced_dir(component_dir), INTERNAL_SUBDIR)
             os.makedirs(synced_dir)
             with open(os.path.join(synced_dir, "rbb.materialized_JSON"), "w") as f:
                 json.dump({"common": {"jsonConfig": json.dumps(sdk)}}, f)
@@ -815,9 +817,11 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
 
     def test_json_config_reference_requires_sdk_document(self) -> None:
         for contents in ({"common": {}}, {"common": {"jsonConfig": {}}}):
-            with self.subTest(contents=contents):
-                with self.assertRaisesRegex(ValueError, "JSON_CONFIG reference"):
-                    self._json_config_payload("reference", json.dumps(contents))
+            with (
+                self.subTest(contents=contents),
+                self.assertRaisesRegex(ValueError, "JSON_CONFIG reference"),
+            ):
+                self._json_config_payload("reference", json.dumps(contents))
 
     def test_output_file_contract(self) -> None:
         self.assertEqual(
@@ -937,9 +941,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         with open(os.path.join(component_dir, file_name), "w") as f:
             f.write(contents)
         if reference is not None:
-            reference_path = os.path.join(
-                self._synced_dir(component_dir), reference[0]
-            )
+            reference_path = os.path.join(self._synced_dir(component_dir), reference[0])
             os.makedirs(os.path.dirname(reference_path), exist_ok=True)
             with open(reference_path, "w") as f:
                 f.write(reference[1])
