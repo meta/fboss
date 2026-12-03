@@ -73,11 +73,19 @@ class RxPacket : public Packet {
   }
 
   /*
-   * VRF of the packet, if set by the packet rather than its ingress interface,
-   * as for the inner packet of a decapsulated VXLAN packet
+   * VRF the packet is handled in: the VRF of its ingress interface, or for the
+   * inner packet of a decapsulated VXLAN packet, the VRF of its VNI
    */
   std::optional<RouterID> getVrf() const {
     return vrf_;
+  }
+
+  void setVrf(RouterID vrf) {
+    vrf_ = vrf;
+  }
+
+  bool isDecapsulated() const {
+    return decapsulated_;
   }
 
   /*
@@ -91,6 +99,7 @@ class RxPacket : public Packet {
     len_ -= outerLen;
     srcVlan_.reset();
     vrf_ = vrf;
+    decapsulated_ = true;
   }
 
   /*
@@ -117,6 +126,7 @@ class RxPacket : public Packet {
   std::optional<uint8_t> cosQueue_;
   std::optional<PacketType> packetType_;
   std::optional<RouterID> vrf_;
+  bool decapsulated_{false};
 };
 
 } // namespace facebook::fboss

@@ -331,10 +331,11 @@ void IPv4Handler::handlePacket(
     }
   }
 
+  // Set for every packet in SwSwitch::handlePacket
+  DCHECK(pkt->getVrf().has_value());
+  const auto vrf = pkt->getVrf().value();
   // Handle packets destined for us
   // Get the Interface to which this packet should be forwarded in host
-  const auto ingressVrf = getVrfFromVlanOrIntf(state, vlanOrIntf);
-  const auto vrf = pkt->getVrf().value_or(ingressVrf);
   std::shared_ptr<Interface> intf{nullptr};
   auto interfaceMap = state->getInterfaces();
   if (v4Hdr.dstAddr.isMulticast()) {
@@ -403,9 +404,9 @@ void IPv4Handler::handlePacket(
     auto switchId = sw_->getScopeResolver()->scope(port).switchId();
     MacAddress cpuMac =
         sw_->getHwAsicTable()->getHwAsicIf(switchId)->getAsicMac();
-    // Sent on the ingress VLAN, or if the packet is not in the ingress VRF, on
-    // a VLAN interface in its VRF, so that it is routed in that VRF
-    if (vrf == ingressVrf) {
+    // Sent on the ingress VLAN, or if the packet is decapsulated, on a VLAN
+    // interface in its VRF, so that it is routed in that VRF
+    if (!pkt->isDecapsulated()) {
       sendICMPTimeExceeded(port, vlanID, cpuMac, cpuMac, v4Hdr, cursor, vrf);
     } else if (auto txIntf = getVlanIntfInVrf(state, vrf)) {
       sendICMPTimeExceeded(

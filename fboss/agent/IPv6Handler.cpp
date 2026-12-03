@@ -293,8 +293,9 @@ void IPv6Handler::handlePacket(
 
   // retrieve the current switch state
   auto state = sw_->getState();
-  const auto ingressVrf = getVrfFromVlanOrIntf(state, vlanOrIntf);
-  const auto vrf = pkt->getVrf().value_or(ingressVrf);
+  // Set for every packet in SwSwitch::handlePacket
+  DCHECK(pkt->getVrf().has_value());
+  const auto vrf = pkt->getVrf().value();
   PortID port = pkt->getSrcPort();
 
   // If the outer destination matches a cached DECAPSULATE_AND_LOOKUP
@@ -475,8 +476,8 @@ void IPv6Handler::handlePacket(
       sw_->portStats(port)->pktDropped();
       return;
     }
-    // NDP is handled on the ingress interface, so only for packets in its VRF
-    if (vrf == ingressVrf &&
+    // NDP is handled on the ingress interface, so not for decapsulated packets
+    if (!pkt->isDecapsulated() &&
         ipv6.nextHeader == static_cast<uint8_t>(IP_PROTO::IP_PROTO_IPV6_ICMP)) {
       pkt = handleICMPv6Packet(
           std::move(pkt), dst, src, ipv6, cursor, vlanOrIntf);
@@ -1007,7 +1008,7 @@ std::optional<IPv6Handler::IcmpV6ErrorTx> IPv6Handler::getIcmpV6ErrorTx(
     folly::MacAddress dst,
     folly::MacAddress src,
     RouterID vrf) const {
-  if (!pkt.getVrf()) {
+  if (!pkt.isDecapsulated()) {
     return IcmpV6ErrorTx{vlan, dst, src};
   }
   // A decapsulated packet's sender is behind a tunnel, so the error is routed

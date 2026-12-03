@@ -799,29 +799,6 @@ template std::optional<VlanID> getVlanIDFromVlanOrIntf<Vlan>(
 template std::optional<VlanID> getVlanIDFromVlanOrIntf<Interface>(
     const std::shared_ptr<Interface>& vlanOrIntf);
 
-template <typename VlanOrIntfT>
-RouterID getVrfFromVlanOrIntf(
-    const std::shared_ptr<SwitchState>& state,
-    const std::shared_ptr<VlanOrIntfT>& vlanOrIntf) {
-  if (!vlanOrIntf) {
-    throw FbossError("No ingress VLAN or interface to get the VRF from");
-  }
-  InterfaceID intfID;
-  if constexpr (std::is_same_v<VlanOrIntfT, Vlan>) {
-    intfID = vlanOrIntf->getInterfaceID();
-  } else {
-    intfID = vlanOrIntf->getID();
-  }
-  return state->getInterfaceVrfs()->getVrf(intfID);
-}
-
-template RouterID getVrfFromVlanOrIntf<Vlan>(
-    const std::shared_ptr<SwitchState>& state,
-    const std::shared_ptr<Vlan>& vlanOrIntf);
-template RouterID getVrfFromVlanOrIntf<Interface>(
-    const std::shared_ptr<SwitchState>& state,
-    const std::shared_ptr<Interface>& vlanOrIntf);
-
 template <typename NTableT>
 std::shared_ptr<NTableT> getNeighborTableForVlan(
     const std::shared_ptr<SwitchState>& state,

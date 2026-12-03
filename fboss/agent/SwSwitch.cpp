@@ -2677,6 +2677,10 @@ void SwSwitch::handlePacket(std::unique_ptr<RxPacket> pkt) {
     portStats(pkt)->pktDropped();
     return;
   }
+  // A decapsulated packet keeps the VRF of its VNI
+  if (!pkt->getVrf()) {
+    pkt->setVrf(state->getInterfaceVrfs()->getVrf(*intfIdOpt));
+  }
   auto intf = state->getInterfaces()->getNodeIf(intfIdOpt.value());
   handlePacketImpl(std::move(pkt), intf);
 }
@@ -2711,7 +2715,7 @@ void SwSwitch::handlePacketImpl(
    */
   // Inner frames of decapsulated packets are not padded
   auto len = pkt->getLength();
-  if (len < FLAGS_minimum_ethernet_packet_length && !pkt->getVrf()) {
+  if (len < FLAGS_minimum_ethernet_packet_length && !pkt->isDecapsulated()) {
     portStats(port)->pktBogus();
     return;
   }
