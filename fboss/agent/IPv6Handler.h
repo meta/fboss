@@ -134,7 +134,24 @@ class IPv6Handler : public StateObserver {
       folly::MacAddress src,
       IPv6Hdr& v6Hdr,
       int expectedMtu,
-      folly::io::Cursor cursor);
+      folly::io::Cursor cursor,
+      RouterID vrf);
+
+  struct IcmpV6ErrorTx {
+    std::optional<VlanID> vlan;
+    folly::MacAddress dst;
+    folly::MacAddress src;
+  };
+  // Where to send an ICMPv6 error for pkt: on vlan from src to dst, or for a
+  // decapsulated packet, from a VLAN interface in its VRF; none if there is no
+  // such interface
+  std::optional<IcmpV6ErrorTx> getIcmpV6ErrorTx(
+      const RxPacket& pkt,
+      const std::optional<VlanID>& vlan,
+      folly::MacAddress dst,
+      folly::MacAddress src,
+      RouterID vrf) const;
+
   /**
    * Function to handle ICMPv6
    *
