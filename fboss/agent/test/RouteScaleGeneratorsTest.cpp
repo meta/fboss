@@ -20,7 +20,7 @@ auto constexpr kChunkSize = 4000;
 } // namespace
 namespace facebook::fboss {
 
-TEST(EcmpSetupHelperTest, UsesInterfacePolicyUnlessOverridden) {
+TEST(EcmpSetupHelperTest, ResolveUsesOutgoingInterfaceL2Policy) {
   auto cfg = testConfigA(cfg::SwitchType::NPU);
   auto portRifCfg = testConfigAWithPortInterfaces();
   cfg.vlanPorts()->erase(cfg.vlanPorts()->begin() + 4);
@@ -43,21 +43,15 @@ TEST(EcmpSetupHelperTest, UsesInterfacePolicyUnlessOverridden) {
                                 ->getEntryIf(helper.ip(routedPort));
   ASSERT_NE(vlanNeighbor, nullptr);
   ASSERT_NE(portNeighbor, nullptr);
-  const auto macFor = [&](const auto& s, const auto& neighbor) {
-    return s->getVlans()->getNode(VlanID(1))->getMacTable()->getMacIf(
-        neighbor->getMac());
-  };
-  EXPECT_NE(macFor(resolved, vlanNeighbor), nullptr);
-  EXPECT_EQ(macFor(resolved, portNeighbor), nullptr);
-  EXPECT_EQ(
-      macFor(helper.unresolveNextHops(resolved, ports), vlanNeighbor), nullptr);
+  const auto macTable = resolved->getVlans()->getNode(VlanID(1))->getMacTable();
+  EXPECT_NE(macTable->getMacIf(vlanNeighbor->getMac()), nullptr);
+  EXPECT_EQ(macTable->getMacIf(portNeighbor->getMac()), nullptr);
 
-  const utility::EcmpSetupAnyNPorts6 legacyFalse(state, false);
-  const utility::EcmpSetupAnyNPorts6 legacyTrue(state, true);
+  const auto unresolved = helper.unresolveNextHops(resolved, ports);
   EXPECT_EQ(
-      macFor(legacyFalse.resolveNextHops(state, ports), vlanNeighbor), nullptr);
-  EXPECT_NE(
-      macFor(legacyTrue.resolveNextHops(state, ports), vlanNeighbor), nullptr);
+      unresolved->getVlans()->getNode(VlanID(1))->getMacTable()->getMacIf(
+          vlanNeighbor->getMac()),
+      nullptr);
 }
 
 TEST(RouteScaleGeneratorsTest, RSWDistribution) {
