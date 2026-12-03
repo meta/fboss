@@ -1,3 +1,0 @@
-"Test Case","Hardware","Vendor","SDK Version","ASIC","Switch Mode","Role","Status"
-"warm_boot.ProdInvariantTest.verifyInvariants","wedge400c","Cisco","24.8.3001","gibraltar","multi switch","","PASSED"
-"cold_boot.ProdInvariantTest.verifyInvariants","wedge400c","Cisco","24.8.3001","gibraltar","multi switch","","PASSED"

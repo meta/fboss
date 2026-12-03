@@ -1,6 +1,0 @@
-"Test Case","Platform","Status"
-"cold_boot.LedServiceTest.visualForceAllLeds","icecube800bc","PASSED"
-"cold_boot.LedServiceTest.testTcvrLos","icecube800bc","PASSED"
-"cold_boot.LedServiceTest.checkLedColorChange","icecube800bc","PASSED"
-"cold_boot.LedServiceTest.checkLedBlinking","icecube800bc","PASSED"
-"cold_boot.LedServiceTest.checkForceLed","icecube800bc","PASSED"

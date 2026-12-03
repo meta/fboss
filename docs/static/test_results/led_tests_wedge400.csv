@@ -1,6 +1,0 @@
-"Test Case","Platform","Status"
-"cold_boot.LedServiceTest.visualForceAllLeds","wedge400","SKIPPED"
-"cold_boot.LedServiceTest.testTcvrLos","wedge400","PASSED"
-"cold_boot.LedServiceTest.checkLedColorChange","wedge400","PASSED"
-"cold_boot.LedServiceTest.checkLedBlinking","wedge400","PASSED"
-"cold_boot.LedServiceTest.checkForceLed","wedge400","PASSED"

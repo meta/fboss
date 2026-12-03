@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"DataCorralServiceHwTest.getUncachedFruid","janga800bic","PASSED","2026-12-02T02:06:25Z"
+"DataCorralServiceHwTest.getCachedFruid","janga800bic","PASSED","2026-12-02T02:06:22Z"
+"DataCorralServiceHwTest.FruLedProgrammingSysfsCheck","janga800bic","PASSED","2026-12-02T02:06:19Z"
+"DataCorralServiceHwTest.FruLEDProgrammingODSCheck","janga800bic","PASSED","2026-12-02T02:06:18Z"

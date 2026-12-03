@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"FwUtilHwTest.validateConfig","icecube800bc","PASSED","2026-12-01T18:08:04Z"
+"FwUtilHwTest.listFirmwareNames","icecube800bc","PASSED","2026-12-01T18:08:03Z"
+"FwUtilHwTest.GetEachFirmwareVersionInfo","icecube800bc","PASSED","2026-12-01T18:08:01Z"
+"FwUtilHwTest.GetAllFirmwareVersionInfo","icecube800bc","PASSED","2026-12-01T18:07:59Z"

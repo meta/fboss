@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"DataCorralServiceHwTest.getUncachedFruid","minipack3ba","PASSED","2026-12-01T19:27:16Z"
+"DataCorralServiceHwTest.getCachedFruid","minipack3ba","PASSED","2026-12-01T19:27:13Z"
+"DataCorralServiceHwTest.FruLedProgrammingSysfsCheck","minipack3ba","PASSED","2026-12-01T19:27:11Z"
+"DataCorralServiceHwTest.FruLEDProgrammingODSCheck","minipack3ba","PASSED","2026-12-01T19:27:09Z"

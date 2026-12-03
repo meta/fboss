@@ -1,0 +1,7 @@
+"Test Case","Hardware","Vendor","SDK Version","ASIC","Switch Mode","Role","Status","Result Time"
+"warm_boot.ProdInvariantStswTest.verifyInvariants","minipack3n","Nvidia","2605.38","spectrum4","multi switch","","PASSED","2026-12-02T00:46:45Z"
+"cold_boot.ProdInvariantStswTest.verifyInvariants","minipack3n","Nvidia","2605.38","spectrum4","multi switch","","PASSED","2026-12-02T00:46:38Z"
+"warm_boot.ProdInvariantRtswTest.verifyInvariants","minipack3n","Nvidia","2605.38","spectrum4","multi switch","","PASSED","2026-12-02T00:45:08Z"
+"cold_boot.ProdInvariantRtswTest.verifyInvariants","minipack3n","Nvidia","2605.38","spectrum4","multi switch","","PASSED","2026-12-02T00:44:55Z"
+"warm_boot.ProdInvariantFtswTest.verifyInvariants","minipack3n","Nvidia","2605.38","spectrum4","multi switch","","PASSED","2026-12-02T00:39:37Z"
+"cold_boot.ProdInvariantFtswTest.verifyInvariants","minipack3n","Nvidia","2605.38","spectrum4","multi switch","","PASSED","2026-12-02T00:39:26Z"

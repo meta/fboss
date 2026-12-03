@@ -1,0 +1,3 @@
+"Test Case","Hardware","Vendor","SDK Version","ASIC","Switch Mode","Role","Status","Result Time"
+"warm_boot.ProdInvariantTest.verifyInvariants","wedge400c","Cisco","24.8.3001","gibraltar","multi switch","","PASSED","2026-12-02T02:20:21Z"
+"cold_boot.ProdInvariantTest.verifyInvariants","wedge400c","Cisco","24.8.3001","gibraltar","multi switch","","PASSED","2026-12-02T02:20:06Z"

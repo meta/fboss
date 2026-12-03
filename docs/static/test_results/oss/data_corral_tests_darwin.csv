@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"DataCorralServiceHwTest.getUncachedFruid","darwin","PASSED","2026-12-01T16:03:24Z"
+"DataCorralServiceHwTest.getCachedFruid","darwin","PASSED","2026-12-01T16:03:22Z"
+"DataCorralServiceHwTest.FruLedProgrammingSysfsCheck","darwin","PASSED","2026-12-01T16:03:21Z"
+"DataCorralServiceHwTest.FruLEDProgrammingODSCheck","darwin","PASSED","2026-12-01T16:03:20Z"

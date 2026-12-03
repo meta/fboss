@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"DataCorralServiceHwTest.getUncachedFruid","meru800bia","PASSED","2026-12-01T16:04:35Z"
+"DataCorralServiceHwTest.getCachedFruid","meru800bia","PASSED","2026-12-01T16:04:33Z"
+"DataCorralServiceHwTest.FruLedProgrammingSysfsCheck","meru800bia","PASSED","2026-12-01T16:04:31Z"
+"DataCorralServiceHwTest.FruLEDProgrammingODSCheck","meru800bia","PASSED","2026-12-01T16:04:29Z"

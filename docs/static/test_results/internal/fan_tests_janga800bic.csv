@@ -1,0 +1,6 @@
+"Test Case","Platform","Status","Result Time"
+"FanServiceHwTest.TransitionalPWM","janga800bic","PASSED","2026-12-02T01:28:15Z"
+"FanServiceHwTest.ODSCounters","janga800bic","PASSED","2026-12-02T01:28:12Z"
+"FanServiceHwTest.LedWriteDidNotFail","janga800bic","PASSED","2026-12-02T01:28:09Z"
+"FanServiceHwTest.FanStatusesThrift","janga800bic","PASSED","2026-12-02T01:28:07Z"
+"FanServiceHwTest.FanControl","janga800bic","PASSED","2026-12-02T01:28:03Z"

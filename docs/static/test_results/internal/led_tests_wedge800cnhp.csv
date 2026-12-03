@@ -1,0 +1,6 @@
+"Test Case","Platform","Status","Result Time"
+"cold_boot.LedServiceTest.visualForceAllLeds","wedge800cnhp","PASSED","2026-12-02T00:17:22Z"
+"cold_boot.LedServiceTest.testTcvrLos","wedge800cnhp","PASSED","2026-12-02T00:16:58Z"
+"cold_boot.LedServiceTest.checkLedColorChange","wedge800cnhp","PASSED","2026-12-02T00:15:56Z"
+"cold_boot.LedServiceTest.checkLedBlinking","wedge800cnhp","PASSED","2026-12-02T00:15:42Z"
+"cold_boot.LedServiceTest.checkForceLed","wedge800cnhp","PASSED","2026-12-02T00:15:16Z"

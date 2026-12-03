@@ -1,0 +1,4 @@
+"Test Case","Vendor","SDK Version","Topology","Status","Result Time"
+"cold_boot.AgentMultiNodeTeSrv6Test.VerifySetupAndBasicForwarding","Cisco","26.5.4210","rbb","PASSED","2026-12-01T09:09:15Z"
+"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiLifecycle","Cisco","26.5.4210","rbb","PASSED","2026-12-01T09:05:38Z"
+"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiExpiration","Cisco","26.5.4210","rbb","PASSED","2026-12-01T08:59:56Z"

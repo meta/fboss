@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"FwUtilHwTest.validateConfig","tahansb800bc","PASSED","2026-12-01T19:28:29Z"
+"FwUtilHwTest.listFirmwareNames","tahansb800bc","PASSED","2026-12-01T19:28:26Z"
+"FwUtilHwTest.GetEachFirmwareVersionInfo","tahansb800bc","PASSED","2026-12-01T19:28:23Z"
+"FwUtilHwTest.GetAllFirmwareVersionInfo","tahansb800bc","PASSED","2026-12-01T19:28:21Z"

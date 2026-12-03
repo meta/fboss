@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"FwUtilHwTest.validateConfig","minipack3bta","PASSED","2026-12-01T15:04:36Z"
+"FwUtilHwTest.listFirmwareNames","minipack3bta","PASSED","2026-12-01T15:04:36Z"
+"FwUtilHwTest.GetEachFirmwareVersionInfo","minipack3bta","PASSED","2026-12-01T15:04:35Z"
+"FwUtilHwTest.GetAllFirmwareVersionInfo","minipack3bta","PASSED","2026-12-01T15:04:33Z"

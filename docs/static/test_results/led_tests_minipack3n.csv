@@ -1,6 +1,0 @@
-"Test Case","Platform","Status"
-"cold_boot.LedServiceTest.visualForceAllLeds","minipack3n","PASSED"
-"cold_boot.LedServiceTest.testTcvrLos","minipack3n","PASSED"
-"cold_boot.LedServiceTest.checkLedColorChange","minipack3n","PASSED"
-"cold_boot.LedServiceTest.checkLedBlinking","minipack3n","PASSED"
-"cold_boot.LedServiceTest.checkForceLed","minipack3n","PASSED"

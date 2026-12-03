@@ -1,0 +1,6 @@
+"Test Case","Platform","Status","Result Time"
+"FanServiceHwTest.TransitionalPWM","meru800bfa","PASSED","2026-12-02T01:20:14Z"
+"FanServiceHwTest.ODSCounters","meru800bfa","PASSED","2026-12-02T01:20:13Z"
+"FanServiceHwTest.LedWriteDidNotFail","meru800bfa","PASSED","2026-12-02T01:20:11Z"
+"FanServiceHwTest.FanStatusesThrift","meru800bfa","PASSED","2026-12-02T01:20:10Z"
+"FanServiceHwTest.FanControl","meru800bfa","PASSED","2026-12-02T01:20:07Z"

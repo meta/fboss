@@ -1,6 +1,0 @@
-"Test Case","Platform","Status"
-"cold_boot.LedServiceTest.visualForceAllLeds","meru800bia","PASSED"
-"cold_boot.LedServiceTest.testTcvrLos","meru800bia","PASSED"
-"cold_boot.LedServiceTest.checkLedColorChange","meru800bia","PASSED"
-"cold_boot.LedServiceTest.checkLedBlinking","meru800bia","PASSED"
-"cold_boot.LedServiceTest.checkForceLed","meru800bia","PASSED"

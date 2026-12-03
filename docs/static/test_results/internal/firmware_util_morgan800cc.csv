@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"FwUtilHwTest.validateConfig","morgan800cc","PASSED","2026-12-02T00:49:53Z"
+"FwUtilHwTest.listFirmwareNames","morgan800cc","PASSED","2026-12-02T00:49:52Z"
+"FwUtilHwTest.GetEachFirmwareVersionInfo","morgan800cc","PASSED","2026-12-02T00:49:51Z"
+"FwUtilHwTest.GetAllFirmwareVersionInfo","morgan800cc","PASSED","2026-12-02T00:49:48Z"

@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"DataCorralServiceHwTest.getUncachedFruid","montblanc","PASSED","2026-12-01T16:03:57Z"
+"DataCorralServiceHwTest.getCachedFruid","montblanc","PASSED","2026-12-01T16:03:55Z"
+"DataCorralServiceHwTest.FruLedProgrammingSysfsCheck","montblanc","PASSED","2026-12-01T16:03:54Z"
+"DataCorralServiceHwTest.FruLEDProgrammingODSCheck","montblanc","PASSED","2026-12-01T16:03:52Z"

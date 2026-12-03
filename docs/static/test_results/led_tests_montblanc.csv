@@ -1,6 +1,0 @@
-"Test Case","Platform","Status"
-"cold_boot.LedServiceTest.visualForceAllLeds","montblanc","PASSED"
-"cold_boot.LedServiceTest.testTcvrLos","montblanc","PASSED"
-"cold_boot.LedServiceTest.checkLedColorChange","montblanc","PASSED"
-"cold_boot.LedServiceTest.checkLedBlinking","montblanc","PASSED"
-"cold_boot.LedServiceTest.checkForceLed","montblanc","PASSED"

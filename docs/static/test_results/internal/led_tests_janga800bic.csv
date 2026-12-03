@@ -1,0 +1,6 @@
+"Test Case","Platform","Status","Result Time"
+"cold_boot.LedServiceTest.visualForceAllLeds","janga800bic","PASSED","2026-12-02T00:17:49Z"
+"cold_boot.LedServiceTest.testTcvrLos","janga800bic","PASSED","2026-12-02T00:17:36Z"
+"cold_boot.LedServiceTest.checkLedColorChange","janga800bic","PASSED","2026-12-02T00:17:06Z"
+"cold_boot.LedServiceTest.checkLedBlinking","janga800bic","PASSED","2026-12-02T00:16:53Z"
+"cold_boot.LedServiceTest.checkForceLed","janga800bic","PASSED","2026-12-02T00:16:34Z"

@@ -1,0 +1,6 @@
+"Test Case","Platform","Status","Result Time"
+"FanServiceHwTest.TransitionalPWM","montblanc","PASSED","2026-12-02T01:24:08Z"
+"FanServiceHwTest.ODSCounters","montblanc","PASSED","2026-12-02T01:24:07Z"
+"FanServiceHwTest.LedWriteDidNotFail","montblanc","PASSED","2026-12-02T01:24:05Z"
+"FanServiceHwTest.FanStatusesThrift","montblanc","PASSED","2026-12-02T01:24:04Z"
+"FanServiceHwTest.FanControl","montblanc","PASSED","2026-12-02T01:24:01Z"

@@ -1,6 +1,0 @@
-"Test Case","Platform","Status"
-"FanServiceHwTest.TransitionalPWM","meru800bfa","PASSED"
-"FanServiceHwTest.ODSCounters","meru800bfa","PASSED"
-"FanServiceHwTest.LedWriteDidNotFail","meru800bfa","PASSED"
-"FanServiceHwTest.FanStatusesThrift","meru800bfa","PASSED"
-"FanServiceHwTest.FanControl","meru800bfa","PASSED"
