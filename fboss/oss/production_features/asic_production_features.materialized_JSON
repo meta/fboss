@@ -134,6 +134,7 @@
         30,
         31,
         34,
+        150,
         35,
         9,
         14,
@@ -1025,6 +1026,7 @@
         "SFLOWv6_SAMPLING",
         "MIRROR_PACKET_TRUNCATION",
         "INGRESS_MIRRORING",
+        "MIRROR_SESSION_POLICER",
         "EGRESS_MIRRORING",
         "LAG",
         "LAG_LOAD_BALANCER",
@@ -1782,6 +1784,19 @@
     ]
   },
   "featureSupportSpecs": [
+    {
+      "feature": 150,
+      "supportedFrom": [
+        {
+          "asics": [
+            "ebro"
+          ],
+          "sdk": 2,
+          "minSdkVersion": "25.11.4210",
+          "note": "GRE mirror policing with explicit AWARE requires SDK mirror_policer_meter_lifecycle.patch; version alone does not establish support"
+        }
+      ]
+    },
     {
       "feature": 138,
       "supportedFrom": [
