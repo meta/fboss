@@ -613,6 +613,7 @@ cpp_unittest(
     network_access = network_access_utils.none(),
     test_main = "//fboss/agent/test:fboss_test_main",
     deps = [
+        ":ecmp_helper",
         ":hw_test_handle",
         ":route_gen_test_utils",
         ":route_scale_gen",

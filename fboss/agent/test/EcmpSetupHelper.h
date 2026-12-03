@@ -95,7 +95,7 @@ class BaseEcmpSetupHelper {
  public:
   static auto constexpr kIsV6 = std::is_same<AddrT, folly::IPAddressV6>::value;
 
-  explicit BaseEcmpSetupHelper(bool needL2EntryForNeighbor);
+  explicit BaseEcmpSetupHelper(std::optional<bool> needL2EntryForNeighbor);
   virtual NextHopT nhop(PortDescriptor portDesc) const = 0;
   const std::vector<NextHopT>& getNextHops() const {
     return nhops_;
@@ -186,7 +186,7 @@ class BaseEcmpSetupHelper {
       const std::shared_ptr<Interface>& intf,
       bool useLinkLocal) const;
 
-  bool needL2EntryForNeighbor_;
+  std::optional<bool> needL2EntryForNeighbor_;
 
  protected:
   boost::container::flat_map<PortDescriptor, InterfaceID>
@@ -194,9 +194,7 @@ class BaseEcmpSetupHelper {
       const std::shared_ptr<SwitchState>& inputState,
       const std::set<cfg::PortType>& portTypes) const;
 
-  bool needL2EntryForNeighbor() const {
-    return needL2EntryForNeighbor_;
-  }
+  bool needL2EntryForNeighbor(const Interface& intf) const;
 
   std::vector<NextHopT> nhops_;
   boost::container::flat_map<PortDescriptor, InterfaceID> portDesc2Interface_;
@@ -210,6 +208,33 @@ class EcmpSetupTargetedPorts
       BaseEcmpSetupHelper<IPAddrT, EcmpNextHop<IPAddrT>>;
   using RouteT = typename Route<IPAddrT>::Prefix;
   using EcmpNextHopT = EcmpNextHop<IPAddrT>;
+  explicit EcmpSetupTargetedPorts(
+      const std::shared_ptr<SwitchState>& inputState,
+      RouterID routerId = RouterID(0),
+      const std::set<cfg::PortType>& portTypes =
+          {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT},
+      std::optional<bool> needL2EntryForNeighbor = std::nullopt)
+      : EcmpSetupTargetedPorts(
+            inputState,
+            std::nullopt,
+            routerId,
+            false,
+            portTypes,
+            needL2EntryForNeighbor) {}
+
+  EcmpSetupTargetedPorts(
+      const std::shared_ptr<SwitchState>& inputState,
+      bool forProdConfig,
+      const std::set<cfg::PortType>& portTypes,
+      std::optional<bool> needL2EntryForNeighbor = std::nullopt)
+      : EcmpSetupTargetedPorts(
+            inputState,
+            std::nullopt,
+            RouterID(0),
+            forProdConfig,
+            portTypes,
+            needL2EntryForNeighbor) {}
+
   explicit EcmpSetupTargetedPorts(
       const std::shared_ptr<SwitchState>& inputState,
       bool needL2EntryForNeighbor,
@@ -241,9 +266,24 @@ class EcmpSetupTargetedPorts
       std::optional<folly::MacAddress> nextHopMac,
       RouterID routerId = RouterID(0),
       bool forProdConfig = false,
-      const std::set<cfg::PortType>& portTypes = {
-          cfg::PortType::INTERFACE_PORT,
-          cfg::PortType::HYPER_PORT});
+      const std::set<cfg::PortType>& portTypes =
+          {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT})
+      : EcmpSetupTargetedPorts(
+            inputState,
+            nextHopMac,
+            routerId,
+            forProdConfig,
+            portTypes,
+            needL2EntryForNeighbor) {}
+
+  EcmpSetupTargetedPorts(
+      const std::shared_ptr<SwitchState>& inputState,
+      std::optional<folly::MacAddress> nextHopMac,
+      RouterID routerId = RouterID(0),
+      bool forProdConfig = false,
+      const std::set<cfg::PortType>& portTypes =
+          {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT},
+      std::optional<bool> needL2EntryForNeighbor = std::nullopt);
 
   virtual ~EcmpSetupTargetedPorts() override {}
   EcmpNextHopT nhop(PortDescriptor portDesc) const override;
@@ -373,6 +413,22 @@ class MplsEcmpSetupTargetedPorts
       bool forProdConfig = false,
       const std::set<cfg::PortType>& portTypes =
           {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT})
+      : MplsEcmpSetupTargetedPorts(
+            inputState,
+            topLabel,
+            actionType,
+            forProdConfig,
+            portTypes,
+            needL2EntryForNeighbor) {}
+
+  explicit MplsEcmpSetupTargetedPorts(
+      const std::shared_ptr<SwitchState>& inputState,
+      Label topLabel,
+      LabelForwardingAction::LabelForwardingType actionType,
+      bool forProdConfig = false,
+      const std::set<cfg::PortType>& portTypes =
+          {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT},
+      std::optional<bool> needL2EntryForNeighbor = std::nullopt)
       : BaseEcmpSetupHelper<IPAddrT, EcmpMplsNextHop<IPAddrT>>(
             needL2EntryForNeighbor),
         topLabel_(topLabel),
@@ -411,6 +467,20 @@ class EcmpSetupAnyNPorts {
   using EcmpNextHopT = EcmpNextHop<IPAddrT>;
   explicit EcmpSetupAnyNPorts(
       const std::shared_ptr<SwitchState>& inputState,
+      RouterID routerId = RouterID(0),
+      const std::set<cfg::PortType>& portTypes =
+          {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT},
+      std::optional<bool> needL2EntryForNeighbor = std::nullopt)
+      : EcmpSetupAnyNPorts(
+            inputState,
+            std::nullopt,
+            routerId,
+            false,
+            portTypes,
+            needL2EntryForNeighbor) {}
+
+  explicit EcmpSetupAnyNPorts(
+      const std::shared_ptr<SwitchState>& inputState,
       bool needL2EntryForNeighbor,
       RouterID routerId = RouterID(0),
       const std::set<cfg::PortType>& portTypes =
@@ -431,13 +501,29 @@ class EcmpSetupAnyNPorts {
       bool forProdConfig = false,
       const std::set<cfg::PortType>& portTypes =
           {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT})
-      : ecmpSetupTargetedPorts_(
+      : EcmpSetupAnyNPorts(
             inputState,
-            needL2EntryForNeighbor,
             nextHopMac,
             routerId,
             forProdConfig,
-            portTypes) {}
+            portTypes,
+            needL2EntryForNeighbor) {}
+
+  EcmpSetupAnyNPorts(
+      const std::shared_ptr<SwitchState>& inputState,
+      const std::optional<folly::MacAddress>& nextHopMac,
+      RouterID routerId = RouterID(0),
+      bool forProdConfig = false,
+      const std::set<cfg::PortType>& portTypes =
+          {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT},
+      std::optional<bool> needL2EntryForNeighbor = std::nullopt)
+      : ecmpSetupTargetedPorts_(
+            inputState,
+            nextHopMac,
+            routerId,
+            forProdConfig,
+            portTypes,
+            needL2EntryForNeighbor) {}
 
   EcmpNextHopT nhop(size_t id) const {
     return getNextHops()[id];
@@ -571,11 +657,24 @@ class MplsEcmpSetupAnyNPorts {
       bool needL2EntryForNeighbor,
       Label topLabel,
       LabelForwardingAction::LabelForwardingType actionType)
+      : MplsEcmpSetupAnyNPorts(
+            inputState,
+            topLabel,
+            actionType,
+            needL2EntryForNeighbor) {}
+
+  MplsEcmpSetupAnyNPorts(
+      const std::shared_ptr<SwitchState>& inputState,
+      Label topLabel,
+      LabelForwardingAction::LabelForwardingType actionType,
+      std::optional<bool> needL2EntryForNeighbor = std::nullopt)
       : mplsEcmpSetupTargetedPorts_(
             inputState,
-            needL2EntryForNeighbor,
             topLabel,
-            actionType) {}
+            actionType,
+            false,
+            {cfg::PortType::INTERFACE_PORT, cfg::PortType::HYPER_PORT},
+            needL2EntryForNeighbor) {}
 
   void setupECMPForwarding(
       const std::shared_ptr<SwitchState>& inputState,

@@ -129,8 +129,14 @@ boost::container::flat_set<PortDescriptor> getSingleVlanOrRoutedCabledPorts(
 
 template <typename AddrT, typename NextHopT>
 BaseEcmpSetupHelper<AddrT, NextHopT>::BaseEcmpSetupHelper(
-    bool needL2EntryForNeighbor)
+    std::optional<bool> needL2EntryForNeighbor)
     : needL2EntryForNeighbor_(needL2EntryForNeighbor) {}
+
+template <typename AddrT, typename NextHopT>
+bool BaseEcmpSetupHelper<AddrT, NextHopT>::needL2EntryForNeighbor(
+    const Interface& intf) const {
+  return needL2EntryForNeighbor_.value_or(intf.needL2EntryForNeighbor());
+}
 
 template <typename AddrT, typename NextHopT>
 flat_map<PortDescriptor, InterfaceID>
@@ -250,7 +256,7 @@ BaseEcmpSetupHelper<AddrT, NextHopT>::resolveVlanRifNextHop(
         nhop.portDesc,
         intf->getID(),
         NeighborState::REACHABLE);
-    if (needL2EntryForNeighbor()) {
+    if (needL2EntryForNeighbor(*intf)) {
       outputState = NeighborTestUtils::updateMacEntryForUpdatedNbrEntry(
           outputState,
           intf->getVlanID(),
@@ -259,7 +265,7 @@ BaseEcmpSetupHelper<AddrT, NextHopT>::resolveVlanRifNextHop(
     }
   } else {
     nbrTable->addEntry(nhopIp, nhop.mac, nhop.portDesc, intf->getID());
-    if (needL2EntryForNeighbor()) {
+    if (needL2EntryForNeighbor(*intf)) {
       outputState = NeighborTestUtils::addMacEntryForNewNbrEntry(
           outputState, intf->getVlanID(), nbrTable->getEntryIf(nhopIp));
     }
@@ -322,7 +328,7 @@ BaseEcmpSetupHelper<AddrT, NextHopT>::unresolveVlanRifNextHop(
   auto entry = nbrTable->getEntryIf(nhopIp);
   if (entry) {
     nbrTable->removeEntry(nhopIp);
-    if (needL2EntryForNeighbor()) {
+    if (needL2EntryForNeighbor(*intf)) {
       outputState = NeighborTestUtils::pruneMacEntryForDelNbrEntry(
           outputState, intf->getVlanID(), entry);
     }
@@ -511,11 +517,11 @@ std::optional<VlanID> BaseEcmpSetupHelper<AddrT, NextHopT>::getVlan(
 template <typename IPAddrT>
 EcmpSetupTargetedPorts<IPAddrT>::EcmpSetupTargetedPorts(
     const std::shared_ptr<SwitchState>& inputState,
-    bool needL2EntryForNeighbor,
     std::optional<folly::MacAddress> nextHopMac,
     RouterID routerId,
     bool forProdConfig,
-    const std::set<cfg::PortType>& portTypes)
+    const std::set<cfg::PortType>& portTypes,
+    std::optional<bool> needL2EntryForNeighbor)
     : BaseEcmpSetupHelper<IPAddrT, EcmpNextHopT>(needL2EntryForNeighbor),
       routerId_(routerId) {
   computeNextHops(inputState, nextHopMac, forProdConfig, portTypes);
