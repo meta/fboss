@@ -621,6 +621,54 @@ def capture_sai_kmods_build(
     context_path.unlink()
 
 
+def capture_sdk_patches(
+    patches_dir: Path,
+    sdk_key: str,
+    variant: str | None,
+    source_revision: str,
+    vendor_bases_file: Path,
+) -> None:
+    if not patches_dir.is_dir():
+        raise ValueError(f"Missing SDK patch directory: {patches_dir}")
+    vendor, _, sdk_version = sdk_key.partition("/")
+    if not vendor or not sdk_version:
+        raise ValueError("SDK key must be <vendor>/<version>")
+    if not re.fullmatch(r"[0-9a-f]{40}", source_revision):
+        raise ValueError("source revision must be a full Sapling hash")
+    vendor_bases = json.loads(vendor_bases_file.read_text())
+    if (
+        not isinstance(vendor_bases, dict)
+        or not vendor_bases
+        or not all(isinstance(base, str) and base for base in vendor_bases.values())
+    ):
+        raise ValueError(
+            f"Missing or invalid SDK vendor baselines: {vendor_bases_file}"
+        )
+
+    patches = {
+        path.relative_to(patches_dir).as_posix(): checksum(path)
+        for path in patches_dir.rglob("*.patch*")
+        if path.name.endswith((".patch", ".patch.SKIP")) and path.is_file()
+    }
+    build = {
+        "sdk_key": sdk_key,
+        "source_revision": source_revision,
+        "vendor_bases": vendor_bases,
+        "patch_content_sha256": checksum(
+            json.dumps(patches, sort_keys=True, separators=(",", ":")).encode()
+        ),
+    }
+    if variant:
+        build["variant"] = variant
+    write_declaration(
+        patches_dir / "sdk-patch-version.json",
+        {},
+        "sdk-patches",
+        build=build,
+        versions={"sdk": sdk_version},
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -656,6 +704,14 @@ def main() -> None:
     sai_kmods.add_argument("--source-dir", type=Path, action="append", default=[])
     sai_kmods.add_argument("--modules-dir", type=Path)
     sai_kmods.add_argument("--kernel-rpms-dir", type=Path)
+    sdk_patches = commands.add_parser(
+        "sdk-patches", help="Capture SDK patch drop identity"
+    )
+    sdk_patches.add_argument("--patches-dir", type=Path, required=True)
+    sdk_patches.add_argument("--sdk-key", required=True)
+    sdk_patches.add_argument("--variant")
+    sdk_patches.add_argument("--source-revision", required=True)
+    sdk_patches.add_argument("--vendor-bases-file", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "generate":
         try:
@@ -692,6 +748,17 @@ def main() -> None:
             capture_sai_kmods_build(
                 args.output_dir, args.modules_dir, args.kernel_rpms_dir
             )
+    elif args.command == "sdk-patches":
+        try:
+            capture_sdk_patches(
+                args.patches_dir,
+                args.sdk_key,
+                args.variant,
+                args.source_revision,
+                args.vendor_bases_file,
+            )
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
     else:
         write_binary_build_info(args.binary, args.objcopy)
 

@@ -18,9 +18,104 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import TypedDict
 from unittest import mock
 
 from fboss.oss.scripts import component_version
+
+
+class PatchBuild(TypedDict):
+    sdk_key: str
+    source_revision: str
+    vendor_bases: dict[str, str]
+    patch_content_sha256: str
+    variant: str
+
+
+class PatchDeclaration(TypedDict):
+    declaration_schema: int
+    producer: str
+    versions: dict[str, str]
+    build: PatchBuild
+
+
+class SdkPatchVersionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.patches = root / "patches"
+        (self.patches / "sai").mkdir(parents=True)
+        self.patch_file = self.patches / "sai" / "001_D123_apply.patch"
+        self.patch_file.write_bytes(b"test patch\n")
+        self.log = self.patches / "run_log.txt"
+        self.log.write_text("Generated: day 1\n")
+        self.vendor_bases = root / "vendor-bases.json"
+        self.vendor_bases.write_text(json.dumps({"sai": "sai-tag", "sdk": "sdk-tag"}))
+        self.manifest = self.patches / "sdk-patch-version.json"
+
+    def run_writer(self, revision: str = "a" * 40) -> PatchDeclaration:
+        with mock.patch.object(
+            sys,
+            "argv",
+            [
+                "component_version.py",
+                "sdk-patches",
+                "--patches-dir",
+                str(self.patches),
+                "--sdk-key",
+                "brcm/14.2.0.0_odp",
+                "--variant",
+                "xgs",
+                "--source-revision",
+                revision,
+                "--vendor-bases-file",
+                str(self.vendor_bases),
+            ],
+        ):
+            component_version.main()
+        return json.loads(self.manifest.read_text())
+
+    def test_sdk_patch_manifest_is_additive(self) -> None:
+        before = {p: p.read_bytes() for p in (self.patch_file, self.log)}
+        metadata = self.run_writer()
+        self.assertEqual(1, metadata["declaration_schema"])
+        self.assertEqual("sdk-patches", metadata["producer"])
+        self.assertEqual({"sdk": "14.2.0.0_odp"}, metadata["versions"])
+        self.assertEqual("brcm/14.2.0.0_odp", metadata["build"]["sdk_key"])
+        self.assertEqual("xgs", metadata["build"]["variant"])
+        self.assertEqual("a" * 40, metadata["build"]["source_revision"])
+        self.assertEqual(
+            {"sai": "sai-tag", "sdk": "sdk-tag"}, metadata["build"]["vendor_bases"]
+        )
+        self.assertRegex(metadata["build"]["patch_content_sha256"], r"^[a-f0-9]{64}$")
+        self.assertEqual(before, {p: p.read_bytes() for p in before})
+        self.assertEqual(
+            {*before, self.manifest},
+            {p for p in self.patches.rglob("*") if p.is_file()},
+        )
+
+    def test_sdk_patch_digest_excludes_logs_and_provenance(self) -> None:
+        before = self.run_writer()["build"]["patch_content_sha256"]
+        self.log.write_text("Generated: day 2\n")
+        after = self.run_writer(revision="b" * 40)["build"]
+        self.assertEqual(before, after["patch_content_sha256"])
+        self.assertEqual("b" * 40, after["source_revision"])
+
+    def test_sdk_patch_digest_includes_patch_paths_and_bytes(self) -> None:
+        before = self.run_writer()["build"]["patch_content_sha256"]
+        renamed = self.patch_file.rename(
+            self.patch_file.with_name("002_D123_apply.patch")
+        )
+        moved = self.run_writer()["build"]["patch_content_sha256"]
+        self.assertNotEqual(before, moved)
+        renamed.write_bytes(b"edited patch\n")
+        self.assertNotEqual(moved, self.run_writer()["build"]["patch_content_sha256"])
+
+    def test_sdk_patch_manifest_allows_empty_patch_sets(self) -> None:
+        self.patch_file.unlink()
+        metadata = self.run_writer()
+        self.assertRegex(metadata["build"]["patch_content_sha256"], r"^[a-f0-9]{64}$")
 
 
 class ComponentVersionTest(unittest.TestCase):
