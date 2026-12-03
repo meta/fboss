@@ -422,15 +422,22 @@ thrift_add_library(
   LANGUAGE cpp2
   SERVICES
     FacebookService
+  DEPENDS
+    fb303::fb303_thrift_cpp
   OPTIONS
     json
     reflection
 )
+# FacebookBase2 derives from fb303::BaseService, whose out-of-line symbols live
+# in fb303::fb303.
+target_link_libraries(fb303_cpp2 PUBLIC fb303::fb303)
 add_fbthrift_python_library(
   fb303_python
   common/fb303/if/fb303.thrift
   SERVICES
     FacebookService
+  DEPENDS
+    fb303::fb303_core_thrift_python
   OPTIONS
     json
 )

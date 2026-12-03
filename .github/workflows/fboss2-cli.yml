@@ -4,6 +4,7 @@ on:
   # Allow on pull request
   pull_request:
     paths:
+      - 'common/**'
       - 'fboss-sim/**'
       - 'fboss/cli/**'
       - 'fboss/configs/platforms/generic/forwarding_stack/**'
@@ -11,6 +12,7 @@ on:
       - 'cmake/CliFboss2Test.cmake'
       - 'cmake/CliFboss2TestConfig.cmake'
       - 'cmake/CliFboss2TestIntegrationTest.cmake'
+      - 'cmake/CommonFb303Test.cmake'
       - 'cmake/ConfigsPlatformsGenericForwardingStack.cmake'
       - '.github/workflows/fboss2-cli.yml'
   # Allow manually triggering the workflow
