@@ -48,14 +48,12 @@ RouteDistributionGenerator::RouteDistributionGenerator(
     const RouteDistributionSpec<folly::IPAddressV4>& v4DistributionSpec,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
-    bool needL2EntryForNeighbor,
     RouterID routerId)
     : startingState_(startingState),
       v6DistributionSpec_(v6DistributionSpec),
       v4DistributionSpec_(v4DistributionSpec),
       chunkSize_(chunkSize),
       ecmpWidth_(ecmpWidth),
-      needL2EntryForNeighbor_(needL2EntryForNeighbor),
       routerId_(routerId) {
   CHECK_NE(0, chunkSize_);
   CHECK_NE(0, ecmpWidth_);

@@ -14,9 +14,8 @@ BENCHMARK(SystemScaleMemoryBenchmark) {
       utility::getSystemScaleTestSwitchConfiguration,
       false /*disableLinkStateToggler*/);
 
-  auto generator = utility::ScaleTestRouteScaleGenerator(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  auto generator =
+      utility::ScaleTestRouteScaleGenerator(ensemble->getSw()->getState());
 
   // benchmark test: max scale agent state
   utility::initSystemScaleTest(ensemble.get(), generator);

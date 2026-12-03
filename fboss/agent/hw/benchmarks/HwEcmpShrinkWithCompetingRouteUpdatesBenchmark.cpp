@@ -61,7 +61,6 @@ BENCHMARK(HwEcmpGroupShrinkWithCompetingRouteUpdates) {
                          {{}},
                          10'000,
                          4,
-                         ensemble->getSw()->needL2EntryForNeighbor(),
                          RouterID(0))
                          .getThriftRoutes();
 

@@ -66,8 +66,7 @@ class AgentNSFScaleTest : public AgentHwTest {
   }
 
   void setupSystemScale() {
-    auto generator = utility::NSFRouteScaleGenerator(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto generator = utility::NSFRouteScaleGenerator(getProgrammedState());
     utility::initSystemScaleTest(getAgentEnsemble(), generator);
   }
 

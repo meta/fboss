@@ -142,12 +142,10 @@ utility::RouteDistributionGenerator::ThriftRouteChunks getRoutes(
       asicType == cfg::AsicType::ASIC_TYPE_TOMAHAWK5 ||
       asicType == cfg::AsicType::ASIC_TYPE_TOMAHAWK6 ||
       asicType == cfg::AsicType::ASIC_TYPE_G202X) {
-    return utility::HgridUuRouteScaleGenerator(
-               swSwitch->getState(), swSwitch->needL2EntryForNeighbor())
+    return utility::HgridUuRouteScaleGenerator(swSwitch->getState())
         .getThriftRoutes();
   } else if (asicType == cfg::AsicType::ASIC_TYPE_TOMAHAWK) {
-    return utility::FSWRouteScaleGenerator(
-               swSwitch->getState(), swSwitch->needL2EntryForNeighbor())
+    return utility::FSWRouteScaleGenerator(swSwitch->getState())
         .getThriftRoutes();
   } else {
     CHECK(false) << "Invalid asic type for route scale";

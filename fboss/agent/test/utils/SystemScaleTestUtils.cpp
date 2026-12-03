@@ -796,9 +796,7 @@ void initSystemScaleChurnTest(AgentEnsemble* ensemble) {
     macLearningFloodHelper.startChurnMacTable();
   }
   XLOG(INFO) << "start churn route entries";
-  auto generator = ScaleTestRouteScaleGenerator(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  auto generator = ScaleTestRouteScaleGenerator(ensemble->getSw()->getState());
   configureMaxRouteEntries(ensemble, generator);
   if ((FLAGS_delay_churn_start_ms > 0) && (FLAGS_route_churn_rounds > 0)) {
     std::this_thread::sleep_for(

@@ -39,8 +39,7 @@ void routeAddDelBenchmarker(bool measureAdd) {
       createAgentEnsemble(initialConfigFn, false /*disableLinkStateToggler*/);
   auto* sw = ensemble->getSw();
 
-  auto routeGenerator =
-      RouteScaleGeneratorT(sw->getState(), sw->needL2EntryForNeighbor());
+  auto routeGenerator = RouteScaleGeneratorT(sw->getState());
   auto swSwitch = ensemble->agentInitializer()->sw();
   auto platformType = swSwitch->getPlatformType();
   if (!routeGenerator.isSupported(platformType)) {
@@ -57,7 +56,6 @@ void routeAddDelBenchmarker(bool measureAdd) {
   // flap and following route updates
   auto allThriftRoutesNarrowerEcmp = RouteScaleGeneratorT(
                                          sw->getState(),
-                                         sw->needL2EntryForNeighbor(),
                                          allThriftRoutes.size(),
                                          routeGenerator.ecmpWidth() - 1)
                                          .allThriftRoutes();

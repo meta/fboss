@@ -36,9 +36,7 @@ BENCHMARK(RibResolutionBenchmark) {
       createAgentEnsemble(initialConfigFn, false /*disableLinkStateToggler*/);
   auto ports = ensemble->masterLogicalPortIds();
 
-  utility::THAlpmRouteScaleGenerator gen(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::THAlpmRouteScaleGenerator gen(ensemble->getSw()->getState());
   const auto& routeChunks = gen.getThriftRoutes();
   // Create a dummy rib since we don't want to go through
   // HwSwitchEnsemble and write to HW

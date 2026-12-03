@@ -28,7 +28,6 @@ namespace facebook::fboss::utility {
  */
 RSWRouteScaleGenerator::RSWRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -56,12 +55,10 @@ RSWRouteScaleGenerator::RSWRouteScaleGenerator(
           },
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 FSWRouteScaleGenerator::FSWRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -90,12 +87,10 @@ FSWRouteScaleGenerator::FSWRouteScaleGenerator(
           },
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 THAlpmRouteScaleGenerator::THAlpmRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -124,12 +119,10 @@ THAlpmRouteScaleGenerator::THAlpmRouteScaleGenerator(
           },
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 HgridDuRouteScaleGenerator::HgridDuRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -162,12 +155,10 @@ HgridDuRouteScaleGenerator::HgridDuRouteScaleGenerator(
           },
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 HgridUuRouteScaleGenerator::HgridUuRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -206,7 +197,6 @@ HgridUuRouteScaleGenerator::HgridUuRouteScaleGenerator(
           },
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 /*
@@ -216,7 +206,6 @@ HgridUuRouteScaleGenerator::HgridUuRouteScaleGenerator(
  */
 AnticipatedRouteScaleGenerator::AnticipatedRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -255,7 +244,6 @@ AnticipatedRouteScaleGenerator::AnticipatedRouteScaleGenerator(
           },
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 /*
@@ -264,7 +252,6 @@ AnticipatedRouteScaleGenerator::AnticipatedRouteScaleGenerator(
  */
 ETSWRouteScaleGenerator::ETSWRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -278,7 +265,6 @@ ETSWRouteScaleGenerator::ETSWRouteScaleGenerator(
           {},
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 /*
@@ -286,7 +272,6 @@ ETSWRouteScaleGenerator::ETSWRouteScaleGenerator(
  */
 ScaleTestRouteScaleGenerator::ScaleTestRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -316,7 +301,6 @@ ScaleTestRouteScaleGenerator::ScaleTestRouteScaleGenerator(
           {},
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 /*
  * Depending on the ASIC, /128 prefixes may be stored in either a hash table or
@@ -327,7 +311,6 @@ ScaleTestRouteScaleGenerator::ScaleTestRouteScaleGenerator(
  */
 HostPrefixRouteScaleGenerator::HostPrefixRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     const RouterID& routerId)
@@ -351,12 +334,10 @@ HostPrefixRouteScaleGenerator::HostPrefixRouteScaleGenerator(
           {},
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 TurboFSWRouteScaleGenerator::TurboFSWRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     RouterID routerId)
@@ -377,7 +358,6 @@ TurboFSWRouteScaleGenerator::TurboFSWRouteScaleGenerator(
           },
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId),
       // V6 Routes per label path
       v6PrefixLabelDistributionSpec_({
@@ -533,7 +513,6 @@ bool TurboFSWRouteScaleGenerator::isSupported(PlatformType type) const {
 
 NSFRouteScaleGenerator::NSFRouteScaleGenerator(
     const std::shared_ptr<SwitchState>& startingState,
-    bool needL2EntryForNeighbor,
     unsigned int chunkSize,
     unsigned int ecmpWidth,
     const RouterID& routerId)
@@ -548,7 +527,6 @@ NSFRouteScaleGenerator::NSFRouteScaleGenerator(
           {},
           chunkSize,
           ecmpWidth,
-          needL2EntryForNeighbor,
           routerId) {}
 
 } // namespace facebook::fboss::utility

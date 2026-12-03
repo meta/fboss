@@ -42,8 +42,7 @@ class AgentRouteScaleTest : public AgentHwTest {
   template <typename RouteScaleGeneratorT>
   void runTest() {
     auto setup = [this]() {
-      auto routeGen = RouteScaleGeneratorT(
-          getProgrammedState(), getSw()->needL2EntryForNeighbor());
+      auto routeGen = RouteScaleGeneratorT(getProgrammedState());
 
       applyNewState([&](const std::shared_ptr<SwitchState>& in) {
         return routeGen.resolveNextHops(in);

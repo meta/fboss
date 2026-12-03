@@ -228,8 +228,7 @@ class BgpIntegrationTest : public AgentIntegrationTest {
   void runRouteScaleTest() {
     auto swstate = getSw()->getState();
     utility::RouteDistributionGenerator::ThriftRouteChunks routeChunks;
-    auto routeDistributionGen =
-        RouteScaleGeneratorT(swstate, getSw()->needL2EntryForNeighbor());
+    auto routeDistributionGen = RouteScaleGeneratorT(swstate);
     routeChunks = routeDistributionGen.getThriftRoutes();
 
     auto setup = [&]() {

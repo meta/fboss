@@ -23,8 +23,7 @@ TEST_F(AgentRouteOverflowTest, overflowRoutes) {
   const RouterID kRid(0);
   switch (getSw()->getPlatformType()) {
     case PlatformType::PLATFORM_WEDGE100:
-      routeChunks = utility::HgridUuRouteScaleGenerator(
-                        getProgrammedState(), getSw()->needL2EntryForNeighbor())
+      routeChunks = utility::HgridUuRouteScaleGenerator(getProgrammedState())
                         .getThriftRoutes();
       break;
     default:
