@@ -34,8 +34,11 @@
 #include "fboss/agent/test/utils/PortStatsTestUtils.h"
 #include "fboss/lib/CommonUtils.h"
 
+#include <fb303/ThreadCachedServiceData.h>
 #include <folly/IPAddress.h>
 
+#include <algorithm>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <vector>
@@ -114,6 +117,13 @@ class AgentMacLearningTest : public AgentHwTest {
         asic->desiredLoopbackModes(),
         ensemble.getSw()->getPlatformType());
     return cfg;
+  }
+
+  // brcm-sai lists FDB entries only from 13.0
+  bool sdkListsFdbEntries() const {
+    const auto asic = checkSameAndGetAsic(getAgentEnsemble()->getL3Asics());
+    return asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_BCM ||
+        asic->saiSdkAtLeast("13.0_ea_odp");
   }
 
   static MacAddress kSourceMac() {
@@ -1476,6 +1486,160 @@ TEST_F(AgentMacOverFlowTest, VerifyMacUpdateOverFlow) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
+class AgentStaticFdbEvictDynamicTest : public AgentMacOverFlowTest {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {
+        ProductionFeature::MAC_LEARNING,
+        ProductionFeature::STATIC_FDB_EVICT_DYNAMIC};
+  }
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = AgentMacOverFlowTest::initialConfig(ensemble);
+    cfg.switchSettings()->staticFdbEvictDynamic() = true;
+    return cfg;
+  }
+
+ protected:
+  // The counter is thread local until published
+  int macTableUpdateFailures() {
+    fb303::ThreadCachedServiceData::get()->publishStats();
+    return getSw()->stats()->getMacTableUpdateFailure();
+  }
+
+  // Learns dynamic entries one at a time until HW rejects one for a full hash
+  // bucket and returns that entry's MAC. Each learn is applied before the
+  // failure count is checked, so the failure is the returned entry's.
+  folly::MacAddress fillUntilBucketFull(const std::vector<L2Entry>& l2Entries) {
+    for (int i = kBulkProgrammedMacCount; i < l2Entries.size(); i++) {
+      const auto failuresBefore = macTableUpdateFailures();
+      getSw()->l2LearningUpdateReceived(
+          l2Entries[i], L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_ADD);
+      waitForBackgroundThread(getSw());
+      waitForStateUpdates(getSw());
+      if (macTableUpdateFailures() > failuresBefore) {
+        return l2Entries[i].getMac();
+      }
+    }
+    throw FbossError("L2 table never reported a full hash bucket");
+  }
+
+  std::set<folly::MacAddress> switchStateMacsOnPort(
+      const PortDescriptor& portDescr) {
+    std::set<folly::MacAddress> macs;
+    for (const auto& [_, vlans] :
+         std::as_const(*getProgrammedState()->getVlans())) {
+      for (const auto& [_, vlan] : std::as_const(*vlans)) {
+        for (const auto& [_, macEntry] : std::as_const(*vlan->getMacTable())) {
+          if (macEntry->getPort() == portDescr) {
+            macs.insert(macEntry->getMac());
+          }
+        }
+      }
+    }
+    return macs;
+  }
+};
+
+// A full hash bucket of dynamic entries must not block a static entry, e.g.
+// one NDP installs for a real neighbor during a learn storm.
+TEST_F(AgentStaticFdbEvictDynamicTest, StaticEntryEvictsDynamicOnFullBucket) {
+  const auto portDescr = physPortDescr();
+  const auto vlanId =
+      (VlanID)*initialConfig(*getAgentEnsemble()).vlanPorts()[0].vlanID();
+  const auto l2Entries = generateL2Entries(generateMacs(kL2MaxMacCount));
+  // Only known after setup; the warm boot run reads it back from state
+  auto staticMac = std::make_shared<folly::MacAddress>();
+
+  auto setup = [this, portDescr, vlanId, &l2Entries, staticMac]() {
+    setupHelper(cfg::L2LearningMode::SOFTWARE, portDescr);
+    utility::setMacAgeTimerSeconds(getAgentEnsemble(), 0);
+    addMacsBulk(l2Entries, L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_ADD);
+    *staticMac = fillUntilBucketFull(l2Entries);
+    const auto failures = macTableUpdateFailures();
+
+    // HW holds the learned entries and FBOSS state matches it. The MAC the
+    // full bucket rejected is in neither.
+    const auto stateMacsBefore = switchStateMacsOnPort(portDescr);
+    EXPECT_FALSE(stateMacsBefore.contains(*staticMac));
+    std::set<folly::MacAddress> sdkMacsBefore;
+    if (sdkListsFdbEntries()) {
+      WITH_RETRIES({
+        sdkMacsBefore = getMacsForPort(
+            getSw(), portDescr.phyPortID(), false, true /* sdk */);
+        EXPECT_EVENTUALLY_EQ(switchStateMacsOnPort(portDescr), sdkMacsBefore);
+      });
+      EXPECT_FALSE(sdkMacsBefore.contains(*staticMac));
+    }
+
+    // Without eviction, HW rejects the static entry for the full bucket
+    EXPECT_NO_THROW(
+        getSw()->updateStateWithHwFailureProtection(
+            "add static MAC to a full bucket",
+            [portDescr, vlanId, mac = *staticMac](
+                const std::shared_ptr<SwitchState>& state) {
+              return MacTableUtils::updateOrAddStaticEntry(
+                  state, portDescr, vlanId, mac);
+            }));
+    EXPECT_EQ(macTableUpdateFailures(), failures);
+
+    // The evicted entry is reported asynchronously (on TH3 by the L2 sync
+    // thread), and must be out of FBOSS state before warm boot
+    WITH_RETRIES({
+      const auto stateMacsAfter = switchStateMacsOnPort(portDescr);
+      EXPECT_EVENTUALLY_TRUE(stateMacsAfter.contains(*staticMac));
+      EXPECT_EVENTUALLY_EQ(stateMacsAfter.size(), stateMacsBefore.size());
+    });
+    if (!sdkListsFdbEntries()) {
+      return;
+    }
+
+    // HW took the static entry in place of exactly one dynamic entry
+    WITH_RETRIES({
+      const auto sdkMacsAfter =
+          getMacsForPort(getSw(), portDescr.phyPortID(), false, true /* sdk */);
+      std::vector<folly::MacAddress> evicted;
+      std::set_difference(
+          sdkMacsBefore.begin(),
+          sdkMacsBefore.end(),
+          sdkMacsAfter.begin(),
+          sdkMacsAfter.end(),
+          std::back_inserter(evicted));
+      EXPECT_EVENTUALLY_TRUE(sdkMacsAfter.contains(*staticMac));
+      EXPECT_EVENTUALLY_EQ(evicted.size(), size_t{1});
+      EXPECT_EVENTUALLY_EQ(sdkMacsAfter.size(), sdkMacsBefore.size());
+    });
+  };
+
+  auto verify = [this, portDescr, vlanId, staticMac]() {
+    if (*staticMac == folly::MacAddress()) {
+      for (const auto& [_, macEntry] : std::as_const(*getProgrammedState()
+                                                          ->getVlans()
+                                                          ->getNode(vlanId)
+                                                          ->getMacTable())) {
+        if (macEntry->getType() == MacEntryType::STATIC_ENTRY) {
+          *staticMac = macEntry->getMac();
+        }
+      }
+    }
+    EXPECT_TRUE(switchStateMacsOnPort(portDescr).contains(*staticMac));
+    if (!sdkListsFdbEntries()) {
+      return;
+    }
+    // The evicted dynamic entry is reported, so FBOSS state matches HW
+    WITH_RETRIES({
+      const auto sdkMacs =
+          getMacsForPort(getSw(), portDescr.phyPortID(), false, true /* sdk */);
+      EXPECT_EVENTUALLY_TRUE(sdkMacs.contains(*staticMac));
+      EXPECT_EVENTUALLY_EQ(switchStateMacsOnPort(portDescr), sdkMacs);
+    });
+  };
+
+  verifyAcrossWarmBoots(setup, verify);
+}
+
 // Intent of this test is to attempt to learn large number of macs
 // (L2_LEARN_MAX_MAC_COUNT) and ensure HW can learn them.
 TEST_F(AgentMacLearningBatchEntriesTest, VerifyMacLearningScale) {
@@ -1957,13 +2121,6 @@ class AgentMacLearningPortLimitTest : public AgentMacSwLearningModeTest {
 
   std::set<MacAddress> macsOnLearningPort(bool sdk) {
     return getMacsForPort(getSw(), learningPort(), false /* isTrunk */, sdk);
-  }
-
-  // brcm-sai lists FDB entries only from 13.0
-  bool sdkListsFdbEntries() const {
-    const auto asic = checkSameAndGetAsic(getAgentEnsemble()->getL3Asics());
-    return asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_BCM ||
-        asic->saiSdkAtLeast("13.0_ea_odp");
   }
 
   // Before the port goes over its limit, so the flush is checked against
