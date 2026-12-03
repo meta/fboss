@@ -545,9 +545,10 @@ class AgentSrv6TrunkLoadBalancerTest : public AgentTrunkLoadBalancerTest {
     // next hop below references srv6Tunnel0 anyway.
     config.srv6Tunnels() = {utility::makeSrv6TunnelConfig(
         kSrv6TunnelId, InterfaceID(config.interfaces()[0].intfID().value()))};
+    // The trunk hashes different fields from ECMP: identical fields can
+    // correlate the trunk member with the ECMP choice and skew members.
     config.loadBalancers() =
-        getEcmpFullWithFlowLabelTrunkFullWithFlowLabelHashConfig(
-            getAgentEnsemble()->getL3Asics());
+        getEcmpFullTrunkHalfHashConfig(getAgentEnsemble()->getL3Asics());
     applyConfigAndEnableTrunks(config);
 
     // Resolve neighbors on aggregate ports and program SRv6 routes
