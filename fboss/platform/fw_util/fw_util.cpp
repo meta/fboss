@@ -84,17 +84,32 @@ int main(int argc, char* argv[]) {
 
   CLI11_PARSE(app, argc, argv);
 
-  // Log to a file
+  // Log to a file. Any action that can change or read device state must keep
+  // an on-disk log, so it fails cleanly when the log cannot be opened. The
+  // read-only version query does not depend on the log: callers such as
+  // sysinspector run it in a sandbox where /var is read-only, so it falls
+  // back to the stderr logging set up by initLoggingOrDie() instead.
   const std::filesystem::path logFolder = "/var/facebook/logs/fboss";
-  std::filesystem::create_directories(logFolder);
   const std::filesystem::path logPath = logFolder / "fw_util.log";
-  folly::LoggerDB::get().registerHandlerFactory(
-      std::make_unique<folly::FileHandlerFactory>(), false);
-  folly::LoggerDB::get().updateConfig(
-      folly::parseLogConfig(
-          "INFO:filehandler:default;"
-          "filehandler=file:path=" +
-          logPath.string() + ",async=true"));
+  try {
+    std::filesystem::create_directories(logFolder);
+    folly::LoggerDB::get().registerHandlerFactory(
+        std::make_unique<folly::FileHandlerFactory>(), false);
+    folly::LoggerDB::get().updateConfig(
+        folly::parseLogConfig(
+            "INFO:filehandler:default;"
+            "filehandler=file:path=" +
+            logPath.string() + ",async=true"));
+  } catch (const std::exception& ex) {
+    if (fw_action != "version") {
+      XLOG(ERR) << "Unable to log to " << logPath.string()
+                << ", which --fw_action=" << fw_action
+                << " requires: " << ex.what();
+      return 1;
+    }
+    XLOG(WARNING) << "Unable to log to " << logPath.string()
+                  << ", logging to stderr only: " << ex.what();
+  }
 
   // TODO: To be removed once XFN change the commands in their codes
   if (fw_action.empty()) {
