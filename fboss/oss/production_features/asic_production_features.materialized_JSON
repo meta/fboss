@@ -54,7 +54,8 @@
         40,
         79,
         9,
-        14
+        14,
+        139
     ],
     "chenab2": [
         2,
@@ -110,7 +111,8 @@
         40,
         79,
         9,
-        14
+        14,
+        139
     ],
     "ebro": [
         2,
@@ -947,7 +949,8 @@
         "HUNDRED_THOUSAND_ROUTE_SCALE",
         "PTP_TC_PROVISIONING_TIME_HW_VALIDATION",
         "LAG",
-        "LAG_LOAD_BALANCER"
+        "LAG_LOAD_BALANCER",
+        "MULTI_VRF"
     ],
     "chenab2": [
         "CPU_RX_TX",
@@ -1003,7 +1006,8 @@
         "HUNDRED_THOUSAND_ROUTE_SCALE",
         "PTP_TC_PROVISIONING_TIME_HW_VALIDATION",
         "LAG",
-        "LAG_LOAD_BALANCER"
+        "LAG_LOAD_BALANCER",
+        "MULTI_VRF"
     ],
     "ebro": [
         "CPU_RX_TX",
