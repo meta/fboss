@@ -849,7 +849,11 @@ SaiSwitchTraits::Attributes::AttributeDropReasonList::operator()() {
 
 std::optional<sai_attr_id_t>
 SaiSwitchTraits::Attributes::AttributeStaticFdbReplaceDynamic::operator()() {
-#if defined(BRCM_SAI_SDK_XGS_GTE_13_0) && !defined(BRCM_SAI_SDK_XGS_GTE_14_0)
+  // Not in 11.x, 12.x, 14.x and 15.0 SDKs
+#if defined(SAI_VERSION_10_2_0_0_ODP) ||     \
+    (defined(BRCM_SAI_SDK_XGS_GTE_13_0) &&   \
+     !defined(BRCM_SAI_SDK_XGS_GTE_14_0)) || \
+    defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
   return SAI_SWITCH_ATTR_EXT_STATIC_FDB_REPLACE_DYNAMIC;
 #endif
   return std::nullopt;
