@@ -109,15 +109,14 @@ void RouteUpdateWrapper::delRoute(MplsLabel label, ClientID clientId) {
 void RouteUpdateWrapper::program(const SyncFibInfo& syncFibInfo) {
   if (syncFibInfo.isSyncFibIP()) {
     for (const auto& ridAndClient : syncFibInfo.ridAndClients) {
-      if (ribRoutesToAddDel_.find(ridAndClient) == ribRoutesToAddDel_.end()) {
+      if (!ribRoutesToAddDel_.contains(ridAndClient)) {
         ribRoutesToAddDel_[ridAndClient] = AddDelRoutes{};
       }
     }
   }
   if (syncFibInfo.isSyncFibMpls()) {
     for (const auto& ridAndClient : syncFibInfo.ridAndClients) {
-      if (ribMplsRoutesToAddDel_.find(ridAndClient) ==
-          ribMplsRoutesToAddDel_.end()) {
+      if (!ribMplsRoutesToAddDel_.contains(ridAndClient)) {
         ribMplsRoutesToAddDel_[ridAndClient] = AddDelMplsRoutes{};
       }
     }
@@ -195,7 +194,7 @@ void RouteUpdateWrapper::programStandAloneRib(const SyncFibFor& syncFibFor) {
         clientIdToAdminDistance(ridClientId.second),
         std::move(addDelRoutes.toAdd),
         addDelRoutes.toDel,
-        syncFibFor.find(ridClientId) != syncFibFor.end(),
+        syncFibFor.contains(ridClientId),
         "RIB update",
         *ribToSwitchStateFunc_,
         ribToSwitchStateCookie_);
@@ -211,7 +210,7 @@ void RouteUpdateWrapper::programStandAloneRib(const SyncFibFor& syncFibFor) {
         clientIdToAdminDistance(ridClientId.second),
         addDelRoutes.toAdd,
         addDelRoutes.toDel,
-        syncFibFor.find(ridClientId) != syncFibFor.end(),
+        syncFibFor.contains(ridClientId),
         "MPLS RIB update",
         *ribToSwitchStateFunc_,
         ribToSwitchStateCookie_);
