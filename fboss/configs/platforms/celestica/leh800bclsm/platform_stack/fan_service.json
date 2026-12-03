@@ -74,8 +74,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     },
     {
@@ -87,8 +85,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     },
     {
@@ -100,8 +96,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     },
     {
@@ -113,8 +107,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     },
     {
@@ -126,8 +118,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     },
     {
@@ -139,8 +129,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     },
     {
@@ -152,8 +140,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     },
     {
@@ -165,8 +151,6 @@
       "pwmMax": 64,
       "fanPresentVal": 1,
       "fanMissingVal": 0,
-      "fanGoodLedVal": 1,
-      "fanFailLedVal": 2,
       "rpmMin": 4130
     }
   ],

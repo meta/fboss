@@ -75,7 +75,6 @@
     {
       "sensorName": "OUTLET_SENSOR",
       "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
-      "type": "linear_four_curves",
       "normalUpTable": {
         "15": 24,
         "110": 100
@@ -96,7 +95,6 @@
     {
       "sensorName": "ASIC_SENSOR",
       "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
-      "type": "linear_four_curves",
       "normalUpTable": {
         "15": 24,
         "110": 100
