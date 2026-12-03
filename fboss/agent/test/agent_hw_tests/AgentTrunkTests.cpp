@@ -131,8 +131,7 @@ TEST_F(AgentTrunkTest, TrunkMemberPortDownMinLinksViolated) {
 TEST_F(AgentTrunkTest, TrunkPortStats) {
   auto setup = [=, this]() {
     applyConfigAndEnableTrunks(initialConfig(*getAgentEnsemble()));
-    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(getProgrammedState());
     applyNewState(
         [&](const std::shared_ptr<SwitchState>& in) {
           return ecmpHelper.resolveNextHops(in, {PortDescriptor(kAggPort1())});

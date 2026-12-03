@@ -129,17 +129,14 @@ class AgentMPLSHeadEndTest : public AgentMPLSDataplaneTest<PortType> {
 
   std::unique_ptr<utility::EcmpSetupTargetedPorts6> setupIpEcmpHelper() const {
     return std::make_unique<utility::EcmpSetupTargetedPorts6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
   }
 
   std::unique_ptr<MplsEcmpSetupHelper> setupMplsECMPHelper(
       Label topLabel,
       LabelForwardingAction::LabelForwardingType actionType) const {
     return std::make_unique<MplsEcmpSetupHelper>(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        topLabel,
-        actionType);
+        getProgrammedState(), topLabel, actionType);
   }
 
   template <typename AddrT>
@@ -234,8 +231,7 @@ class AgentMPLSHeadEndTest : public AgentMPLSDataplaneTest<PortType> {
       folly::MacAddress nextHopMac) {
     this->applyNewState(
         [this, nextHop, nextHopMac](const std::shared_ptr<SwitchState>& state) {
-          utility::EcmpSetupTargetedPorts6 helper(
-              state, getSw()->needL2EntryForNeighbor(), nextHopMac);
+          utility::EcmpSetupTargetedPorts6 helper(state, nextHopMac);
           return helper.resolveNextHops(
               state,
               boost::container::flat_set<PortDescriptor>{nextHop},
@@ -251,8 +247,7 @@ class AgentMPLSHeadEndTest : public AgentMPLSDataplaneTest<PortType> {
     this->applyNewState(
         [this, nextHop, topLabel, actionType](
             const std::shared_ptr<SwitchState>& state) {
-          auto helper = MplsEcmpSetupHelper(
-              state, getSw()->needL2EntryForNeighbor(), topLabel, actionType);
+          auto helper = MplsEcmpSetupHelper(state, topLabel, actionType);
           return helper.resolveNextHops(
               state,
               boost::container::flat_set<PortDescriptor>{nextHop},

@@ -113,7 +113,7 @@ class AgentMPLSTest : public AgentHwTest {
   utility::EcmpSetupTargetedPorts6* getEcmpHelper() {
     if (!ecmpHelper_) {
       ecmpHelper_ = std::make_unique<utility::EcmpSetupTargetedPorts6>(
-          getProgrammedState(), getSw()->needL2EntryForNeighbor());
+          getProgrammedState());
     }
     return ecmpHelper_.get();
   }

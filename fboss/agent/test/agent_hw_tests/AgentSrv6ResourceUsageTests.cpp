@@ -55,9 +55,7 @@ class AgentSrv6ResourceUsageTest : public AgentHwTest {
 
   utility::EcmpSetupAnyNPorts<folly::IPAddressV6> makeEcmpHelper() {
     return utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        getLocalMacAddress());
+        getProgrammedState(), getLocalMacAddress());
   }
 
   void removeDecapMySidEntry() {

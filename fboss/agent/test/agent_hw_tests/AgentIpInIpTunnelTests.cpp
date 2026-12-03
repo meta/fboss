@@ -54,9 +54,7 @@ class AgentIpInIpTunnelTest : public AgentHwTest {
 
   void setupHelper() {
     utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        getLocalMacAddress());
+        getProgrammedState(), getLocalMacAddress());
     resolveNeighborAndProgramRoutes(
         ecmpHelper, 1); // forwarding takes the first port: 0
   }
@@ -365,8 +363,7 @@ class AgentIpInIpEncapTunnelTest : public AgentHwTest {
       const std::vector<PortID>& portIDs,
       const folly::IPAddressV6& dstIp,
       uint8_t prefixLen) {
-    utility::EcmpSetupTargetedPorts6 ecmpHelper{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor()};
+    utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState()};
     boost::container::flat_set<PortDescriptor> dstPorts;
     for (const auto& portID : portIDs) {
       dstPorts.insert(PortDescriptor(portID));
@@ -394,13 +391,11 @@ class AgentIpInIpEncapTunnelTest : public AgentHwTest {
   void unresolveAndResolveNextHop(const PortID& portID) {
     auto dstPort = PortDescriptor(portID);
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
-      utility::EcmpSetupTargetedPorts6 ecmpHelper{
-          getProgrammedState(), getSw()->needL2EntryForNeighbor()};
+      utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState()};
       return ecmpHelper.unresolveNextHops(in, {dstPort});
     });
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
-      utility::EcmpSetupTargetedPorts6 ecmpHelper{
-          getProgrammedState(), getSw()->needL2EntryForNeighbor()};
+      utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState()};
       return ecmpHelper.resolveNextHops(in, {dstPort});
     });
   }

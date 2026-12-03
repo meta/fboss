@@ -100,11 +100,7 @@ class AgentMplsTtlAclTest : public AgentMPLSDataplaneTest<PortID> {
     auto& route = config.staticMplsRoutesWithNhops()->back();
     route.ingressLabel() = kTopLabel.value();
 
-    EcmpSetupHelper helper(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        kTopLabel,
-        action.type());
+    EcmpSetupHelper helper(getProgrammedState(), kTopLabel, action.type());
     auto nhop = helper.nhop(egressPortDescriptor());
 
     NextHopThrift nextHopThrift;
@@ -122,8 +118,7 @@ class AgentMplsTtlAclTest : public AgentMPLSDataplaneTest<PortID> {
       folly::MacAddress nextHopMac) {
     applyNewState(
         [this, nextHop, nextHopMac](const std::shared_ptr<SwitchState>& state) {
-          utility::EcmpSetupTargetedPorts6 helper(
-              state, getSw()->needL2EntryForNeighbor(), nextHopMac);
+          utility::EcmpSetupTargetedPorts6 helper(state, nextHopMac);
           return helper.resolveNextHops(
               state,
               boost::container::flat_set<PortDescriptor>{nextHop},

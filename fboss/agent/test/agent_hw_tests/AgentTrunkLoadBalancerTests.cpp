@@ -254,19 +254,15 @@ class AgentTrunkLoadBalancerTest : public AgentHwTest {
   }
 
   void setupIPECMP(AggPortInfo aggInfo) {
-    utility::EcmpSetupTargetedPorts6 ecmpHelper6{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor()};
-    utility::EcmpSetupTargetedPorts4 ecmpHelper4{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor()};
+    utility::EcmpSetupTargetedPorts6 ecmpHelper6{getProgrammedState()};
+    utility::EcmpSetupTargetedPorts4 ecmpHelper4{getProgrammedState()};
     programRoutes(ecmpHelper6, aggInfo);
     programRoutes(ecmpHelper4, aggInfo);
   }
 
   void setupIP2MPLSECMP(AggPortInfo aggInfo) {
-    utility::EcmpSetupTargetedPorts6 ecmpHelper6{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor()};
-    utility::EcmpSetupTargetedPorts4 ecmpHelper4{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor()};
+    utility::EcmpSetupTargetedPorts6 ecmpHelper6{getProgrammedState()};
+    utility::EcmpSetupTargetedPorts4 ecmpHelper4{getProgrammedState()};
     programIp2MplsRoutes(ecmpHelper6, aggInfo);
     programIp2MplsRoutes(ecmpHelper4, aggInfo);
   }
@@ -274,22 +270,18 @@ class AgentTrunkLoadBalancerTest : public AgentHwTest {
   void setupMPLSECMP(AggPortInfo aggInfo) {
     utility::MplsEcmpSetupTargetedPorts<folly::IPAddressV4> v4SwapHelper{
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         kV4TopSwap,
         LabelForwardingAction::LabelForwardingType::SWAP};
     utility::MplsEcmpSetupTargetedPorts<folly::IPAddressV6> v6SwapHelper{
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         kV6TopSwap,
         LabelForwardingAction::LabelForwardingType::SWAP};
     utility::MplsEcmpSetupTargetedPorts<folly::IPAddressV4> v4PhpHelper{
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         kV4TopPhp,
         LabelForwardingAction::LabelForwardingType::PHP};
     utility::MplsEcmpSetupTargetedPorts<folly::IPAddressV4> v6PhpHelper{
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         kV6TopPhp,
         LabelForwardingAction::LabelForwardingType::PHP};
     programMplsRoutes(v4SwapHelper, aggInfo);
@@ -551,8 +543,7 @@ class AgentSrv6TrunkLoadBalancerTest : public AgentTrunkLoadBalancerTest {
     applyConfigAndEnableTrunks(config);
 
     // Resolve neighbors on aggregate ports and program SRv6 routes
-    utility::EcmpSetupTargetedPorts6 ecmpHelper{
-        getProgrammedState(), getSw()->needL2EntryForNeighbor()};
+    utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState()};
     auto aggPorts = getAggregatePorts(aggInfo);
 
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {

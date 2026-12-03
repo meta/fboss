@@ -34,7 +34,6 @@ class AgentVoqSwitchConditionalEntropyTest : public AgentVoqSwitchTest {
   std::vector<PortDescriptor> getEcmpSysPorts() {
     utility::EcmpSetupTargetedPorts6 ecmpHelper(
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         std::nullopt,
         RouterID(0),
         false,
@@ -61,7 +60,6 @@ class AgentVoqSwitchConditionalEntropyTest : public AgentVoqSwitchTest {
     auto sysPortDescs = getEcmpSysPorts();
     utility::EcmpSetupTargetedPorts6 ecmpHelper(
         getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
         std::nullopt,
         RouterID(0),
         false,

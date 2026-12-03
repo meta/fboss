@@ -66,15 +66,13 @@ class AgentEcmpTest : public AgentHwTest {
   }
 
   void resolveNhops(int numNhops) {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.resolveNextHops(in, numNhops);
     });
   }
   void resolveNhops(const std::vector<PortDescriptor>& portDescs) {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.resolveNextHops(
           in,
@@ -83,15 +81,13 @@ class AgentEcmpTest : public AgentHwTest {
     });
   }
   void unresolveNhops(int numNhops) {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.unresolveNextHops(in, numNhops);
     });
   }
   void unresolveNhops(const std::vector<PortDescriptor>& portDescs) {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.unresolveNextHops(
           in,
@@ -100,8 +96,7 @@ class AgentEcmpTest : public AgentHwTest {
     });
   }
   void programRouteWithUnresolvedNhops(int numNhops = kNumNextHops) {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     auto wrapper = getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(
         &wrapper,
@@ -207,8 +202,7 @@ TEST_F(AgentEcmpTestWithWBWrites, L2ResolveOneNhopThenLinkDownThenUp) {
   auto verify = [=, this]() {
     // ECMP shrunk on port down
     WITH_RETRIES({
-      utility::EcmpSetupAnyNPorts6 ecmpHelper(
-          this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+      utility::EcmpSetupAnyNPorts6 ecmpHelper(this->getProgrammedState());
       auto nhop = ecmpHelper.nhop(0);
       bringDownPort(nhop.portDesc.phyPortID());
       EXPECT_EVENTUALLY_EQ(0, getEcmpSizeInHw());
@@ -216,15 +210,13 @@ TEST_F(AgentEcmpTestWithWBWrites, L2ResolveOneNhopThenLinkDownThenUp) {
   };
 
   auto setupPostWarmboot = [=, this]() {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(this->getProgrammedState());
     auto nhop = ecmpHelper.nhop(0);
     bringUpPort(nhop.portDesc.phyPortID());
   };
 
   auto verifyPostWarmboot = [=, this]() {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(this->getProgrammedState());
     auto nhop = ecmpHelper.nhop(0);
     // ECMP stays shrunk on port up
     WITH_RETRIES({ EXPECT_EVENTUALLY_EQ(0, getEcmpSizeInHw()); });
@@ -247,8 +239,7 @@ TEST_F(AgentEcmpTest, ecmpToDropToEcmp) {
    */
   auto constexpr kEcmpWidthForTest = 4;
   auto setup = [=, this]() {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(this->getProgrammedState());
     // Program ECMP route
     resolveNeighborAndProgramRoutes(ecmpHelper, kEcmpWidthForTest);
   };
@@ -262,8 +253,7 @@ TEST_F(AgentEcmpTest, ecmpToDropToEcmp) {
     unresolveNhops(kEcmpWidthForTest);
     WITH_RETRIES({ EXPECT_EVENTUALLY_EQ(0, getEcmpSizeInHw()); });
     auto wrapper = getSw()->getRouteUpdater();
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(this->getProgrammedState());
     ecmpHelper.unprogramRoutes(&wrapper);
     // Bring the route back, but mimic learning it from peers one by one first
     resolveNhops(kEcmpWidthForTest);
@@ -280,8 +270,7 @@ TEST_F(AgentEcmpTest, ecmpToDropToEcmp) {
 TEST_F(AgentEcmpTest, L2ResolveOneNhopThenLinkDownThenUpThenL2ResolveNhop) {
   auto setup = [=, this]() {
     programRouteWithUnresolvedNhops();
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     auto nhop = ecmpHelper.nhop(0);
     resolveNhops(1);
     WITH_RETRIES({ EXPECT_EVENTUALLY_EQ(1, getEcmpSizeInHw()); });
@@ -449,8 +438,7 @@ TEST_F(AgentEcmpNeighborTest, ResolvePendingResolveNexthop) {
   auto setup = [=, this]() {
     this->resolveNhops(numNeighborEntries);
     std::map<PortDescriptor, std::shared_ptr<NdpEntry>> entries;
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(this->getProgrammedState());
 
     // mark neighbors connected over ports pending
     this->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
@@ -556,8 +544,7 @@ TEST_F(AgentUcmpTest, UcmpRoutesWithSameNextHopsDifferentWeights) {
   EXPECT_EQ(swWs.size(), hwWs.size());
   EXPECT_LE(swWs.size(), kNumNextHops);
   auto setup = [this, &swWs, &swWs2]() {
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     auto nHops = swWs.size();
     auto wrapper = getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(
@@ -585,8 +572,7 @@ TEST_F(AgentUcmpTest, UcmpRoutesWithSameNextHopsDifferentWeights) {
 
 // Test link down in UCMP scenario
 TEST_F(AgentUcmpTest, UcmpL2ResolveAllNhopsInThenLinkDown) {
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
   programResolvedUcmp({3, 1, 1, 1, 1, 1, 1, 1}, {3, 1, 1, 1, 1, 1, 1, 1});
   bringDownPort(ecmpHelper.nhop(0).portDesc.phyPortID());
   WITH_RETRIES({
@@ -597,8 +583,7 @@ TEST_F(AgentUcmpTest, UcmpL2ResolveAllNhopsInThenLinkDown) {
 
 // Test link flap in UCMP scenario
 TEST_F(AgentUcmpTest, UcmpL2ResolveBothNhopsInThenLinkFlap) {
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
   programResolvedUcmp({3, 1, 1, 1, 1, 1, 1, 1}, {3, 1, 1, 1, 1, 1, 1, 1});
   auto nhop = ecmpHelper.nhop(0);
   bringDownPort(nhop.portDesc.phyPortID());

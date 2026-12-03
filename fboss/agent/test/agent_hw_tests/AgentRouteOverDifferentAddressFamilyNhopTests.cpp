@@ -102,12 +102,7 @@ class AgentRouteOverDifferentAddressFamilyNhopTest : public AgentHwTest {
         portTypes = {cfg::PortType::INTERFACE_PORT};
       }
       utility::EcmpSetupTargetedPorts<NhopAddrT> ecmpHelper(
-          getProgrammedState(),
-          getSw()->needL2EntryForNeighbor(),
-          std::nullopt,
-          RouterID(0),
-          false,
-          portTypes);
+          getProgrammedState(), std::nullopt, RouterID(0), false, portTypes);
       auto addRoute = [this, &ecmpHelper, useLinkLocalNhop](
                           auto nw, const auto& nhopPorts) {
         RouteNextHopEntry::NextHopSet nhops;

@@ -119,8 +119,7 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
 
   template <typename IPAddrT = folly::IPAddressV6>
   utility::EcmpSetupAnyNPorts<IPAddrT> makeEcmpHelper() {
-    return utility::EcmpSetupAnyNPorts<IPAddrT>(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    return utility::EcmpSetupAnyNPorts<IPAddrT>(this->getProgrammedState());
   }
 
   void resolveNextHops(int numNextHops) {
@@ -474,9 +473,7 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
       const folly::IPAddressV6& bindingSidAddr) {
     static constexpr int kEncapNhopIdx = 4;
     auto ecmpHelper = utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        utility::kLocalCpuMac());
+        this->getProgrammedState(), utility::kLocalCpuMac());
     auto nhop = ecmpHelper.nhop(kEncapNhopIdx);
     CHECK(nhop.linkLocalNhopIp.has_value());
 

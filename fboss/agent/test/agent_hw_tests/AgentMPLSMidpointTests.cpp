@@ -106,10 +106,7 @@ class AgentMPLSMidpointTest : public AgentMPLSDataplaneTest<PortType> {
       Label topLabel,
       LabelForwardingAction::LabelForwardingType actionType) const {
     return std::make_unique<EcmpSetupHelper>(
-        getProgrammedState(),
-        getSw()->needL2EntryForNeighbor(),
-        topLabel,
-        actionType);
+        getProgrammedState(), topLabel, actionType);
   }
 
   LabelForwardingAction::LabelStack singlePushedLabelStack() const {
@@ -209,8 +206,7 @@ class AgentMPLSMidpointTest : public AgentMPLSDataplaneTest<PortType> {
     this->applyNewState(
         [this, nextHop, topLabel, actionType](
             const std::shared_ptr<SwitchState>& state) {
-          auto helper = EcmpSetupHelper(
-              state, getSw()->needL2EntryForNeighbor(), topLabel, actionType);
+          auto helper = EcmpSetupHelper(state, topLabel, actionType);
           return helper.resolveNextHops(
               state,
               boost::container::flat_set<PortDescriptor>{nextHop},
@@ -231,8 +227,7 @@ class AgentMPLSMidpointTest : public AgentMPLSDataplaneTest<PortType> {
       folly::MacAddress nextHopMac) {
     this->applyNewState(
         [this, nextHop, nextHopMac](const std::shared_ptr<SwitchState>& state) {
-          utility::EcmpSetupTargetedPorts6 helper(
-              state, getSw()->needL2EntryForNeighbor(), nextHopMac);
+          utility::EcmpSetupTargetedPorts6 helper(state, nextHopMac);
           return helper.resolveNextHops(
               state,
               boost::container::flat_set<PortDescriptor>{nextHop},
@@ -246,8 +241,7 @@ class AgentMPLSMidpointTest : public AgentMPLSDataplaneTest<PortType> {
       folly::MacAddress nextHopMac) {
     this->applyNewState(
         [this, nextHop, nextHopMac](const std::shared_ptr<SwitchState>& state) {
-          utility::EcmpSetupTargetedPorts6 helper(
-              state, getSw()->needL2EntryForNeighbor(), nextHopMac);
+          utility::EcmpSetupTargetedPorts6 helper(state, nextHopMac);
           return helper.unresolveNextHops(
               state,
               boost::container::flat_set<PortDescriptor>{nextHop},

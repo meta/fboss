@@ -66,7 +66,7 @@ TEST_F(AgentLinkLocalForwardingTest, SingleLinkLocalNeighbor) {
     auto portIds = masterLogicalInterfaceOrHyperPortIds();
     CHECK(!portIds.empty());
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
     boost::container::flat_set<PortDescriptor> ports{
         PortDescriptor(portIds[0])};
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
@@ -76,7 +76,7 @@ TEST_F(AgentLinkLocalForwardingTest, SingleLinkLocalNeighbor) {
   auto verify = [this]() {
     auto portIds = masterLogicalInterfaceOrHyperPortIds();
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
     // Read the dst from the same nhop the setup resolved against — guarantees
     // we send to the IP the helper installed in the NDP table, no matter what
     // convention the helper uses internally for link-local addresses.
@@ -100,7 +100,7 @@ TEST_F(AgentLinkLocalForwardingTest, EcmpLinkLocalNexthopsLoadBalanced) {
     auto portIds = masterLogicalInterfaceOrHyperPortIds();
     CHECK_GE(portIds.size(), kEcmpWidth);
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
     boost::container::flat_set<PortDescriptor> ports;
     for (int i = 0; i < kEcmpWidth; ++i) {
       ports.insert(PortDescriptor(portIds[i]));

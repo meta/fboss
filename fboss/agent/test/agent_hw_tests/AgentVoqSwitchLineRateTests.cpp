@@ -62,7 +62,7 @@ class AgentVoqSwitchLineRateTest : public AgentVoqSwitchTest {
 
   void setupEcmpDataplaneLoopOnAllPorts() {
     utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), getIntfMac());
+        getProgrammedState(), getIntfMac());
     std::vector<PortDescriptor> portDescriptors;
     std::vector<boost::container::flat_set<PortDescriptor>> portDescSets;
     for (auto& portId : masterLogicalInterfaceOrHyperPortIds()) {

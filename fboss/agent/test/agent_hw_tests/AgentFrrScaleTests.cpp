@@ -77,7 +77,7 @@ class AgentFrrScaleTest : public AgentHwTest {
   void programFrrGroups() {
     const auto ports = scalePorts();
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
 
     boost::container::flat_set<PortDescriptor> allPorts;
     for (auto port : ports) {

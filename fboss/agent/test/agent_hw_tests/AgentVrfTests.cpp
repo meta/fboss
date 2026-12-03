@@ -67,8 +67,7 @@ class AgentVrfTest : public AgentHwTest {
   }
 
   utility::EcmpSetupTargetedPorts6 ecmpHelper(RouterID vrf) const {
-    return utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), vrf);
+    return utility::EcmpSetupTargetedPorts6(getProgrammedState(), vrf);
   }
 
   void programRoute(RouterID vrf, PortID egressPort) {

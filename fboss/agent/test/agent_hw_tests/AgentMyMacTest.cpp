@@ -83,10 +83,8 @@ class AgentMyMacTest : public AgentHwTest {
 
   void setupRoutes() {
     const PortDescriptor egress(egressPort());
-    utility::EcmpSetupTargetedPorts6 ecmpHelper6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
-    utility::EcmpSetupTargetedPorts4 ecmpHelper4(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper6(getProgrammedState());
+    utility::EcmpSetupTargetedPorts4 ecmpHelper4(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper6.resolveNextHops(in, {egress});
     });

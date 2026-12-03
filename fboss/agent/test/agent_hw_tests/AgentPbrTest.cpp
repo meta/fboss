@@ -129,8 +129,7 @@ class AgentPbrTest : public AgentHwTest {
   }
 
   utility::EcmpSetupTargetedPorts6 ecmpHelper() const {
-    return utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    return utility::EcmpSetupTargetedPorts6(getProgrammedState());
   }
 
   RouteNextHopSet makeNamedNhgSet(
@@ -998,8 +997,7 @@ TEST_F(AgentPbrCountingAclTest, CountNonTeTrafficBelowPolicy) {
     // 2. Routes for the SRv6 and IPv4 probes.
     programPbrRoute(kDefaultNhg(), "fdad:ff00:7fff::");
     programPbrRoute(kDefaultNhg(), "fdad:ff00:1234::");
-    utility::EcmpSetupTargetedPorts4 helperV4(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts4 helperV4(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return helperV4.resolveNextHops(in, {ports[0]});
     });

@@ -144,7 +144,7 @@ class AgentSrv6MidpointTest : public AgentHwTest {
   virtual utility::EcmpSetupAnyNPorts<folly::IPAddressV6> makeEcmpHelper()
       const {
     return utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+        this->getProgrammedState());
   }
 
   // The PortDescriptor the uA mysid is wired to. Tests must resolve their
@@ -546,7 +546,6 @@ class AgentSrv6MidpointUsdTest : public AgentSrv6MidpointTest<PortType> {
       const override {
     return utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
         this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
         getMacForFirstInterfaceWithPortsForTesting(this->getProgrammedState()));
   }
 

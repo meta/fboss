@@ -11,12 +11,12 @@ class AgentRouteOverflowTest : public AgentOverflowTestBase {};
 
 TEST_F(AgentRouteOverflowTest, overflowRoutes) {
   applyNewState([&](const std::shared_ptr<SwitchState>& in) {
-    return utility::EcmpSetupAnyNPorts6(in, getSw()->needL2EntryForNeighbor())
-        .resolveNextHops(in, utility::kDefaulEcmpWidth);
+    return utility::EcmpSetupAnyNPorts6(in).resolveNextHops(
+        in, utility::kDefaulEcmpWidth);
   });
   applyNewState([&](const std::shared_ptr<SwitchState>& in) {
-    return utility::EcmpSetupAnyNPorts4(in, getSw()->needL2EntryForNeighbor())
-        .resolveNextHops(in, utility::kDefaulEcmpWidth);
+    return utility::EcmpSetupAnyNPorts4(in).resolveNextHops(
+        in, utility::kDefaulEcmpWidth);
   });
   utility::RouteDistributionGenerator::ThriftRouteChunks routeChunks;
   auto updater = getSw()->getRouteUpdater();

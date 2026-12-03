@@ -590,8 +590,7 @@ TEST_F(AgentVoqSwitchWithMultipleDsfNodesTest, voqDelete) {
       voqDeletedPktsBefore = getVoQDeletedPkts();
       ASSERT_EVENTUALLY_TRUE(voqDeletedPktsBefore.has_value());
     });
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     auto frontPanelPort = ecmpHelper.ecmpPortDescriptorAt(1).phyPortID();
     for (auto i = 0; i < 100; ++i) {
       // Send pkts via front panel
@@ -618,8 +617,7 @@ TEST_F(AgentVoqSwitchWithMultipleDsfNodesTest, stressAddRemoveObjects) {
     const auto kRemoteSysPortId =
         utility::getRemoteSysPortId(getSw(), getProgrammedState());
     folly::IPAddressV6 kNeighborIp("100::2");
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     // in addRemoteIntfNodeCfg, we use numCores to calculate the remoteSwitchId
     // keeping remote switch id passed below in sync with it
     int numCores =
@@ -1177,8 +1175,7 @@ TEST_F(AgentVoqSwitchWithMultipleDsfNodesTest, resolveRouteToRemoteNeighbor) {
           nullptr);
     });
 
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     auto routeUpdater = getSw()->getRouteUpdater();
 
     boost::container::flat_set<PortDescriptor> regularPortDescs{
@@ -1261,8 +1258,7 @@ TEST_F(AgentVoqSwitchWithMultipleDsfNodesTest, resolveRouteToRemoteNeighbor) {
     });
 
     // Unresolve neighbor
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     boost::container::flat_set<PortDescriptor> portDescs{
         PortDescriptor(remoteSysPortId), PortDescriptor(remoteHyperSysPortId)};
     utility::unresolveRemoteNhops(getAgentEnsemble(), ecmpHelper, portDescs);
@@ -1364,8 +1360,7 @@ TEST_F(AgentVoqShelSwitchTest, init) {
   auto verify = [&, this]() {
     verifyShelEnabled(true /*desiredShelEnable*/, false /*shelEnabled*/);
 
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     auto localSysPortDescs = resolveLocalNhops(ecmpHelper);
     auto routeUpdater = getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(
@@ -1396,8 +1391,7 @@ TEST_F(AgentVoqShelSwitchTest, init) {
     verifyShelPortState(true /*enabled*/);
 
     // Remove default route to disable shelState
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     auto routeUpdater = getSw()->getRouteUpdater();
     ecmpHelper.unprogramRoutes(&routeUpdater);
     verifyShelEnabled(true /*desiredShelEnable*/, false /*shelEnabled*/);
@@ -1426,8 +1420,7 @@ TEST_F(AgentVoqShelSwitchTest, routeChurn) {
   auto verify = [&, this]() {
     verifyShelEnabled(true /*desiredShelEnable*/, false /*shelEnabled*/);
 
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     auto localSysPortDescs = resolveLocalNhops(ecmpHelper);
     auto portDescriptors = boost::container::flat_set<PortDescriptor>(
         std::make_move_iterator(localSysPortDescs.begin()),
@@ -1479,8 +1472,7 @@ TEST_F(AgentVoqShelWBEnableTest, wbEnable) {
     applyNewConfig(getShelEnabledConfig(getSw()->getConfig()));
     verifyShelEnabled(true /*desiredShelEnable*/, false /*shelEnabled*/);
 
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     auto localSysPortDescs = resolveLocalNhops(ecmpHelper);
     auto routeUpdater = getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(

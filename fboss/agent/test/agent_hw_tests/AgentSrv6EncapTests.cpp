@@ -145,8 +145,7 @@ class AgentSrv6EncapTest : public AgentHwTest {
 
   template <typename IPAddrT = folly::IPAddressV6>
   utility::EcmpSetupAnyNPorts<IPAddrT> makeEcmpHelper() {
-    return utility::EcmpSetupAnyNPorts<IPAddrT>(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    return utility::EcmpSetupAnyNPorts<IPAddrT>(this->getProgrammedState());
   }
 
   void resolveNextHops(int numNextHops) {
@@ -409,7 +408,7 @@ class AgentSrv6EncapTest : public AgentHwTest {
 
   void addRecursiveSrv6RoutesSameSidListSameRif() {
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+        this->getProgrammedState());
 
     auto makeLinkLocalNhop = [](utility::EcmpNextHop<folly::IPAddressV6> nhop,
                                 const folly::IPAddressV6& linkLocalIp) {

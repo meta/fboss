@@ -57,8 +57,7 @@ class AgentVoqSwitchWithFabricPortsTest : public AgentVoqSwitchTest {
   }
   void verifyLocalForwarding() {
     // Setup neighbor entry
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
     const auto testPort = ecmpHelper.ecmpPortDescriptorAt(0);
     addRemoveNeighbor(testPort, NeighborOp::ADD);
     auto sendPktAndVerify = [&](bool isFrontPanel) {
@@ -426,8 +425,7 @@ TEST_F(
 }
 
 TEST_F(AgentVoqSwitchWithFabricPortsTest, checkFabricPortSprayWithIsolate) {
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
   const auto testPort = ecmpHelper.ecmpPortDescriptorAt(0);
   auto setup = [this, testPort, ecmpHelper]() {
     setForceTrafficOverFabric(true);
@@ -491,8 +489,7 @@ TEST_F(AgentVoqSwitchWithFabricPortsTest, checkFabricPortSprayWithIsolate) {
 }
 
 TEST_F(AgentVoqSwitchWithFabricPortsTest, checkFabricPortSpray) {
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
   const auto testPort = ecmpHelper.ecmpPortDescriptorAt(0);
   auto setup = [this, testPort, ecmpHelper]() {
     setForceTrafficOverFabric(true);
@@ -533,8 +530,7 @@ TEST_F(AgentVoqSwitchWithFabricPortsTest, checkFabricPortSpray) {
 }
 
 TEST_F(AgentVoqSwitchWithFabricPortsTest, fdrCellDrops) {
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(getProgrammedState());
   const auto testPort = ecmpHelper.ecmpPortDescriptorAt(0);
   auto setup = [this, testPort]() {
     addRemoveNeighbor(testPort, NeighborOp::ADD);

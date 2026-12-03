@@ -133,7 +133,7 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
 
   utility::EcmpSetupTargetedPorts<folly::IPAddressV6> makeEcmpHelper() {
     return utility::EcmpSetupTargetedPorts<folly::IPAddressV6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
   }
 
   PortDescriptor lagPortDesc(int index) const {

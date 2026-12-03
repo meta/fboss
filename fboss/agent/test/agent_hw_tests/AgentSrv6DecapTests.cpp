@@ -135,8 +135,7 @@ class AgentSrv6DecapTest : public AgentHwTest {
 
   template <typename IPAddrT = folly::IPAddressV6>
   utility::EcmpSetupAnyNPorts<IPAddrT> makeEcmpHelper() {
-    return utility::EcmpSetupAnyNPorts<IPAddrT>(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+    return utility::EcmpSetupAnyNPorts<IPAddrT>(this->getProgrammedState());
   }
 
   void resolveNextHops(int numNextHops) {

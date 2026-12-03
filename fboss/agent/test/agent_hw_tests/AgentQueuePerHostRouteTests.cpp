@@ -86,7 +86,7 @@ class AgentQueuePerHostRouteTest : public AgentHwTest {
   template <typename AddrT>
   void addRoutes(const std::vector<RoutePrefix<AddrT>>& routePrefixes) {
     utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), kRouterID());
+        getProgrammedState(), kRouterID());
     auto wrapper = getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(&wrapper, kDefaultEcmpWidth, routePrefixes);
   }

@@ -74,8 +74,7 @@ void AgentVoqSwitchEcmpCompressionTest::SetUp() {
   utility::setupRemoteIntfAndSysPorts(
       getSw(),
       isSupportedOnAllAsics(HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE));
-  utility::EcmpSetupTargetedPorts6 ecmpHelper(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
 
   // Resolve remote nhops and get a list of remote sysPort descriptors
   sysPortDescs_ = utility::resolveRemoteNhops(getAgentEnsemble(), ecmpHelper);
@@ -99,8 +98,7 @@ TEST_F(AgentVoqSwitchEcmpCompressionTest, addOneRouteOverEcmpLimit) {
     auto toBeMergedPrefixes =
         getPrefixesForGroups(*ecmpResourceManager(), optimalMergeSet);
     EXPECT_EQ(toBeMergedPrefixes.size(), 2);
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     XLOG(DBG2) << " Adding overflow route : "
                << makePrefix(numStartRoutes()).str();
     auto routeUpdater = getSw()->getRouteUpdater();
@@ -134,8 +132,7 @@ TEST_F(AgentVoqSwitchEcmpCompressionTest, addMaxScaleRoutesOverEcmpLimit) {
       nhops.emplace_back(getNextHops(i));
     }
     auto routeUpdater = getSw()->getRouteUpdater();
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     ecmpHelper.programRoutes(&routeUpdater, nhops, prefixes);
   };
   auto verify = [this]() {
@@ -159,8 +156,7 @@ TEST_F(AgentVoqSwitchEcmpCompressionTest, addRemoveMaxScaleRoutes) {
       nhops.emplace_back(getNextHops(i));
     }
     auto routeUpdater = getSw()->getRouteUpdater();
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     ecmpHelper.programRoutes(&routeUpdater, nhops, prefixes);
     XLOG(DBG2) << " Removing routes over max scale";
     ecmpHelper.unprogramRoutes(&routeUpdater, prefixes);
@@ -195,8 +191,7 @@ TEST_F(
         ({
           auto routeUpdater = std::make_unique<SwSwitchRouteUpdateWrapper>(
               getSw(), getSw()->getRib(), deltaApplication);
-          utility::EcmpSetupTargetedPorts6 ecmpHelper(
-              getProgrammedState(), getSw()->needL2EntryForNeighbor());
+          utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
           ecmpHelper.programRoutes(routeUpdater.get(), nhops, prefixes);
         }),
         FbossHwUpdateError);

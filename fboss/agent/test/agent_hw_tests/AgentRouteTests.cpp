@@ -186,8 +186,7 @@ class AgentRouteTest : public AgentHwTest {
   std::shared_ptr<SwitchState> addRoutes(
       const std::shared_ptr<SwitchState>& inState,
       const std::vector<RoutePrefix<AddrT>>& routePrefixes) {
-    utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        inState, getSw()->needL2EntryForNeighbor(), kRouterID());
+    utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(inState, kRouterID());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       auto newState = ecmpHelper.resolveNextHops(in, kDefaultEcmpWidth);
       return newState;
@@ -273,9 +272,7 @@ class AgentRouteTest : public AgentHwTest {
     this->verifyClassIDHelper<AddrT>(
         this->kGetRoutePrefix0<AddrT>(), this->kLookupClass());
     utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     // Unresolve nhop
     this->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       auto newState = ecmpHelper.unresolveNextHops(in, kDefaultEcmpWidth);
@@ -292,9 +289,7 @@ class AgentRouteTest : public AgentHwTest {
   void unresolvedAndResolvedNextHopSetup(
       const std::vector<PortDescriptor>& ports) {
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     auto wrapper = this->getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(
         &wrapper, {ports[0]}, {this->kGetRoutePrefix0<AddrT>()});
@@ -312,9 +307,7 @@ class AgentRouteTest : public AgentHwTest {
       const std::vector<PortDescriptor>& ports) {
     auto routePrefix0 = this->kGetRoutePrefix0<AddrT>();
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     auto routeInfo = utility::getRouteInfo(
         routePrefix0.network(), routePrefix0.mask(), *this->getAgentEnsemble());
     EXPECT_TRUE(*routeInfo.isProgrammedToCpu());
@@ -336,9 +329,7 @@ class AgentRouteTest : public AgentHwTest {
   template <typename AddrT>
   void unresolveResolvedNextHopSetup() {
     utility::EcmpSetupAnyNPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     this->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       auto newState = ecmpHelper.resolveNextHops(in, 1);
       return newState;
@@ -365,9 +356,7 @@ class AgentRouteTest : public AgentHwTest {
   void unresolvedAndResolvedMultiNextHopSetup(
       const std::vector<PortDescriptor>& ports) {
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     auto wrapper = this->getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(
         &wrapper, {ports[0], ports[1]}, {this->kGetRoutePrefix0<AddrT>()});
@@ -389,9 +378,7 @@ class AgentRouteTest : public AgentHwTest {
     EXPECT_FALSE(*routeInfo.isProgrammedToCpu());
     EXPECT_TRUE(*routeInfo.isMultiPath());
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     EXPECT_FALSE(
         utility::isRouteToNexthop(
             routePrefix0.network(),
@@ -428,9 +415,7 @@ class AgentRouteTest : public AgentHwTest {
   void resolvedMultiNexthopToUnresolvedSingleNexthopVerify(
       const std::vector<PortDescriptor>& ports) {
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     this->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       auto newState = ecmpHelper.resolveNextHops(in, {ports[0], ports[1]});
       return newState;
@@ -471,9 +456,7 @@ class AgentRouteTest : public AgentHwTest {
   template <typename AddrT>
   void verifyRoutingSetup(const std::vector<PortDescriptor>& ports) {
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
 
     this->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       auto newState = ecmpHelper.resolveNextHops(in, {ports[0]});
@@ -535,9 +518,7 @@ class AgentRouteTest : public AgentHwTest {
   template <typename AddrT>
   void verifyHostRouteChangeSetup(const std::vector<PortDescriptor>& ports) {
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     this->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       auto newState = ecmpHelper.resolveNextHops(in, {ports[0], ports[1]});
       return newState;
@@ -553,9 +534,7 @@ class AgentRouteTest : public AgentHwTest {
   void verifyHostRouteChangeVerify(const std::vector<PortDescriptor>& ports) {
     auto routePrefix = this->kGetRoutePrefix3<AddrT>();
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     EXPECT_TRUE(
         utility::isRouteToNexthop(
             routePrefix.network(),
@@ -573,9 +552,7 @@ class AgentRouteTest : public AgentHwTest {
   template <typename AddrT>
   void verifyCpuRouteChangeSetup(const std::vector<PortDescriptor>& ports) {
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     // Next hops unresolved - route should point to CPU
     auto wrapper = this->getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(
@@ -594,9 +571,7 @@ class AgentRouteTest : public AgentHwTest {
 
     // Resolve next hops
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     this->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       auto newState = ecmpHelper.resolveNextHops(in, {ports[1]});
       return newState;
@@ -717,9 +692,7 @@ class AgentRouteTest : public AgentHwTest {
   void staticIp2MplsRoutesResolve() {
     // resolve prefix 0 subnet
     utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        this->getProgrammedState(),
-        this->getSw()->needL2EntryForNeighbor(),
-        this->kRouterID());
+        this->getProgrammedState(), this->kRouterID());
     auto wrapper = this->getSw()->getRouteUpdater();
     ecmpHelper.programRoutes(
         &wrapper,

@@ -55,7 +55,7 @@ class AgentEcmpTrunkTest : public AgentHwTest {
 
   void ensureHelper() {
     ecmpHelper_ = std::make_unique<EcmpSetupTargetedPorts6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor(), RouterID(0));
+        getProgrammedState(), RouterID(0));
   }
 
   int getEcmpSizeInHw() {

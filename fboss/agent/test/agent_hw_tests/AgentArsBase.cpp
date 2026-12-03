@@ -35,7 +35,7 @@ void AgentArsBase::SetUp() {
     return;
   }
   helper_ = std::make_unique<utility::EcmpSetupTargetedPorts6>(
-      getProgrammedState(), getSw()->needL2EntryForNeighbor(), RouterID(0));
+      getProgrammedState(), RouterID(0));
 }
 
 void AgentArsBase::TearDown() {

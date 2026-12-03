@@ -899,8 +899,7 @@ class AgentHashPolarizationTest : public AgentHwTest {
   template <typename AddrT>
   void programRoutesForNhops(
       const boost::container::flat_set<PortDescriptor>& nhops) {
-    utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts<AddrT> ecmpHelper(getProgrammedState());
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return ecmpHelper.resolveNextHops(in, nhops);
     });

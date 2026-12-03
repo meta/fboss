@@ -147,7 +147,7 @@ class AgentVxlanTest : public AgentHwTest {
 
   utility::EcmpSetupAnyNPorts<folly::IPAddressV6> makeEcmpHelper() {
     return utility::EcmpSetupAnyNPorts<folly::IPAddressV6>(
-        this->getProgrammedState(), this->getSw()->needL2EntryForNeighbor());
+        this->getProgrammedState());
   }
 
   auto resolvedNhops(int count, bool useLinkLocal = false) {

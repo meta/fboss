@@ -43,19 +43,17 @@ std::optional<StateDeltaApplication> getDeltaApplicationForRollback() {
 }
 
 std::shared_ptr<SwitchState> resolveNeighborState(
-    const std::shared_ptr<SwitchState>& state,
-    bool needL2Entry) {
-  utility::EcmpSetupAnyNPorts4 v4EcmpHelper(state, needL2Entry, RouterID(0));
-  utility::EcmpSetupAnyNPorts6 v6EcmpHelper(state, needL2Entry, RouterID(0));
+    const std::shared_ptr<SwitchState>& state) {
+  utility::EcmpSetupAnyNPorts4 v4EcmpHelper(state, RouterID(0));
+  utility::EcmpSetupAnyNPorts6 v6EcmpHelper(state, RouterID(0));
   auto newState = v4EcmpHelper.resolveNextHops(state, 1);
   return v6EcmpHelper.resolveNextHops(newState, 1);
 }
 
 std::shared_ptr<SwitchState> unresolveNeighborState(
-    const std::shared_ptr<SwitchState>& state,
-    bool needL2Entry) {
-  utility::EcmpSetupAnyNPorts4 v4EcmpHelper(state, needL2Entry, RouterID(0));
-  utility::EcmpSetupAnyNPorts6 v6EcmpHelper(state, needL2Entry, RouterID(0));
+    const std::shared_ptr<SwitchState>& state) {
+  utility::EcmpSetupAnyNPorts4 v4EcmpHelper(state, RouterID(0));
+  utility::EcmpSetupAnyNPorts6 v6EcmpHelper(state, RouterID(0));
   auto newState = v4EcmpHelper.unresolveNextHops(state, 1);
   return v6EcmpHelper.unresolveNextHops(newState, 1);
 }
@@ -73,15 +71,14 @@ std::shared_ptr<SwitchState> setPortAdminState(
 
 TEST_F(AgentRollbackTest, rollbackNeighborResolution) {
   auto verify = [this] {
-    auto needL2Entry = getSw()->needL2EntryForNeighbor();
     auto origState = getProgrammedState();
 
     // Rollback neighbor resolution
     EXPECT_THROW(
         getSw()->updateStateWithHwFailureProtection(
             "resolve neighbors for rollback",
-            [needL2Entry](const std::shared_ptr<SwitchState>& state) {
-              return resolveNeighborState(state, needL2Entry);
+            [](const std::shared_ptr<SwitchState>& state) {
+              return resolveNeighborState(state);
             },
             getDeltaApplicationForRollback()),
         FbossHwUpdateError);
@@ -90,8 +87,8 @@ TEST_F(AgentRollbackTest, rollbackNeighborResolution) {
     // Actually resolve neighbors (persistent change)
     getSw()->updateStateBlocking(
         "resolve neighbors persistently",
-        [needL2Entry](const std::shared_ptr<SwitchState>& state) {
-          return resolveNeighborState(state, needL2Entry);
+        [](const std::shared_ptr<SwitchState>& state) {
+          return resolveNeighborState(state);
         });
     auto resolvedState = getProgrammedState();
 
@@ -99,8 +96,8 @@ TEST_F(AgentRollbackTest, rollbackNeighborResolution) {
     EXPECT_THROW(
         getSw()->updateStateWithHwFailureProtection(
             "unresolve neighbors for rollback",
-            [needL2Entry](const std::shared_ptr<SwitchState>& state) {
-              return unresolveNeighborState(state, needL2Entry);
+            [](const std::shared_ptr<SwitchState>& state) {
+              return unresolveNeighborState(state);
             },
             getDeltaApplicationForRollback()),
         FbossHwUpdateError);
@@ -108,9 +105,8 @@ TEST_F(AgentRollbackTest, rollbackNeighborResolution) {
 
     // Unresolve neighbors (restore to original)
     getSw()->updateStateBlocking(
-        "unresolve neighbors",
-        [needL2Entry](const std::shared_ptr<SwitchState>& state) {
-          return unresolveNeighborState(state, needL2Entry);
+        "unresolve neighbors", [](const std::shared_ptr<SwitchState>& state) {
+          return unresolveNeighborState(state);
         });
     EXPECT_EQ(origState->toThrift(), getProgrammedState()->toThrift());
   };

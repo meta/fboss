@@ -201,9 +201,9 @@ class AgentRouteStatTest : public AgentHwTest {
 
   void setupEcmpHelper() {
     ecmpHelper_ = std::make_unique<utility::EcmpSetupTargetedPorts6>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
     ecmpHelper4_ = std::make_unique<utility::EcmpSetupTargetedPorts4>(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
   }
 
   std::unique_ptr<utility::EcmpSetupTargetedPorts6> ecmpHelper_;

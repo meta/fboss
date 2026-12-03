@@ -198,7 +198,7 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
       size_t numBackups = kNumDefaultBackupNhops) {
     CHECK_GE(phyLoopbackPortIds_.size(), numBackups + 2);
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
     boost::container::flat_set<PortDescriptor> nextHopPorts;
     for (size_t i = 0; i <= numBackups; ++i) {
       nextHopPorts.emplace(phyLoopbackPortIds_.at(i));
@@ -214,7 +214,7 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
       bool includePrimaryNextHop,
       size_t numBackups = kNumDefaultBackupNhops) {
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
     const auto makeNextHop = [this, &ecmpHelper](
                                  size_t index, NextHopRole role) {
       return UnresolvedNextHop(
@@ -262,7 +262,7 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
   void restoreNextHop(PortID port) {
     bringUpPort(port);
     utility::EcmpSetupTargetedPorts<folly::IPAddressV6> ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+        getProgrammedState());
     const boost::container::flat_set<PortDescriptor> nextHopPorts{
         PortDescriptor(port)};
     applyNewState([&](const std::shared_ptr<SwitchState>& state) {
