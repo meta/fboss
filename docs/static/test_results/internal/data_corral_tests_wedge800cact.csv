@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"DataCorralServiceHwTest.getUncachedFruid","wedge800cact","PASSED","2026-12-03T04:15:02Z"
+"DataCorralServiceHwTest.getCachedFruid","wedge800cact","PASSED","2026-12-03T04:15:00Z"
+"DataCorralServiceHwTest.FruLedProgrammingSysfsCheck","wedge800cact","PASSED","2026-12-03T04:14:58Z"
+"DataCorralServiceHwTest.FruLEDProgrammingODSCheck","wedge800cact","PASSED","2026-12-03T04:14:56Z"

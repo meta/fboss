@@ -1,0 +1,5 @@
+"Test Case","Platform","Status","Result Time"
+"FwUtilHwTest.validateConfig","wedge800bact","PASSED","2026-12-03T04:10:07Z"
+"FwUtilHwTest.listFirmwareNames","wedge800bact","PASSED","2026-12-03T04:10:06Z"
+"FwUtilHwTest.GetEachFirmwareVersionInfo","wedge800bact","PASSED","2026-12-03T04:10:05Z"
+"FwUtilHwTest.GetAllFirmwareVersionInfo","wedge800bact","PASSED","2026-12-03T04:10:04Z"
