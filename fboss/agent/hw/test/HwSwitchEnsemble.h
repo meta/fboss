@@ -361,10 +361,6 @@ class HwSwitchEnsemble : public TestEnsembleIf {
 
   std::optional<VlanID> getVlanIDForTx() const override;
 
-  bool needL2EntryForNeighbor() const override {
-    return getHwSwitch()->needL2EntryForNeighbor_DEPRECATED();
-  }
-
  protected:
   /*
    * Setup ensemble

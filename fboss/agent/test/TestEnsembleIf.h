@@ -211,7 +211,6 @@ class TestEnsembleIf : public HwSwitchCallback {
   std::vector<SystemPortID> masterLogicalSysPortIds() const;
   virtual std::vector<FirmwareInfo> getAllFirmwareInfo(
       SwitchID switchId) const = 0;
-  virtual bool needL2EntryForNeighbor() const = 0;
 
  protected:
   // Full, uncapped master logical port list across all switches -- the single
