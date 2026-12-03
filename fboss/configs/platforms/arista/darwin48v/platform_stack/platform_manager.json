@@ -84,7 +84,44 @@
           "busName": "SCD_SMBUS_1@0",
           "address": "0x4d",
           "kernelDeviceName": "max6581",
-          "pmUnitScopedName": "SC_BOARD_TEMP_MAX6581"
+          "pmUnitScopedName": "SC_BOARD_TEMP_MAX6581",
+          "initRegSettings": [
+            {
+              "__comment__": "Set the SC board middle temperature limit to 75 C.",
+              "regOffset": 33,
+              "ioBuf": [
+                75
+              ]
+            },
+            {
+              "__comment__": "Set the SC board left temperature limit to 75 C.",
+              "regOffset": 34,
+              "ioBuf": [
+                75
+              ]
+            },
+            {
+              "__comment__": "Set the SC front panel temperature limit to 75 C.",
+              "regOffset": 35,
+              "ioBuf": [
+                75
+              ]
+            },
+            {
+              "__comment__": "Set the TH3 diode 1 temperature limit to 125 C.",
+              "regOffset": 38,
+              "ioBuf": [
+                125
+              ]
+            },
+            {
+              "__comment__": "Set the TH3 diode 2 temperature limit to 125 C.",
+              "regOffset": 39,
+              "ioBuf": [
+                125
+              ]
+            }
+          ]
         },
         {
           "busName": "ROOK_SMBUS_2@2",
