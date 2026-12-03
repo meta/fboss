@@ -61,7 +61,7 @@ class NeighborCacheImpl {
         vlanName_(vlanName),
         intfID_(intfID),
         evb_(sw->getNeighborCacheEvb()),
-        needL2EntryForNeighbor_(sw->needL2EntryForNeighbor()) {}
+        needL2EntryForNeighbor_(sw->needL2EntryForNeighbor_DEPRECATED()) {}
 
   // Methods useful for subclasses
   bool setPendingEntry(AddressType ip, PortDescriptor port, bool force = false);

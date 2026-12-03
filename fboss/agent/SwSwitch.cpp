@@ -4654,7 +4654,7 @@ void SwSwitch::setConfigImpl(std::unique_ptr<AgentConfig> config) {
   *agentConfigLocked = std::move(config);
 }
 
-bool SwSwitch::needL2EntryForNeighbor() const {
+bool SwSwitch::needL2EntryForNeighbor_DEPRECATED() const {
   if (!isFullyConfigured()) {
     return getHwSwitchHandler()->needL2EntryForNeighbor_DEPRECATED(nullptr);
   }

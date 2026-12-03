@@ -221,7 +221,7 @@ void StaticL2ForNeighborSwSwitchUpdater::ensureMacEntryIfNeighborExists(
 }
 
 bool StaticL2ForNeighborSwSwitchUpdater::needL2EntryForNeighbor() const {
-  return sw_->needL2EntryForNeighbor();
+  return sw_->needL2EntryForNeighbor_DEPRECATED();
 }
 
 template std::shared_ptr<SwitchState>
