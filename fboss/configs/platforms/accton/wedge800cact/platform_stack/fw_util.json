@@ -55,7 +55,7 @@
             "programmer_type": "linux_spi:dev=",
             "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_1_DEVICE_1",
             "chip": [
-              "W25Q128.V..M"
+              "W25Q128.V..M", "MT25QL128", "N25Q128..3E"
             ]
           }
         }
@@ -66,7 +66,7 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_1_DEVICE_1",
           "chip": [
-            "W25Q128.V..M"
+            "W25Q128.V..M", "MT25QL128", "N25Q128..3E"
           ]
         }
       },
@@ -76,7 +76,7 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_1_DEVICE_1",
           "chip": [
-            "W25Q128.V..M"
+            "W25Q128.V..M", "MT25QL128", "N25Q128..3E"
           ]
         }
       },
@@ -104,7 +104,7 @@
             "programmer_type": "linux_spi:dev=",
             "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_2_DEVICE_1",
             "chip": [
-              "W25Q128.V..M"
+              "W25Q128.V..M", "MT25QL128", "N25Q128..3E"
             ]
           }
         }
@@ -124,7 +124,7 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_2_DEVICE_1",
           "chip": [
-            "W25Q128.V..M"
+            "W25Q128.V..M", "MT25QL128", "N25Q128..3E"
           ]
         }
       },
@@ -134,7 +134,7 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_2_DEVICE_1",
           "chip": [
-            "W25Q128.V..M"
+            "W25Q128.V..M", "MT25QL128", "N25Q128..3E"
           ]
         }
       },
@@ -162,7 +162,8 @@
             "programmer_type": "linux_spi:dev=",
             "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_4_DEVICE_1",
             "chip": [
-              "W25X20"
+              "W25X20",
+              "MX25L2005(C)/MX25L2006E"
             ]
           }
         }
@@ -182,7 +183,8 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_4_DEVICE_1",
           "chip": [
-            "W25X20"
+            "W25X20",
+            "MX25L2005(C)/MX25L2006E"
           ]
         }
       },
@@ -192,7 +194,8 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_4_DEVICE_1",
           "chip": [
-            "W25X20"
+            "W25X20",
+            "MX25L2005(C)/MX25L2006E"
           ]
         }
       },
@@ -220,7 +223,8 @@
             "programmer_type": "linux_spi:dev=",
             "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_5_DEVICE_1",
             "chip": [
-              "W25X20"
+              "W25X20",
+              "MX25L2005(C)/MX25L2006E"
             ]
           }
         }
@@ -240,7 +244,8 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_5_DEVICE_1",
           "chip": [
-            "W25X20"
+            "W25X20",
+            "MX25L2005(C)/MX25L2006E"
           ]
         }
       },
@@ -250,7 +255,8 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_5_DEVICE_1",
           "chip": [
-            "W25X20"
+            "W25X20",
+            "MX25L2005(C)/MX25L2006E"
           ]
         }
       },
@@ -278,7 +284,8 @@
             "programmer_type": "linux_spi:dev=",
             "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_7_DEVICE_1",
             "chip": [
-              "W25X20"
+              "W25X20",
+              "MX25L2005(C)/MX25L2006E"
             ]
           }
         }
@@ -298,7 +305,8 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_7_DEVICE_1",
           "chip": [
-            "W25X20"
+            "W25X20",
+            "MX25L2005(C)/MX25L2006E"
           ]
         }
       },
@@ -308,7 +316,8 @@
           "programmer_type": "linux_spi:dev=",
           "programmer": "/run/devmap/flashes/MCB_SPI_MASTER_7_DEVICE_1",
           "chip": [
-            "W25X20"
+            "W25X20",
+            "MX25L2005(C)/MX25L2006E"
           ]
         }
       },
