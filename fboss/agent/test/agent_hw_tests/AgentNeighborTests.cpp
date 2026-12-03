@@ -217,8 +217,7 @@ class AgentNeighborTest : public AgentHwTest {
 
     auto neighborTable = getNeighborTable<AddrT>(outState);
     auto intf = outState->getInterfaces()->getNode(kIntfID());
-    if (getSw()->needL2EntryForNeighbor() &&
-        intf->getType() == cfg::InterfaceType::VLAN) {
+    if (intf->needL2EntryForNeighbor()) {
       outState = utility::NeighborTestUtils::pruneMacEntryForDelNbrEntry(
           outState, intf->getVlanID(), neighborTable->getEntryIf(ip));
     }
@@ -254,8 +253,7 @@ class AgentNeighborTest : public AgentHwTest {
         lookupClass);
 
     auto intf = outState->getInterfaces()->getNode(kIntfID());
-    if (getSw()->needL2EntryForNeighbor() &&
-        intf->getType() == cfg::InterfaceType::VLAN) {
+    if (intf->needL2EntryForNeighbor()) {
       outState = utility::NeighborTestUtils::addMacEntryForNewNbrEntry(
           outState, intf->getVlanID(), neighborTable->getEntryIf(ip));
     }

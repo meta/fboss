@@ -158,11 +158,10 @@ class AgentAclTableGroupTrafficTest : public AgentHwTest {
       auto ip = ipToMacAndClassID.first;
       auto [neighborMac, classID] = ipToMacAndClassID.second;
 
-      NeighborTableT* neighborTable;
-      neighborTable = outState->getInterfaces()
-                          ->getNode(kIntfID)
-                          ->template getNeighborTable<NeighborTableT>()
-                          ->modify(kIntfID, &outState);
+      const auto intf = outState->getInterfaces()->getNode(kIntfID);
+      NeighborTableT* neighborTable =
+          intf->template getNeighborTable<NeighborTableT>()->modify(
+              kIntfID, &outState);
       auto neighborPort = PortDescriptor(masterLogicalPortIds()[0]);
       auto existingEntry = neighborTable->getEntryIf(ip);
 
@@ -179,9 +178,12 @@ class AgentAclTableGroupTrafficTest : public AgentHwTest {
             ip, neighborMac, neighborPort, kIntfID, NeighborState::REACHABLE);
       }
 
-      if (getSw()->needL2EntryForNeighbor()) {
+      if (intf->needL2EntryForNeighbor()) {
         outState = utility::NeighborTestUtils::updateMacEntryForUpdatedNbrEntry(
-            outState, kVlanID, existingEntry, neighborTable->getEntryIf(ip));
+            outState,
+            intf->getVlanID(),
+            existingEntry,
+            neighborTable->getEntryIf(ip));
       }
     }
 

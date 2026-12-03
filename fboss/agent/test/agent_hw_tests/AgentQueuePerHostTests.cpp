@@ -176,11 +176,10 @@ class AgentQueuePerHostTest : public AgentHwTest {
       auto classID = blockNeighbor ? cfg::AclLookupClass::CLASS_DROP
                                    : macAndClassID.second;
 
-      NeighborTableT<AddrT>* neighborTable;
-      neighborTable = outState->getInterfaces()
-                          ->getNode(kIntfID)
-                          ->template getNeighborTable<NeighborTableT<AddrT>>()
-                          ->modify(kIntfID, &outState);
+      const auto intf = outState->getInterfaces()->getNode(kIntfID);
+      NeighborTableT<AddrT>* neighborTable =
+          intf->template getNeighborTable<NeighborTableT<AddrT>>()->modify(
+              kIntfID, &outState);
 
       auto existingEntry = neighborTable->getEntryIf(ip);
 
@@ -202,9 +201,12 @@ class AgentQueuePerHostTest : public AgentHwTest {
             NeighborState::REACHABLE);
       }
 
-      if (getSw()->needL2EntryForNeighbor()) {
+      if (intf->needL2EntryForNeighbor()) {
         outState = utility::NeighborTestUtils::updateMacEntryForUpdatedNbrEntry(
-            outState, kVlanID, existingEntry, neighborTable->getEntryIf(ip));
+            outState,
+            intf->getVlanID(),
+            existingEntry,
+            neighborTable->getEntryIf(ip));
       }
     }
 

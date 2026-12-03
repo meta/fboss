@@ -114,28 +114,29 @@ class AgentNeighborResolutionTest : public AgentHwTest {
         ArpTable,
         NdpTable>;
     auto state = in->clone();
-    NeighborTableT* neighborTable;
-    neighborTable = state->getInterfaces()
-                        ->getNode(kIntfID)
-                        ->template getNeighborEntryTable<AddrT>()
-                        ->modify(kIntfID, &state);
+    const auto intf = state->getInterfaces()->getNode(kIntfID);
+    NeighborTableT* neighborTable =
+        intf->template getNeighborEntryTable<AddrT>()->modify(kIntfID, &state);
 
     auto reachableNeighborState = NeighborState::REACHABLE;
     if (auto existingEntry = neighborTable->getEntryIf(addr)) {
       neighborTable->updateEntry(
           addr, mac, port, kIntfID, reachableNeighborState, lookupClass);
-      if (getSw()->needL2EntryForNeighbor()) {
+      if (intf->needL2EntryForNeighbor()) {
         state = utility::NeighborTestUtils::updateMacEntryForUpdatedNbrEntry(
-            state, kVlanID, existingEntry, neighborTable->getEntryIf(addr));
+            state,
+            intf->getVlanID(),
+            existingEntry,
+            neighborTable->getEntryIf(addr));
       }
     } else {
       neighborTable->addEntry(addr, mac, port, kIntfID);
       // Update entry to add classid if any
       neighborTable->updateEntry(
           addr, mac, port, kIntfID, reachableNeighborState, lookupClass);
-      if (getSw()->needL2EntryForNeighbor()) {
+      if (intf->needL2EntryForNeighbor()) {
         state = utility::NeighborTestUtils::addMacEntryForNewNbrEntry(
-            state, kVlanID, neighborTable->getEntryIf(addr));
+            state, intf->getVlanID(), neighborTable->getEntryIf(addr));
       }
     }
     return state;
@@ -446,18 +447,17 @@ class AgentMacLearningAndNeighborResolutionTest
     applyNewStateWithProtectionIfSupported(
         [&](const std::shared_ptr<SwitchState>& in) {
           auto newState = in->clone();
-          NeighborTableT* neighborTable;
-          neighborTable = newState->getInterfaces()
-                              ->getNode(kIntfID)
-                              ->template getNeighborEntryTable<AddrT>()
-                              ->modify(kIntfID, &newState);
+          const auto intf = newState->getInterfaces()->getNode(kIntfID);
+          NeighborTableT* neighborTable =
+              intf->template getNeighborEntryTable<AddrT>()->modify(
+                  kIntfID, &newState);
 
           // Prune MAC entry accordingly
           auto oldEntry = neighborTable->getEntryIf(ip);
-          if (getSw()->needL2EntryForNeighbor() && oldEntry &&
+          if (intf->needL2EntryForNeighbor() && oldEntry &&
               oldEntry->isReachable()) {
             newState = utility::NeighborTestUtils::pruneMacEntryForDelNbrEntry(
-                newState, kVlanID, oldEntry);
+                newState, intf->getVlanID(), oldEntry);
           }
 
           neighborTable->removeEntry(ip);
