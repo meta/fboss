@@ -29,6 +29,13 @@ struct OpticsSidePerformanceMonitoringThresholds {
   // don't report a meaningful PAM4 SNR, so a relaxed SNR minimum is used for
   // them instead of pam4eSnr.
   OpticsThresholdRange cwdm4Snr;
+  // A ZR line side is coherent and runs oFEC, which corrects up to a
+  // theoretical pre-FEC BER of 2e-2 (OIF-800ZR). The limit is half of that,
+  // and a quarter of it under stress.
+  // Its SNR sits well under the PAM4 minimum, so it gets its own. Both are
+  // media side only.
+  OpticsThresholdRange zrPreFecBer{};
+  OpticsThresholdRange zrSnr{};
 };
 
 struct OpticsPerformanceMonitoringThresholds {
@@ -45,6 +52,9 @@ struct OpticsPerformanceMonitoringThresholds kCmisOpticsThresholds = {
             .preFecBer = {0, FLAGS_link_stress_test ? 5.0e-7 : 2.4e-5},
             .fecTailMax = {0, FLAGS_link_stress_test ? 11.0 : 14.0},
             .cwdm4Snr = {0.0, 49.0},
+            .zrPreFecBer = {0, FLAGS_link_stress_test ? 5.0e-3 : 1.0e-2},
+            // Same values as ZR_LOW_SNR_WARN and ZR_LOW_SNR_ERR
+            .zrSnr = {FLAGS_link_stress_test ? 13.0 : 12.0, 49.0},
         },
     .hostThresholds =
         {
@@ -72,6 +82,9 @@ void validateVdm(
         auto fecTailMax = vdmPerfMon.fecTailMax().value_or({});
         auto& laneSnr = vdmPerfMon.laneSNR().value();
 
+        bool zrLineSide = side == phy::Side::LINE &&
+            moduleMediaInterface == MediaInterfaceCode::ZR_800G;
+
         // 2x400G-FR4 (and FR4-Lite) modules configured in 100G-CWDM4 mode run
         // NRZ and don't report a meaningful PAM4 SNR, so validate against the
         // relaxed CWDM4 SNR minimum instead of the PAM4 one.
@@ -82,6 +95,13 @@ void validateVdm(
              portMediaInterface == MediaInterfaceCode::CWDM4_100G)
             ? thresholds.cwdm4Snr.minThreshold
             : thresholds.pam4eSnr.minThreshold;
+        if (zrLineSide) {
+          snrMinThreshold = thresholds.zrSnr.minThreshold;
+        }
+
+        auto preFecBerMaxThreshold = zrLineSide
+            ? thresholds.zrPreFecBer.maxThreshold
+            : thresholds.preFecBer.maxThreshold;
 
         XLOG(DBG2) << "Validating VDM performance monitoring for " << portName
                    << ", side: " << apache::thrift::util::enumNameSafe(side)
@@ -89,8 +109,10 @@ void validateVdm(
                    << apache::thrift::util::enumNameSafe(moduleMediaInterface)
                    << ", portMediaInterface: "
                    << apache::thrift::util::enumNameSafe(portMediaInterface)
-                   << ", snrMinThreshold: " << snrMinThreshold;
-        EXPECT_LE(preFecBer.max().value(), thresholds.preFecBer.maxThreshold)
+                   << ", snrMinThreshold: " << snrMinThreshold
+                   << ", preFecBerMaxThreshold: " << preFecBerMaxThreshold
+                   << ", zrLineSide: " << zrLineSide;
+        EXPECT_LE(preFecBer.max().value(), preFecBerMaxThreshold)
             << fmt::format(
                    "PreFecBer Max for {} is {}",
                    portName,
