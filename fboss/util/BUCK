@@ -90,7 +90,7 @@ cpp_library(
         "//fboss/lib/bsp/janga800bic:janga800bic_bsp",
         "//fboss/lib/bsp/ladakh800bcls:ladakh800bcls_bsp",
         "//fboss/lib/bsp/leh800bcls:leh800bcls_bsp",
-        "//fboss/lib/bsp/m4061clsc:m4061clsc_bsp",
+        "//fboss/lib/bsp/m4061clscl:m4061clscl_bsp",
         "//fboss/lib/bsp/m4061nhp:m4061nhp_bsp",
         "//fboss/lib/bsp/m4062nhp:m4062nhp_bsp",
         "//fboss/lib/bsp/m4340nhp:m4340nhp_bsp",
