@@ -432,7 +432,6 @@ void AgentEnsembleLinkTest::programDefaultRoute(
     std::optional<folly::MacAddress> dstMac) {
   utility::EcmpSetupTargetedPorts6 ecmp6(
       getSw()->getState(),
-      getSw()->needL2EntryForNeighbor(),
       dstMac,
       RouterID(0),
       false,
@@ -464,7 +463,6 @@ void AgentEnsembleLinkTest::programL3DataplaneLoop(
   auto switchId = scope(ecmpPorts);
   utility::EcmpSetupTargetedPorts6 ecmp6(
       getSw()->getState(),
-      getSw()->needL2EntryForNeighbor(),
       getSw()->getLocalMac(switchId),
       RouterID(0),
       false,

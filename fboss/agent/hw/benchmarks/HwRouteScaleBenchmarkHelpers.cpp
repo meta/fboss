@@ -97,9 +97,7 @@ std::vector<boost::container::flat_set<PortDescriptor>> getVoqRouteNextHopSets(
 void voqRouteBenchmark(bool add, uint32_t ecmpGroup, uint32_t ecmpWidth) {
   folly::BenchmarkSuspender suspender;
   auto ensemble = setupForVoqRouteScale(ecmpWidth);
-  utility::EcmpSetupTargetedPorts6 ecmpHelper(
-      ensemble->getProgrammedState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupTargetedPorts6 ecmpHelper(ensemble->getProgrammedState());
   auto remoteNhops = utility::resolveRemoteNhops(ensemble.get(), ecmpHelper);
   auto nhopSets = getVoqRouteNextHopSets(remoteNhops, ecmpGroup, ecmpWidth);
   auto prefixes = getVoqRoutePrefixes(ecmpGroup);

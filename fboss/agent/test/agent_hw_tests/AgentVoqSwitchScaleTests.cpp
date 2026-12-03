@@ -23,8 +23,7 @@ TEST_F(AgentVoqSwitchScaleTest, remoteNeighborWithEcmpGroup) {
     utility::setupRemoteIntfAndSysPorts(
         getSw(),
         isSupportedOnAllAsics(HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE));
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
 
     // Resolve remote nhops and get a list of remote sysPort descriptors
     boost::container::flat_set<PortDescriptor> sysPortDescs =
@@ -115,8 +114,7 @@ TEST_F(AgentVoqSwitchScaleTest, remoteAndLocalLoadBalance) {
     utility::setupRemoteIntfAndSysPorts(
         getSw(),
         isSupportedOnAllAsics(HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE));
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
 
     // Resolve remote and local nhops and get a list of sysPort descriptors
     auto remoteSysPortDescs =
@@ -206,8 +204,7 @@ TEST_F(AgentVoqSwitchScaleTest, stressProgramEcmpRoutes) {
     utility::setupRemoteIntfAndSysPorts(
         getSw(),
         isSupportedOnAllAsics(HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE));
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
 
     // Resolve remote nhops and get a list of remote sysPort descriptors
     auto sysPortDescs =
@@ -321,8 +318,7 @@ TEST_F(AgentVoqSwitchEcmpWidthUpdateTest, ecmpWidthExpansion) {
     // Program routes with width set to 128
     FLAGS_ecmp_width = kEcmpWidth128;
 
-    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(getProgrammedState());
     auto remoteSysPortDescs =
         utility::resolveRemoteNhops(getAgentEnsemble(), ecmpHelper);
     programRoute(
@@ -339,8 +335,7 @@ TEST_F(AgentVoqSwitchEcmpWidthUpdateTest, ecmpWidthExpansion) {
             remoteSysPortDescs.begin() + 1 + kEcmpWidth512));
   };
   auto setupPostWB = [this]() {
-    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(getProgrammedState());
     auto remoteSysPortDescs = utility::getRemoteSysPorts(getAgentEnsemble());
 
     // Move one route to 10 less width, simulating remote system port down
@@ -371,8 +366,7 @@ TEST_F(AgentVoqSwitchEcmpWidthShrinkTest, ecmpWidthShrink) {
         isSupportedOnAllAsics(HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE));
     FLAGS_ecmp_width = kEcmpWidth512;
 
-    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(getProgrammedState());
     auto remoteSysPortDescs =
         utility::resolveRemoteNhops(getAgentEnsemble(), ecmpHelper);
     programRoute(
@@ -389,8 +383,7 @@ TEST_F(AgentVoqSwitchEcmpWidthShrinkTest, ecmpWidthShrink) {
             remoteSysPortDescs.begin() + 1 + kEcmpWidth512));
   };
   auto setupPostWB = [this]() {
-    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    auto ecmpHelper = utility::EcmpSetupTargetedPorts6(getProgrammedState());
     auto remoteSysPortDescs = utility::getRemoteSysPorts(getAgentEnsemble());
 
     // Move one route to 10 less width, simulating remote system port down

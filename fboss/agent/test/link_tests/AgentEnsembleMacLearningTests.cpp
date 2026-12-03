@@ -111,7 +111,6 @@ class AgentEnsembleMacLearningTest : public AgentEnsembleLinkTest {
     auto switchId = scope(ecmpPorts);
     utility::EcmpSetupTargetedPorts6 ecmp6(
         getSw()->getState(),
-        getSw()->needL2EntryForNeighbor(),
         getSw()->getLocalMac(switchId),
         RouterID(0),
         false,

@@ -54,10 +54,7 @@ void ProdInvariantTest::setupAgentTestEcmp(
   auto forProdConfig =
       useProdConfig_.has_value() ? useProdConfig_.value() : false;
   utility::EcmpSetupTargetedPorts6 ecmp6(
-      getSw()->getState(),
-      getSw()->needL2EntryForNeighbor(),
-      forProdConfig,
-      {cfg::PortType::INTERFACE_PORT});
+      getSw()->getState(), forProdConfig, {cfg::PortType::INTERFACE_PORT});
 
   getSw()->updateStateBlocking("Resolve v6 nhops", [&](auto state) {
     return ecmp6.resolveNextHops(state, ports);
@@ -633,13 +630,11 @@ class ProdInvariantRswMhnicTest : public ProdInvariantTest {
     });
 
     getSw()->updateStateBlocking("Resolve v4 nhops", [&](auto state) {
-      utility::EcmpSetupTargetedPorts4 ecmp4(
-          state, getSw()->needL2EntryForNeighbor());
+      utility::EcmpSetupTargetedPorts4 ecmp4(state);
       return ecmp4.resolveNextHops(state, ports);
     });
 
-    utility::EcmpSetupTargetedPorts4 ecmp4(
-        getSw()->getState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts4 ecmp4(getSw()->getState());
     ecmp4.programRoutes(
         std::make_unique<SwSwitchRouteUpdateWrapper>(
             getSw()->getRouteUpdater()),

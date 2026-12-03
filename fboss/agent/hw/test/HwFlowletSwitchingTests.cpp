@@ -56,9 +56,7 @@ class HwArsTest : public HwLinkStateDependentTest {
     FLAGS_flowletStatsEnable = true;
     HwLinkStateDependentTest::SetUp();
     ecmpHelper_ = std::make_unique<utility::EcmpSetupAnyNPorts6>(
-        getProgrammedState(),
-        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
-        RouterID(0));
+        getProgrammedState(), RouterID(0));
   }
 
   int kMaxDlbGroups() {

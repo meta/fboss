@@ -63,9 +63,8 @@ RouteDistributionGenerator::RouteDistributionGenerator(
 
 std::shared_ptr<SwitchState> RouteDistributionGenerator::resolveNextHops(
     std::shared_ptr<SwitchState> in) const {
-  auto nhop6Resolved = EcmpSetupAnyNPorts6(in, needL2EntryForNeighbor_)
-                           .resolveNextHops(in, ecmpWidth());
-  return EcmpSetupAnyNPorts4(nhop6Resolved, needL2EntryForNeighbor_)
+  auto nhop6Resolved = EcmpSetupAnyNPorts6(in).resolveNextHops(in, ecmpWidth());
+  return EcmpSetupAnyNPorts4(nhop6Resolved)
       .resolveNextHops(nhop6Resolved, ecmpWidth());
 }
 

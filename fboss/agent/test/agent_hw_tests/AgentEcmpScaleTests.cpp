@@ -51,8 +51,7 @@ class AgentEcmpTest : public AgentHwTest {
     for (const auto& portId : portIds) {
       portDescriptorIds.emplace_back(portId);
     }
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     std::vector<RoutePrefixV6> prefixes;
     std::vector<std::vector<PortDescriptor>> allCombinations =
         generateScale(portDescriptorIds, maxElements);
@@ -129,8 +128,7 @@ TEST_F(AgentEcmpTest, CreateMaxUcmpMembers) {
   const auto kMaxVariableEcmpWidth =
       utility::getMaxVariableWidthEcmpSize(getAgentEnsemble()->getL3Asics());
   auto setup = [&]() {
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     std::vector<PortID> portIds = masterLogicalInterfacePortIds();
     std::vector<PortDescriptor> portDescriptorIds;
     std::vector<RoutePrefixV6> prefixes;
@@ -178,8 +176,7 @@ TEST_F(AgentEcmpTest, CreateMaxUcmpGroups) {
   const auto kMaxEcmpGroup =
       utility::getMaxEcmpGroups(getAgentEnsemble()->getL3Asics());
   auto setup = [&]() {
-    utility::EcmpSetupTargetedPorts6 ecmpHelper(
-        getProgrammedState(), getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupTargetedPorts6 ecmpHelper(getProgrammedState());
     std::vector<PortID> portIds = masterLogicalInterfacePortIds();
     std::vector<PortDescriptor> portDescriptorIds;
     std::vector<RoutePrefixV6> prefixes;

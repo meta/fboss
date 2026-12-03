@@ -36,9 +36,7 @@ void srv6MidpointMySidScaleBenchmark(int numEntries) {
       makeMySidConfigFn(), false /*disableLinkStateToggler*/);
 
   // Resolve next hops for ADJACENCY_MICRO_SID entries
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(ensemble->getSw()->getState());
   auto numNhops =
       std::min(static_cast<int>(ecmpHelper.getNextHops().size()), 64);
   CHECK_GT(numNhops, 0);

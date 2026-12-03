@@ -83,10 +83,8 @@ BENCHMARK(RxSlowPathBenchmark) {
   // capture packet exiting port 0 (entering due to loopback)
   auto dstMac = getMacForFirstInterfaceWithPortsForTesting(
       ensemble->getProgrammedState());
-  auto ecmpHelper = utility::EcmpSetupAnyNPorts6(
-      ensemble->getProgrammedState(),
-      ensemble->getSw()->needL2EntryForNeighbor(),
-      dstMac);
+  auto ecmpHelper =
+      utility::EcmpSetupAnyNPorts6(ensemble->getProgrammedState(), dstMac);
   boost::container::flat_set<PortDescriptor> firstIntfPort;
   firstIntfPort.insert(
       PortDescriptor(ensemble->masterLogicalInterfacePortIds()[0]));

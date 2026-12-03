@@ -430,8 +430,7 @@ void TurboFSWRouteScaleGenerator::genIp2MplsRouteDistribution(
     const boost::container::flat_set<PortDescriptor>& labeledPorts) const {
   using PrefixT = RoutePrefix<AddrT>;
   std::vector<PrefixT> prefixes;
-  EcmpSetupTargetedPorts<AddrT> ecmpHelper(
-      startingState(), needL2EntryForNeighbor());
+  EcmpSetupTargetedPorts<AddrT> ecmpHelper(startingState());
 
   for (const auto& prefixLabelDistribution : labelDistributionSpec) {
     uint8_t prefixSize = prefixLabelDistribution.first;
@@ -512,8 +511,8 @@ void TurboFSWRouteScaleGenerator::genRoutes() const {
 
 std::shared_ptr<SwitchState> TurboFSWRouteScaleGenerator::resolveNextHops(
     std::shared_ptr<SwitchState> in) const {
-  auto ecmpHelper4 = EcmpSetupTargetedPorts4(in, needL2EntryForNeighbor());
-  auto ecmpHelper6 = EcmpSetupTargetedPorts6(in, needL2EntryForNeighbor());
+  auto ecmpHelper4 = EcmpSetupTargetedPorts4(in);
+  auto ecmpHelper6 = EcmpSetupTargetedPorts6(in);
   auto nhopsResolvedState = ecmpHelper6.resolveNextHops(in, unlabeledPorts_);
   nhopsResolvedState =
       ecmpHelper6.resolveNextHops(nhopsResolvedState, labeledPorts_);

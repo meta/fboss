@@ -246,9 +246,7 @@ inline void voqRouteCompetingRemoteNeighborBenchmark(
     schedulers.push_back(std::move(scheduler));
   }
 
-  utility::EcmpSetupTargetedPorts6 ecmpHelper(
-      ensemble->getProgrammedState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupTargetedPorts6 ecmpHelper(ensemble->getProgrammedState());
   auto remoteNhops = utility::resolveRemoteNhops(ensemble.get(), ecmpHelper);
   auto nhopSets = getVoqRouteNextHopSets(remoteNhops, ecmpGroup, ecmpWidth);
   auto prefixes = getVoqRoutePrefixes(ecmpGroup);

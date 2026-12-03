@@ -333,9 +333,7 @@ void configureMaxRouteEntries(
   int numThriftRoutes = allThriftRoutes.size();
 
   std::vector<RoutePrefixV6> ecmpPrefixes;
-  utility::EcmpSetupTargetedPorts6 ecmpHelper(
-      ensemble->getProgrammedState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupTargetedPorts6 ecmpHelper(ensemble->getProgrammedState());
   std::vector<PortID> portIds = ensemble->masterLogicalInterfacePortIds();
   std::vector<PortDescriptor> portDescriptorIds;
 
@@ -556,10 +554,8 @@ std::pair<uint64_t, uint64_t> startRxMeasure(AgentEnsemble* ensemble) {
   auto dstMac = getInterfaceMac(
       ensemble->getProgrammedState(), InterfaceID(kBaseVlanId + 1));
 
-  auto ecmpHelper = utility::EcmpSetupAnyNPorts6(
-      ensemble->getProgrammedState(),
-      ensemble->needL2EntryForNeighbor(),
-      dstMac);
+  auto ecmpHelper =
+      utility::EcmpSetupAnyNPorts6(ensemble->getProgrammedState(), dstMac);
   boost::container::flat_set<PortDescriptor> IntfPorts;
   IntfPorts.insert(PortDescriptor(
       ensemble->masterLogicalInterfacePortIds()[kRxMeasurePortIdx]));
@@ -649,10 +645,8 @@ void startTxMeasure(AgentEnsemble* ensemble, int& pps, int& bytesPerSec) {
           ->getNodeIf(
               ensemble->masterLogicalInterfacePortIds()[kTxMeasurePortIdx])
           ->getInterfaceID());
-  auto ecmpHelper = utility::EcmpSetupAnyNPorts6(
-      ensemble->getProgrammedState(),
-      ensemble->needL2EntryForNeighbor(),
-      dstMac);
+  auto ecmpHelper =
+      utility::EcmpSetupAnyNPorts6(ensemble->getProgrammedState(), dstMac);
   boost::container::flat_set<PortDescriptor> IntfPorts;
   IntfPorts.insert(PortDescriptor(
       ensemble->masterLogicalInterfacePortIds()[kTxMeasurePortIdx]));

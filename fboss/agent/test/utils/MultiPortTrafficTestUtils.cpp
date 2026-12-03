@@ -33,9 +33,7 @@ void setupEcmpDataplaneLoopOnPorts(
   auto intfMac = getMacForFirstInterfaceWithPortsForTesting(
       ensemble->getProgrammedState());
   utility::EcmpSetupTargetedPorts6 ecmpHelper(
-      ensemble->getProgrammedState(),
-      ensemble->getSw()->needL2EntryForNeighbor(),
-      intfMac);
+      ensemble->getProgrammedState(), intfMac);
   std::vector<PortDescriptor> portDescriptors;
   std::vector<boost::container::flat_set<PortDescriptor>> portDescSets;
   for (auto& portId : ports) {

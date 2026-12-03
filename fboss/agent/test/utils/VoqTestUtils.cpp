@@ -953,7 +953,7 @@ void resolveRouteToRemoteSysPort(
     TestEnsembleIf* ensemble,
     const SystemPortID& remoteSysPortId,
     const folly::IPAddressV6& dstIp) {
-  EcmpSetupTargetedPorts6 ecmpHelper(state, sw->needL2EntryForNeighbor());
+  EcmpSetupTargetedPorts6 ecmpHelper(state);
   auto routeUpdater = sw->getRouteUpdater();
   resolveRemoteNhops(ensemble, ecmpHelper);
 

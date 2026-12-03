@@ -294,9 +294,7 @@ void pbrAclStatsCollectionBenchmark(int numPolicies) {
     return;
   }
 
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(ensemble->getSw()->getState());
   auto numNhops = resolvePbrNextHops(*ensemble, ecmpHelper);
 
   if (numPolicies > 0) {
@@ -328,9 +326,7 @@ void pbrAclMakeBeforeBreakBenchmark(int numPolicies) {
     return;
   }
 
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(ensemble->getSw()->getState());
   auto numNhops = resolvePbrNextHops(*ensemble, ecmpHelper);
   auto numGroups = 2 * numPolicies;
   programPbrPolicies(

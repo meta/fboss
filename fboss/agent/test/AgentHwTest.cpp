@@ -263,8 +263,7 @@ void AgentHwTest::learnL2EntryIfPending(folly::MacAddress mac, PortID port) {
 void AgentHwTest::learnSrcMacOnEcmpTxPortIfPending(int ecmpWidth) {
   auto state = getProgrammedState();
   auto intfMac = getMacForFirstInterfaceWithPorts(state);
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      state, getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(state);
   learnL2EntryIfPending(
       utility::MacAddressGenerator().get(intfMac.u64HBO() + 1),
       ecmpHelper.ecmpPortDescriptorAt(ecmpWidth).phyPortID());

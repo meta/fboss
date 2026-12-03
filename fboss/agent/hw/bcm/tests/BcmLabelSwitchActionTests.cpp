@@ -30,9 +30,7 @@ class BcmLabelSwitchActionTest : public BcmTest {
   void SetUp() override {
     BcmTest::SetUp();
     ecmpHelper_ = std::make_unique<utility::EcmpSetupTargetedPorts6>(
-        getProgrammedState(),
-        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
-        RouterID(0));
+        getProgrammedState(), RouterID(0));
   }
 
   std::shared_ptr<SwitchState> initState() {

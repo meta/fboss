@@ -89,9 +89,7 @@ BENCHMARK(HwFlowletStatsCollectionAtScale) {
     portDescs.emplace_back(port);
   }
 
-  utility::EcmpSetupTargetedPorts6 ecmpHelper(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupTargetedPorts6 ecmpHelper(ensemble->getSw()->getState());
   ensemble->applyNewState([&](const std::shared_ptr<SwitchState>& in) {
     return ecmpHelper.resolveNextHops(
         in,

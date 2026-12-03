@@ -225,9 +225,7 @@ void srv6EcmpGroupScaleBenchmark(int numGroups, int membersPerGroup) {
 
   FLAGS_ecmp_resource_percentage = 100;
   auto ensemble = createSrv6Ensemble();
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(ensemble->getSw()->getState());
   auto numNhops = resolveSrv6NextHops(*ensemble, ecmpHelper);
 
   // Timed: program and unprogram all routes in one shot
@@ -258,9 +256,7 @@ void srv6NamedNhgScaleBenchmark(
   FLAGS_srv6_nexthop_resource_percentage = 100;
   FLAGS_enable_nexthop_id_manager = true;
   auto ensemble = createSrv6Ensemble();
-  utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper(ensemble->getSw()->getState());
   auto numNhops = resolveSrv6NextHops(*ensemble, ecmpHelper);
 
   auto groups = std::make_unique<std::vector<NextHopGroup>>(numGroups);
@@ -425,12 +421,8 @@ void srv6RouteScaleBenchmark(int numV6Routes, int numV4Routes) {
   constexpr int kNumSharedSrv6Nhops = 8;
 
   auto ensemble = createSrv6Ensemble();
-  utility::EcmpSetupAnyNPorts6 ecmpHelper6(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
-  utility::EcmpSetupAnyNPorts4 ecmpHelper4(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper6(ensemble->getSw()->getState());
+  utility::EcmpSetupAnyNPorts4 ecmpHelper4(ensemble->getSw()->getState());
   // Use ecmpHelper's nhop count — with 2-port LAGs, deduplicated nhops
   // are fewer than physical ports
   auto numNhops =
@@ -534,9 +526,7 @@ void srv6RouteCounterStatsCollectionBenchmark(int numRoutes) {
       },
       "enable trunk ports");
 
-  utility::EcmpSetupAnyNPorts6 ecmpHelper6(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  utility::EcmpSetupAnyNPorts6 ecmpHelper6(ensemble->getSw()->getState());
   auto numNhops = resolveSrv6NextHops(*ensemble, ecmpHelper6);
 
   auto sharedV6Nhops =
@@ -599,9 +589,7 @@ void srv6FullScaleWarmbootBenchmark(
         },
         "enable trunk ports");
 
-    utility::EcmpSetupAnyNPorts6 ecmpHelper(
-        ensemble->getSw()->getState(),
-        ensemble->getSw()->needL2EntryForNeighbor());
+    utility::EcmpSetupAnyNPorts6 ecmpHelper(ensemble->getSw()->getState());
     auto numNhops = resolveSrv6NextHops(*ensemble, ecmpHelper);
 
     auto routeUpdater = ensemble->getSw()->getRouteUpdater();

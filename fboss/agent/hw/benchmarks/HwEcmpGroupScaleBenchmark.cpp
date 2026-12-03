@@ -87,9 +87,8 @@ void ecmpGroupScaleBenchmark(
       };
   auto ensemble =
       createAgentEnsemble(initialConfigFn, false /*disableLinkStateToggler*/);
-  auto ecmpHelper = utility::EcmpSetupTargetedPorts6(
-      ensemble->getSw()->getState(),
-      ensemble->getSw()->needL2EntryForNeighbor());
+  auto ecmpHelper =
+      utility::EcmpSetupTargetedPorts6(ensemble->getSw()->getState());
   boost::container::flat_set<PortDescriptor> portDescs;
 
   for (const auto& portId : ensemble->masterLogicalInterfacePortIds()) {

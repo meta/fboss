@@ -295,8 +295,7 @@ void initAndExitBenchmarkHelper(
               });
 
           utility::EcmpSetupTargetedPorts6 ecmpHelper(
-              ensemble->getProgrammedState(),
-              ensemble->getSw()->needL2EntryForNeighbor());
+              ensemble->getProgrammedState());
           auto portDescriptor =
               utility::resolveRemoteNhops(ensemble.get(), ecmpHelper);
 

@@ -207,7 +207,6 @@ void disableTTLDecrements(
                    switchId, HwAsic::Feature::NEXTHOP_TTL_DECREMENT_DISABLE)) {
       utility::EcmpSetupTargetedPorts6 ecmp6(
           sw->getState(),
-          sw->needL2EntryForNeighbor(),
           sw->getLocalMac(switchId),
           RouterID(0),
           false,

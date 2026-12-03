@@ -175,9 +175,7 @@ class HwLabelEdgeRouteTest : public HwLinkStateDependentTest {
         std::make_pair(
             prefix,
             std::make_unique<EcmpSetupTargetedPorts>(
-                getProgrammedState(),
-                getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
-                kRouter0)));
+                getProgrammedState(), kRouter0)));
 
     EXPECT_TRUE(emplaced.second);
     const auto& ecmpHelper = emplaced.first->second;

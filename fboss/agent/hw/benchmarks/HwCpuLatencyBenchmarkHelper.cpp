@@ -46,9 +46,7 @@ CpuLatencyBenchmarkSetup createCpuLatencyEnsemble() {
   auto intfMac = getMacForFirstInterfaceWithPortsForTesting(
       ensemble->getProgrammedState());
   utility::EcmpSetupAnyNPorts6 ecmpHelper(
-      ensemble->getProgrammedState(),
-      ensemble->getSw()->needL2EntryForNeighbor(),
-      intfMac);
+      ensemble->getProgrammedState(), intfMac);
   ensemble->applyNewState(
       [&ecmpHelper, &allPorts](const std::shared_ptr<SwitchState>& in) {
         return ecmpHelper.resolveNextHops(

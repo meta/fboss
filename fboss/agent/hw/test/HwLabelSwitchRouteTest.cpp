@@ -66,9 +66,7 @@ class HwLabelSwitchRouteTest : public HwLinkStateDependentTest {
   }
 
   void resolveNeighbors() {
-    utility::EcmpSetupTargetedPorts<AddrT> helper(
-        getProgrammedState(),
-        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED());
+    utility::EcmpSetupTargetedPorts<AddrT> helper(getProgrammedState());
     boost::container::flat_set<PortDescriptor> ports;
     for (auto i = 0; i < kWidth; i++) {
       ports.emplace(masterLogicalPortIds()[i]);
@@ -80,10 +78,7 @@ class HwLabelSwitchRouteTest : public HwLinkStateDependentTest {
       Label topLabel,
       LabelForwardingAction::LabelForwardingType labelAction) {
     return std::make_unique<EcmpSetupHelper>(
-        getProgrammedState(),
-        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
-        topLabel,
-        labelAction);
+        getProgrammedState(), topLabel, labelAction);
   }
 
   void setupECMPForwarding(EcmpSetupHelper* helper) {
