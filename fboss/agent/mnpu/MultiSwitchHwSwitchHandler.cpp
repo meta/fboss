@@ -84,7 +84,7 @@ FabricReachabilityStats MultiSwitchHwSwitchHandler::getFabricReachabilityStats()
   return {};
 }
 
-bool MultiSwitchHwSwitchHandler::needL2EntryForNeighbor(
+bool MultiSwitchHwSwitchHandler::needL2EntryForNeighbor_DEPRECATED(
     const cfg::SwitchConfig* config) const {
   auto asicType = getSwitchInfo().asicType().value();
   if (asicType == cfg::AsicType::ASIC_TYPE_CHENAB ||

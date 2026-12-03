@@ -4656,10 +4656,10 @@ void SwSwitch::setConfigImpl(std::unique_ptr<AgentConfig> config) {
 
 bool SwSwitch::needL2EntryForNeighbor() const {
   if (!isFullyConfigured()) {
-    return getHwSwitchHandler()->needL2EntryForNeighbor(nullptr);
+    return getHwSwitchHandler()->needL2EntryForNeighbor_DEPRECATED(nullptr);
   }
   const auto& config = getConfig();
-  return getHwSwitchHandler()->needL2EntryForNeighbor(&config);
+  return getHwSwitchHandler()->needL2EntryForNeighbor_DEPRECATED(&config);
 }
 
 void SwSwitch::updateHwSwitchStats(

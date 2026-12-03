@@ -254,10 +254,10 @@ std::vector<PortID> MultiHwSwitchHandler::getSwitchReachability(
   return hwSwitchSyncers_.begin()->second->getSwitchReachability(switchId);
 }
 
-bool MultiHwSwitchHandler::needL2EntryForNeighbor(
+bool MultiHwSwitchHandler::needL2EntryForNeighbor_DEPRECATED(
     const cfg::SwitchConfig* config) const {
   for (auto& entry : hwSwitchSyncers_) {
-    if (entry.second->needL2EntryForNeighbor(config)) {
+    if (entry.second->needL2EntryForNeighbor_DEPRECATED(config)) {
       return true;
     }
   }
