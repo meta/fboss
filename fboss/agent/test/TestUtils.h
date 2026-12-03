@@ -296,6 +296,11 @@ std::shared_ptr<SwitchState> testStateAWithLookupClasses();
 
 std::shared_ptr<SwitchState> testStateAWithoutIpv4VlanIntf(VlanID vlanId);
 
+std::shared_ptr<SwitchState> addAggregatePort(
+    const std::shared_ptr<SwitchState>& state,
+    AggregatePortID id,
+    const std::vector<PortID>& members);
+
 std::shared_ptr<SwitchState> testStateAWithoutIpv4();
 
 /*

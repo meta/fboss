@@ -152,6 +152,30 @@ class MacTableManagerTest : public ::testing::Test {
         });
   }
 
+  void addAggregatePortWithMacLimit(int32_t limit) {
+    enablePortWithMacLimit(limit);
+    sw_->updateStateBlocking("add aggregate port", [this](const auto& state) {
+      return addAggregatePort(state, kAggPortID(), {kPortID(), PortID(2)});
+    });
+  }
+
+  void learnOnPort(
+      const PortDescriptor& port,
+      const std::vector<folly::MacAddress>& macs) {
+    for (const auto& mac : macs) {
+      sw_->l2LearningUpdateReceived(
+          L2Entry(
+              mac, kVlan(), port, L2Entry::L2EntryType::L2_ENTRY_TYPE_PENDING),
+          L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_ADD);
+    }
+    waitForBackgroundThread(sw_);
+    waitForStateUpdates(sw_);
+  }
+
+  AggregatePortID kAggPortID() const {
+    return AggregatePortID(1);
+  }
+
   std::shared_ptr<Port> getPort() const {
     return sw_->getState()->getPorts()->getNodeIf(kPortID());
   }
@@ -346,6 +370,35 @@ TEST_F(MacTableManagerTest, MacLimitErrorDisablesPort) {
   EXPECT_EQ(macTable->getMacIf(kNbrStatic), nullptr);
   EXPECT_NE(macTable->getMacIf(kConfiguredStatic), nullptr);
   EXPECT_EQ(errorDisables() - errorDisablesBefore, 1);
+}
+
+TEST_F(MacTableManagerTest, MacLimitErrorDisablesAggregatePortMembers) {
+  addAggregatePortWithMacLimit(2);
+  const PortDescriptor aggPort(kAggPortID());
+  const auto errorDisablesBefore = errorDisables();
+
+  learnOnPort(
+      aggPort,
+      {MacAddress("02:00:00:00:00:01"),
+       MacAddress("02:00:00:00:00:02"),
+       MacAddress("02:00:00:00:00:03")});
+
+  const auto state = getSw()->getState();
+  for (const auto& member : {kPortID(), PortID(2)}) {
+    auto port = state->getPorts()->getNodeIf(member);
+    EXPECT_EQ(port->getAdminState(), cfg::PortState::DISABLED);
+    EXPECT_TRUE(port->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+  }
+  EXPECT_EQ(MacTableUtils::countUnconfiguredEntriesForPort(state, aggPort), 0);
+  EXPECT_EQ(errorDisables() - errorDisablesBefore, 1);
+
+  const auto dropsBefore = limitDrops();
+  learnOnPort(aggPort, {MacAddress("02:00:00:00:00:04")});
+  EXPECT_EQ(
+      MacTableUtils::countUnconfiguredEntriesForPort(
+          getSw()->getState(), aggPort),
+      0);
+  EXPECT_EQ(limitDrops() - dropsBefore, 1);
 }
 
 TEST_F(MacTableManagerTest, MacLimitDropsLearnsOnErrorDisabledPort) {

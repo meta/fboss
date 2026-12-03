@@ -2119,17 +2119,25 @@ class AgentMacLearningPortLimitTest : public AgentMacSwLearningModeTest {
     waitForStateUpdates(getSw());
   }
 
-  std::set<MacAddress> macsOnLearningPort(bool sdk) {
-    return getMacsForPort(getSw(), learningPort(), false /* isTrunk */, sdk);
+  std::set<MacAddress> macsOnPort(const PortDescriptor& port, bool sdk) {
+    const bool isTrunk = port.isAggregatePort();
+    return getMacsForPort(
+        getSw(),
+        isTrunk ? static_cast<int>(port.aggPortID())
+                : static_cast<int>(port.phyPortID()),
+        isTrunk,
+        sdk);
   }
 
   // Before the port goes over its limit, so the flush is checked against
   // entries known to be in FBOSS state and in HW
-  void verifyMacsOnPortWithinLimit(const std::set<MacAddress>& macs) {
+  void verifyMacsOnPortWithinLimit(
+      const PortDescriptor& port,
+      const std::set<MacAddress>& macs) {
     WITH_RETRIES({
-      EXPECT_EVENTUALLY_EQ(macsOnLearningPort(false /* sdk */), macs);
+      EXPECT_EVENTUALLY_EQ(macsOnPort(port, false /* sdk */), macs);
       if (sdkListsFdbEntries()) {
-        EXPECT_EVENTUALLY_EQ(macsOnLearningPort(true /* sdk */), macs);
+        EXPECT_EVENTUALLY_EQ(macsOnPort(port, true /* sdk */), macs);
       }
     });
     EXPECT_FALSE(
@@ -2137,15 +2145,17 @@ class AgentMacLearningPortLimitTest : public AgentMacSwLearningModeTest {
             PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
   }
 
-  void verifyErrorDisabledAndFlushed() {
+  // The learning port is the only member when `port` is an aggregate port
+  void verifyErrorDisabledAndFlushed(const PortDescriptor& port) {
     WITH_RETRIES({
-      const auto port = getLearningPort();
-      EXPECT_EVENTUALLY_EQ(port->getAdminState(), cfg::PortState::DISABLED);
-      EXPECT_EVENTUALLY_TRUE(
-          port->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
-      EXPECT_EVENTUALLY_TRUE(macsOnLearningPort(false /* sdk */).empty());
+      const auto learningPortNode = getLearningPort();
+      EXPECT_EVENTUALLY_EQ(
+          learningPortNode->getAdminState(), cfg::PortState::DISABLED);
+      EXPECT_EVENTUALLY_TRUE(learningPortNode->hasError(
+          PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+      EXPECT_EVENTUALLY_TRUE(macsOnPort(port, false /* sdk */).empty());
       if (sdkListsFdbEntries()) {
-        EXPECT_EVENTUALLY_TRUE(macsOnLearningPort(true /* sdk */).empty());
+        EXPECT_EVENTUALLY_TRUE(macsOnPort(port, true /* sdk */).empty());
       }
     });
   }
@@ -2163,13 +2173,14 @@ class AgentMacLearningPortLimitTest : public AgentMacSwLearningModeTest {
 TEST_F(AgentMacLearningPortLimitTest, ErrorDisablePortOnMacLimit) {
   auto setup = [this]() {
     isolateLearningPort();
-    verifyMacsOnPortWithinLimit(learnMacs(kMaxL2EntriesPerPort));
+    verifyMacsOnPortWithinLimit(
+        physPortDescr(), learnMacs(kMaxL2EntriesPerPort));
     sendPkt(learnedMac(kMaxL2EntriesPerPort));
   };
 
   // Also verified after warm boot: the error-disable persists and the port's
   // dynamic entries are flushed from HW again.
-  auto verify = [this]() { verifyErrorDisabledAndFlushed(); };
+  auto verify = [this]() { verifyErrorDisabledAndFlushed(physPortDescr()); };
 
   auto setupPostWarmboot = [this]() {
     // The second port is up again after warm boot. With both loopback ports in
@@ -2198,11 +2209,11 @@ TEST_F(AgentMacLearningPortLimitTest, NeighborStaticMacRemovedOnErrorDisable) {
     resolveNeighbor();
     auto macs = learnMacs(kMaxL2EntriesPerPort - 1);
     macs.insert(kNeighborMac);
-    verifyMacsOnPortWithinLimit(macs);
+    verifyMacsOnPortWithinLimit(physPortDescr(), macs);
     sendPkt(learnedMac(kMaxL2EntriesPerPort - 1));
   };
 
-  auto verify = [this]() { verifyErrorDisabledAndFlushed(); };
+  auto verify = [this]() { verifyErrorDisabledAndFlushed(physPortDescr()); };
 
   verifyAcrossWarmBoots(setup, verify);
 }
@@ -2212,12 +2223,42 @@ TEST_F(AgentMacLearningPortLimitTest, NeighborStaticMacRemovedOnErrorDisable) {
 TEST_F(AgentMacLearningPortLimitTest, NeighborOverMacLimitErrorDisablesPort) {
   auto setup = [this]() {
     isolateLearningPort();
-    verifyMacsOnPortWithinLimit(learnMacs(kMaxL2EntriesPerPort));
+    verifyMacsOnPortWithinLimit(
+        physPortDescr(), learnMacs(kMaxL2EntriesPerPort));
     resolveNeighbor();
   };
 
-  auto verify = [this]() { verifyErrorDisabledAndFlushed(); };
+  auto verify = [this]() { verifyErrorDisabledAndFlushed(physPortDescr()); };
 
   verifyAcrossWarmBoots(setup, verify);
+}
+
+// The same limit on an aggregate port error-disables every member port.
+TEST_F(AgentMacLearningPortLimitTest, ErrorDisableAggregatePortOnMacLimit) {
+  auto setup = [this]() {
+    setupHelper(cfg::L2LearningMode::SOFTWARE, aggPortDescr());
+    utility::setMacAgeTimerSeconds(getAgentEnsemble(), 0);
+    verifyMacsOnPortWithinLimit(
+        aggPortDescr(), learnMacs(kMaxL2EntriesPerPort));
+    sendPkt(learnedMac(kMaxL2EntriesPerPort));
+  };
+
+  auto verify = [this]() { verifyErrorDisabledAndFlushed(aggPortDescr()); };
+
+  auto setupPostWarmboot = [this]() {
+    getAgentEnsemble()->bringDownPort(masterLogicalPortIds()[1]);
+    ThriftHandler(getSw()).setPortState(learningPort(), true /* enable */);
+  };
+
+  auto verifyPostWarmboot = [this]() {
+    EXPECT_FALSE(
+        MacTableUtils::isMacLimitErrorDisabled(
+            getProgrammedState(), aggPortDescr()));
+    WITH_RETRIES({ EXPECT_EVENTUALLY_TRUE(getLearningPort()->isUp()); });
+    sendPkt();
+    EXPECT_TRUE(wasMacLearnt(aggPortDescr(), kSourceMac()));
+  };
+
+  verifyAcrossWarmBoots(setup, verify, setupPostWarmboot, verifyPostWarmboot);
 }
 } // namespace facebook::fboss

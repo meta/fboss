@@ -1506,10 +1506,21 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
     // entries the port learned after its MACs were removed above.
     // Not undone on rollback; the flushed entries are dynamic. A failed flush
     // must not roll back the port disable; leftover entries age out.
+    // A LAG member has no bridge port; its entries are on the LAG's.
     [[maybe_unused]] const auto& lock = lockPolicy.lock();
+    std::set<AggregatePortID> flushedAggPorts;
     for (const auto& port : macLimitDisabledPorts) {
       try {
-        managerTable_->fdbManager().flushDynamicEntries(port);
+        const auto aggPort =
+            delta.newState()->getAggregatePorts()->getAggregatePortForPort(
+                port);
+        if (!aggPort) {
+          managerTable_->fdbManager().flushDynamicEntries(
+              SaiPortDescriptor(port));
+        } else if (flushedAggPorts.insert(aggPort->getID()).second) {
+          managerTable_->fdbManager().flushDynamicEntries(
+              SaiPortDescriptor(aggPort->getID()));
+        }
       } catch (const SaiApiError& e) {
         XLOG(ERR) << "Failed to flush dynamic fdb entries on port " << port
                   << ": " << e.what();

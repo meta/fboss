@@ -249,7 +249,7 @@ TEST_F(MacTableUtilsTest, NoNeighborStaticMacOnMacLimitErrorDisabledPort) {
 
 TEST_F(MacTableUtilsTest, ErrorDisablePortForMacLimit) {
   auto state = MacTableUtils::errorDisablePortForMacLimit(
-      stateWithPortMacs(), PortID(kPort1));
+      stateWithPortMacs(), PortDescriptor(kPort1));
 
   auto port = state->getPorts()->getNodeIf(kPort1);
   EXPECT_EQ(port->getAdminState(), cfg::PortState::DISABLED);
@@ -262,8 +262,52 @@ TEST_F(MacTableUtilsTest, ErrorDisablePortForMacLimit) {
   // An unknown port leaves the state unchanged
   auto unchanged = stateWithPortMacs();
   EXPECT_EQ(
-      MacTableUtils::errorDisablePortForMacLimit(unchanged, PortID(999)),
+      MacTableUtils::errorDisablePortForMacLimit(
+          unchanged, PortDescriptor(PortID(999))),
       unchanged);
+}
+
+TEST_F(MacTableUtilsTest, ErrorDisableAggregatePortForMacLimit) {
+  const AggregatePortID kAggPort{1};
+  auto state =
+      addAggregatePort(stateWithPortMacs(), kAggPort, {kPort1, kPort2});
+  state = MacTableUtils::updateMacTable(
+      state,
+      L2Entry(
+          MacAddress("02:00:00:00:00:30"),
+          VlanID(1),
+          PortDescriptor(kAggPort),
+          L2Entry::L2EntryType::L2_ENTRY_TYPE_VALIDATED),
+      L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_ADD);
+  EXPECT_FALSE(
+      MacTableUtils::isMacLimitErrorDisabled(state, PortDescriptor(kAggPort)));
+
+  state = MacTableUtils::errorDisablePortForMacLimit(
+      state, PortDescriptor(kAggPort));
+
+  for (const auto& member : {kPort1, kPort2}) {
+    auto port = state->getPorts()->getNodeIf(member);
+    EXPECT_EQ(port->getAdminState(), cfg::PortState::DISABLED);
+    EXPECT_TRUE(port->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+  }
+  EXPECT_EQ(
+      MacTableUtils::countUnconfiguredEntriesForPort(
+          state, PortDescriptor(kAggPort)),
+      0);
+  EXPECT_TRUE(
+      MacTableUtils::isMacLimitErrorDisabled(state, PortDescriptor(kAggPort)));
+}
+
+TEST_F(MacTableUtilsTest, AggregatePortErrorDisabledOnlyWithAllMembers) {
+  const AggregatePortID kAggPort{1};
+  auto state =
+      addAggregatePort(stateWithPortMacs(), kAggPort, {kPort1, kPort2});
+
+  state =
+      MacTableUtils::errorDisablePortForMacLimit(state, PortDescriptor(kPort1));
+
+  EXPECT_FALSE(
+      MacTableUtils::isMacLimitErrorDisabled(state, PortDescriptor(kAggPort)));
 }
 
 TEST_F(MacTableUtilsTest, CountUnconfiguredEntriesForPort) {

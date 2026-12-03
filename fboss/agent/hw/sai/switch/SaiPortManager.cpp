@@ -1980,7 +1980,7 @@ void SaiPortManager::removePort(const std::shared_ptr<Port>& swPort) {
     itr->second->bridgePort->setOptionalAttribute(
         SaiBridgePortTraits::Attributes::FdbLearningMode{
             SAI_BRIDGE_PORT_FDB_LEARNING_MODE_DISABLE});
-    managerTable_->fdbManager().flushDynamicEntries(swId);
+    managerTable_->fdbManager().flushDynamicEntries(SaiPortDescriptor(swId));
   }
 
   removeMirror(swPort);

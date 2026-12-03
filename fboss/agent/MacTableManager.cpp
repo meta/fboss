@@ -15,16 +15,9 @@
 #include "fboss/agent/MacTableUtils.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwitchStats.h"
-#include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/SwitchState.h"
 
 namespace facebook::fboss {
-
-namespace {
-
-constexpr auto kMacLimitError = PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED;
-
-} // namespace
 
 MacTableManager::MacTableManager(SwSwitch* sw) : sw_(sw) {}
 
@@ -83,15 +76,8 @@ std::shared_ptr<SwitchState> MacTableManager::learnMac(
     return MacTableUtils::updateMacTable(
         state, l2Entry, L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_ADD);
   };
-  const auto portId = l2Entry.getPort().phyPortIDIf();
-  if (!portId) {
-    return learn();
-  }
-  const auto port = state->getPorts()->getNodeIf(*portId);
-  if (!port) {
-    return learn();
-  }
-  if (port->hasError(kMacLimitError)) {
+  const auto& port = l2Entry.getPort();
+  if (MacTableUtils::isMacLimitErrorDisabled(state, port)) {
     sw->stats()->l2LearnPortLimitDrop();
     return nullptr;
   }
@@ -99,19 +85,15 @@ std::shared_ptr<SwitchState> MacTableManager::learnMac(
       state, port, *sw->getScopeResolver());
   if (!limit ||
       !MacTableUtils::exceedsMacLimit(
-          state,
-          l2Entry.getPort(),
-          l2Entry.getVlanID(),
-          l2Entry.getMac(),
-          *limit)) {
+          state, port, l2Entry.getVlanID(), l2Entry.getMac(), *limit)) {
     return learn();
   }
-  XLOG(ERR) << "Port " << port->getName() << " (" << *portId
-            << ") reached its limit of " << *limit
+  XLOG(ERR) << MacTableUtils::describePort(state, port)
+            << " reached its limit of " << *limit
             << " MACs, error-disabling it";
   sw->stats()->l2LearnPortLimitDrop();
   sw->stats()->l2LearnPortLimitErrorDisable();
-  return MacTableUtils::errorDisablePortForMacLimit(state, *portId);
+  return MacTableUtils::errorDisablePortForMacLimit(state, port);
 }
 
 } // namespace facebook::fboss

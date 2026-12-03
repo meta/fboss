@@ -20,6 +20,8 @@
 #include "fboss/agent/hw/mock/MockPlatform.h"
 #include "fboss/agent/hw/mock/MockPlatformMapping.h"
 #include "fboss/agent/hw/mock/MockTestHandle.h"
+#include "fboss/agent/state/AggregatePort.h"
+#include "fboss/agent/state/AggregatePortMap.h"
 #include "fboss/agent/state/Interface.h"
 #include "fboss/agent/state/InterfaceVrf.h"
 #include "fboss/agent/state/InterfaceVrfMap.h"
@@ -1250,6 +1252,35 @@ shared_ptr<SwitchState> testStateAWithLookupClasses() {
 
 shared_ptr<SwitchState> testStateAWithoutIpv4VlanIntf(VlanID vlanId) {
   return removeVlanIPv4Address(testStateA(), vlanId);
+}
+
+shared_ptr<SwitchState> addAggregatePort(
+    const shared_ptr<SwitchState>& state,
+    AggregatePortID id,
+    const std::vector<PortID>& members) {
+  std::vector<AggregatePort::Subport> subports;
+  for (const auto& member : members) {
+    subports.emplace_back(
+        member,
+        1 /* priority */,
+        cfg::LacpPortRate::SLOW,
+        cfg::LacpPortActivity::ACTIVE,
+        cfg::switch_config_constants::DEFAULT_LACP_HOLD_TIMER_MULTIPLIER());
+  }
+  auto aggPort = AggregatePort::fromSubportRange(
+      id,
+      fmt::format("lag{}", static_cast<int>(id)),
+      "" /* description */,
+      1 /* systemPriority */,
+      folly::MacAddress("02:00:00:00:00:fe"),
+      1 /* minLinkCount */,
+      folly::Range<std::vector<AggregatePort::Subport>::const_iterator>(
+          subports.cbegin(), subports.cend()),
+      {} /* interfaceIDs */);
+  auto newState = state->clone();
+  newState->getAggregatePorts()->modify(&newState)->addNode(
+      aggPort, HwSwitchMatcher(std::unordered_set<SwitchID>({SwitchID(0)})));
+  return newState;
 }
 
 shared_ptr<SwitchState> testStateAWithoutIpv4() {

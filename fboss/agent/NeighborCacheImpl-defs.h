@@ -261,11 +261,10 @@ SwSwitch::StateUpdateFn NeighborCacheImpl<NTable>::getUpdateFnToProgramEntry(
       if (ncachehelpers::isReachable(newNode) &&
           exceedsMacLimit(state, fields.port, vlanID, fields.mac)) {
         XLOG(ERR) << "Neighbor " << fields.ip.str() << " would take "
-                  << fields.port.str()
+                  << MacTableUtils::describePort(state, fields.port)
                   << " over its MAC limit, error-disabling it";
         sw_->stats()->l2LearnPortLimitErrorDisable();
-        return MacTableUtils::errorDisablePortForMacLimit(
-            state, fields.port.phyPortID());
+        return MacTableUtils::errorDisablePortForMacLimit(state, fields.port);
       }
       if (!node) {
         if (ncachehelpers::isReachable(newNode)) {
@@ -600,15 +599,8 @@ bool NeighborCacheImpl<NTable>::exceedsMacLimit(
     const PortDescriptor& port,
     VlanID vlanID,
     folly::MacAddress mac) const {
-  if (!port.isPhysicalPort()) {
-    return false;
-  }
-  auto portNode = state->getPorts()->getNodeIf(port.phyPortID());
-  if (!portNode) {
-    return false;
-  }
   auto limit = MacTableUtils::getMaxL2EntriesPerPort(
-      state, portNode, *sw_->getScopeResolver());
+      state, port, *sw_->getScopeResolver());
   return limit &&
       MacTableUtils::exceedsMacLimit(state, port, vlanID, mac, *limit);
 }
@@ -635,12 +627,12 @@ bool NeighborCacheImpl<NTable>::isNewEntryOverNeighborLimit(
     const PortDescriptor& port) {
   // Resolved neighbors, including ones moving between ports, are not new
   auto entry = getCacheEntry(ip);
-  if ((entry && !entry->isPending()) || !port.isPhysicalPort()) {
+  if (entry && !entry->isPending()) {
     return false;
   }
   const auto state = sw_->getState();
-  const auto switchSettings = state->getSwitchSettings()->getSwitchSettings(
-      sw_->getScopeResolver()->scope(port.phyPortID()));
+  const auto switchSettings = MacTableUtils::getSwitchSettingsForPort(
+      state, port, *sw_->getScopeResolver());
   const auto limit =
       switchSettings ? switchSettings->getMaxNeighborsPerPort() : std::nullopt;
   if (!limit || *limit <= 0) {
@@ -656,14 +648,21 @@ bool NeighborCacheImpl<NTable>::isNewEntryOverNeighborLimit(
     }
     return false;
   };
-  const auto portNode = state->getPorts()->getNodeIf(port.phyPortID());
-  if (!portNode) {
-    return false;
-  }
   // A port's neighbors can only be on its own interfaces: its port router
   // interface, or the interfaces of the VLANs it is a member of.
+  std::vector<int32_t> intfIds;
+  if (port.isPhysicalPort()) {
+    if (const auto portNode = state->getPorts()->getNodeIf(port.phyPortID())) {
+      intfIds = portNode->getInterfaceIDs();
+    }
+  } else if (port.isAggregatePort()) {
+    if (const auto aggPort =
+            state->getAggregatePorts()->getNodeIf(port.aggPortID())) {
+      intfIds = aggPort->getInterfaceIDs()->toThrift();
+    }
+  }
   const bool atLimit = [&] {
-    for (auto intfId : portNode->getInterfaceIDs()) {
+    for (auto intfId : intfIds) {
       const auto intf = state->getInterfaces()->getNodeIf(InterfaceID(intfId));
       if (intf &&
           (reachesLimit(intf->getArpTable()) ||

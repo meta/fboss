@@ -60,15 +60,10 @@ bool reAddFitsLimits(
                         ->getMacTable()
                         ->getNode(mac.toString())
                         ->getPort();
-  if (port.isPhysicalPort()) {
-    if (const auto portNode = state->getPorts()->getNodeIf(port.phyPortID())) {
-      const auto limit = MacTableUtils::getMaxL2EntriesPerPort(
-          state, portNode, *sw->getScopeResolver());
-      if (limit &&
-          MacTableUtils::exceedsMacLimit(state, port, vlan, mac, *limit)) {
-        return false;
-      }
-    }
+  const auto limit = MacTableUtils::getMaxL2EntriesPerPort(
+      state, port, *sw->getScopeResolver());
+  if (limit && MacTableUtils::exceedsMacLimit(state, port, vlan, mac, *limit)) {
+    return false;
   }
   return sw->isValidStateUpdateDryRun(
       StateDelta(sw->getState(), newState), sw->stats());

@@ -11,9 +11,15 @@
 
 #include "fboss/agent/SwitchIdScopeResolver.h"
 #include "fboss/agent/Utils.h"
+#include "fboss/agent/state/AggregatePort.h"
+#include "fboss/agent/state/AggregatePortMap.h"
 #include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/SwitchSettings.h"
 #include "fboss/agent/state/SwitchState.h"
+
+#include <fmt/format.h>
+#include <folly/String.h>
+#include <algorithm>
 
 namespace {
 
@@ -231,15 +237,70 @@ std::shared_ptr<SwitchState> MacTableUtils::removeUnconfiguredEntriesForPort(
   return newState;
 }
 
+namespace {
+
+// The physical port, or an aggregate port's members, present in the state.
+std::vector<PortID> getPortIds(
+    const std::shared_ptr<SwitchState>& state,
+    const PortDescriptor& port) {
+  std::vector<PortID> portIds;
+  auto addIfPresent = [&](PortID portId) {
+    if (state->getPorts()->getNodeIf(portId)) {
+      portIds.push_back(portId);
+    }
+  };
+  if (port.isPhysicalPort()) {
+    addIfPresent(port.phyPortID());
+  } else if (port.isAggregatePort()) {
+    if (auto aggPort =
+            state->getAggregatePorts()->getNodeIf(port.aggPortID())) {
+      for (const auto& subport : aggPort->sortedSubports()) {
+        addIfPresent(subport.portID);
+      }
+    }
+  }
+  return portIds;
+}
+
+} // namespace
+
 bool MacTableUtils::isMacLimitErrorDisabled(
     const std::shared_ptr<SwitchState>& state,
     const PortDescriptor& port) {
-  if (!port.isPhysicalPort()) {
-    return false;
+  const auto portIds = getPortIds(state, port);
+  return !portIds.empty() &&
+      std::all_of(portIds.begin(), portIds.end(), [&](PortID portId) {
+        return state->getPorts()->getNode(portId)->hasError(
+            PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED);
+      });
+}
+
+std::string MacTableUtils::describePort(
+    const std::shared_ptr<SwitchState>& state,
+    const PortDescriptor& port) {
+  auto portName = [&](PortID portId) {
+    return fmt::format(
+        "{} ({})",
+        state->getPorts()->getNode(portId)->getName(),
+        static_cast<int>(portId));
+  };
+  if (port.isAggregatePort()) {
+    const auto aggPort =
+        state->getAggregatePorts()->getNodeIf(port.aggPortID());
+    std::vector<std::string> members;
+    for (const auto& portId : getPortIds(state, port)) {
+      members.push_back(portName(portId));
+    }
+    return fmt::format(
+        "Aggregate port {} ({}) with members {}",
+        aggPort ? aggPort->getName() : "",
+        static_cast<int>(port.aggPortID()),
+        folly::join(", ", members));
   }
-  auto portNode = state->getPorts()->getNodeIf(port.phyPortID());
-  return portNode &&
-      portNode->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED);
+  if (port.isPhysicalPort() && state->getPorts()->getNodeIf(port.phyPortID())) {
+    return "Port " + portName(port.phyPortID());
+  }
+  return port.str();
 }
 
 uint32_t MacTableUtils::countUnconfiguredEntriesForPort(
@@ -254,12 +315,24 @@ uint32_t MacTableUtils::countUnconfiguredEntriesForPort(
   return count;
 }
 
+std::shared_ptr<SwitchSettings> MacTableUtils::getSwitchSettingsForPort(
+    const std::shared_ptr<SwitchState>& state,
+    const PortDescriptor& port,
+    const SwitchIdScopeResolver& scopeResolver) {
+  const auto portIds = getPortIds(state, port);
+  if (portIds.empty()) {
+    return nullptr;
+  }
+  return state->getSwitchSettings()->getSwitchSettings(
+      scopeResolver.scope(portIds));
+}
+
 std::optional<int32_t> MacTableUtils::getMaxL2EntriesPerPort(
     const std::shared_ptr<SwitchState>& state,
-    const std::shared_ptr<Port>& port,
+    const PortDescriptor& port,
     const SwitchIdScopeResolver& scopeResolver) {
   const auto switchSettings =
-      state->getSwitchSettings()->getSwitchSettings(scopeResolver.scope(port));
+      getSwitchSettingsForPort(state, port, scopeResolver);
   if (!switchSettings) {
     return std::nullopt;
   }
@@ -288,16 +361,19 @@ bool MacTableUtils::exceedsMacLimit(
 
 std::shared_ptr<SwitchState> MacTableUtils::errorDisablePortForMacLimit(
     const std::shared_ptr<SwitchState>& state,
-    PortID portId) {
-  if (!state->getPorts()->getNodeIf(portId)) {
-    XLOG(ERR) << "Can't error-disable port " << portId << ", it doesn't exist";
+    const PortDescriptor& port) {
+  const auto portIds = getPortIds(state, port);
+  if (portIds.empty()) {
+    XLOG(ERR) << "Can't error-disable " << port.str()
+              << ", it has no ports in the switch state";
     return state;
   }
-  auto newState =
-      removeUnconfiguredEntriesForPort(state, PortDescriptor(portId));
-  auto port = newState->getPorts()->getNodeIf(portId)->modify(&newState);
-  port->setAdminState(cfg::PortState::DISABLED);
-  port->addError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED);
+  auto newState = removeUnconfiguredEntriesForPort(state, port);
+  for (const auto& portId : portIds) {
+    auto portNode = newState->getPorts()->getNodeIf(portId)->modify(&newState);
+    portNode->setAdminState(cfg::PortState::DISABLED);
+    portNode->addError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED);
+  }
   return newState;
 }
 

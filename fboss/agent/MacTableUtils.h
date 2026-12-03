@@ -14,8 +14,8 @@
 
 namespace facebook::fboss {
 
-class Port;
 class SwitchIdScopeResolver;
+class SwitchSettings;
 class SwitchState;
 class Vlan;
 
@@ -54,7 +54,13 @@ class MacTableUtils {
       const std::shared_ptr<SwitchState>& state,
       const PortDescriptor& port);
 
+  // An aggregate port is error-disabled when every member port is.
   static bool isMacLimitErrorDisabled(
+      const std::shared_ptr<SwitchState>& state,
+      const PortDescriptor& port);
+
+  // Port name and ID for logs; an aggregate port also lists its members.
+  static std::string describePort(
       const std::shared_ptr<SwitchState>& state,
       const PortDescriptor& port);
 
@@ -63,9 +69,15 @@ class MacTableUtils {
       const std::shared_ptr<SwitchState>& state,
       const PortDescriptor& port);
 
+  // Settings of the switch a physical or aggregate port belongs to, or null.
+  static std::shared_ptr<SwitchSettings> getSwitchSettingsForPort(
+      const std::shared_ptr<SwitchState>& state,
+      const PortDescriptor& port,
+      const SwitchIdScopeResolver& scopeResolver);
+
   static std::optional<int32_t> getMaxL2EntriesPerPort(
       const std::shared_ptr<SwitchState>& state,
-      const std::shared_ptr<Port>& port,
+      const PortDescriptor& port,
       const SwitchIdScopeResolver& scopeResolver);
 
   // Whether adding `mac` on `port` would take the port over `limit` MACs. A MAC
@@ -77,9 +89,10 @@ class MacTableUtils {
       folly::MacAddress mac,
       int32_t limit);
 
+  // For an aggregate port, every member port is error-disabled.
   static std::shared_ptr<SwitchState> errorDisablePortForMacLimit(
       const std::shared_ptr<SwitchState>& state,
-      PortID portId);
+      const PortDescriptor& port);
 
   static std::shared_ptr<SwitchState> updateOrAddStaticEntryIfNbrExists(
       const std::shared_ptr<SwitchState>& state,

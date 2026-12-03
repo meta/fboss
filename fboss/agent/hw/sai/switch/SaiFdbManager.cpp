@@ -350,16 +350,27 @@ void SaiFdbManager::handleLinkDown(SaiPortDescriptor portId) {
   }
 }
 
-void SaiFdbManager::flushDynamicEntries(PortID portId) {
-  auto portHandle = managerTable_->portManager().getPortHandle(portId);
-  if (!portHandle || !portHandle->bridgePort) {
-    XLOG(ERR) << "No bridge port to flush fdb entries on port " << portId;
+void SaiFdbManager::flushDynamicEntries(SaiPortDescriptor port) {
+  std::shared_ptr<SaiBridgePort> bridgePort;
+  if (port.isPhysicalPort()) {
+    if (auto handle =
+            managerTable_->portManager().getPortHandle(port.phyPortID())) {
+      bridgePort = handle->bridgePort;
+    }
+  } else if (port.isAggregatePort()) {
+    if (auto handle =
+            managerTable_->lagManager().getLagHandleIf(port.aggPortID())) {
+      bridgePort = handle->bridgePort;
+    }
+  }
+  if (!bridgePort) {
+    XLOG(ERR) << "No bridge port to flush fdb entries on " << port.str();
     return;
   }
-  XLOG(INFO) << "Flushing dynamic fdb entries on port " << portId;
+  XLOG(INFO) << "Flushing dynamic fdb entries on " << port.str();
   SaiApiTable::getInstance()->fdbApi().flush(
       managerTable_->switchManager().getSwitchSaiId(),
-      portHandle->bridgePort->adapterKey(),
+      bridgePort->adapterKey(),
       SAI_FDB_FLUSH_ENTRY_TYPE_DYNAMIC);
 }
 

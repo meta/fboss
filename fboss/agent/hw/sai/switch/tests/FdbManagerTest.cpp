@@ -203,7 +203,7 @@ TEST_F(FdbManagerTest, flushDynamicEntriesOnPort) {
   createHwOnlyFdbEntry(
       kOtherPortDynamic, otherPort, SAI_FDB_ENTRY_TYPE_DYNAMIC);
 
-  saiManagerTable->fdbManager().flushDynamicEntries(port);
+  saiManagerTable->fdbManager().flushDynamicEntries(SaiPortDescriptor(port));
 
   EXPECT_FALSE(isInHw(kDynamic));
   EXPECT_TRUE(isInHw(kStatic));
