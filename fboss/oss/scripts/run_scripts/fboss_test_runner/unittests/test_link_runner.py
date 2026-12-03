@@ -6,6 +6,7 @@ Covers the mono vs multi_switch branching for binary selection and warmboot
 file path, plus the service start ordering in _setup_coldboot_test which
 must launch FSDB before QSFP before HW Agent."""
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -42,6 +43,10 @@ def _make_args(**overrides):
     args.coldboot_only = True
     args.num_warmboot_iterations = 1
     args.run_on_reference_board = False
+    args.enable_production_features = None
+    args.production_features = None
+    args.include_l1_tests = False
+    args.include_l2_tests = False
     for k, v in overrides.items():
         setattr(args, k, v)
     return args
@@ -274,3 +279,163 @@ class TestSetupColdbootServiceOrder:
         # Catches over-skipping: an early-return in _setup_coldboot_test that
         # accidentally drops qsfp too must fail this test, not pass silently.
         mock_qsfp.assert_called()
+
+
+LINK_LIST_PRODUCTION_FEATURE_OUTPUT = """\
+[ RUN      ] AgentEnsembleLinkTest.L1Basic
+Feature List: L1_LINK_TEST
+[  SKIPPED ] AgentEnsembleLinkTest.L1Basic (0 ms)
+[ RUN      ] AgentEnsembleLinkTest.L2Basic
+Feature List: L2_LINK_TEST
+[  SKIPPED ] AgentEnsembleLinkTest.L2Basic (0 ms)
+[ RUN      ] AgentEnsembleLinkTest.L1Xphy
+Feature List: L1_LINK_TEST,XPHY
+[  SKIPPED ] AgentEnsembleLinkTest.L1Xphy (0 ms)
+[ RUN      ] AgentEnsembleLinkTest.L2Lag
+Feature List: L2_LINK_TEST,ASIC_LAG
+[  SKIPPED ] AgentEnsembleLinkTest.L2Lag (0 ms)
+"""
+LINK_TESTS = [
+    "AgentEnsembleLinkTest.L1Basic",
+    "AgentEnsembleLinkTest.L2Basic",
+    "AgentEnsembleLinkTest.L1Xphy",
+    "AgentEnsembleLinkTest.L2Lag",
+]
+
+
+class TestFilterTestsProductionFeatures:
+    """L1/L2 flags select which half of the suite runs; with
+    --enable-production-features PLATFORM, the remaining declared features
+    must all be platform features of that platform."""
+
+    def _features_json(self, tmp_path):
+        path = tmp_path / "link_features.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "platformConfigToFeatureNames": {
+                        "montblanc": ["ACTIVE_TRANSCEIVER", "ASIC_LAG"]
+                    }
+                }
+            )
+        )
+        return str(path)
+
+    def _filter(self, link_runner, tmp_path, **overrides):
+        with (
+            patch.object(
+                link_runner,
+                "args",
+                new=_make_args(
+                    production_features=self._features_json(tmp_path), **overrides
+                ),
+            ),
+            patch(
+                "subprocess.run",
+                return_value=MagicMock(
+                    returncode=0, stdout=LINK_LIST_PRODUCTION_FEATURE_OUTPUT
+                ),
+            ),
+        ):
+            return link_runner._filter_tests(LINK_TESTS)
+
+    @pytest.mark.parametrize(
+        ("overrides", "expected"),
+        [
+            (
+                {"include_l1_tests": True},
+                ["AgentEnsembleLinkTest.L1Basic", "AgentEnsembleLinkTest.L1Xphy"],
+            ),
+            (
+                {"include_l2_tests": True},
+                ["AgentEnsembleLinkTest.L2Basic", "AgentEnsembleLinkTest.L2Lag"],
+            ),
+            (
+                {"enable_production_features": "montblanc"},
+                [
+                    "AgentEnsembleLinkTest.L1Basic",
+                    "AgentEnsembleLinkTest.L2Basic",
+                    "AgentEnsembleLinkTest.L2Lag",
+                ],
+            ),
+            (
+                {"enable_production_features": "montblanc", "include_l1_tests": True},
+                ["AgentEnsembleLinkTest.L1Basic"],
+            ),
+            # Platform absent from the json: only L1/L2 selection applies
+            ({"enable_production_features": "not_a_platform"}, LINK_TESTS),
+        ],
+    )
+    def test_filter(self, link_runner, tmp_path, overrides, expected):
+        assert self._filter(link_runner, tmp_path, **overrides) == expected
+
+    @pytest.mark.parametrize(
+        ("returncode", "stdout"),
+        [
+            (1, ""),
+            (
+                -11,
+                LINK_LIST_PRODUCTION_FEATURE_OUTPUT.split(
+                    "[ RUN      ] AgentEnsembleLinkTest.L2Basic"
+                )[0],
+            ),
+        ],
+    )
+    def test_feature_discovery_failure_raises(self, link_runner, returncode, stdout):
+        with (
+            patch.object(link_runner, "args", new=_make_args(include_l1_tests=True)),
+            patch(
+                "subprocess.run",
+                return_value=MagicMock(
+                    returncode=returncode,
+                    stdout=stdout,
+                    stderr="feature listing failed",
+                ),
+            ),
+            pytest.raises(
+                RuntimeError, match="Failed to list production features"
+            ) as error,
+        ):
+            link_runner._filter_tests(LINK_TESTS)
+        message = str(error.value)
+        assert (
+            "sai_multi_link_test-sai_impl --list_production_feature "
+            f"exited with {returncode}"
+        ) in message
+        assert f"Stdout:\n{stdout}" in message
+        assert "Stderr:\nfeature listing failed" in message
+
+    @pytest.mark.parametrize(
+        "stdout",
+        [
+            "",
+            "Feature List: L1_LINK_TEST\n",
+            LINK_LIST_PRODUCTION_FEATURE_OUTPUT.split(
+                "[ RUN      ] AgentEnsembleLinkTest.L2Basic"
+            )[0],
+        ],
+        ids=["empty", "malformed", "partial"],
+    )
+    def test_missing_feature_entries_raise(self, link_runner, stdout):
+        with (
+            patch.object(link_runner, "args", new=_make_args(include_l1_tests=True)),
+            patch(
+                "subprocess.run",
+                return_value=MagicMock(returncode=0, stdout=stdout, stderr=""),
+            ),
+            pytest.raises(RuntimeError, match="did not report features for") as error,
+        ):
+            link_runner._filter_tests(LINK_TESTS)
+        message = str(error.value)
+        assert "AgentEnsembleLinkTest.L2Basic" in message
+        assert "AgentEnsembleLinkTest.L1Xphy" in message
+        assert "AgentEnsembleLinkTest.L2Lag" in message
+        assert f"Stdout:\n{stdout}" in message
+
+    def test_no_filter_when_flags_unset(self, link_runner):
+        with (
+            patch.object(link_runner, "args", new=_make_args()),
+            patch("subprocess.run") as mock_run,
+        ):
+            assert link_runner._filter_tests(LINK_TESTS) == LINK_TESTS
+        mock_run.assert_not_called()

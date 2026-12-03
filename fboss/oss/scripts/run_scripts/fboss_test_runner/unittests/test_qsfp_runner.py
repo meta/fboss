@@ -2,6 +2,7 @@
 # @noautodeps
 """Tests for QsfpTestRunner."""
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -21,6 +22,8 @@ def _make_args(**overrides):
     args.bsp_platform_mapping_override_path = None
     args.known_bad_tests_file = None
     args.without_transceivers = False
+    args.enable_production_features = None
+    args.production_features = None
     for k, v in overrides.items():
         setattr(args, k, v)
     return args
@@ -90,3 +93,154 @@ class TestColdbootCleansQsfpServiceDir:
         mock_popen.assert_called_once()
         cmd = mock_popen.call_args.args[0]
         assert cmd == ["rm", "-rf", QSFP_SERVICE_DIR]
+
+
+LIST_PRODUCTION_FEATURE_OUTPUT = """\
+[ RUN      ] HwTest.NoFeatures
+Feature List: 
+[  SKIPPED ] HwTest.NoFeatures (0 ms)
+[ RUN      ] HwPrbsTest.Prbs
+Feature List: TRANSCEIVER_PRBS
+[  SKIPPED ] HwPrbsTest.Prbs (0 ms)
+[ RUN      ] HwXphyTest.Xphy
+Feature List: EXTERNAL_PHY,TRANSCEIVER_PRBS
+[  SKIPPED ] HwXphyTest.Xphy (0 ms)
+"""
+
+
+class TestFilterTestsProductionFeatures:
+    """--enable-production-features PLATFORM: keep tests whose declared
+    features are all in the platform's platformConfigToFeatureNames entry."""
+
+    def _features_json(self, tmp_path):
+        path = tmp_path / "qsfp_features.json"
+        path.write_text(
+            json.dumps(
+                {"platformConfigToFeatureNames": {"meru800bia": ["TRANSCEIVER_PRBS"]}}
+            )
+        )
+        return str(path)
+
+    def test_keeps_tests_whose_features_are_supported(self, qsfp_runner, tmp_path):
+        tests = ["HwTest.NoFeatures", "HwPrbsTest.Prbs", "HwXphyTest.Xphy"]
+        with (
+            patch.object(
+                qsfp_runner,
+                "args",
+                new=_make_args(
+                    enable_production_features="meru800bia",
+                    production_features=self._features_json(tmp_path),
+                ),
+            ),
+            patch(
+                "subprocess.run",
+                return_value=MagicMock(
+                    returncode=0, stdout=LIST_PRODUCTION_FEATURE_OUTPUT
+                ),
+            ) as mock_run,
+        ):
+            kept = qsfp_runner._filter_tests(tests)
+        assert kept == ["HwTest.NoFeatures", "HwPrbsTest.Prbs"]
+        assert mock_run.call_args.args[0] == [
+            "qsfp_hw_test",
+            "--list_production_feature",
+        ]
+
+    def test_unknown_platform_exits(self, qsfp_runner, tmp_path):
+        with (
+            patch.object(
+                qsfp_runner,
+                "args",
+                new=_make_args(
+                    enable_production_features="not_a_platform",
+                    production_features=self._features_json(tmp_path),
+                ),
+            ),
+            pytest.raises(SystemExit),
+        ):
+            qsfp_runner._filter_tests(["HwPrbsTest.Prbs"])
+
+    @pytest.mark.parametrize(
+        ("returncode", "stdout"),
+        [
+            (1, ""),
+            (
+                -11,
+                LIST_PRODUCTION_FEATURE_OUTPUT.split("[ RUN      ] HwPrbsTest.Prbs")[0],
+            ),
+        ],
+    )
+    def test_feature_discovery_failure_raises(
+        self, qsfp_runner, tmp_path, returncode, stdout
+    ):
+        with (
+            patch.object(
+                qsfp_runner,
+                "args",
+                new=_make_args(
+                    enable_production_features="meru800bia",
+                    production_features=self._features_json(tmp_path),
+                ),
+            ),
+            patch(
+                "subprocess.run",
+                return_value=MagicMock(
+                    returncode=returncode,
+                    stdout=stdout,
+                    stderr="feature listing failed",
+                ),
+            ),
+            pytest.raises(
+                RuntimeError, match="Failed to list production features"
+            ) as error,
+        ):
+            qsfp_runner._filter_tests(["HwTest.NoFeatures", "HwXphyTest.Xphy"])
+        message = str(error.value)
+        assert (
+            f"qsfp_hw_test --list_production_feature exited with {returncode}"
+            in message
+        )
+        assert f"Stdout:\n{stdout}" in message
+        assert "Stderr:\nfeature listing failed" in message
+
+    @pytest.mark.parametrize(
+        "stdout",
+        [
+            "",
+            "Feature List: TRANSCEIVER_PRBS\n",
+            LIST_PRODUCTION_FEATURE_OUTPUT.split("[ RUN      ] HwPrbsTest.Prbs")[0],
+        ],
+        ids=["empty", "malformed", "partial"],
+    )
+    def test_missing_feature_entries_raise(self, qsfp_runner, tmp_path, stdout):
+        with (
+            patch.object(
+                qsfp_runner,
+                "args",
+                new=_make_args(
+                    enable_production_features="meru800bia",
+                    production_features=self._features_json(tmp_path),
+                ),
+            ),
+            patch(
+                "subprocess.run",
+                return_value=MagicMock(returncode=0, stdout=stdout, stderr=""),
+            ),
+            pytest.raises(RuntimeError, match="did not report features for") as error,
+        ):
+            qsfp_runner._filter_tests(
+                ["HwTest.NoFeatures", "HwPrbsTest.Prbs", "HwXphyTest.Xphy"]
+            )
+        message = str(error.value)
+        assert "HwPrbsTest.Prbs" in message
+        assert "HwXphyTest.Xphy" in message
+        assert f"Stdout:\n{stdout}" in message
+
+    def test_no_filter_when_flag_unset(self, qsfp_runner):
+        tests = ["HwPrbsTest.Prbs", "HwXphyTest.Xphy"]
+        with (
+            patch.object(qsfp_runner, "args", new=_make_args()),
+            patch("subprocess.run") as mock_run,
+        ):
+            assert qsfp_runner._filter_tests(tests) == tests
+        mock_run.assert_not_called()

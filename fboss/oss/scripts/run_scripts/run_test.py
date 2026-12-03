@@ -48,10 +48,13 @@
 #   ./run_test.py sai --config $CONFIG --skip-known-bad-tests $KEY
 #   Example: --skip-known-bad-tests "brcm/8.2.0.0_odp/8.2.0.0_odp/tomahawk4"
 #
-# Filter by production features (sai_agent only):
+# Filter by production features:
 #   ./run_test.py sai_agent --config $CONFIG --enable-production-features $ASIC
 #   Features below their minSdkVersion for the built SDK are skipped; for RBB:
 #   ./run_test.py sai_agent --config $CONFIG --enable-production-features $ASIC --test-config-options rbb
+#   ./run_test.py qsfp --qsfp-config $QSFP_CONFIG --enable-production-features $PLATFORM
+#   ./run_test.py link --config $CONFIG --qsfp-config $QSFP_CONFIG \
+#     --enable-production-features $PLATFORM [--include-l1-tests | --include-l2-tests]
 #
 # List tests without running:
 #   ./run_test.py sai --config $CONFIG --list_tests

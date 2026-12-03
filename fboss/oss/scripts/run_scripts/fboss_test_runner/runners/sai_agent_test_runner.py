@@ -20,6 +20,11 @@ from fboss_test_runner.constants import (
     SUB_ARG_AGENT_RUN_MODE_MULTI,
     SUB_ARG_NUM_NPUS,
 )
+from fboss_test_runner.production_features import (
+    FEATURE_LIST_PREFIX,
+    OPT_ARG_ENABLE_PRODUCTION_FEATURES,
+    OPT_ARG_PRODUCTION_FEATURES,
+)
 from fboss_test_runner.runners.test_runner import TestRunner
 from fboss_test_runner.runners.utils import run_script
 from fboss_test_runner.services.fboss_agent_utils import (
@@ -33,14 +38,11 @@ from npu_sdk_utils import (
     NPU_SDK_METADATA_FILENAME,
 )
 
-OPT_ARG_PRODUCTION_FEATURES = "--production-features"
-OPT_ARG_ENABLE_PRODUCTION_FEATURES = "--enable-production-features"
 OPT_ARG_LIST_TESTS_FOR_FEATURE = "--list-tests-for-features"
 OPT_ARG_TEST_CONFIG_OPTIONS = "--test-config-options"
 ASIC_PRODUCTION_FEATURES = (
     "./share/production_features/asic_production_features.materialized_JSON"
 )
-FEATURE_LIST_PREFIX = "Feature List: "
 # VendorSdk values in production_features.thrift
 VENDOR_SDK_BCM_NATIVE = 0
 VENDOR_SDK_BRCM_SAI = 1
