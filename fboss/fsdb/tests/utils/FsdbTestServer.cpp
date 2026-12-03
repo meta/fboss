@@ -71,8 +71,8 @@ FsdbTestServerImpl::getClient() {
   return std::shared_ptr<apache::thrift::Client<FsdbService>>(
       rawClient,
       [evbThread = clientEvbThread_](apache::thrift::Client<FsdbService>* p) {
-        evbThread->getEventBase()->runImmediatelyOrRunInEventBaseThreadAndWait(
-            [p] { delete p; });
+        evbThread->getEventBaseKeepAlive()
+            ->runImmediatelyOrRunInEventBaseThreadAndWait([p] { delete p; });
       });
 }
 

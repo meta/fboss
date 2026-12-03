@@ -75,32 +75,33 @@ TEST_F(ServiceHandlerTest, testSubscriberRemovedOnFailure) {
   std::latch latch(threads.size());
   for (int i = 0; i < threads.size(); i++) {
     auto subId = fmt::format("test-sub-{}", i);
-    threads[i].getEventBase()->runInEventBaseThread([this, subId, &latch]() {
-      folly::EventBase evb;
-      auto isSubscribed = [this, &subId]() {
-        auto subscribers = fsdb_->serviceHandler().getActiveSubscriptions();
-        for (const auto& it : subscribers) {
-          for (const auto& subscription : it.second) {
-            if (subscription.subscriberId() == subId) {
-              return true;
+    threads[i].getEventBaseKeepAlive()->runInEventBaseThread(
+        [this, subId, &latch]() {
+          folly::EventBase evb;
+          auto isSubscribed = [this, &subId]() {
+            auto subscribers = fsdb_->serviceHandler().getActiveSubscriptions();
+            for (const auto& it : subscribers) {
+              for (const auto& subscription : it.second) {
+                if (subscription.subscriberId() == subId) {
+                  return true;
+                }
+              }
             }
+            return false;
+          };
+          try {
+            auto client = createClient(&evb);
+            auto result =
+                client->sync_subscribeOperStatsDelta(createRequest(subId));
+            // if we were able to connect, server should have the subscriber
+            EXPECT_TRUE(isSubscribed());
+          } catch (const std::exception&) {
+            // Expect some timeout errors, server should not have registered
+            // subscriber
+            EXPECT_FALSE(isSubscribed());
           }
-        }
-        return false;
-      };
-      try {
-        auto client = createClient(&evb);
-        auto result =
-            client->sync_subscribeOperStatsDelta(createRequest(subId));
-        // if we were able to connect, server should have the subscriber
-        EXPECT_TRUE(isSubscribed());
-      } catch (const std::exception&) {
-        // Expect some timeout errors, server should not have registered
-        // subscriber
-        EXPECT_FALSE(isSubscribed());
-      }
-      latch.count_down();
-    });
+          latch.count_down();
+        });
   }
   latch.wait();
   // server should still clean up all subscribers

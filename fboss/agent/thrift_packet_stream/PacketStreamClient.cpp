@@ -56,8 +56,8 @@ bool PacketStreamClient::isSinkReady() {
 }
 
 void PacketStreamClient::createClient(const std::string& ip, uint16_t port) {
-  clientEvbThread_->getEventBase()->runImmediatelyOrRunInEventBaseThreadAndWait(
-      [this, ip, port]() {
+  clientEvbThread_->getEventBaseKeepAlive()
+      ->runImmediatelyOrRunInEventBaseThreadAndWait([this, ip, port]() {
         auto addr = folly::SocketAddress(ip, port);
         client_ = std::make_unique<facebook::fboss::PacketStreamAsyncClient>(
             apache::thrift::RocketClientChannel::newChannel(
@@ -170,7 +170,7 @@ void PacketStreamClient::createSink() {
   // propagates to the caller.
   auto sink = folly::coro::blockingWait(
       folly::coro::co_withExecutor(
-          clientEvbThread_->getEventBase(),
+          clientEvbThread_->getEventBaseKeepAlive(),
           folly::coro::co_invoke(
               [this]() -> folly::coro::Task<
                            apache::thrift::ClientSink<TPacket, bool>> {
@@ -181,7 +181,7 @@ void PacketStreamClient::createSink() {
   // CancellableAsyncScope ensures cancel() waits for it to complete.
   sinkLoopScope_.add(
       folly::coro::co_withExecutor(
-          clientEvbThread_->getEventBase(), sinkLoop(std::move(sink))),
+          clientEvbThread_->getEventBaseKeepAlive(), sinkLoop(std::move(sink))),
       getToken());
 #else
   throw std::runtime_error("Coroutine support is needed for PacketStream");

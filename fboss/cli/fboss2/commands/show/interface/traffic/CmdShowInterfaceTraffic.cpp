@@ -29,7 +29,7 @@ CmdShowInterfaceTraffic::RetType CmdShowInterfaceTraffic::queryClient(
 
   // Gather port stats asynchrounously
   auto portInfos =
-      client->semifuture_getAllPortInfo().via(executor.getEventBase());
+      client->semifuture_getAllPortInfo().via(executor.getEventBaseKeepAlive());
 
   std::map<std::string, int64_t> counters;
   if (utils::isMultiSwitchEnabled(hostInfo)) {
@@ -55,7 +55,7 @@ CmdShowInterfaceTraffic::RetType CmdShowInterfaceTraffic::queryClient(
     utils::runOnAllHwAgents(hostInfo, hwAgentQueryFn);
   } else {
     auto entries =
-        client->semifuture_getCounters().via(executor.getEventBase());
+        client->semifuture_getCounters().via(executor.getEventBaseKeepAlive());
     entries.wait();
     counters = entries.value();
   }

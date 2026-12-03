@@ -230,7 +230,7 @@ TYPED_TEST(FsdbPublisherTest, getState) {
 
   folly::ScopedEventBaseThread streamEvb;
   std::unique_ptr<apache::thrift::Client<FsdbService>> client;
-  streamEvb.getEventBase()->runInEventBaseThreadAndWait([&]() {
+  streamEvb.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&]() {
     client = utils::createFsdbClient(
         utils::ConnectionOptions("::1", this->fsdbTestServer_->getFsdbPort()),
         streamEvb.getEventBase());
@@ -257,7 +257,7 @@ TYPED_TEST(FsdbPublisherTest, getState) {
   // Success
   EXPECT_NO_THROW(getThrift(req));
   // Reset in the correct evb before those evbs go away
-  streamEvb.getEventBase()->runInEventBaseThreadAndWait(
+  streamEvb.getEventBaseKeepAlive()->runInEventBaseThreadAndWait(
       [&] { client.reset(); });
 }
 
