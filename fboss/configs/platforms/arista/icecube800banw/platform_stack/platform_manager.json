@@ -222,19 +222,19 @@
         {
           "busName": "SMB_I2C_MASTER_0@0",
           "address": "0x4c",
-          "kernelDeviceName": "bp4a_tmp431",
+          "kernelDeviceName": "tmp431",
           "pmUnitScopedName": "SMB_REAR_MIDDLE_TMP431"
         },
         {
           "busName": "SMB_I2C_MASTER_0@1",
           "address": "0x4c",
-          "kernelDeviceName": "bp4a_tmp431",
+          "kernelDeviceName": "tmp431",
           "pmUnitScopedName": "SMB_FRONT_LEFT_TMP431"
         },
         {
           "busName": "SMB_I2C_MASTER_0@2",
           "address": "0x4c",
-          "kernelDeviceName": "bp4a_tmp431",
+          "kernelDeviceName": "tmp431",
           "pmUnitScopedName": "SMB_REAR_LEFT_TMP431"
         },
         {
