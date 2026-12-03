@@ -117,6 +117,14 @@ bool ConfigValidator::isValidFanConfig(const Fan& fan) {
     return false;
   }
 
+  if (fan.goodLedSysfsPath().has_value() !=
+      fan.failLedSysfsPath().has_value()) {
+    XLOG(ERR) << fmt::format(
+        "{}: goodLedSysfsPath and failLedSysfsPath must both be set or both be unset",
+        *fan.fanName());
+    return false;
+  }
+
   const std::string ledPathPrefix = "/sys/class/leds";
   const std::string goodLedSuffix = ":blue:status";
   const std::string failLedSuffix = ":amber:status";

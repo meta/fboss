@@ -5,8 +5,11 @@
 #include <stdexcept>
 #include <vector>
 
+#include <fmt/ranges.h>
 #include <folly/FileUtil.h>
+#include <folly/dynamic.h>
 #include <folly/init/Init.h>
+#include <folly/json.h>
 #include <folly/logging/xlog.h>
 #include <thrift/lib/cpp2/protocol/Serializer.h>
 
@@ -47,6 +50,39 @@ using namespace facebook::fboss::platform::reboot_cause_config;
 using namespace apache::thrift;
 
 namespace {
+// Appends to `droppedKeys` the keys of `original` that are missing from
+// `roundTripped`, i.e. keys the thrift deserializer ignored. Keys starting
+// with "__" are comments.
+void collectDroppedKeys(
+    const folly::dynamic& original,
+    const folly::dynamic& roundTripped,
+    const std::string& path,
+    std::vector<std::string>& droppedKeys) {
+  if (original.isObject() && roundTripped.isObject()) {
+    for (const auto& [key, value] : original.items()) {
+      const auto& name = key.asString();
+      if (name.starts_with("__")) {
+        continue;
+      }
+      const auto keyPath = fmt::format("{}.{}", path, name);
+      if (const auto* roundTrippedValue = roundTripped.get_ptr(key)) {
+        collectDroppedKeys(value, *roundTrippedValue, keyPath, droppedKeys);
+      } else {
+        droppedKeys.push_back(keyPath);
+      }
+    }
+  } else if (original.isArray() && roundTripped.isArray()) {
+    for (size_t i = 0; i < std::min(original.size(), roundTripped.size());
+         ++i) {
+      collectDroppedKeys(
+          original[i],
+          roundTripped[i],
+          fmt::format("{}[{}]", path, i),
+          droppedKeys);
+    }
+  }
+}
+
 std::any deserialize(
     const std::string& jsonConfigStr,
     const std::string& serviceName,
@@ -183,6 +219,20 @@ std::map<std::string, std::map<std::string, std::string>> getConfigs() {
           deserializedConfigs.at("fan_service"));
       if (!fan_service::ConfigValidator().isValid(config)) {
         throw std::runtime_error("Invalid fan_service configuration");
+      }
+      std::vector<std::string> droppedKeys;
+      collectDroppedKeys(
+          folly::parseJson(configs.at("fan_service").at(platformName)),
+          folly::parseJson(
+              SimpleJSONSerializer::serialize<std::string>(config)),
+          "",
+          droppedKeys);
+      if (!droppedKeys.empty()) {
+        throw std::runtime_error(
+            fmt::format(
+                "{} fan_service configuration has keys that are not FanServiceConfig fields: {}",
+                platformName,
+                fmt::join(droppedKeys, ", ")));
       }
       std::optional<SensorConfig> sensorConfig = std::nullopt;
       if (deserializedConfigs.contains("sensor_service")) {

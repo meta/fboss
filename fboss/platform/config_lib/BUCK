@@ -12,6 +12,8 @@ cpp_binary(
         "ConfigGenerator.cpp",
     ],
     deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:dynamic",
         "fbsource//xplat/folly:file_util",
         "fbsource//xplat/folly/init:init",
         "fbsource//xplat/folly/logging:logging",
