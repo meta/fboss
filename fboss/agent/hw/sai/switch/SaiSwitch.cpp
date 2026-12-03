@@ -3499,7 +3499,7 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
           // will point to drop and next hop group will shrink.
           managerTable_->fdbManager().handleLinkDown(
               SaiPortDescriptor(swAggPort.value()));
-          if (!needL2EntryForNeighbor()) {
+          if (!needL2EntryForNeighbor_DEPRECATED()) {
             // A neighbor on a port rif over an aggregate is keyed on the lag,
             // not on the member whose link went down, so the per member
             // notification below never matches it. With no fdb entries to fall
@@ -3519,7 +3519,7 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
         }
       }
       managerTable_->fdbManager().handleLinkDown(SaiPortDescriptor(swPortId));
-      if (!needL2EntryForNeighbor()) {
+      if (!needL2EntryForNeighbor_DEPRECATED()) {
         XLOG(INFO) << "handleLinkDown: " << swPortId;
         // On VOQ switches or for neighbors on port rif, there are not FDB
         // entries. Rather we only have L3 ports which in turn are associated

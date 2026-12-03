@@ -57,7 +57,7 @@ class HwArsTest : public HwLinkStateDependentTest {
     HwLinkStateDependentTest::SetUp();
     ecmpHelper_ = std::make_unique<utility::EcmpSetupAnyNPorts6>(
         getProgrammedState(),
-        getHwSwitch()->needL2EntryForNeighbor(),
+        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
         RouterID(0));
   }
 

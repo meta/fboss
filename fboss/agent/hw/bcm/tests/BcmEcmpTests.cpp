@@ -59,7 +59,9 @@ class BcmEcmpTest : public BcmLinkStateDependentTests {
   void SetUp() override {
     BcmLinkStateDependentTests::SetUp();
     ecmpHelper_ = std::make_unique<utility::EcmpSetupAnyNPorts6>(
-        getProgrammedState(), getHwSwitch()->needL2EntryForNeighbor(), kRid);
+        getProgrammedState(),
+        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
+        kRid);
   }
   cfg::SwitchConfig initialConfig() const override {
     return utility::onePortPerInterfaceConfig(

@@ -92,7 +92,7 @@ class SaiSwitch : public HwSwitch {
    * associated with a RIF. There just the neighbor (ip, mac) and associated
    * port RIF is enough to get the egress port.
    */
-  bool needL2EntryForNeighbor() const override {
+  bool needL2EntryForNeighbor_DEPRECATED() const override {
     if (asicType_ == cfg::AsicType::ASIC_TYPE_CHENAB ||
         asicType_ == cfg::AsicType::ASIC_TYPE_CHENAB2 ||
         asicType_ == cfg::AsicType::ASIC_TYPE_P200) {

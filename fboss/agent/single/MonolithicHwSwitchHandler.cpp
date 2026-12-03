@@ -216,7 +216,7 @@ FabricReachabilityStats MonolithicHwSwitchHandler::getFabricReachabilityStats()
 
 bool MonolithicHwSwitchHandler::needL2EntryForNeighbor(
     const cfg::SwitchConfig* /*config*/) const {
-  return hw_->needL2EntryForNeighbor();
+  return hw_->needL2EntryForNeighbor_DEPRECATED();
 }
 
 void MonolithicHwSwitchHandler::initialStateApplied() {

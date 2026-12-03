@@ -31,7 +31,7 @@ class BcmLabelSwitchActionTest : public BcmTest {
     BcmTest::SetUp();
     ecmpHelper_ = std::make_unique<utility::EcmpSetupTargetedPorts6>(
         getProgrammedState(),
-        getHwSwitch()->needL2EntryForNeighbor(),
+        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
         RouterID(0));
   }
 

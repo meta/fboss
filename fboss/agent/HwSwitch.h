@@ -329,7 +329,7 @@ class HwSwitch {
    * anyways get created as a result of packet exchange for
    * neighbhor resolution, so being explicit does not hurt
    */
-  virtual bool needL2EntryForNeighbor() const {
+  virtual bool needL2EntryForNeighbor_DEPRECATED() const {
     return false;
   }
   /*

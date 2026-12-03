@@ -75,7 +75,7 @@ class BcmQcmDataTest : public BcmLinkStateDependentTests {
     CHECK_EQ(FLAGS_init_gport_available_count, queueIds.size() * 2);
     ecmpHelper6_ = std::make_unique<utility::EcmpSetupTargetedPorts6>(
         getProgrammedState(),
-        getHwSwitch()->needL2EntryForNeighbor(),
+        getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
         RouterID(0));
   }
 

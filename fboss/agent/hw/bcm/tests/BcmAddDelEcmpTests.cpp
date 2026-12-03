@@ -66,14 +66,14 @@ class BcmAddDelEcmpTest : public BcmTest {
       unprogram(
           utility::EcmpSetupAnyNPorts4(
               getProgrammedState(),
-              getHwSwitch()->needL2EntryForNeighbor(),
+              getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
               kRid),
           RoutePrefixV4{network.first.asV4(), network.second});
     } else {
       unprogram(
           utility::EcmpSetupAnyNPorts6(
               getProgrammedState(),
-              getHwSwitch()->needL2EntryForNeighbor(),
+              getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
               kRid),
           RoutePrefixV6{network.first.asV6(), network.second});
     }
@@ -100,7 +100,7 @@ class BcmAddDelEcmpTest : public BcmTest {
           programRoute(
               utility::EcmpSetupAnyNPorts6(
                   getProgrammedState(),
-                  getHwSwitch()->needL2EntryForNeighbor(),
+                  getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
                   kRid),
               ecmpWidth--,
               RoutePrefixV6{cidrNetwork.first.asV6(), cidrNetwork.second});
@@ -108,7 +108,7 @@ class BcmAddDelEcmpTest : public BcmTest {
           programRoute(
               utility::EcmpSetupAnyNPorts4(
                   getProgrammedState(),
-                  getHwSwitch()->needL2EntryForNeighbor(),
+                  getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
                   kRid),
               ecmpWidth--,
               RoutePrefixV4{cidrNetwork.first.asV4(), cidrNetwork.second});

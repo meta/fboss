@@ -128,7 +128,7 @@ class MockHwSwitch : public HwSwitch {
    * Return true to allow testing for static l2 entry creation
    * code paths in unit tests
    */
-  bool needL2EntryForNeighbor() const override {
+  bool needL2EntryForNeighbor_DEPRECATED() const override {
     return true;
   }
 

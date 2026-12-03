@@ -49,7 +49,7 @@ class BcmEmptyEcmpTest : public BcmTest {
         programRoutes(
             utility::EcmpSetupAnyNPorts6(
                 getProgrammedState(),
-                getHwSwitch()->needL2EntryForNeighbor(),
+                getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
                 kRid),
             ecmpWidth,
             v6Pfx);
@@ -60,7 +60,7 @@ class BcmEmptyEcmpTest : public BcmTest {
         programRoutes(
             utility::EcmpSetupAnyNPorts4(
                 getProgrammedState(),
-                getHwSwitch()->needL2EntryForNeighbor(),
+                getHwSwitch()->needL2EntryForNeighbor_DEPRECATED(),
                 kRid),
             ecmpWidth,
             v4Pfx);
