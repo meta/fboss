@@ -93,6 +93,9 @@ class Interface : public ThriftStructNode<Interface, state::InterfaceFields> {
   cfg::InterfaceType getType() const {
     return get<switch_state_tags::type>()->cref();
   }
+  bool needL2EntryForNeighbor() const {
+    return getType() == cfg::InterfaceType::VLAN;
+  }
   void setType(cfg::InterfaceType type) {
     set<switch_state_tags::type>(type);
   }

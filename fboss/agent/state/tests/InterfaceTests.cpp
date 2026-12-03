@@ -46,6 +46,25 @@ using TestVlanIntf = TestType<cfg::InterfaceType::VLAN>;
 using TestPortIntf = TestType<cfg::InterfaceType::PORT>;
 } // namespace
 
+TEST(InterfacePolicyTest, NeighborL2EntryOnlyForVlanRif) {
+  auto intf = std::make_shared<Interface>(
+      InterfaceID(1),
+      std::optional<VlanID>(VlanID(1)),
+      folly::StringPiece("test"),
+      MacAddress("00:00:00:00:00:01"),
+      1500,
+      false,
+      false,
+      cfg::InterfaceType::VLAN);
+  EXPECT_TRUE(intf->needL2EntryForNeighbor());
+
+  intf->setType(cfg::InterfaceType::PORT);
+  EXPECT_FALSE(intf->needL2EntryForNeighbor());
+
+  intf->setType(cfg::InterfaceType::SYSTEM_PORT);
+  EXPECT_FALSE(intf->needL2EntryForNeighbor());
+}
+
 template <typename Type>
 class InterfaceTest : public ::testing::Test {
  private:
