@@ -11,6 +11,7 @@
 #include "fboss/agent/NeighborUpdater.h"
 #include "fboss/agent/ResolvedNexthopProbe.h"
 #include "fboss/agent/SwSwitch.h"
+#include "fboss/agent/SwitchStats.h"
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/Utils.h"
 #include "fboss/agent/hw/mock/MockHwSwitch.h"
@@ -19,12 +20,15 @@
 #include "fboss/agent/packet/Ethertype.h"
 #include "fboss/agent/packet/ICMPHdr.h"
 #include "fboss/agent/packet/IPProto.h"
+#include "fboss/agent/packet/IPv4Hdr.h"
 #include "fboss/agent/packet/IPv6Hdr.h"
 #include "fboss/agent/packet/PktFactory.h"
 #include "fboss/agent/packet/PktUtil.h"
 #include "fboss/agent/state/Interface.h"
 #include "fboss/agent/state/StateUtils.h"
 #include "fboss/agent/state/SwitchState.h"
+#include "fboss/agent/state/VxlanTunnelMap.h"
+#include "fboss/agent/test/CounterCache.h"
 #include "fboss/agent/test/HwTestHandle.h"
 #include "fboss/agent/test/MockTunManager.h"
 #include "fboss/agent/test/TestUtils.h"
@@ -44,6 +48,10 @@ const VlanID kVrfVlan{55};
 // testConfigAWithPortInterfaces: intf 6000 + N on port N
 const InterfaceID kPortVrfIntf{6002};
 const PortID kPortVrfPort{2};
+// Local VTEP of the VXLAN tunnel, and the VNI of kTestVrf
+const folly::IPAddress kVtep{"1.1.1.1"};
+const folly::IPAddress kV6Vtep{"1::1"};
+constexpr uint32_t kVni{5001};
 // Target, VLAN and, if sent out of a port, port of an ARP request or NDP
 // solicitation sent by the switch
 struct NeighborRequest {
@@ -82,10 +90,79 @@ std::optional<NeighborRequest> parseNeighborRequest(
   return std::nullopt;
 }
 
+// Source and VLAN of an ICMP time exceeded error sent by the switch
+struct TimeExceeded {
+  folly::IPAddress src;
+  std::optional<VlanID> vlan;
+};
+
+std::optional<TimeExceeded> parseTimeExceeded(const TxPacket* pkt) {
+  folly::io::Cursor c(pkt->buf());
+  EthHdr eth(c);
+  std::optional<VlanID> vlan;
+  if (!eth.getVlanTags().empty()) {
+    vlan = VlanID(eth.getVlanTags()[0].vid());
+  }
+  if (eth.getEtherType() == static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV4)) {
+    IPv4Hdr ipv4(c);
+    if (ipv4.protocol == static_cast<uint8_t>(IP_PROTO::IP_PROTO_ICMP) &&
+        ICMPHdr(c).type ==
+            static_cast<uint8_t>(ICMPv4Type::ICMPV4_TYPE_TIME_EXCEEDED)) {
+      return TimeExceeded{ipv4.srcAddr, vlan};
+    }
+  } else if (
+      eth.getEtherType() == static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV6)) {
+    IPv6Hdr ipv6(c);
+    if (ipv6.nextHeader == static_cast<uint8_t>(IP_PROTO::IP_PROTO_IPV6_ICMP) &&
+        ICMPHdr(c).type ==
+            static_cast<uint8_t>(ICMPv6Type::ICMPV6_TYPE_TIME_EXCEEDED)) {
+      return TimeExceeded{ipv6.srcAddr, vlan};
+    }
+  }
+  return std::nullopt;
+}
+
+// Source, VLAN, destination MAC and MTU of an ICMPv6 packet too big sent by the
+// switch
+struct PacketTooBig {
+  folly::IPAddress src;
+  std::optional<VlanID> vlan;
+  folly::MacAddress dstMac;
+  uint32_t mtu;
+};
+
+std::optional<PacketTooBig> parsePacketTooBig(const TxPacket* pkt) {
+  folly::io::Cursor c(pkt->buf());
+  EthHdr eth(c);
+  if (eth.getEtherType() != static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV6)) {
+    return std::nullopt;
+  }
+  IPv6Hdr ipv6(c);
+  if (ipv6.nextHeader != static_cast<uint8_t>(IP_PROTO::IP_PROTO_IPV6_ICMP) ||
+      ICMPHdr(c).type !=
+          static_cast<uint8_t>(ICMPv6Type::ICMPV6_TYPE_PACKET_TOO_BIG)) {
+    return std::nullopt;
+  }
+  std::optional<VlanID> vlan;
+  if (!eth.getVlanTags().empty()) {
+    vlan = VlanID(eth.getVlanTags()[0].vid());
+  }
+  return PacketTooBig{
+      ipv6.srcAddr, vlan, eth.getDstMac(), c.readBE<uint32_t>()};
+}
+
 class VrfPuntPathTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    setUpSwitch(testConfigA(), kVrfIntf);
+    auto config = testConfigA();
+    cfg::VxLanTunnel tunnel;
+    tunnel.vxlanTunnelId() = "vxlantunnel0";
+    tunnel.underlayIntfID() = kDefaultVrfIntf;
+    tunnel.tunnelType() = TunnelType::VXLAN;
+    tunnel.srcIp() = kVtep.str();
+    tunnel.dstIp() = "1.1.1.2";
+    config.vxlanTunnels() = {tunnel};
+    setUpSwitch(std::move(config), kVrfIntf);
     for (const auto& [_, portMap] :
          std::as_const(*sw_->getState()->getPorts())) {
       for (const auto& [_, port] : std::as_const(*portMap)) {
@@ -108,10 +185,14 @@ class VrfPuntPathTest : public ::testing::Test {
     EXPECT_CALL(*tunMgr_, sendPacketToHost_(_))
         .WillRepeatedly([this](auto args) {
           toHost_.wlock()->push_back(std::get<0>(args));
+          toHostVlans_.wlock()->push_back(std::get<1>(args)->getSrcVlanIf());
           return true;
         });
     VrfEntry vrf;
     vrf.vrfId() = kTestVrf;
+    if (config_.vxlanTunnels().has_value()) {
+      vrf.vni() = kVni;
+    }
     sw_->addVrfs({vrf});
     sw_->updateInterfaceVrfs({{vrfIntf, kTestVrf}});
     sw_->updateStateBlocking("set probes", [](auto in) {
@@ -124,6 +205,10 @@ class VrfPuntPathTest : public ::testing::Test {
           std::unique_ptr<TxPacket> owned(pkt);
           if (auto req = parseNeighborRequest(owned.get())) {
             requests_.wlock()->push_back(*req);
+          } else if (auto err = parseTimeExceeded(owned.get())) {
+            timeExceeded_.wlock()->push_back(*err);
+          } else if (auto ptb = parsePacketTooBig(owned.get())) {
+            packetTooBig_.wlock()->push_back(*ptb);
           }
           return true;
         });
@@ -142,7 +227,8 @@ class VrfPuntPathTest : public ::testing::Test {
       PortID port,
       std::optional<VlanID> vlan,
       const folly::IPAddress& src,
-      const folly::IPAddress& dst) {
+      const folly::IPAddress& dst,
+      size_t payloadLen = 0) {
     toHost_.wlock()->clear();
     auto mac = sw_->getState()->getInterfaces()->getNode(vrfIntf_)->getMac();
     auto pkt = utility::makeUDPTxPacket(
@@ -153,7 +239,10 @@ class VrfPuntPathTest : public ::testing::Test {
         src,
         dst,
         10000,
-        20000);
+        20000,
+        0,
+        255,
+        std::vector<uint8_t>(payloadLen, 0));
     handle_->rxPacket(pkt->buf()->clone(), PortDescriptor(port), vlan);
     return *toHost_.rlock();
   }
@@ -172,6 +261,128 @@ class VrfPuntPathTest : public ::testing::Test {
         folly::IPAddress(src),
         folly::IPAddress(dst));
   }
+
+  // Receive on the VRF 0 port a VXLAN packet to vtep with VNI vni, carrying a
+  // UDP packet from innerSrc to innerDst, and return the host interfaces the
+  // inner packet was sent to
+  std::vector<InterfaceID> receiveVxlan(
+      const folly::IPAddress& vtep,
+      uint32_t vni,
+      const char* innerSrc,
+      const char* innerDst,
+      uint8_t innerTtl = 255,
+      size_t innerPayloadLen = 0,
+      uint8_t outerTtl = 255) {
+    auto inner = utility::makeUDPTxPacket(
+        [](uint32_t size) { return TxPacket::allocateTxPacket(size); },
+        std::nullopt,
+        kPeerMac,
+        vrfIntfMac(),
+        folly::IPAddress(innerSrc),
+        folly::IPAddress(innerDst),
+        10000,
+        20000,
+        0,
+        innerTtl,
+        std::vector<uint8_t>(innerPayloadLen, 0));
+    return receiveVxlanFrame(
+        vtep,
+        vni,
+        std::vector<uint8_t>(
+            inner->buf()->data(),
+            inner->buf()->data() + inner->buf()->length()),
+        0x08,
+        8,
+        outerTtl);
+  }
+
+  // As above, with the inner frame given as bytes, and the VXLAN header flags
+  // and length
+  std::vector<InterfaceID> receiveVxlanFrame(
+      const folly::IPAddress& vtep,
+      uint32_t vni,
+      const std::vector<uint8_t>& innerFrame,
+      uint8_t flags = 0x08,
+      size_t headerLen = 8,
+      uint8_t outerTtl = 255) {
+    std::vector<uint8_t> payload{
+        flags,
+        0,
+        0,
+        0,
+        static_cast<uint8_t>(vni >> 16),
+        static_cast<uint8_t>(vni >> 8),
+        static_cast<uint8_t>(vni),
+        0};
+    payload.resize(headerLen);
+    payload.insert(payload.end(), innerFrame.begin(), innerFrame.end());
+    auto pkt = utility::makeUDPTxPacket(
+        [](uint32_t size) { return TxPacket::allocateTxPacket(size); },
+        kDefaultVrfVlan,
+        kPeerMac,
+        vrfIntfMac(),
+        folly::IPAddress(vtep.isV4() ? "1.1.1.2" : "1::2"),
+        vtep,
+        50000,
+        cfg::switch_config_constants::kVxlanDefaultPort(),
+        0,
+        outerTtl,
+        payload);
+    // Padded to the minimum Ethernet frame length, as on the wire
+    auto frame = pkt->buf()->clone();
+    frame->coalesce();
+    constexpr size_t kMinFrameLen = 64;
+    if (frame->length() < kMinFrameLen) {
+      auto padded = folly::IOBuf::create(kMinFrameLen);
+      memcpy(padded->writableData(), frame->data(), frame->length());
+      memset(
+          padded->writableData() + frame->length(),
+          0,
+          kMinFrameLen - frame->length());
+      padded->append(kMinFrameLen);
+      frame = std::move(padded);
+    }
+    toHost_.wlock()->clear();
+    toHostVlans_.wlock()->clear();
+    handle_->rxPacket(
+        std::move(frame), PortDescriptor(kDefaultVrfPort), kDefaultVrfVlan);
+    return *toHost_.rlock();
+  }
+
+  // Make vtep the local VTEP of the VXLAN tunnel
+  void setVtep(const folly::IPAddress& vtep) {
+    sw_->updateStateBlocking("set VTEP", [&](auto in) {
+      auto state = in->clone();
+      for (const auto& [matcher, tunnels] :
+           std::as_const(*in->getVxlanTunnels())) {
+        auto tunnel = tunnels->getNode("vxlantunnel0")->clone();
+        tunnel->setSrcIP(vtep);
+        state->getVxlanTunnels()->modify(&state)->updateNode(
+            tunnel, HwSwitchMatcher(matcher));
+      }
+      return state;
+    });
+  }
+
+  // An inner Ethernet header to the VRF interface, followed by body
+  std::vector<uint8_t> innerEthFrame(
+      uint16_t etherType,
+      const std::vector<uint8_t>& body) {
+    std::vector<uint8_t> frame;
+    for (auto mac : {vrfIntfMac(), kPeerMac}) {
+      frame.insert(frame.end(), mac.bytes(), mac.bytes() + 6);
+    }
+    frame.push_back(etherType >> 8);
+    frame.push_back(etherType & 0xff);
+    frame.insert(frame.end(), body.begin(), body.end());
+    return frame;
+  }
+
+  folly::MacAddress vrfIntfMac() {
+    return sw_->getState()->getInterfaces()->getNode(kVrfIntf)->getMac();
+  }
+
+  static inline const folly::MacAddress kPeerMac{"02:00:00:00:00:99"};
 
   std::vector<NeighborRequest> requestsFor(const char* target) {
     auto ip = folly::IPAddress(target);
@@ -250,7 +461,10 @@ class VrfPuntPathTest : public ::testing::Test {
   MockTunManager* tunMgr_{nullptr};
   PortID vrfPort_{0};
   folly::Synchronized<std::vector<InterfaceID>> toHost_;
+  folly::Synchronized<std::vector<std::optional<VlanID>>> toHostVlans_;
   folly::Synchronized<std::vector<NeighborRequest>> requests_;
+  folly::Synchronized<std::vector<TimeExceeded>> timeExceeded_;
+  folly::Synchronized<std::vector<PacketTooBig>> packetTooBig_;
 };
 
 class VrfPuntPathPortIntfTest : public VrfPuntPathTest {
@@ -434,4 +648,253 @@ TEST_F(VrfPuntPathTest, AnyIntfIpInVrf) {
   sw_->addVrfs({emptyVrf});
   EXPECT_THROW(getAnyIntfIP(sw_->getState(), RouterID(1002)), FbossError);
   EXPECT_THROW(getAnyIntfIPv6(sw_->getState(), RouterID(1002)), FbossError);
+}
+
+// A VXLAN packet to the local VTEP that reaches the CPU is decapsulated and
+// its inner packet handled in the VRF of its VNI: delivered to that VRF's
+// interface, resolved in that VRF, or answered with an ICMP error from it
+TEST_F(VrfPuntPathTest, VxlanPuntInOverlayVrf) {
+  const IntfIDs toVrfIntf{kVrfIntf};
+  EXPECT_EQ(receiveVxlan(kVtep, kVni, "10.0.55.10", "10.0.55.1"), toVrfIntf);
+  // The inner frame is untagged, so the host must not strip a VLAN tag
+  EXPECT_EQ(
+      *toHostVlans_.rlock(), std::vector<std::optional<VlanID>>{std::nullopt});
+  // Not across VRFs, not for an unknown VNI, and not decapsulated when sent to
+  // an address that is not a local VTEP
+  EXPECT_TRUE(receiveVxlan(kVtep, kVni, "10.0.55.10", "10.0.0.1").empty());
+  EXPECT_TRUE(receiveVxlan(kVtep, kVni + 1, "10.0.55.10", "10.0.55.1").empty());
+  EXPECT_TRUE(
+      receiveVxlan(folly::IPAddress("1.1.1.3"), kVni, "10.0.55.10", "10.0.55.1")
+          .empty());
+
+  receiveVxlan(kVtep, kVni, "10.0.55.10", "10.0.55.20");
+  expectRequests("10.0.55.20", kVrfVlan);
+
+  receiveVxlan(kVtep, kVni, "10.0.55.10", "100.1.1.1", 1);
+  auto errors = *timeExceeded_.rlock();
+  ASSERT_EQ(errors.size(), 1);
+  EXPECT_EQ(errors[0].src, folly::IPAddress("10.0.55.1"));
+  EXPECT_EQ(errors[0].vlan, kVrfVlan);
+
+  // IPv6 inner packets, and an IPv6 VTEP
+  EXPECT_EQ(
+      receiveVxlan(
+          kVtep, kVni, "2401:db00:2110:3055::10", "2401:db00:2110:3055::1"),
+      toVrfIntf);
+  EXPECT_TRUE(
+      receiveVxlan(
+          kVtep, kVni, "2401:db00:2110:3055::10", "2401:db00:2110:3001::1")
+          .empty());
+  receiveVxlan(
+      kVtep, kVni, "2401:db00:2110:3055::10", "2401:db00:2110:3055::20");
+  expectRequests("2401:db00:2110:3055::20", kVrfVlan);
+  receiveVxlan(kVtep, kVni, "2401:db00:2110:3055::10", "2001:db8:500::1", 1);
+  errors = *timeExceeded_.rlock();
+  ASSERT_EQ(errors.size(), 2);
+  EXPECT_EQ(errors[1].src, folly::IPAddress("2401:db00:2110:3055::1"));
+  EXPECT_EQ(errors[1].vlan, kVrfVlan);
+
+  setVtep(kV6Vtep);
+  EXPECT_EQ(
+      receiveVxlan(
+          kV6Vtep, kVni, "2401:db00:2110:3055::10", "2401:db00:2110:3055::1"),
+      toVrfIntf);
+  EXPECT_EQ(receiveVxlan(kV6Vtep, kVni, "10.0.55.10", "10.0.55.1"), toVrfIntf);
+  EXPECT_TRUE(
+      receiveVxlan(folly::IPAddress("1::3"), kVni, "10.0.55.10", "10.0.55.1")
+          .empty());
+}
+
+// A decapsulated packet too big for its egress interface gets an ICMPv6 packet
+// too big routed in its VRF: from a VLAN interface in the VRF to the router
+// MAC, so it is encapsulated back to the sender. Other packets get it on their
+// ingress VLAN, to the sender's MAC
+TEST_F(VrfPuntPathTest, VxlanPuntPacketTooBigInOverlayVrf) {
+  constexpr int kMtu = 1280;
+  constexpr size_t kTooBig = 1400;
+  sw_->updateStateBlocking("VRF intf MTU", [](auto in) {
+    auto state = in->clone();
+    state->getInterfaces()->getNode(kVrfIntf)->modify(&state)->setMtu(kMtu);
+    return state;
+  });
+  const folly::IPAddress vrfIntfIp{"2401:db00:2110:3055::1"};
+  auto expectPacketTooBig = [&](folly::MacAddress dstMac) {
+    auto ptbs = packetTooBig_.exchange({});
+    ASSERT_EQ(ptbs.size(), 1);
+    EXPECT_EQ(ptbs[0].src, vrfIntfIp);
+    EXPECT_EQ(ptbs[0].vlan, kVrfVlan);
+    EXPECT_EQ(ptbs[0].dstMac, dstMac);
+    EXPECT_EQ(ptbs[0].mtu, kMtu);
+  };
+
+  // To the switch, and routed to an unresolved neighbor
+  for (const auto* dst :
+       {"2401:db00:2110:3055::1", "2401:db00:2110:3055::20"}) {
+    SCOPED_TRACE(dst);
+    receiveVxlan(kVtep, kVni, "2401:db00:2110:3055::10", dst, 255, kTooBig);
+    expectPacketTooBig(vrfIntfMac());
+  }
+  EXPECT_TRUE(requests_.rlock()->empty());
+  // Not too big
+  receiveVxlan(
+      kVtep, kVni, "2401:db00:2110:3055::10", "2401:db00:2110:3055::1");
+  EXPECT_TRUE(packetTooBig_.rlock()->empty());
+
+  // Not decapsulated
+  receive(
+      vrfPort_,
+      kVrfVlan,
+      folly::IPAddress("2401:db00:2110:3055::10"),
+      folly::IPAddress("2401:db00:2110:3055::20"),
+      kTooBig);
+  expectPacketTooBig(folly::MacAddress("02:00:00:00:00:99"));
+}
+
+// Malformed VXLAN packets to a local VTEP, and those with an unknown VNI or an
+// unhandled inner packet, are dropped and counted; VXLAN packets to an address
+// that is not a local VTEP are handled as other UDP packets
+TEST_F(VrfPuntPathTest, VxlanPuntDropped) {
+  const auto ipv4 = static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV4);
+  const auto validInner = innerEthFrame(ipv4, std::vector<uint8_t>(40, 0x45));
+  std::vector<uint8_t> taggedIpv4{0x00, 0x05, 0x08, 0x00};
+  taggedIpv4.resize(taggedIpv4.size() + 40, 0x45);
+  for (const auto& [vtep, nonVtep] :
+       {std::pair{kVtep, folly::IPAddress("1.1.1.3")},
+        std::pair{kV6Vtep, folly::IPAddress("1::3")}}) {
+    SCOPED_TRACE(vtep.str());
+    setVtep(vtep);
+    auto expectDropped = [&](const std::vector<uint8_t>& innerFrame,
+                             int bogus,
+                             uint32_t vni = kVni,
+                             uint8_t flags = 0x08,
+                             size_t headerLen = 8) {
+      CounterCache counters(sw_);
+      EXPECT_TRUE(
+          receiveVxlanFrame(vtep, vni, innerFrame, flags, headerLen).empty());
+      counters.update();
+      counters.checkDelta(SwitchStats::kCounterPrefix + "trapped.drops.sum", 1);
+      counters.checkDelta(
+          SwitchStats::kCounterPrefix + "trapped.bogus.sum", bogus);
+    };
+    // Truncated VXLAN header
+    expectDropped({}, 1, kVni, 0x08, 4);
+    // VNI not marked valid
+    expectDropped(validInner, 1, kVni, 0x00);
+    // Unknown VNI
+    expectDropped(validInner, 0, kVni + 1);
+    // Nothing after the VXLAN header
+    expectDropped({}, 1);
+    // Shorter than an Ethernet header
+    expectDropped(std::vector<uint8_t>(10, 0), 1);
+    // An Ethernet header only
+    expectDropped(innerEthFrame(ipv4, {}), 1);
+    // A truncated IPv4 header
+    expectDropped(innerEthFrame(ipv4, std::vector<uint8_t>(10, 0x45)), 1);
+    // A truncated IPv6 header
+    expectDropped(
+        innerEthFrame(
+            static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV6),
+            std::vector<uint8_t>(30, 0x60)),
+        1);
+    // Not IP
+    expectDropped(
+        innerEthFrame(
+            static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_ARP),
+            std::vector<uint8_t>(28, 0)),
+        0);
+    // VLAN tagged IPv4
+    expectDropped(
+        innerEthFrame(
+            static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_VLAN), taggedIpv4),
+        0);
+
+    // Not a local VTEP: not decapsulated, and not dropped as malformed VXLAN
+    CounterCache counters(sw_);
+    EXPECT_TRUE(
+        receiveVxlanFrame(nonVtep, kVni, innerEthFrame(ipv4, {}), 0x00, 4)
+            .empty());
+    counters.update();
+    counters.checkDelta(SwitchStats::kCounterPrefix + "trapped.bogus.sum", 0);
+  }
+}
+
+// A VXLAN packet to a switch address that is not a local VTEP is handled as
+// any other UDP packet: delivered to the host, not decapsulated or dropped
+TEST_F(VrfPuntPathTest, VxlanToNonVtepAddressIsUdp) {
+  const IntfIDs toDefaultIntf{kDefaultVrfIntf};
+  for (const auto& dst :
+       {folly::IPAddress("10.0.0.1"),
+        folly::IPAddress("2401:db00:2110:3001::1")}) {
+    SCOPED_TRACE(dst.str());
+    CounterCache counters(sw_);
+    EXPECT_EQ(
+        receiveVxlanFrame(
+            dst,
+            kVni,
+            innerEthFrame(
+                static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV4),
+                std::vector<uint8_t>(40, 0x45))),
+        toDefaultIntf);
+    EXPECT_EQ(
+        *toHostVlans_.rlock(),
+        std::vector<std::optional<VlanID>>{kDefaultVrfVlan});
+    counters.update();
+    counters.checkDelta(SwitchStats::kCounterPrefix + "trapped.drops.sum", 0);
+    counters.checkDelta(SwitchStats::kCounterPrefix + "trapped.bogus.sum", 0);
+  }
+}
+
+// A transit VXLAN packet, to a VTEP that is not local, is handled as any other
+// transit packet: its outer destination is resolved, not its inner one, and
+// with an expired TTL it gets an ICMP time exceeded from the underlay
+TEST_F(VrfPuntPathTest, VxlanTransitResolvesOuterDst) {
+  addRoute(RouterID(0), "1.1.1.100/32", "10.0.0.60");
+  addRoute(RouterID(0), "1::100/128", "2401:db00:2110:3001::60");
+  // Remote VTEPs, connected and routed
+  receiveVxlan(folly::IPAddress("10.0.0.50"), kVni, "10.0.55.10", "10.0.55.20");
+  receiveVxlan(
+      folly::IPAddress("2401:db00:2110:3001::50"),
+      kVni,
+      "2401:db00:2110:3055::10",
+      "2401:db00:2110:3055::20");
+  receiveVxlan(folly::IPAddress("1.1.1.100"), kVni, "10.0.55.10", "10.0.55.21");
+  receiveVxlan(
+      folly::IPAddress("1::100"),
+      kVni,
+      "2401:db00:2110:3055::10",
+      "2401:db00:2110:3055::21");
+  expectRequests("10.0.0.50", kDefaultVrfVlan);
+  expectRequests("2401:db00:2110:3001::50", kDefaultVrfVlan);
+  expectRequests("10.0.0.60", kDefaultVrfVlan);
+  expectRequests("2401:db00:2110:3001::60", kDefaultVrfVlan);
+  for (auto inner :
+       {"10.0.55.20",
+        "2401:db00:2110:3055::20",
+        "10.0.55.21",
+        "2401:db00:2110:3055::21"}) {
+    EXPECT_TRUE(requestsFor(inner).empty()) << inner;
+  }
+
+  receiveVxlan(
+      folly::IPAddress("10.0.0.50"),
+      kVni,
+      "10.0.55.10",
+      "10.0.55.20",
+      255,
+      0,
+      1);
+  receiveVxlan(
+      folly::IPAddress("2401:db00:2110:3001::50"),
+      kVni,
+      "2401:db00:2110:3055::10",
+      "2401:db00:2110:3055::20",
+      255,
+      0,
+      1);
+  auto errors = *timeExceeded_.rlock();
+  ASSERT_EQ(errors.size(), 2);
+  EXPECT_EQ(errors[0].src, folly::IPAddress("10.0.0.1"));
+  EXPECT_EQ(errors[0].vlan, kDefaultVrfVlan);
+  EXPECT_EQ(errors[1].src, folly::IPAddress("2401:db00:2110:3001::1"));
+  EXPECT_EQ(errors[1].vlan, kDefaultVrfVlan);
 }
