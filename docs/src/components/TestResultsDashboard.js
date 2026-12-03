@@ -36,6 +36,7 @@ function parseConfig(testType, config) {
   const simple = [
     'BSP Tests', 'LED Tests', 'Platform Manager', 'Fan Tests',
     'Sensors Tests', 'Data Corral Tests', 'Firmware Util',
+    'Fan/FSDB Integration Tests',
   ];
 
   if (simple.includes(testType)) {
@@ -186,7 +187,9 @@ function TestTypeCard({data, configCount, onClick}) {
     : data.pct >= 95
       ? {background: 'rgba(37,194,160,0.1)', color: '#25c2a0'}
       : {background: 'rgba(245,158,11,0.1)', color: '#f59e0b'};
-  const badgeText = !hasPct ? 'BENCHMARK' : data.pct >= 95 ? 'HEALTHY' : 'ATTENTION';
+  const badgeText = !hasPct
+    ? data.passed === null || data.passed === undefined ? 'BENCHMARK' : 'NOT RUN'
+    : data.pct >= 95 ? 'HEALTHY' : 'ATTENTION';
 
   return (
     <div
@@ -342,7 +345,73 @@ function FilterButton({label, active, onClick}) {
   );
 }
 
-export default function TestResultsDashboard({summary, details}) {
+export default function TestResultsDashboard({sections, generatedAt, summary = [], details = []}) {
+  const [origin, setOrigin] = useState('oss');
+  const [stale, setStale] = useState(false);
+  const populations = sections || [{id: 'internal', title: 'Internal builds', summary, details, availability: []}];
+  const selected = populations.find(s => s.id === origin) || populations[0];
+
+  useEffect(() => {
+    setStale(Boolean(generatedAt) && Date.now() - Date.parse(generatedAt) > 2 * 24 * 60 * 60 * 1000);
+  }, [generatedAt]);
+
+  if (!selected) return <p>No results available.</p>;
+
+  return (
+    <div>
+      <p>OSS and internal builds are reported separately. These are the latest results per test case and configuration, not qualification of every build or SDK.</p>
+      <p style={{fontSize: '0.85rem', color: 'var(--ifm-color-emphasis-600)'}}>
+        {generatedAt ? <>Snapshot generated <ResultDate value={generatedAt} />.</> : 'Snapshot date was not recorded.'}
+        {stale ? ' This snapshot is more than two days old.' : ''}
+      </p>
+      <nav aria-label="Result origins" style={{display: 'flex', flexWrap: 'wrap', gap: '0.6rem', margin: '1.5rem 0'}}>
+        {populations.map(s => (
+          <button
+            key={s.id}
+            type="button"
+            aria-pressed={selected.id === s.id}
+            aria-controls="result-population"
+            onClick={() => setOrigin(s.id)}
+            className={`button button--${selected.id === s.id ? 'primary' : 'secondary'}`}>
+            {s.title}
+          </button>
+        ))}
+      </nav>
+      <section id="result-population" aria-labelledby="result-population-title">
+        <h2 id="result-population-title">{selected.title}</h2>
+        <p>{selected.id === 'oss'
+          ? 'Tests using FBOSS binaries produced by the open-source build. SDK versions describe the test configuration, not an immutable SDK patch set. Some platforms use internal runtime files, kernel modules, or configurations.'
+          : 'Tests not recorded as open-source builds, such as Meta internal FBOSS builds. These results are not validation of the open-source build.'}</p>
+        <ResultsSection key={selected.id} summary={selected.summary} details={selected.details} />
+        <AvailabilitySummary availability={selected.availability || []} />
+      </section>
+    </div>
+  );
+}
+
+function ResultDate({value}) {
+  if (!value) return <>Not recorded</>;
+  return <time dateTime={value}>{new Date(value).toLocaleString('en-US', {timeZone: 'UTC'})} UTC</time>;
+}
+
+function AvailabilitySummary({availability}) {
+  if (!availability.length) return null;
+  const states = {results: 'Results available', no_results: 'No reported results', filtered: 'Excluded by export filters'};
+  return (
+    <details style={{marginTop: '1.5rem'}}>
+      <summary>Suite coverage and query windows</summary>
+      <p>Missing results do not mean a test passed or that the suite was not configured to run.</p>
+      <div style={{overflowX: 'auto'}}>
+        <table aria-label="Suite coverage and query windows">
+          <thead><tr><th scope="col">Test type</th><th scope="col">Lookback</th><th scope="col">Availability</th></tr></thead>
+          <tbody>{availability.map(s => <tr key={s.name}><td>{s.name}</td><td>{s.lookbackDays} days</td><td>{states[s.state] || 'Unknown'}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+function ResultsSection({summary, details}) {
   const [filter, setFilter] = useState('All');
   const chartRef = useRef(null);
   const chartInstanceRef = useRef(null);
@@ -366,15 +435,18 @@ export default function TestResultsDashboard({summary, details}) {
   const totalFailed = summary.reduce((a, s) => a + (s.failed || 0), 0);
   const totalSkipped = summary.reduce((a, s) => a + (s.skipped || 0), 0);
   // Skipped tests are excluded from the denominator - they neither passed nor failed.
-  const passRate = totalPassed > 0
+  const passRate = totalPassed + totalFailed > 0
     ? ((totalPassed / (totalPassed + totalFailed)) * 100).toFixed(1) + '%'
     : 'N/A';
 
   // Load Chart.js from CDN and render bar chart
   useEffect(() => {
     if (!chartRef.current) return;
+    let active = true;
+    let script = null;
 
     function createChart() {
+      if (!active || !chartRef.current) return;
       if (chartInstanceRef.current) {
         chartInstanceRef.current.destroy();
       }
@@ -429,7 +501,7 @@ export default function TestResultsDashboard({summary, details}) {
     if (window.Chart) {
       createChart();
     } else {
-      const script = document.createElement('script');
+      script = document.createElement('script');
       script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4';
       script.crossOrigin = 'anonymous';
       script.onload = createChart;
@@ -437,6 +509,11 @@ export default function TestResultsDashboard({summary, details}) {
     }
 
     return () => {
+      active = false;
+      if (script) {
+        script.onload = null;
+        script.remove();
+      }
       if (chartInstanceRef.current) {
         chartInstanceRef.current.destroy();
         chartInstanceRef.current = null;
@@ -451,14 +528,12 @@ export default function TestResultsDashboard({summary, details}) {
     }
   }
 
+  if (!summary.length) return <p>No results available for this build origin in the query window.</p>;
+
   return (
     <div>
-      {/* Subtitle & Timestamp */}
-      <p style={{fontSize: '0.95rem', color: 'var(--ifm-color-emphasis-600)', marginBottom: '0.3rem'}}>
-        Facebook Open Switching System &mdash; Continuous Testing Dashboard
-      </p>
-      <p style={{fontSize: '0.8rem', color: 'var(--ifm-color-emphasis-400)', marginBottom: '2rem'}}>
-        Refreshed weekly &middot; {details.length} test configs &middot; {summary.length} test types
+      <p style={{fontSize: '0.8rem', color: 'var(--ifm-color-emphasis-600)', marginBottom: '2rem'}}>
+        {details.length} test configs &middot; {summary.length} test types &middot; skipped tests are excluded from pass rates
       </p>
 
       {/* KPI Cards */}
@@ -522,13 +597,14 @@ export default function TestResultsDashboard({summary, details}) {
           background: 'var(--ifm-background-surface-color)',
           border: '1px solid var(--ifm-color-emphasis-200)',
           borderRadius: 10,
-          overflow: 'hidden',
+          overflowX: 'auto',
         }}>
           <table style={{width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem'}}>
             <thead>
               <tr>
                 <th style={thStyle}>Test Type</th>
                 <th style={thStyle}>Config Breakdown</th>
+                <th style={thStyle}>Result dates (UTC)</th>
                 <th style={thStyle}>CSV</th>
               </tr>
             </thead>
@@ -542,6 +618,10 @@ export default function TestResultsDashboard({summary, details}) {
                       <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2}}>
                         {tags.map((t, j) => <ConfigTag key={j} label={t.label} value={t.value} />)}
                       </div>
+                    </td>
+                    <td style={{...tdStyle, fontSize: '0.72rem'}}>
+                      <div>Oldest: <ResultDate value={d[3]} /></div>
+                      <div>Newest: <ResultDate value={d[4]} /></div>
                     </td>
                     <td style={tdStyle}>
                       <a

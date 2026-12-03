@@ -24,5 +24,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: yarn install
+      - name: Test results dashboard
+        run: yarn test
       - name: Test build website
         run: yarn build
