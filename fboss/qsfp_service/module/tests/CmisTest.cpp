@@ -4501,6 +4501,11 @@ class CdbReplyingTransceiver : public BaseTransceiver {
     return cdbCommands_;
   }
 
+  // Makes reading the reply length of commandCode raise an I2C error
+  void throwOnReplyRead(uint16_t commandCode) {
+    throwOnReplyRead_ = commandCode;
+  }
+
   // Makes the module report rlplLength as the reply length of commandCode
   void setRlplLength(uint16_t commandCode, uint8_t rlplLength) {
     rlplLengths_[commandCode] = rlplLength;
@@ -4521,6 +4526,11 @@ class CdbReplyingTransceiver : public BaseTransceiver {
         fieldValue[i] = start + i < epl_.size() ? epl_[start + i] : 0;
       }
       return param.len;
+    }
+    if (page_ == kCdbPage && param.offset == kCdbRlplLengthOffset &&
+        !cdbCommands_.empty() &&
+        cdbCommands_.back().code == throwOnReplyRead_) {
+      throw std::runtime_error("I2C read failed");
     }
     return BaseTransceiver::readTransceiver(param, fieldValue, field);
   }
@@ -4597,10 +4607,26 @@ class CdbReplyingTransceiver : public BaseTransceiver {
   std::map<uint16_t, uint8_t> rlplLengths_;
   std::vector<uint8_t> epl_;
   std::vector<CdbCommand> cdbCommands_;
+  std::optional<uint16_t> throwOnReplyRead_;
 };
 
 using CdbReplyingCmis200GTransceiver =
     CdbReplyingTransceiver<Cmis200GTransceiver>;
+
+// A CMIS 200G module answering the precoding capabilities advertisement with
+// supportMask and GET_Precoding with the capability bits in capability
+template <uint8_t supportMask, uint8_t capability>
+class PrecodingCmis200GTransceiver : public CdbReplyingCmis200GTransceiver {
+ public:
+  PrecodingCmis200GTransceiver(int module, TransceiverManager* mgr)
+      : CdbReplyingCmis200GTransceiver(module, mgr) {
+    setCdbReply(kCdbCmdVsCapabilities, {supportMask});
+    setCdbReply(kCdbCmdGetPrecoding, {capability, 0, 0, 0, 0, 0});
+  }
+};
+
+constexpr uint8_t kPrecodingCommandsSupported =
+    kCdbVsCapSetPrecodingMask | kCdbVsCapGetPrecodingMask;
 } // namespace
 
 TEST(CdbCommandBlockTest, precodingSupportMaskIsTheFirstReplyByte) {
@@ -4693,6 +4719,80 @@ TEST(CdbCommandBlockTest, precodingInfoNeedsAllOperationalMasks) {
 
   ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
   EXPECT_EQ(cdb.getPrecodingInfo(), std::nullopt);
+}
+
+TEST_F(CmisTest, precodingCapabilityReadAtDiscovery) {
+  using Transceiver = PrecodingCmis200GTransceiver<
+      kPrecodingCommandsSupported,
+      kCdbPrecodingHostOverrideSupportedMask>;
+  auto xcvr = overrideCmisModule<Transceiver>(TransceiverID(0));
+
+  const auto diags = xcvr->getDiagsCapability();
+  ASSERT_TRUE(diags.has_value());
+  EXPECT_TRUE(*diags->precodingSupport()->system());
+  EXPECT_FALSE(*diags->precodingSupport()->line());
+}
+
+TEST_F(CmisTest, precodingCapabilityReadFromEpl) {
+  class EplReplyTransceiver : public CdbReplyingCmis200GTransceiver {
+   public:
+    EplReplyTransceiver(int module, TransceiverManager* mgr)
+        : CdbReplyingCmis200GTransceiver(module, mgr) {
+      setRlplLength(kCdbCmdVsCapabilities, 0xf0);
+      setEpl({kPrecodingCommandsSupported});
+      setCdbReply(
+          kCdbCmdGetPrecoding,
+          {kCdbPrecodingHostOverrideSupportedMask, 0, 0, 0, 0, 0});
+    }
+  };
+  auto xcvr = overrideCmisModule<EplReplyTransceiver>(TransceiverID(0));
+
+  const auto diags = xcvr->getDiagsCapability();
+  ASSERT_TRUE(diags.has_value());
+  EXPECT_TRUE(*diags->precodingSupport()->system());
+  EXPECT_FALSE(*diags->precodingSupport()->line());
+}
+
+TEST_F(CmisTest, precodingUnsupportedWithoutGetPrecoding) {
+  using Transceiver = PrecodingCmis200GTransceiver<
+      kCdbVsCapSetPrecodingMask,
+      kCdbPrecodingHostOverrideSupportedMask |
+          kCdbPrecodingMediaOverrideSupportedMask>;
+  auto xcvr = overrideCmisModule<Transceiver>(TransceiverID(0));
+
+  const auto diags = xcvr->getDiagsCapability();
+  ASSERT_TRUE(diags.has_value());
+  EXPECT_FALSE(*diags->precodingSupport()->system());
+  EXPECT_FALSE(*diags->precodingSupport()->line());
+  // GET_Precoding isn't sent once the module says it doesn't implement it
+  const auto& commands =
+      static_cast<Transceiver*>(lastQsfpImpl())->cdbCommands();
+  EXPECT_TRUE(
+      std::none_of(
+          commands.begin(), commands.end(), [](const CdbCommand& command) {
+            return command.code == kCdbCmdGetPrecoding;
+          }));
+}
+
+// An I2C error during the precoding capabilities advertisement leaves
+// precoding unsupported instead of failing the module discovery.
+TEST_F(CmisTest, precodingUnsupportedOnCdbException) {
+  using Transceiver = PrecodingCmis200GTransceiver<
+      kPrecodingCommandsSupported,
+      kCdbPrecodingHostOverrideSupportedMask>;
+  class ThrowingTransceiver : public Transceiver {
+   public:
+    ThrowingTransceiver(int module, TransceiverManager* mgr)
+        : Transceiver(module, mgr) {
+      throwOnReplyRead(kCdbCmdVsCapabilities);
+    }
+  };
+  auto xcvr = overrideCmisModule<ThrowingTransceiver>(TransceiverID(0));
+
+  const auto diags = xcvr->getDiagsCapability();
+  ASSERT_TRUE(diags.has_value());
+  EXPECT_FALSE(*diags->precodingSupport()->system());
+  EXPECT_FALSE(*diags->precodingSupport()->line());
 }
 
 TEST(CdbCommandBlockTest, precodingCapabilitiesAdvertisementRange) {

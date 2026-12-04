@@ -1086,6 +1086,13 @@ struct LoopbackCapability {
   7: bool simultaneousHostAndMediaSide = false;
 }
 
+// Whether the precoding of each side can be overridden through the
+// vendor-specific precoding CDB commands
+struct PrecodingSupport {
+  1: bool line = false;
+  2: bool system = false;
+}
+
 struct DiagsCapability {
   1: bool diagnostics = false;
   2: bool vdm = false;
@@ -1113,6 +1120,10 @@ struct DiagsCapability {
   22: bool dspTempMargin = false;
   23: bool laserTempMargin = false;
   24: optional LoopbackCapability loopbackCapability;
+  // Precoding can be overridden through the vendor-specific precoding CDB
+  // commands. This reflects the capability of the transceiver to support
+  // precoding.
+  25: PrecodingSupport precodingSupport;
 }
 
 enum TransceiverStateMachineState {

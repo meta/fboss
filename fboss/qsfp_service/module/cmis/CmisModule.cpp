@@ -74,6 +74,11 @@ constexpr int kCdbSymErrHistMaxOffset = 1;
 constexpr int kCdbSymErrHistAvgOffset = 3;
 constexpr int kCdbSymErrHistCurOffset = 5;
 
+// Definitions for vendor-specific precoding CDB commands
+constexpr uint64_t kPrecodingCdbTimeoutUsec = 1000000;
+// CdbStatus bit 7 set means the command is still in progress
+constexpr uint8_t kCdbCommandStatusBusyMask = 0x80;
+
 constexpr int kMaxFecTailRs544 = 15;
 
 // Datapath init/deinit variables
@@ -2169,6 +2174,113 @@ CmisModule::getCdbSymbolErrorHistogramLocked() {
         getCdbSymbolErrorHistogramLocked(datapathId, false);
   }
   return cdbDpSymErrHist;
+}
+
+bool CmisModule::runPrecodingCdbCommandLocked(
+    CdbCommandBlock& commandBlockBuf,
+    std::string_view commandName) {
+  try {
+    if (commandBlockBuf.cmisRunCdbCommand(
+            qsfpImpl_, kPrecodingCdbTimeoutUsec)) {
+      return true;
+    }
+  } catch (const std::exception& ex) {
+    QSFP_LOG(ERR, this) << fmt::format(
+        "{} CDB command raised exception: {}", commandName, ex.what());
+    return false;
+  }
+  const uint8_t cdbStatus = commandBlockBuf.getLastCdbStatus();
+  if (cdbStatus & kCdbCommandStatusBusyMask) {
+    QSFP_LOG(ERR, this) << fmt::format(
+        "{} CDB command timed out after {}ms, status {:#x}",
+        commandName,
+        kPrecodingCdbTimeoutUsec / 1000,
+        cdbStatus);
+  } else {
+    QSFP_LOG(ERR, this) << fmt::format(
+        "{} CDB command failed, status {:#x}", commandName, cdbStatus);
+  }
+  return false;
+}
+
+void CmisModule::setPrecodingCapability(DiagsCapability& diags) {
+  if (!*diags.cdb()) {
+    return;
+  }
+  // The precoding CDB commands only address 8 lanes, so multi-bank modules are
+  // not supported
+  if (getMaxNumBanks() > 1) {
+    return;
+  }
+
+  CdbCommandBlock commandBlockBuf;
+  commandBlockBuf.createCdbCmdPrecodingCapabilitiesAdvertisement();
+  if (!runPrecodingCdbCommandLocked(
+          commandBlockBuf, "Precoding capabilities advertisement")) {
+    return;
+  }
+
+  std::optional<uint8_t> supportMask;
+  if (commandBlockBuf.getCdbRlplLength() >
+      CdbCommandBlock::kCdbLplMemoryLength) {
+    try {
+      supportMask = CdbCommandBlock::readPrecodingSupportMaskFromEpl(qsfpImpl_);
+    } catch (const std::exception& ex) {
+      QSFP_LOG(ERR, this) << fmt::format(
+          "Precoding capabilities advertisement EPL read raised exception: {}",
+          ex.what());
+      return;
+    }
+  } else {
+    supportMask = commandBlockBuf.getPrecodingSupportMask();
+  }
+  constexpr uint8_t kRequiredMask =
+      kCdbVsCapSetPrecodingMask | kCdbVsCapGetPrecodingMask;
+  if ((supportMask.value_or(0) & kRequiredMask) != kRequiredMask) {
+    QSFP_LOG(INFO, this) << fmt::format(
+        "Precoding CDB commands not implemented, support mask {:#x}, RLPLLen {}",
+        supportMask.value_or(0),
+        commandBlockBuf.getCdbRlplLength());
+    return;
+  }
+
+  const auto precodingInfo = getPrecodingInfoFromCdbLocked();
+  if (!precodingInfo) {
+    return;
+  }
+  diags.precodingSupport()->system() =
+      precodingInfo->hostPrecodingOverrideSupported;
+  diags.precodingSupport()->line() =
+      precodingInfo->mediaPrecodingOverrideSupported;
+  QSFP_LOG(INFO, this) << fmt::format(
+      "Precoding override support: host {}, media {}",
+      precodingInfo->hostPrecodingOverrideSupported,
+      precodingInfo->mediaPrecodingOverrideSupported);
+}
+
+bool CmisModule::isPrecodingSupported(phy::Side side) const {
+  auto diagsCapability = diagsCapability_.rlock();
+  if (!diagsCapability->has_value()) {
+    return false;
+  }
+  const auto& precodingSupport = *(*diagsCapability)->precodingSupport();
+  return side == phy::Side::SYSTEM ? *precodingSupport.system()
+                                   : *precodingSupport.line();
+}
+
+std::optional<CdbPrecodingInfo> CmisModule::getPrecodingInfoFromCdbLocked() {
+  CdbCommandBlock commandBlockBuf;
+  commandBlockBuf.createCdbCmdGetPrecoding();
+  if (!runPrecodingCdbCommandLocked(commandBlockBuf, "GET_Precoding")) {
+    return std::nullopt;
+  }
+  auto precodingInfo = commandBlockBuf.getPrecodingInfo();
+  if (!precodingInfo) {
+    QSFP_LOG(ERR, this) << fmt::format(
+        "GET_Precoding CDB reply too short, length {}",
+        commandBlockBuf.getCdbRlplLength());
+  }
+  return precodingInfo;
 }
 
 std::optional<VdmDiagsStats> CmisModule::getVdmDiagsStatsInfo() {
@@ -4959,6 +5071,7 @@ void CmisModule::setDiagsCapability() {
       }
 
       setCustomFeatureCapability(diags);
+      setPrecodingCapability(diags);
 
       *diagsCapability = diags;
     }

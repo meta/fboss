@@ -9,6 +9,7 @@
 #include "fboss/lib/firmware_storage/FbossFirmware.h"
 #include "fboss/qsfp_service/if/gen-cpp2/qsfp_service_config_types.h"
 #include "fboss/qsfp_service/if/gen-cpp2/transceiver_types.h"
+#include "fboss/qsfp_service/module/CdbCommandBlock.h"
 
 #include <array>
 #include <chrono>
@@ -776,6 +777,10 @@ class CmisModule : public QsfpModule {
    * margin) advertised in Page 01h Byte 191.
    */
   void setCustomFeatureCapability(DiagsCapability& diags);
+  // Reads the host and media side precoding override support through CDB
+  // 0xA040 and 0xA083. Runs during discovery, while the refresh that triggered
+  // it holds qsfpModuleMutex_.
+  void setPrecodingCapability(DiagsCapability& diags);
 
   /*
    * Populate the Meta custom latched flags (mode mismatch, negative DSP/laser
@@ -918,6 +923,12 @@ class CmisModule : public QsfpModule {
       phy::Side side,
       bool setLoopback,
       phy::LoopbackMode mode) override;
+
+  /*
+   * Whether the module supports overriding the precoding of the given side,
+   * from the diags capability read when the module was discovered.
+   */
+  bool isPrecodingSupported(phy::Side side) const;
 
   /* How long this module needs to repopulate page 14h after DIAG_SEL changes,
    * keyed off the part number. */
@@ -1301,6 +1312,14 @@ class CmisModule : public QsfpModule {
   std::map<int32_t, SymErrHistogramBin> getCdbSymbolErrorHistogramLocked(
       uint8_t datapathId,
       bool mediaSide);
+
+  // Runs a precoding CDB command and logs an error if it fails, times out or
+  // raises an exception
+  bool runPrecodingCdbCommandLocked(
+      CdbCommandBlock& commandBlockBuf,
+      std::string_view commandName);
+  // Read the precoding capabilities through CDB 0xA083
+  std::optional<CdbPrecodingInfo> getPrecodingInfoFromCdbLocked();
 
   void clearTransceiverPrbsStats(const std::string& portName, phy::Side side)
       override;
