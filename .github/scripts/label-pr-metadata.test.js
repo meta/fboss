@@ -158,6 +158,15 @@ async function main() {
   assert.deepEqual(validProject.updatedComments, []);
   assert.deepEqual(validProject.deletedComments, []);
 
+  const micasProject = await runCase(
+    '[Micas][distro] Update image build',
+    ['nexthop', 'project:misc'],
+  );
+  assert.deepEqual(micasProject.removed, ['nexthop', 'project:misc']);
+  assert.deepEqual(micasProject.added, [['micas', 'project:distro']]);
+  assert.deepEqual(micasProject.warnings, []);
+  assert.deepEqual(micasProject.createdComments, []);
+
   const correctedTitle = await runCase(
     '[Nexthop][misc] Add platform',
     [],

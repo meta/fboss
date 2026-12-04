@@ -6,7 +6,8 @@
     "arista",
     "cisco",
     "nvidia",
-    "meta"
+    "meta",
+    "micas"
   ],
   "npiProjects": [
     "blackwolf800banw",
