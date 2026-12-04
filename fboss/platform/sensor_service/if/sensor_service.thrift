@@ -43,7 +43,6 @@ struct SensorData {
     "Oncalls('fboss_platform')",
     "JSEnum(shape('flow_enum' => false))",
     "GraphQLEnum('XFBFruType')",
-    "GraphQLUnprefixedNamingScheme",
     "SelfDescriptive",
     "RelayFlowEnum",
   ],

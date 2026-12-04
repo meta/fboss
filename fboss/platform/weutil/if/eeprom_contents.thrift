@@ -44,7 +44,6 @@ struct EepromContents {
     "\Oncalls('bb_ops_ui')",
     "\JSEnum(shape('flow_enum' => false))",
     "\GraphQLEnum('XFBNetengFbossPlatformProductionState')",
-    "\GraphQLUnprefixedNamingScheme",
     "\SelfDescriptive",
     "\RelayFlowEnum",
   ],

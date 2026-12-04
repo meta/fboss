@@ -25,7 +25,6 @@ package;
     "Oncalls('fboss_platform')",
     "JSEnum(shape('flow_enum' => false))",
     "GraphQLEnum('XFBSensorType')",
-    "GraphQLUnprefixedNamingScheme",
     "SelfDescriptive",
     "RelayFlowEnum",
   ],
