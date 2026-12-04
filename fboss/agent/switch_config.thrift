@@ -1340,6 +1340,95 @@ enum CsigTagAction {
   UPDATE = 2,
 }
 
+// CSIG tag format.
+enum CsigTagFormat {
+  // 4-byte tag; the locator has 7 bits.
+  COMPACT = 0,
+  // 8-byte tag; the locator has 16 bits.
+  WIDE = 1,
+}
+
+// What a CSIG tag measures. Each switch on the packet's path compares its own
+// value with the tag's, and updates the tag when its value is the path's
+// extreme (the minimum for bandwidth, the maximum for delay and queue depth).
+enum CsigSignal {
+  // Minimum spare bandwidth along the path, in bytes per second.
+  AVAILABLE_BANDWIDTH = 0,
+  // Minimum spare bandwidth along the path, as a percentage of port speed.
+  AVAILABLE_BANDWIDTH_CAPACITY_PERCENTAGE = 1,
+  // Maximum time a packet spends in one switch along the path (queueing and
+  // forwarding, excluding fiber delay), in nanoseconds.
+  DELAY_NSEC = 2,
+  // Maximum queue depth along the path, as queued bytes divided by port speed.
+  NORMALIZED_QUEUE_DEPTH = 3,
+}
+
+// How CSIG tags are identified and marked.
+struct CsigTagConfig {
+  1: CsigTagFormat format;
+  // EtherType that identifies the tag.
+  2: i32 etherType;
+  // Set the tag's D bit on packets that are trimmed, telling the receiver the
+  // packet was truncated.
+  3: bool markTrimmedPackets = false;
+}
+
+// A value range in the signal's units.
+struct CsigBandRange {
+  1: i64 min;
+  2: i64 max;
+}
+
+// One quantization bucket: the signal values in range are encoded as id.
+struct CsigBand {
+  1: i32 id;
+  2: CsigBandRange range;
+}
+
+// Equal-width buckets: bucket N covers values from base + N * step.
+struct CsigUniformQuantization {
+  1: i32 bandCount;
+  // 0 or a power of 2.
+  2: i64 base;
+  // A power of 2.
+  3: i64 step;
+}
+
+// How a signal value is encoded in the tag: explicit buckets (COMPACT tags,
+// at most 32) or equal-width buckets (WIDE tags).
+union CsigQuantization {
+  1: list<CsigBand> bands;
+  2: CsigUniformQuantization uniform;
+}
+
+// How available bandwidth is measured.
+struct CsigBandwidthMeasurement {
+  // Window over which egress traffic is measured. Must be the same on every
+  // switch in the CSIG domain.
+  1: i32 intervalUsec = 128;
+}
+
+// What a switch measures for a signal, and how it encodes it.
+struct CsigMeasurement {
+  1: CsigSignal signal;
+  // Only for AVAILABLE_BANDWIDTH and AVAILABLE_BANDWIDTH_CAPACITY_PERCENTAGE.
+  2: optional CsigBandwidthMeasurement bandwidthMeasurement;
+  3: CsigQuantization quantization;
+}
+
+// How the switch processes one tag format and signal.
+struct CsigProfile {
+  1: CsigTagConfig tag;
+  2: CsigMeasurement measurement;
+}
+
+// Switch-wide CSIG configuration. tagAction applies to every egress port.
+struct CsigConfig {
+  1: CsigTagAction tagAction = PASSTHROUGH;
+  // One per tag format and signal the switch updates.
+  2: list<CsigProfile> profiles;
+}
+
 /**
  * Configuration for a single logical port
  */
@@ -3027,4 +3116,6 @@ struct SwitchConfig {
   63: optional map<IsolationGroupName, IsolationGroup> isolationGroups;
   64: optional list<VxLanTunnel> vxlanTunnels;
   66: list<Policer> policers;
+  // Switch-wide CSIG (Congestion Signaling) configuration.
+  67: optional CsigConfig csig;
 }
