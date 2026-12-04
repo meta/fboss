@@ -2362,6 +2362,12 @@ std::shared_ptr<Port> SaiPortManager::swPortFromAttributes(
       XLOG(FATAL) << " Unexpected port type, CPU";
       break;
   }
+  // SAI reports management ports as LOGICAL; trust the platform mapping
+  // over the derived type for them.
+  if (platform_->getPort(portID)->getPortType() ==
+      cfg::PortType::MANAGEMENT_PORT) {
+    port->setPortType(cfg::PortType::MANAGEMENT_PORT);
+  }
   // speed, hw lane list, fec mode
   port->setProfileId(profileID);
   PlatformPortProfileConfigMatcher matcher{port->getProfileID(), portID};
