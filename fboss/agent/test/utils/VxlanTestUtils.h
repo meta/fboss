@@ -10,11 +10,13 @@
 
 #include <folly/IPAddress.h>
 #include <folly/MacAddress.h>
+#include <folly/io/Cursor.h>
 #include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace facebook::fboss {
@@ -114,6 +116,51 @@ void verifyVxlanEncap(
 void verifyVxlanDecap(
     const EthFrame& rxFrame,
     const VxlanDecapExpected& expected);
+
+namespace detail {
+
+// Collect snooped frames until target are accepted by fn or the
+// snooper times out. In the header, with the snooper as a template
+// parameter, so this library carries no packet_snooper dep and only
+// callers that snoop pay for it.
+template <typename Snooper, typename Fn>
+int collectSnoopedFrames(Snooper& snooper, int target, Fn&& fn) {
+  int accepted = 0;
+  while (accepted < target) {
+    auto pktBuf = snooper.waitForPacket(2);
+    if (!pktBuf.has_value()) {
+      break;
+    }
+    folly::io::Cursor cursor(pktBuf->get());
+    if (fn(EthFrame(cursor))) {
+      ++accepted;
+    }
+  }
+  return accepted;
+}
+
+} // namespace detail
+
+// Collect snooped frames until target are accepted by fn or the
+// snooper times out, and return the accepted count. Frames that
+// do not parse as VXLAN are skipped. The count is returned rather
+// than asserted so callers inside WITH_RETRIES keep their
+// eventual assertions. fn returns true to count a packet.
+template <typename Snooper, typename Fn>
+int verifySnoopedVxlanPackets(Snooper& snooper, int target, Fn&& fn) {
+  return detail::collectSnoopedFrames(
+      snooper, target, [&](const EthFrame& frame) {
+        auto vxlan = parseVxlanPacket(frame);
+        return vxlan.has_value() && fn(frame, *vxlan);
+      });
+}
+
+// As above for decap egress frames, which carry no VXLAN header:
+// every snooped frame reaches fn.
+template <typename Snooper, typename Fn>
+int verifySnoopedDecapPackets(Snooper& snooper, int target, Fn&& fn) {
+  return detail::collectSnoopedFrames(snooper, target, std::forward<Fn>(fn));
+}
 
 std::unique_ptr<TxPacket> makeVxlanPacket(
     const AllocatePktFn& allocatePkt,

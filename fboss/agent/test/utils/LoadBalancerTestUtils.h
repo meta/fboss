@@ -101,6 +101,48 @@ size_t pumpRoCETraffic(
         std::optional<std::vector<uint8_t>>(),
     bool sameDstQueue = false);
 
+// VXLAN-encapsulated RoCE with fixed header fields (IPv6 only),
+// following pumpRoCETraffic: the convenience form uses fixed
+// outer/inner addresses and VNI, the full form takes them all.
+size_t pumpVxlanRoCETraffic(
+    const AllocatePktFunc& allocateFn,
+    SendPktFunc sendFn,
+    folly::MacAddress dstMac,
+    const std::optional<VlanID>& vlan,
+    const std::optional<PortID>& frontPanelPortToLoopTraffic,
+    int destPort = kUdfL4DstPort, /* inner RoCE dst port */
+    int hopLimit = 255,
+    std::optional<folly::MacAddress> srcMacAddr = std::nullopt,
+    int packetCount = 200000,
+    uint8_t roceOpcode = kUdfRoceOpcodeAck,
+    uint8_t reserved = kRoceReserved,
+    const std::optional<std::vector<uint8_t>>& nextHdr =
+        std::optional<std::vector<uint8_t>>(),
+    bool sameDstQueue = false,
+    uint16_t innerSrcPort = kRandomUdfL4SrcPort);
+
+size_t pumpVxlanRoCETraffic(
+    const AllocatePktFunc& allocateFn,
+    SendPktFunc sendFn,
+    folly::MacAddress dstMac,
+    const std::optional<VlanID>& vlan,
+    const std::optional<PortID>& frontPanelPortToLoopTraffic,
+    const folly::IPAddressV6& outerSrcIp,
+    const folly::IPAddressV6& outerDstIp,
+    const folly::IPAddressV6& innerSrcIp,
+    const folly::IPAddressV6& innerDstIp,
+    uint32_t vni,
+    int destPort = kUdfL4DstPort, /* inner RoCE dst port */
+    int hopLimit = 255,
+    std::optional<folly::MacAddress> srcMacAddr = std::nullopt,
+    int packetCount = 200000,
+    uint8_t roceOpcode = kUdfRoceOpcodeAck,
+    uint8_t reserved = kRoceReserved,
+    const std::optional<std::vector<uint8_t>>& nextHdr =
+        std::optional<std::vector<uint8_t>>(),
+    bool sameDstQueue = false,
+    uint16_t innerSrcPort = kRandomUdfL4SrcPort);
+
 size_t pumpTrafficWithSourceFile(
     const AllocatePktFunc& allocateFn,
     SendPktFunc sendFn,
@@ -244,12 +286,17 @@ cfg::FlowletSwitchingConfig getDefaultFlowletSwitchingConfig(
     cfg::SwitchingMode backupSwitchingMode =
         cfg::SwitchingMode::FIXED_ASSIGNMENT,
     bool supportsFuturePortLoad = true);
+// With udfTable set, the entry matches only that UDF table (for
+// VXLAN-encapsulated RoCE) instead of the plain RoCE header fields;
+// install such an entry ahead of the plain flowlet ACL.
 void addFlowletAcl(
     cfg::SwitchConfig& cfg,
     bool isSai,
     const std::string& aclName = kFlowletAclName,
     const std::string& aclCounterName = kFlowletAclCounterName,
-    bool udfFlowlet = true);
+    bool udfFlowlet = true,
+    const std::optional<std::vector<cfg::AclUdfEntry>>& udfTable =
+        std::nullopt);
 void addFlowletConfigs(
     cfg::SwitchConfig& cfg,
     const std::vector<PortID>& ports,

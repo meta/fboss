@@ -26,8 +26,8 @@ cpp_library(
         "//fboss/lib:common_utils",
     ],
     exported_deps = [
-        "//fboss/agent:switch_config-cpp2-serialization",
-        "//fboss/agent/if:multiswitch_ctrl-cpp2-serialization",
+        "//fboss/agent:switch_config-cpp2-types",
+        "//fboss/agent/if:multiswitch_ctrl-cpp2-types",
     ],
 )
 
@@ -56,12 +56,12 @@ cpp_library(
     ],
     deps = [
         "fbsource//third-party/googletest:gtest",
-        "fbsource//xplat/folly/io:iobuf",
         "//fboss/agent:fboss-error",
         "//fboss/agent/if:common-cpp2-types",
     ],
     exported_deps = [
         "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly/io:iobuf",
         "//fboss/agent:fboss-types",
         "//fboss/agent:switch_config-cpp2-types",
         "//fboss/agent/packet:packet_factory",
@@ -136,7 +136,6 @@ cpp_library(
     ],
     exported_deps = [
         "//fboss/agent:fboss-types",
-        "//fboss/agent:switch_config-cpp2-serialization",
         "//fboss/agent:switch_config-cpp2-types",
         "//fboss/agent/hw/switch_asics:switch_asics",
     ],
@@ -272,7 +271,7 @@ cpp_library(
     ],
     exported_deps = [
         "//fboss/agent:agent_features",
-        "//fboss/agent:switch_config-cpp2-serialization",
+        "//fboss/agent:switch_config-cpp2-types",
     ],
 )
 
@@ -485,6 +484,7 @@ cpp_library(
         ":acl_test_utils",
         ":config_utils",
         ":voq_test_utils",
+        ":vxlan_test_utils",
         "//fboss/agent:asic_utils",
         "//fboss/agent:core",
         "//fboss/agent:loadbalancer_utils",
@@ -872,7 +872,7 @@ cpp_library(
     deps = ["//fboss/agent:agent_features"],
     exported_deps = [
         "//fboss/agent:fboss-types",
-        "//fboss/agent:switch_config-cpp2-serialization",
+        "//fboss/agent:switch_config-cpp2-types",
         "//fboss/agent/hw/switch_asics:switch_asics",
     ],
 )

@@ -14,6 +14,7 @@
 #include "fboss/agent/test/utils/AclTestUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
 #include "fboss/agent/test/utils/VoqTestUtils.h"
+#include "fboss/agent/test/utils/VxlanTestUtils.h"
 #include "fboss/lib/CommonUtils.h"
 
 #include <fmt/format.h>
@@ -222,28 +223,33 @@ void addFlowletAcl(
     bool isSai,
     const std::string& aclName,
     const std::string& aclCounterName,
-    bool udfFlowlet) {
+    bool udfFlowlet,
+    const std::optional<std::vector<cfg::AclUdfEntry>>& udfTable) {
   cfg::AclEntry acl;
   acl.name() = aclName;
   acl.actionType() = cfg::AclActionType::PERMIT;
-  acl.proto() = 17;
-  acl.l4DstPort() = 4791;
-  acl.dstIp() = "2001::/16";
-  if (checkSameAndGetAsicType(cfg) == cfg::AsicType::ASIC_TYPE_CHENAB ||
-      checkSameAndGetAsicType(cfg) == cfg::AsicType::ASIC_TYPE_CHENAB2) {
-    acl.etherType() = cfg::EtherType::IPv6;
-  }
-  if (udfFlowlet) {
-    if (isSai) {
-      utility::addUdfTableToAcl(
-          &acl,
-          utility::kRoceUdfFlowletGroupName,
-          {utility::kRoceReserved},
-          {utility::kRoceReserved});
-    } else {
-      acl.udfGroups() = {utility::kRoceUdfFlowletGroupName};
-      acl.roceBytes() = {utility::kRoceReserved};
-      acl.roceMask() = {utility::kRoceReserved};
+  if (udfTable.has_value()) {
+    acl.udfTable() = *udfTable;
+  } else {
+    acl.proto() = 17;
+    acl.l4DstPort() = 4791;
+    acl.dstIp() = "2001::/16";
+    if (checkSameAndGetAsicType(cfg) == cfg::AsicType::ASIC_TYPE_CHENAB ||
+        checkSameAndGetAsicType(cfg) == cfg::AsicType::ASIC_TYPE_CHENAB2) {
+      acl.etherType() = cfg::EtherType::IPv6;
+    }
+    if (udfFlowlet) {
+      if (isSai) {
+        utility::addUdfTableToAcl(
+            &acl,
+            utility::kRoceUdfFlowletGroupName,
+            {utility::kRoceReserved},
+            {utility::kRoceReserved});
+      } else {
+        acl.udfGroups() = {utility::kRoceUdfFlowletGroupName};
+        acl.roceBytes() = {utility::kRoceReserved};
+        acl.roceMask() = {utility::kRoceReserved};
+      }
     }
   }
   utility::addAcl(&cfg, acl, cfg::AclStage::INGRESS);
@@ -478,6 +484,39 @@ bool isLoadBalancedImpl(
  *  | Ack Req(8) | Packet Seq num (24) |
  *  ------------------------------------
  */
+
+// RoCE payload: 5-byte BTH head (0x40 marks packets that can be
+// re-ordered), 3 destination queue-pair bytes, 4-byte tail,
+// optional next header, 7-byte filler. Only the queue-pair
+// bytes vary.
+std::vector<uint8_t> makeRocePayload(
+    uint8_t roceOpcode,
+    uint8_t reserved,
+    const std::optional<std::vector<uint8_t>>& nextHdr,
+    int dstQueueIds) {
+  std::vector<uint8_t> rocePayload = {roceOpcode, 0x40, 0xff, 0xff, 0x00};
+  // Vary destination queue-pair ids ONLY in the RoCE packet.
+  rocePayload.push_back((dstQueueIds & 0x00ff0000) >> 16);
+  rocePayload.push_back((dstQueueIds & 0x0000ff00) >> 8);
+  rocePayload.push_back((dstQueueIds & 0x000000ff));
+  std::vector<uint8_t> roceEndPayload = {reserved, 0x00, 0x00, 0x03};
+  std::move(
+      roceEndPayload.begin(),
+      roceEndPayload.end(),
+      std::back_inserter(rocePayload));
+  if (nextHdr.has_value()) {
+    std::copy(
+        nextHdr.value().begin(),
+        nextHdr.value().end(),
+        std::back_inserter(rocePayload));
+  }
+  // Filler to take pkt size >64. IPv4 is at 58 which typically below SDK
+  // supported value
+  std::vector<uint8_t> filler = {0, 0, 0, 0, 0, 0, 0};
+  std::move(filler.begin(), filler.end(), std::back_inserter(rocePayload));
+  return rocePayload;
+}
+
 size_t pumpRoCETraffic(
     bool isV6,
     const AllocatePktFunc& allocateFn,
@@ -503,35 +542,10 @@ size_t pumpRoCETraffic(
   XLOG(INFO) << "Send traffic with RoCE payload .. Packet Count = "
              << packetCount;
   for (auto i = 0; i < packetCount; ++i) {
-    std::vector<uint8_t> rocePayload = {roceOpcode, 0x40, 0xff, 0xff, 0x00};
-    // ack req is 0x40 for packet which can be re-ordered
-    // 0x0 means the packet cannot be re-ordered
-    // default is 0x40
-    std::vector<uint8_t> roceEndPayload = {reserved, 0x00, 0x00, 0x03};
-
-    // vary dst queues pair ids ONLY in the RoCE pkt
-    // to verify that we can hash on it
-    int dstQueueIds = sameDstQueue ? 0 : i;
-    // since dst queue pair id is in the middle of the packet
-    // we need to keep front/end payload which doesn't vary
-    rocePayload.push_back((dstQueueIds & 0x00ff0000) >> 16);
-    rocePayload.push_back((dstQueueIds & 0x0000ff00) >> 8);
-    rocePayload.push_back((dstQueueIds & 0x000000ff));
-    // 12 byte payload
-    std::move(
-        roceEndPayload.begin(),
-        roceEndPayload.end(),
-        std::back_inserter(rocePayload));
-    if (nxtHdr.has_value()) {
-      std::copy(
-          nxtHdr.value().begin(),
-          nxtHdr.value().end(),
-          std::back_inserter(rocePayload));
-    }
-    // Filler to take pkt size >64. IPv4 is at 58 which typically below SDK
-    // supported value
-    std::vector<uint8_t> filler = {0, 0, 0, 0, 0, 0, 0};
-    std::move(filler.begin(), filler.end(), std::back_inserter(rocePayload));
+    // Vary destination queue-pair ids ONLY in the RoCE packet
+    // to verify that we can hash on it.
+    auto rocePayload =
+        makeRocePayload(roceOpcode, reserved, nxtHdr, sameDstQueue ? 0 : i);
     auto pkt = makeUDPTxPacket(
         allocateFn,
         vlan,
@@ -590,6 +604,105 @@ size_t pumpRoCETraffic(
       reserved,
       nxtHdr,
       sameDstQueue);
+}
+
+size_t pumpVxlanRoCETraffic(
+    const AllocatePktFunc& allocateFn,
+    SendPktFunc sendFn,
+    folly::MacAddress dstMac,
+    const std::optional<VlanID>& vlan,
+    const std::optional<PortID>& frontPanelPortToLoopTraffic,
+    int destPort,
+    int hopLimit,
+    std::optional<folly::MacAddress> srcMacAddr,
+    int packetCount,
+    uint8_t roceOpcode,
+    uint8_t reserved,
+    const std::optional<std::vector<uint8_t>>& nextHdr,
+    bool sameDstQueue,
+    uint16_t innerSrcPort) {
+  auto outerSrcIp = folly::IPAddressV6("1001::1");
+  auto outerDstIp = folly::IPAddressV6("2001::1");
+  return pumpVxlanRoCETraffic(
+      allocateFn,
+      std::move(sendFn),
+      dstMac,
+      vlan,
+      frontPanelPortToLoopTraffic,
+      outerSrcIp,
+      outerDstIp,
+      outerSrcIp,
+      outerDstIp,
+      10001,
+      destPort,
+      hopLimit,
+      srcMacAddr,
+      packetCount,
+      roceOpcode,
+      reserved,
+      nextHdr,
+      sameDstQueue,
+      innerSrcPort);
+}
+
+size_t pumpVxlanRoCETraffic(
+    const AllocatePktFunc& allocateFn,
+    SendPktFunc sendFn,
+    folly::MacAddress dstMac,
+    const std::optional<VlanID>& vlan,
+    const std::optional<PortID>& frontPanelPortToLoopTraffic,
+    const folly::IPAddressV6& outerSrcIp,
+    const folly::IPAddressV6& outerDstIp,
+    const folly::IPAddressV6& innerSrcIp,
+    const folly::IPAddressV6& innerDstIp,
+    uint32_t vni,
+    int destPort,
+    int hopLimit,
+    std::optional<folly::MacAddress> srcMacAddr,
+    int packetCount,
+    uint8_t roceOpcode,
+    uint8_t reserved,
+    const std::optional<std::vector<uint8_t>>& nextHdr,
+    bool sameDstQueue,
+    uint16_t innerSrcPort) {
+  XLOG(INFO) << "Send traffic with VXLAN RoCE payload .. Packet Count = "
+             << packetCount;
+  folly::MacAddress srcMac(
+      srcMacAddr.has_value() ? *srcMacAddr
+                             : MacAddressGenerator().get(dstMac.u64HBO() + 1));
+  size_t txPacketSize = 0;
+  for (int i = 0; i < packetCount; ++i) {
+    // Vary destination queue-pair ids only, as in pumpRoCETraffic:
+    // the hash fields do not vary, so only DLB can spread the stream.
+    auto rocePayload =
+        makeRocePayload(roceOpcode, reserved, nextHdr, sameDstQueue ? 0 : i);
+    auto pkt = makeVxlanTxPacket(
+        allocateFn,
+        vlan,
+        srcMac,
+        dstMac,
+        outerSrcIp,
+        outerDstIp,
+        vni,
+        srcMac,
+        dstMac,
+        innerSrcIp,
+        innerDstIp,
+        innerSrcPort,
+        static_cast<uint16_t>(destPort),
+        0,
+        0,
+        hopLimit,
+        rocePayload);
+    txPacketSize = pkt->buf()->length();
+    if (frontPanelPortToLoopTraffic) {
+      sendFn(
+          std::move(pkt), PortDescriptor(frontPanelPortToLoopTraffic.value()));
+    } else {
+      sendFn(std::move(pkt));
+    }
+  }
+  return txPacketSize;
 }
 /*
  * The helper expects source file FLAGS_load_balance_traffic_src to be in CSV

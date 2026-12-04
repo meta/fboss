@@ -422,38 +422,6 @@ class AgentVxlanTest : public AgentHwTest {
     return packets;
   }
 
-  // Invoke fn on each snooped frame until it has accepted
-  // target frames or the snooper times out.
-  template <typename Fn>
-  void forEachSnoopedFrame(
-      utility::SwSwitchPacketSnooper& snooper,
-      int target,
-      Fn&& fn) {
-    int accepted = 0;
-    while (accepted < target) {
-      auto pktBuf = snooper.waitForPacket(2);
-      if (!pktBuf.has_value()) {
-        break;
-      }
-      folly::io::Cursor cursor(pktBuf->get());
-      if (fn(utility::EthFrame(cursor))) {
-        ++accepted;
-      }
-    }
-  }
-
-  // As above, for frames that parse as VXLAN.
-  template <typename Fn>
-  void forEachSnoopedVxlanPacket(
-      utility::SwSwitchPacketSnooper& snooper,
-      int target,
-      Fn&& fn) {
-    forEachSnoopedFrame(snooper, target, [&fn](const utility::EthFrame& frame) {
-      auto vxlan = utility::parseVxlanPacket(frame);
-      return vxlan.has_value() && fn(frame, *vxlan);
-    });
-  }
-
   PortID mirrorPort() const {
     return logicalPort(2);
   }
@@ -962,7 +930,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
     }
     int fromFirstVrf = 0;
     int fromSecondVrf = 0;
-    forEachSnoopedVxlanPacket(
+    auto accepted = utility::verifySnoopedVxlanPackets(
         snooper,
         2 * kNumFlows,
         [&](const utility::EthFrame&, const utility::VxlanPacket& vxlan) {
@@ -985,6 +953,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           }
           return false;
         });
+    EXPECT_EQ(accepted, 2 * kNumFlows);
     EXPECT_EQ(fromFirstVrf, kNumFlows);
     EXPECT_EQ(fromSecondVrf, kNumFlows);
   }
@@ -1003,13 +972,11 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           std::move(packet), logicalPort(4));
     }
     std::set<uint16_t> sports;
-    int captured = 0;
-    forEachSnoopedVxlanPacket(
+    int captured = utility::verifySnoopedVxlanPackets(
         snooper,
         kNumFlows,
         [&](const utility::EthFrame&, const utility::VxlanPacket& vxlan) {
           sports.insert(vxlan.udp.header().srcPort);
-          ++captured;
           return true;
         });
     XLOG(INFO) << "UDP sport capture: " << captured << " VXLAN packets, "
@@ -1037,12 +1004,11 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
         this->getAgentEnsemble()->ensureSendPacketOutOfPort(
             std::move(packet), logicalPort(4));
       }
-      forEachSnoopedVxlanPacket(
+      repeatCaptured = utility::verifySnoopedVxlanPackets(
           snooper,
           kNumRepeatPackets,
           [&](const utility::EthFrame&, const utility::VxlanPacket& vxlan) {
             repeatSports.insert(vxlan.udp.header().srcPort);
-            ++repeatCaptured;
             return true;
           });
       XLOG(INFO) << "UDP sport repeat capture: " << repeatCaptured
@@ -1081,8 +1047,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
       this->getAgentEnsemble()->ensureSendPacketOutOfPort(
           std::move(packet), logicalPort(4));
     }
-    int verified = 0;
-    forEachSnoopedVxlanPacket(
+    int verified = utility::verifySnoopedVxlanPackets(
         snooper,
         static_cast<int>(probes.size()),
         [&](const utility::EthFrame& frame, const utility::VxlanPacket& vxlan) {
@@ -1113,7 +1078,6 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           expected.innerDstIp = folly::IPAddress(kOverlayDst);
           expected.innerDstPort = probe->dstPort;
           utility::verifyVxlanEncap(frame, expected);
-          ++verified;
           return true;
         });
     EXPECT_EQ(verified, static_cast<int>(probes.size()));
@@ -1182,8 +1146,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
       this->getAgentEnsemble()->ensureSendPacketOutOfPort(
           std::move(txPacket), logicalPort(0));
     }
-    int verified = 0;
-    forEachSnoopedFrame(
+    int verified = utility::verifySnoopedDecapPackets(
         snooper,
         static_cast<int>(probes.size()),
         [&](const utility::EthFrame& frame) {
@@ -1215,7 +1178,6 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           expected.innerDstIp = folly::IPAddress(kDecapInnerDstIp);
           expected.innerDstPort = probe->dstPort;
           utility::verifyVxlanDecap(frame, expected);
-          ++verified;
           return true;
         });
     EXPECT_EQ(verified, static_cast<int>(probes.size()));

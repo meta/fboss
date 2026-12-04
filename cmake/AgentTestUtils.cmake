@@ -295,6 +295,7 @@ target_link_libraries(load_balancer_test_utils
   resourcelibutil
   common_utils
   voq_test_utils
+  vxlan_test_utils
 )
 
 add_library(dscp_marking_utils
@@ -519,6 +520,19 @@ target_link_libraries(udf_test_utils
   config_utils
   switch_asics
   switch_config_cpp2
+)
+
+add_library(vxlan_test_utils
+  fboss/agent/test/utils/VxlanTestUtils.cpp
+)
+
+target_link_libraries(vxlan_test_utils
+  fboss_error
+  fboss_types
+  packet_factory
+  switch_config_cpp2
+  Folly::folly
+  ${GTEST}
 )
 
 target_link_libraries(mirror_test_utils

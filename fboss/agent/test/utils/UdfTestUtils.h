@@ -5,6 +5,8 @@
 #include "fboss/agent/Utils.h"
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 
+#include <vector>
+
 namespace facebook::fboss::utility {
 
 inline const int kUdfHashDstQueuePairStartOffsetInBytes(13);
@@ -19,9 +21,16 @@ inline const int kUdfOffsetBthOpcode(0x1);
 inline const int kUdfOffsetBthReserved(0x2);
 inline const int kUdfOffsetAethSyndrome(0x4);
 inline const int kUdfOffsetRethDmaLength(0x8);
+inline const int kUdfOffsetVxlanBthOpcode(0x10);
+inline const int kUdfOffsetVxlanInnerUdpDstPort(0x20);
+inline const int kUdfOffsetVxlanBthReserved(0x40);
 
 cfg::UdfConfig addUdfHashConfig(cfg::AsicType asicType);
 cfg::UdfConfig addUdfAclConfig(int udfType = kUdfOffsetBthOpcode);
 cfg::UdfConfig addUdfHashAclConfig(cfg::AsicType asicType);
+
+// UDF table shared by the VXLAN RoCE ACLs: opcode, inner UDP
+// destination port, and BTH reserved byte, in that order.
+std::vector<cfg::AclUdfEntry> vxlanRoceUdfTableEntries();
 
 } // namespace facebook::fboss::utility

@@ -60,6 +60,11 @@ namespace utility {
 inline const std::string kUdfHashDstQueuePairGroupName("dstQueuePair");
 inline const std::string kUdfAclRoceOpcodeGroupName("roceOpcode");
 inline const std::string kUdfL4UdpRocePktMatcherName("l4UdpRoce");
+inline const std::string kUdfAclVxlanRoceOpcodeGroupName("vxlanRoceOpcode");
+inline const std::string kUdfL4UdpVxlanPktMatcherName("l4UdpVxlan");
+inline const std::string kUdfAclVxlanInnerUdpDstPortGroupName(
+    "vxlanInnerUdpDstPort");
+inline const std::string kUdfAclVxlanBthReservedGroupName("vxlanBthReserved");
 inline const std::string kUdfAclRoceOpcodeName("udf-roce-ack");
 inline const std::string kUdfAclRoceOpcodeStats("udf-roce-ack-stats");
 inline const int kUdfAclRoceOpcodeStartOffsetInBytes(8);
@@ -72,6 +77,21 @@ inline const int kUdfRoceOpcodeWriteImmediate(11);
 inline const std::string kRoceUdfFlowletGroupName("roceUdfFlowlet");
 inline const int kRoceUdfFlowletStartOffsetInBytes(16);
 inline const int kRoceUdfFlowletFieldSizeInBytes(1);
+// VXLAN prefix ahead of the inner RoCE header: 8 VXLAN + 14 Ethernet +
+// 40 IPv6 + 8 UDP. VXLAN offsets derive from the plain RoCE offsets;
+// the inner UDP destination port sits 2 bytes into the inner UDP header.
+inline const int kVxlanUdfPrefixBytes(70);
+inline const int kUdfAclVxlanRoceOpcodeStartOffsetInBytes(
+    kUdfAclRoceOpcodeStartOffsetInBytes + kVxlanUdfPrefixBytes);
+inline const int kUdfAclVxlanInnerUdpDstPortStartOffsetInBytes(
+    kVxlanUdfPrefixBytes + 2);
+inline const int kUdfAclVxlanInnerUdpDstPortFieldSizeInBytes(2);
+inline const int kUdfAclVxlanBthReservedStartOffsetInBytes(
+    kRoceUdfFlowletStartOffsetInBytes + kVxlanUdfPrefixBytes);
+inline const int kUdfAclVxlanBthReservedFieldSizeInBytes(1);
+static_assert(kUdfAclVxlanRoceOpcodeStartOffsetInBytes == 78);
+static_assert(kUdfAclVxlanInnerUdpDstPortStartOffsetInBytes == 72);
+static_assert(kUdfAclVxlanBthReservedStartOffsetInBytes == 86);
 inline const int kRoceReserved(0x40); // offset 16
 inline const std::string kFlowletAclName("test-udf-flowlet_acl");
 inline const std::string kFlowletAclCounterName("test-udf-flowlet-acl-stats");
