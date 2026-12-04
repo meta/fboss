@@ -1047,6 +1047,41 @@ TEST_F(AgentMacSwLearningModeTest, VerifyNbrMacInL2Table) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
+TEST_F(AgentMacSwLearningModeTest, VerifySwLearnedMacFlushedOnPortDown) {
+  const auto asic = checkSameAndGetAsic(getAgentEnsemble()->getL3Asics());
+  if (!asic->isSupported(HwAsic::Feature::PORT_MAC_FLUSH) &&
+      !asic->isSupported(HwAsic::Feature::PENDING_L2_ENTRY)) {
+    GTEST_SKIP() << "ASIC can neither flush per port nor remove dynamic "
+                    "entries one by one";
+  }
+  auto setup = [this]() {
+    setupHelper(cfg::L2LearningMode::SOFTWARE, physPortDescr());
+    getAgentEnsemble()->bringDownPort(masterLogicalPortIds()[1]);
+    // Disable aging so only the port-down flush can remove the entry.
+    utility::setMacAgeTimerSeconds(getAgentEnsemble(), 0);
+    l2LearningObserver_.startObserving(getAgentEnsemble());
+    induceMacLearning(physPortDescr());
+  };
+
+  auto verify = [this]() {
+    EXPECT_TRUE(wasMacLearnt(physPortDescr(), kSourceMac()));
+    bringDownPort(masterLogicalPortIds()[0]);
+    EXPECT_TRUE(
+        wasMacLearnt(physPortDescr(), kSourceMac(), false /* flushed */));
+    bringUpPort(masterLogicalPortIds()[0]);
+    // Nothing re-learns the MAC until traffic arrives again.
+    EXPECT_TRUE(wasMacLearnt(physPortDescr(), kSourceMac(), false));
+    induceMacLearning(physPortDescr());
+    EXPECT_TRUE(wasMacLearnt(physPortDescr(), kSourceMac()));
+  };
+
+  auto setupPostWarmboot = [this]() {
+    l2LearningObserver_.startObserving(getAgentEnsemble());
+  };
+
+  verifyAcrossWarmBoots(setup, verify, setupPostWarmboot, verify);
+}
+
 TEST_F(AgentMacSwLearningModeTest, VerifyCallbacksOnMacEntryChange) {
   auto verify = [this]() {
     auto switchId = getSw()

@@ -439,7 +439,10 @@ class SaiSwitch : public HwSwitch {
       PortID port) const;
 
   void fdbEventCallbackLockedBottomHalf(
-      std::vector<FdbEventNotificationData> data);
+      std::vector<FdbEventNotificationData> fdbNotifications);
+  void flushDynamicFdbEntriesBottomHalf(const SaiPortDescriptor& port);
+  std::optional<SaiPortDescriptor> bridgePortToPortDescriptor(
+      BridgePortSaiId bridgePortSaiId) const;
 
   const SaiManagerTable* managerTableLocked(
       const std::lock_guard<std::mutex>& lock) const;

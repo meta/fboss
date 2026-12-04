@@ -94,10 +94,32 @@ class FdbManagerTest : public ManagerTestBase {
     return false;
   }
 
+  void
+  addMacEntryOnPort(folly::MacAddress mac, PortID port, MacEntryType type) {
+    auto newState = programmedState->clone();
+    auto newMacTable = newState->getVlans()
+                           ->getNode(VlanID(intf0.id))
+                           ->getMacTable()
+                           ->modify(VlanID(intf0.id), &newState);
+    newMacTable->addEntry(
+        std::make_shared<MacEntry>(
+            mac,
+            PortDescriptor(port),
+            std::optional<cfg::AclLookupClass>(std::nullopt),
+            type));
+    applyNewState(newState);
+  }
+
   TestInterface intf0;
 
   static folly::MacAddress kMac() {
     return folly::MacAddress{"00:11:11:11:11:11"};
+  }
+  static folly::MacAddress kStaticMac() {
+    return folly::MacAddress{"00:11:11:11:11:22"};
+  }
+  static folly::MacAddress kOtherPortMac() {
+    return folly::MacAddress{"00:11:11:11:11:33"};
   }
 
  private:
@@ -338,4 +360,59 @@ TEST_F(FdbManagerStaticFdbEvictTest, staticEntryEvictsDynamicOnFullTable) {
 
   EXPECT_TRUE(isInHw(kStatic));
   EXPECT_NE(isInHw(kDynamic1), isInHw(kDynamic2));
+}
+
+TEST_F(FdbManagerTest, flushDynamicEntriesOnPortDescriptor) {
+  auto port0 = PortID(intf0.remoteHosts[0].port.id);
+  auto port1 = PortID(testInterfaces[2].remoteHosts[0].port.id);
+  addMacEntryOnPort(kMac(), port0, MacEntryType::DYNAMIC_ENTRY);
+  addMacEntryOnPort(kStaticMac(), port0, MacEntryType::STATIC_ENTRY);
+  addMacEntryOnPort(kOtherPortMac(), port1, MacEntryType::DYNAMIC_ENTRY);
+  auto& fdbManager = saiManagerTable->fdbManager();
+  EXPECT_EQ(fdbManager.dynamicL2Entries(std::nullopt).size(), 2);
+
+  auto tracked = fdbManager.dynamicL2Entries(SaiPortDescriptor(port0));
+  EXPECT_TRUE(fdbManager.flushDynamicEntries(SaiPortDescriptor(port0)));
+
+  ASSERT_EQ(tracked.size(), 1);
+  EXPECT_EQ(tracked[0].getMac(), kMac());
+  EXPECT_EQ(tracked[0].getPort(), PortDescriptor(port0));
+  EXPECT_EQ(tracked[0].getVlanID(), VlanID(intf0.id));
+  EXPECT_FALSE(isInHw(kMac()));
+  EXPECT_TRUE(isInHw(kStaticMac()));
+  EXPECT_TRUE(isInHw(kOtherPortMac()));
+  // The flush leaves FBOSS bookkeeping to the state update the caller
+  // triggers, which must tolerate the entry already being gone from the ASIC.
+  EXPECT_EQ(fdbManager.dynamicL2Entries(SaiPortDescriptor(port0)).size(), 1);
+  removeMacEntry();
+  EXPECT_EQ(fdbManager.dynamicL2Entries(SaiPortDescriptor(port0)).size(), 0);
+  EXPECT_EQ(fdbManager.dynamicL2Entries(std::nullopt).size(), 1);
+}
+
+TEST_F(FdbManagerTest, dynamicL2EntriesCarryUpdatedClassId) {
+  auto port0 = SaiPortDescriptor(PortID(intf0.remoteHosts[0].port.id));
+  auto& fdbManager = saiManagerTable->fdbManager();
+  addMacEntry();
+  const auto classId = cfg::AclLookupClass::CLASS_QUEUE_PER_HOST_QUEUE_2;
+  updateMacEntry(static_cast<sai_uint32_t>(classId));
+  auto entries = fdbManager.dynamicL2Entries(port0);
+  ASSERT_EQ(entries.size(), 1);
+  // A delete reported for a flushed entry must carry the SW entry's class id,
+  // or the MacTable ignores it.
+  EXPECT_EQ(entries[0].getClassID(), classId);
+
+  updateMacEntry();
+  entries = fdbManager.dynamicL2Entries(port0);
+  ASSERT_EQ(entries.size(), 1);
+  EXPECT_EQ(entries[0].getClassID(), std::nullopt);
+}
+
+TEST_F(FdbManagerTest, flushDynamicEntriesOnPortWithoutEntries) {
+  auto port0 = PortID(intf0.remoteHosts[0].port.id);
+  auto port1 = PortID(testInterfaces[2].remoteHosts[0].port.id);
+  addMacEntryOnPort(kOtherPortMac(), port1, MacEntryType::DYNAMIC_ENTRY);
+  auto& fdbManager = saiManagerTable->fdbManager();
+  EXPECT_TRUE(fdbManager.dynamicL2Entries(SaiPortDescriptor(port0)).empty());
+  EXPECT_TRUE(fdbManager.flushDynamicEntries(SaiPortDescriptor(port0)));
+  EXPECT_TRUE(isInHw(kOtherPortMac()));
 }

@@ -25,6 +25,7 @@
 #include "folly/container/F14Set.h"
 
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -127,7 +128,12 @@ class SaiFdbManager {
       const std::shared_ptr<MacEntry>& newEntry);
   std::vector<L2EntryThrift> getL2Entries(bool sdk = false) const;
   void handleLinkDown(SaiPortDescriptor portId);
-  void flushDynamicEntries(SaiPortDescriptor port);
+  // Flush the ASIC's dynamic entries on port's bridge port. Returns false
+  // when the port has no bridge port and nothing was flushed.
+  bool flushDynamicEntries(SaiPortDescriptor port);
+  // Dynamic entries tracked on portId, or on every port when nullopt.
+  std::vector<L2Entry> dynamicL2Entries(
+      std::optional<SaiPortDescriptor> portId) const;
   std::shared_ptr<SaiFdbEntry> createSaiObject(
       const typename SaiFdbTraits::AdapterHostKey& key,
       const typename SaiFdbTraits::CreateAttributes& attributes,

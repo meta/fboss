@@ -5,6 +5,11 @@
 
 DEFINE_bool(enable_lacp, false, "Run LACP in agent");
 
+DEFINE_bool(
+    flush_dynamic_macs_on_port_down,
+    true,
+    "Remove dynamically learned MAC entries when their port goes down");
+
 DEFINE_int32(switchIndex, 0, "Switch Index for Asic");
 
 DEFINE_bool(janga_test, false, "Enable Janga test fixture platform mapping");
