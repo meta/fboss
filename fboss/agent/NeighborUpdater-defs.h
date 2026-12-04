@@ -71,6 +71,7 @@ NEIGHBOR_UPDATER_METHOD(private, vlanChanged, void, (VlanID vlanID, InterfaceID 
 
 NEIGHBOR_UPDATER_METHOD(private, interfaceAdded, void, (InterfaceID intfID, const std::shared_ptr<SwitchState> state))
 NEIGHBOR_UPDATER_METHOD(private, interfaceRemoved, void, (InterfaceID intfID))
+NEIGHBOR_UPDATER_METHOD(private, interfaceVrfChanged, void, (InterfaceID intfID))
 
 NEIGHBOR_UPDATER_METHOD(private, timeoutsChanged, void, (std::chrono::seconds arpTimeout, std::chrono::seconds ndpTimeout, std::chrono::seconds staleEntryInterval, uint32_t maxNeighborProbes))
 

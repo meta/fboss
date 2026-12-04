@@ -15,6 +15,7 @@
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/state/AggregatePort.h"
 #include "fboss/agent/state/DeltaFunctions.h"
+#include "fboss/agent/state/InterfaceVrf.h"
 #include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/StateDelta.h"
 
@@ -86,6 +87,18 @@ void NeighborUpdater::processInterfaceUpdates(const StateDelta& stateDelta) {
   }
 }
 
+void NeighborUpdater::processInterfaceVrfUpdates(const StateDelta& stateDelta) {
+  // A VRF move flushes the interface's neighbors; flush its caches too
+  for (const auto& delta : stateDelta.getInterfaceVrfsDelta()) {
+    const auto intfID =
+        delta.getNew() ? delta.getNew()->getID() : delta.getOld()->getID();
+    if (stateDelta.oldState()->getInterfaces()->getNodeIf(intfID) &&
+        stateDelta.newState()->getInterfaces()->getNodeIf(intfID)) {
+      interfaceVrfChanged(intfID);
+    }
+  }
+}
+
 void NeighborUpdater::processVlanUpdates(const StateDelta& stateDelta) {
   for (const auto& entry : stateDelta.getVlansDelta()) {
     sendNeighborUpdates(entry);
@@ -111,6 +124,7 @@ void NeighborUpdater::stateUpdated(const StateDelta& delta) {
   CHECK(sw_->getUpdateEvb()->inRunningEventBaseThread());
 
   processInterfaceUpdates(delta);
+  processInterfaceVrfUpdates(delta);
 
   const auto& oldState = delta.oldState();
   const auto& newState = delta.newState();

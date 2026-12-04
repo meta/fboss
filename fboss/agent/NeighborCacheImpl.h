@@ -90,6 +90,9 @@ class NeighborCacheImpl {
 
   void portFlushEntries(PortDescriptor port);
 
+  // Drops the cached entries without touching the switch state
+  void clearEntries();
+
   SwSwitch* getSw() const {
     return sw_;
   }

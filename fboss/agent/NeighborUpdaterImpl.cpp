@@ -423,6 +423,16 @@ void NeighborUpdaterImpl::interfaceRemoved(InterfaceID intfID) {
   }
 }
 
+void NeighborUpdaterImpl::interfaceVrfChanged(InterfaceID intfID) {
+  // Neighbors were flushed from the switch state; relearn them in the new VRF.
+  // Keep the caches: queued state updates still reference them.
+  auto iter = intfCaches_.find(intfID);
+  if (iter != intfCaches_.end()) {
+    iter->second->arpCache->clearEntries();
+    iter->second->ndpCache->clearEntries();
+  }
+}
+
 void NeighborUpdaterImpl::timeoutsChanged(
     std::chrono::seconds arpTimeout,
     std::chrono::seconds ndpTimeout,

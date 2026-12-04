@@ -2,6 +2,7 @@
 
 #include <gflags/gflags.h>
 #include <gtest/gtest.h>
+#include <netinet/icmp6.h>
 
 #include "fboss/agent/AddressUtil.h"
 #include "fboss/agent/AgentFeatures.h"
@@ -9,13 +10,16 @@
 #include "fboss/agent/EcmpResourceManager.h"
 #include "fboss/agent/FbossHwUpdateError.h"
 #include "fboss/agent/FibHelpers.h"
+#include "fboss/agent/NeighborUpdater.h"
 #include "fboss/agent/StateObserver.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwSwitchRouteUpdateWrapper.h"
 #include "fboss/agent/hw/mock/MockPlatform.h"
+#include "fboss/agent/packet/ICMPHdr.h"
 #include "fboss/agent/rib/RoutingInformationBase.h"
 #include "fboss/agent/state/ArpTable.h"
 #include "fboss/agent/state/Interface.h"
+#include "fboss/agent/state/NdpTable.h"
 #include "fboss/agent/state/SwitchState.h"
 #include "fboss/agent/state/Vrf.h"
 #include "fboss/agent/state/VxlanTunnel.h"
@@ -495,6 +499,43 @@ TEST(UpdateInterfaceVrfs, FlushesNeighbors) {
           ->getArpTable()
           ->size(),
       0);
+}
+
+TEST(UpdateInterfaceVrfs, RelearnsNeighbors) {
+  auto config = testConfigA();
+  auto handle = createVrfTestHandle(&config);
+  auto sw = handle->getSw();
+  const InterfaceID intfId{55};
+  const folly::IPAddressV6 neighborIp("2401:db00:2110:3055::2");
+  auto receiveNeighborAdvertisement = [&]() {
+    sw->getNeighborUpdater()->receivedNdpMineForIntf(
+        intfId,
+        neighborIp,
+        folly::MacAddress("02:00:00:00:00:02"),
+        PortDescriptor(PortID(11)),
+        ICMPv6Type::ICMPV6_TYPE_NDP_NEIGHBOR_ADVERTISEMENT,
+        ND_NA_FLAG_SOLICITED);
+    sw->getNeighborUpdater()->waitForPendingUpdates();
+    waitForStateUpdates(sw);
+  };
+  auto isNeighborProgrammed = [&]() {
+    return sw->getState()
+               ->getInterfaces()
+               ->getNode(intfId)
+               ->getNdpTable()
+               ->getEntryIf(neighborIp) != nullptr;
+  };
+  receiveNeighborAdvertisement();
+  ASSERT_TRUE(isNeighborProgrammed());
+
+  sw->updateInterfaceVrfs({{intfId, kTestVrf}});
+  waitForStateUpdates(sw);
+  sw->getNeighborUpdater()->waitForPendingUpdates();
+  ASSERT_FALSE(isNeighborProgrammed());
+
+  // The neighbor answers again in the new VRF
+  receiveNeighborAdvertisement();
+  EXPECT_TRUE(isNeighborProgrammed());
 }
 
 TEST(UpdateInterfaceVrfs, MoveBackToDefaultVrf) {

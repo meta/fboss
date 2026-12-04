@@ -875,6 +875,11 @@ void NeighborCacheImpl<NTable>::portFlushEntries(PortDescriptor port) {
 }
 
 template <typename NTable>
+void NeighborCacheImpl<NTable>::clearEntries() {
+  entries_.clear();
+}
+
+template <typename NTable>
 template <typename NeighborEntryThrift>
 std::list<NeighborEntryThrift> NeighborCacheImpl<NTable>::getCacheData() const {
   std::list<NeighborEntryThrift> thriftEntries;

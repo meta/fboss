@@ -208,6 +208,8 @@ void NeighborUpdaterNoopImpl::interfaceAdded(
     std::shared_ptr<SwitchState> state) {}
 
 void NeighborUpdaterNoopImpl::interfaceRemoved(InterfaceID intfID) {}
+
+void NeighborUpdaterNoopImpl::interfaceVrfChanged(InterfaceID intfID) {}
 uint32_t NeighborUpdaterNoopImpl::getProbesLeft(
     const InterfaceID& /*intfID*/,
     const folly::IPAddressV6& /*ip*/) {

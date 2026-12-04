@@ -73,6 +73,11 @@ class NeighborCache {
     impl_->portFlushEntries(port);
   }
 
+  void clearEntries() {
+    std::lock_guard<std::mutex> g(cacheLock_);
+    impl_->clearEntries();
+  }
+
   template <typename NeighborEntryThrift>
   std::list<NeighborEntryThrift> getCacheData() {
     std::lock_guard<std::mutex> g(cacheLock_);

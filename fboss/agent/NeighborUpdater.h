@@ -67,6 +67,7 @@ class NeighborUpdater : public StateObserver {
   void stateUpdated(const StateDelta& delta) override;
 
   void processInterfaceUpdates(const StateDelta& stateDelta);
+  void processInterfaceVrfUpdates(const StateDelta& stateDelta);
   void processVlanUpdates(const StateDelta& stateDelta);
 
   // Zero-cost forwarders. See comment in NeighborUpdater-defs.h.
