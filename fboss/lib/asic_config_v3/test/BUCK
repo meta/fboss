@@ -10,6 +10,9 @@ python_unittest(
     srcs = ["validate_asic_configs_contents.py"],
     labels = ["autodeps2_generated"],
     network_access = network_access_utils.none(),
+    resources = {
+        "//fboss/configs:asic_config_v3_inputs": "asic_config_v3_inputs",
+    },
     deps = [
         "fbsource//third-party/pypi/pyyaml:pyyaml",
         "//fboss/lib/asic_config_v3:base_generator",
@@ -25,6 +28,9 @@ python_unittest(
     srcs = ["validate_asic_configs_schemas.py"],
     labels = ["autodeps2_generated"],
     network_access = network_access_utils.none(),
+    resources = {
+        "//fboss/configs:asic_config_v3_inputs": "asic_config_v3_inputs",
+    },
     deps = [
         "fbsource//third-party/pypi/jsonschema:jsonschema",
         "fbsource//third-party/pypi/referencing:referencing",
@@ -62,6 +68,9 @@ python_unittest(
     srcs = ["test_schema_manifests.py"],
     labels = ["autodeps2_generated"],
     network_access = network_access_utils.none(),
+    resources = {
+        "//fboss/configs:asic_config_v3_inputs": "asic_config_v3_inputs",
+    },
     deps = [
         ":validate_asic_configs_schemas-library",
         "//fboss/lib/asic_config_v3:paths",
