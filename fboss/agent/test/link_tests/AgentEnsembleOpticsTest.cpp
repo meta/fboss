@@ -30,8 +30,7 @@ struct OpticsSidePerformanceMonitoringThresholds {
   // them instead of pam4eSnr.
   OpticsThresholdRange cwdm4Snr;
   // A ZR line side is coherent and runs oFEC, which corrects up to a
-  // theoretical pre-FEC BER of 2e-2 (OIF-800ZR). The limit is half of that,
-  // and a quarter of it under stress.
+  // theoretical pre-FEC BER of 2e-2 (OIF-800ZR). The limit is half of that.
   // Its SNR sits well under the PAM4 minimum, so it gets its own. Both are
   // media side only.
   OpticsThresholdRange zrPreFecBer{};
@@ -52,9 +51,9 @@ struct OpticsPerformanceMonitoringThresholds kCmisOpticsThresholds = {
             .preFecBer = {0, FLAGS_link_stress_test ? 5.0e-7 : 2.4e-5},
             .fecTailMax = {0, FLAGS_link_stress_test ? 11.0 : 14.0},
             .cwdm4Snr = {0.0, 49.0},
-            .zrPreFecBer = {0, FLAGS_link_stress_test ? 5.0e-3 : 1.0e-2},
-            // Same values as ZR_LOW_SNR_WARN and ZR_LOW_SNR_ERR
-            .zrSnr = {FLAGS_link_stress_test ? 13.0 : 12.0, 49.0},
+            .zrPreFecBer = {0, 1.0e-2},
+            // Same value as ZR_LOW_SNR_ERR
+            .zrSnr = {12.0, 49.0},
         },
     .hostThresholds =
         {
