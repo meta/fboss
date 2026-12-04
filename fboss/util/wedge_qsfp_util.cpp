@@ -1815,6 +1815,142 @@ void printLaneDomMonitors(const std::vector<Channel>& channels) {
   printf("\n");
 }
 
+// GET_Precoding reports one bit per lane of the 8 lane bank
+constexpr int kNumPrecodingLanes = 8;
+
+// Precoding of one direction, one bit per lane (bit n = lane n): the lanes
+// whose precoding is known, and those of them with precoding enabled
+struct LanePrecoding {
+  uint8_t known{0};
+  uint8_t enabled{0};
+};
+
+// Precoding of each direction, named from the module's point of view
+struct ModuleLanePrecoding {
+  LanePrecoding hostTx;
+  LanePrecoding hostRx;
+  LanePrecoding mediaTx;
+  LanePrecoding mediaRx;
+};
+
+// Prints the precoding of each lane, or N/A for the lanes that aren't known
+void printLanePrecoding(const ModuleLanePrecoding& precoding) {
+  printLaneLine("  Lane Precoding:", kNumPrecodingLanes);
+  auto printLanes = [](const char* direction, const LanePrecoding& lanes) {
+    printf("\n    %-22s", direction);
+    for (int lane = 0; lane < kNumPrecodingLanes; lane++) {
+      if ((lanes.known >> lane) & 1) {
+        printf(" %-12d", (lanes.enabled >> lane) & 1);
+      } else {
+        printf(" %-12s", "N/A");
+      }
+    }
+  };
+  printLanes("Media Tx (to fiber)", precoding.mediaTx);
+  printLanes("Media Rx (from fiber)", precoding.mediaRx);
+  printLanes("Host Tx (to ASIC)", precoding.hostTx);
+  printLanes("Host Rx (from ASIC)", precoding.hostRx);
+  printf("\n");
+}
+
+// Returns the precoding of a GET_Precoding reply, in which a direction is
+// either known on all lanes or not at all
+ModuleLanePrecoding toLanePrecoding(const CdbPrecodingInfo& precodingInfo) {
+  auto toLanes = [](std::optional<uint8_t> enabledLanes) {
+    return enabledLanes ? LanePrecoding{.known = 0xFF, .enabled = *enabledLanes}
+                        : LanePrecoding{};
+  };
+  return ModuleLanePrecoding{
+      .hostTx = toLanes(precodingInfo.hostTxLanes),
+      .hostRx = toLanes(precodingInfo.hostRxLanes),
+      .mediaTx = toLanes(precodingInfo.mediaTxLanes),
+      .mediaRx = toLanes(precodingInfo.mediaRxLanes)};
+}
+
+// Returns the lanes (bit n = lane n) of portName in portNameToLanes
+uint8_t getPortPrecodingLanes(
+    const std::string& portName,
+    const std::map<std::string, std::vector<int32_t>>& portNameToLanes) {
+  uint8_t lanes = 0;
+  auto portLanes = portNameToLanes.find(portName);
+  if (portLanes == portNameToLanes.end()) {
+    return lanes;
+  }
+  for (auto lane : portLanes->second) {
+    if (lane >= 0 && lane < kNumPrecodingLanes) {
+      lanes |= 1 << lane;
+    }
+  }
+  return lanes;
+}
+
+// Returns the precoding the module reports, from the operational precoding
+// state qsfp_service publishes. The lanes of the ports it doesn't list, and
+// of the sides the module can't override, aren't known. Returns std::nullopt
+// if the module can't override precoding.
+std::optional<ModuleLanePrecoding> getLanePrecoding(
+    const TcvrState& tcvrState) {
+  const auto& precodingSupport =
+      *tcvrState.diagCapability()->precodingSupport();
+  if (!*precodingSupport.system() && !*precodingSupport.line()) {
+    return std::nullopt;
+  }
+  ModuleLanePrecoding precoding;
+  const auto& settings = tcvrState.settings();
+  if (!settings || !settings->precodingOperationalState() ||
+      !settings->precodingOperationalState()->portPrecodingMap()) {
+    return precoding;
+  }
+  auto setLanes = [](LanePrecoding& lanes, uint8_t portLanes, bool enabled) {
+    lanes.known |= portLanes;
+    if (enabled) {
+      lanes.enabled |= portLanes;
+    }
+  };
+  for (const auto& [portName, portPrecoding] :
+       *settings->precodingOperationalState()->portPrecodingMap()) {
+    if (!portPrecoding.tcvrPrecoding()) {
+      continue;
+    }
+    const auto& state = *portPrecoding.tcvrPrecoding();
+    if (*precodingSupport.system()) {
+      const auto hostLanes =
+          getPortPrecodingLanes(portName, *tcvrState.portNameToHostLanes());
+      setLanes(precoding.hostTx, hostLanes, *state.systemTx());
+      setLanes(precoding.hostRx, hostLanes, *state.systemRx());
+    }
+    if (*precodingSupport.line()) {
+      const auto mediaLanes =
+          getPortPrecodingLanes(portName, *tcvrState.portNameToMediaLanes());
+      setLanes(precoding.mediaTx, mediaLanes, *state.lineTx());
+      setLanes(precoding.mediaRx, mediaLanes, *state.lineRx());
+    }
+  }
+  return precoding;
+}
+
+// Reads the per-lane precoding from the state qsfp_service publishes. Returns
+// std::nullopt if the module doesn't support precoding or qsfp_service can't
+// provide it.
+std::optional<ModuleLanePrecoding> getLanePrecodingViaService(
+    unsigned int port) {
+  try {
+    folly::EventBase evb;
+    const int32_t tcvrId = port - 1;
+    auto tcvrInfos = fetchInfoFromQsfpService({tcvrId}, evb);
+    auto tcvrInfo = tcvrInfos.find(tcvrId);
+    if (tcvrInfo != tcvrInfos.end()) {
+      return getLanePrecoding(*tcvrInfo->second.tcvrState());
+    }
+  } catch (const std::exception& ex) {
+    XLOG(DBG2) << fmt::format(
+        "Port {}: failed to get precoding from qsfp_service: {}",
+        port,
+        ex.what());
+  }
+  return std::nullopt;
+}
+
 void printThresholds(const AlarmThreshold& thresholds) {
   printf("  Thresholds:\n");
   auto printMonitorThreshold = [](const char* monitor,
@@ -2384,6 +2520,9 @@ void printCmisDetailService(
       "  EEPROM Checksum: %s\n",
       *tcvrState.eepromCsumValid() ? "Valid" : "Invalid");
   printSignalsAndSettings(transceiverInfo);
+  if (auto precoding = getLanePrecoding(tcvrState)) {
+    printLanePrecoding(*precoding);
+  }
   printDomMonitors(transceiverInfo);
   printVendorInfo(transceiverInfo);
   if (auto tunablelaserstatus = tcvrState.tunableLaserStatus()) {
@@ -2433,6 +2572,52 @@ std::optional<uint16_t> getCmisFwBuildNumberFromCdb(
     fprintf(
         stderr,
         "Port %u: failed to fetch FW build number via CDB: %s\n",
+        port,
+        ex.what());
+  }
+  return std::nullopt;
+}
+
+// Reads the operational precoding over the local I2C bus with the
+// vendor-specific precoding CDB commands. Only used when qsfp_service isn't
+// running, since the commands span several I2C transactions. Returns
+// std::nullopt if the module doesn't support precoding or a command fails.
+std::optional<ModuleLanePrecoding> getLanePrecodingDirect(
+    DirectI2cInfo& i2cInfo,
+    unsigned int port) {
+  constexpr uint64_t kPrecodingCdbTimeoutUsec = 1000000;
+  try {
+    auto qsfpImpl = std::make_unique<WedgeQsfp>(
+        port - 1,
+        i2cInfo.bus,
+        i2cInfo.transceiverManager,
+        /*logBuffer*/ nullptr);
+    CdbCommandBlock cdbBlock;
+    cdbBlock.createCdbCmdPrecodingCapabilitiesAdvertisement();
+    if (!cdbBlock.cmisRunCdbCommand(qsfpImpl.get(), kPrecodingCdbTimeoutUsec)) {
+      return std::nullopt;
+    }
+    constexpr uint8_t kRequiredMask =
+        kCdbVsCapSetPrecodingMask | kCdbVsCapGetPrecodingMask;
+    if ((cdbBlock.getPrecodingSupportMask().value_or(0) & kRequiredMask) !=
+        kRequiredMask) {
+      return std::nullopt;
+    }
+    cdbBlock.createCdbCmdGetPrecoding();
+    if (!cdbBlock.cmisRunCdbCommand(qsfpImpl.get(), kPrecodingCdbTimeoutUsec)) {
+      return std::nullopt;
+    }
+    const auto precodingInfo = cdbBlock.getPrecodingInfo();
+    if (!precodingInfo ||
+        (!precodingInfo->hostPrecodingOverrideSupported &&
+         !precodingInfo->mediaPrecodingOverrideSupported)) {
+      return std::nullopt;
+    }
+    return toLanePrecoding(*precodingInfo);
+  } catch (const std::exception& ex) {
+    fprintf(
+        stderr,
+        "Port %u: failed to read precoding via CDB: %s\n",
         port,
         ex.what());
   }
@@ -2664,6 +2849,24 @@ void printCmisDetail(
         (static_cast<uint32_t>(page12Buf[7]) << 8) |
         (static_cast<uint32_t>(page12Buf[8]));
     printf("%u", frequencyMhz);
+  }
+  // The precoding CDB commands need CDB support and only address 8 lanes, so
+  // flat memory and multi-bank modules don't support precoding
+  const bool multiBank =
+      lowerBuf[0] == static_cast<uint8_t>(TransceiverModuleIdentifier::CPO) &&
+      lowerBuf[70] > 1;
+  if (!flatMem && !multiBank &&
+      (page01Buf[163 - 128] & FieldMasks::CDB_SUPPORT_MASK)) {
+    // While qsfp_service is running, use the precoding it publishes so that no
+    // CDB command interleaves with its I2C accesses
+    auto precoding =
+        (i2cInfo && !QsfpServiceDetector::getInstance()->isQsfpServiceActive())
+        ? getLanePrecodingDirect(*i2cInfo, port)
+        : getLanePrecodingViaService(port);
+    if (precoding) {
+      printf("\n");
+      printLanePrecoding(*precoding);
+    }
   }
   if (auto timeCollected = cmisData.timeCollected()) {
     printf("\nTime collected: %s", getLocalTime(*timeCollected).c_str());
