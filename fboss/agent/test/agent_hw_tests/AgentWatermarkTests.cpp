@@ -561,6 +561,8 @@ TEST_F(AgentWatermarkTest, VerifyQueueWatermarkAccuracy) {
 
       uint64_t expectedWatermarkBytes;
       uint64_t roundedWatermarkBytes;
+      // How far the reported watermark may exceed roundedWatermarkBytes
+      uint64_t allowedExtraWatermarkBytes = 0;
       if (asic->getAsicType() == cfg::AsicType::ASIC_TYPE_JERICHO2) {
         // For Jericho2, there is a limitation that one packet less than
         // expected watermark shows up in watermark.
@@ -577,6 +579,8 @@ TEST_F(AgentWatermarkTest, VerifyQueueWatermarkAccuracy) {
             utility::getEffectiveBytesPerPacket(asic, txPacketLen) *
             kNumberOfPacketsToSend;
         roundedWatermarkBytes = expectedWatermarkBytes;
+        // G202X reports one extra buffer after a cold boot
+        allowedExtraWatermarkBytes = asic->getPacketBufferUnitSize();
       } else {
         expectedWatermarkBytes =
             utility::getEffectiveBytesPerPacket(asic, txPacketLen) *
@@ -592,12 +596,18 @@ TEST_F(AgentWatermarkTest, VerifyQueueWatermarkAccuracy) {
         if (queueWaterMarks.at(kQueueId) > maxWatermarks) {
           maxWatermarks = queueWaterMarks.at(kQueueId);
         }
-        EXPECT_EVENTUALLY_EQ(maxWatermarks, roundedWatermarkBytes);
+        EXPECT_EVENTUALLY_GE(
+            maxWatermarks, static_cast<int64_t>(roundedWatermarkBytes));
+        EXPECT_EVENTUALLY_LE(
+            maxWatermarks,
+            static_cast<int64_t>(
+                roundedWatermarkBytes + allowedExtraWatermarkBytes));
       });
 
       XLOG(DBG0) << "Expected rounded watermark bytes: "
                  << roundedWatermarkBytes
                  << ", reported watermark bytes: " << maxWatermarks
+                 << ", allowed extra bytes: " << allowedExtraWatermarkBytes
                  << ", pkts TXed: " << kNumberOfPacketsToSend
                  << ", pktLen: " << txPacketLen << ", effectiveBytesPerPacket: "
                  << utility::getEffectiveBytesPerPacket(asic, txPacketLen);
