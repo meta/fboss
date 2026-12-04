@@ -889,7 +889,7 @@ void CdbCommandBlock::createCdbCmdGeneric(
  */
 uint8_t CdbCommandBlock::getResponseData(uint8_t** pResponse) {
   *pResponse = cdbFields_.cdbLplMemory.cdbLplFlatMemory;
-  return cdbFields_.cdbRlplLength;
+  return std::min(cdbFields_.cdbRlplLength, kCdbLplMemoryLength);
 }
 
 /*

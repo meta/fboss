@@ -4636,6 +4636,18 @@ TEST(CdbCommandBlockTest, precodingSupportMaskReadFromEplOnInvalidRlplLength) {
   EXPECT_EQ(CdbCommandBlock::readPrecodingSupportMaskFromEpl(&tcvr), 0x03);
 }
 
+TEST(CdbCommandBlockTest, responseDataIsLimitedToTheLpl) {
+  CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
+  tcvr.setRlplLength(kCdbCmdVsCapabilities, 0xf0);
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdPrecodingCapabilitiesAdvertisement();
+
+  ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
+  uint8_t* response = nullptr;
+  EXPECT_EQ(
+      cdb.getResponseData(&response), CdbCommandBlock::kCdbLplMemoryLength);
+}
+
 TEST(CdbCommandBlockTest, precodingInfoHasOperationalLanesOfValidSidesOnly) {
   CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
   // Host override supported and host operational precoding valid, media
