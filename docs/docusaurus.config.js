@@ -52,7 +52,7 @@ const darkCodeTheme = require('prism-react-renderer/themes/dracula');
   ],
 
   plugins: [
-    require.resolve('./src/plugins/changelog'),
+    require.resolve('./src/plugins/wiki-updates'),
   ],
 
   themeConfig:
@@ -74,7 +74,7 @@ const darkCodeTheme = require('prism-react-renderer/themes/dracula');
           {label: 'Lab Distro', position: 'left', docId: 'lab_distro/distro_image_manifest', type: 'doc'},
           {label: 'Architecture', position: 'left', docId: 'architecture/meta_switch_architecture', type: 'doc'},
           {label: 'Test Results', position: 'left', docId: 'test_results/test_results', type: 'doc'},
-          {label: 'Changelog', to: '/changelog', position: 'left'},
+          {label: 'Wiki Updates', to: '/wiki-updates', position: 'left'},
           {
             href: 'https://github.com/meta/fboss',
             label: 'GitHub',

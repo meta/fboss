@@ -4,8 +4,8 @@
 
 /*
  *  NOTE: This will only work if building documentation from a git repo.
- *  Meta employees building this internally will see errors and an empty
- *  changelog.
+ *  Meta employees building this internally will see an empty list of
+ *  wiki updates.
  */
 
 const path = require('path');
@@ -16,14 +16,14 @@ const {normalizeUrl} = require('@docusaurus/utils');
  * @param {import('@docusaurus/types').LoadContext} context
  * @returns {import('@docusaurus/types').Plugin}
  */
-module.exports = function changelogPlugin(context) {
+module.exports = function wikiUpdatesPlugin(context) {
   const {siteDir, baseUrl} = context;
 
   return {
-    name: 'changelog-plugin',
+    name: 'wiki-updates-plugin',
 
     async loadContent() {
-      const changelogs = [];
+      const updates = [];
 
       // Check if this is a git repo
       let isGitRepo = false;
@@ -31,10 +31,10 @@ module.exports = function changelogPlugin(context) {
         execSync('git rev-parse --git-dir', {cwd: siteDir, stdio: 'pipe'});
         isGitRepo = true;
       } catch (e) {
-        console.warn('[Changelog Plugin] Not in a git repository - changelog will be empty');
+        console.warn('[Wiki Updates Plugin] Not in a git repository - wiki updates will be empty');
       }
 
-      // Generate changelog entries from git commits
+      // Generate wiki update entries from git commits
       if (isGitRepo) {
         try {
           let commits = [];
@@ -73,7 +73,7 @@ module.exports = function changelogPlugin(context) {
               return acc;
             }, {});
 
-            // Create changelog entries for each month
+            // Create wiki update entries for each month
             Object.entries(commitsByMonth).forEach(([monthKey, monthCommits]) => {
               const [year, month] = monthKey.split('-');
               const monthName = new Date(year, parseInt(month) - 1).toLocaleString('en-US', {
@@ -81,7 +81,7 @@ module.exports = function changelogPlugin(context) {
                 year: 'numeric',
               });
 
-              changelogs.push({
+              updates.push({
                 id: `git-${monthKey}`,
                 title: monthName,
                 date: `${monthKey}-01`,
@@ -91,12 +91,12 @@ module.exports = function changelogPlugin(context) {
             });
           }
         } catch (error) {
-          console.warn('[Changelog Plugin] Could not load git history:', error.message);
+          console.warn('[Wiki Updates Plugin] Could not load git history:', error.message);
         }
       }
 
       // Sort by date (newest first)
-      return changelogs.sort((a, b) => {
+      return updates.sort((a, b) => {
         return new Date(b.date) - new Date(a.date);
       });
     },
@@ -105,19 +105,19 @@ module.exports = function changelogPlugin(context) {
       const {addRoute, createData} = actions;
 
       // Create a data file that can be imported
-      const changelogData = await createData(
-        'changelog.json',
+      const updatesData = await createData(
+        'wiki-updates.json',
         JSON.stringify(content, null, 2)
       );
 
-      const changelogPath = normalizeUrl([baseUrl, '/changelog']);
+      const updatesPath = normalizeUrl([baseUrl, '/wiki-updates']);
 
-      // Add route for changelog page
+      // Add route for wiki updates page
       addRoute({
-        path: changelogPath,
-        component: '@site/src/plugins/changelog/ChangelogPage.js',
+        path: updatesPath,
+        component: '@site/src/plugins/wiki-updates/WikiUpdatesPage.js',
         modules: {
-          changelog: changelogData,
+          updates: updatesData,
         },
       });
     },

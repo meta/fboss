@@ -7,31 +7,38 @@ import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import styles from './changelog.module.css';
 
-export default function ChangelogPage(props) {
+export default function WikiUpdatesPage(props) {
   const {siteConfig} = useDocusaurusContext();
 
   // When using modules in Docusaurus routes, the data is imported and accessible via props
-  // The changelog module contains the actual data array
-  const changelogData = props.changelog?.default || props.changelog || [];
-  const changelog = Array.isArray(changelogData) ? changelogData : [];
+  // The updates module contains the actual data array
+  const updatesData = props.updates?.default || props.updates || [];
+  const updates = Array.isArray(updatesData) ? updatesData : [];
 
   return (
     <Layout
-      title="Changelog"
-      description="FBOSS Documentation Changelog - Recent updates and releases">
+      title="Wiki Updates"
+      description="Changes to the FBOSS documentation, grouped by month">
       <main className="container margin-vert--lg">
         <div className="row">
           <div className="col col--8 col--offset-2">
-            <h1>Changelog</h1>
+            <h1>Wiki Updates</h1>
             <p className="margin-bottom--lg">
-              Stay up to date with the latest changes and improvements to FBOSS Documentation.
+              Changes to the FBOSS documentation, grouped by month.
             </p>
 
-            {changelog.length === 0 ? (
-              <p>No changelog entries yet.</p>
+            {updates.length === 0 ? (
+              <p>
+                Wiki updates are built from git history, so they only appear on
+                the{' '}
+                <a href="https://meta.github.io/fboss/wiki-updates/">
+                  public site
+                </a>
+                .
+              </p>
             ) : (
               <div className={styles.changelogList}>
-                {changelog.map((entry) => (
+                {updates.map((entry) => (
                   <article key={entry.id} className={styles.changelogEntry}>
                     <header>
                       <h2 className={styles.changelogTitle}>
@@ -48,6 +55,7 @@ export default function ChangelogPage(props) {
                             year: 'numeric',
                             month: 'long',
                             day: 'numeric',
+                            timeZone: 'UTC',
                           })}
                         </time>
                       )}
