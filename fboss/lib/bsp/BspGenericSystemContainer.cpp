@@ -14,6 +14,7 @@
 #include "fboss/lib/bsp/m4062nhp/M4062nhpBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4340nhp/M4340nhpBspPlatformMapping.h"
 #include "fboss/lib/bsp/m5120csc/M5120cscBspPlatformMapping.h"
+#include "fboss/lib/bsp/m6060actl/M6060ACTLBspPlatformMapping.h"
 #include "fboss/lib/bsp/meru800bfa/Meru800bfaBspPlatformMapping.h"
 #include "fboss/lib/bsp/meru800bia/Meru800biaBspPlatformMapping.h"
 #include "fboss/lib/bsp/minipack3bta/Minipack3BTABspPlatformMapping.h"
@@ -244,6 +245,15 @@ M4340nhpSystemContainer::getInstance() {
   // cannot drop its registration with the SingletonVault.
   // NOLINTNEXTLINE(readability-static-accessed-through-instance)
   return _m4340nhpSystemContainer.try_get();
+}
+
+using M6060ACTLSystemContainer =
+    BspGenericSystemContainer<M6060ACTLBspPlatformMapping>;
+folly::Singleton<M6060ACTLSystemContainer> _m6060actlSystemContainer;
+template <>
+std::shared_ptr<M6060ACTLSystemContainer>
+M6060ACTLSystemContainer::getInstance() {
+  return _m6060actlSystemContainer.try_get();
 }
 
 } // namespace fboss
