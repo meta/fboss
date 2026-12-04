@@ -748,6 +748,14 @@ struct TransceiverSettings {
   7: optional list<MediaLaneSettings> mediaLaneSettings;
   8: optional list<HostLaneSettings> hostLaneSettings;
   9: optional list<MediaInterfaceId> mediaInterface;
+  // Precoding of the module's ports from the qsfp_service config. Unlike the
+  // other fields, it isn't read from the module. Only set on modules that can
+  // override precoding.
+  10: optional link.PrecodingPorts precodingConfig;
+  // Precoding of the module's ports as the module reports it through the
+  // vendor-specific GET_Precoding CDB command. Only set on modules that can
+  // override precoding.
+  11: optional link.PrecodingPorts precodingOperationalState;
 }
 
 // maintained and populated by qsfp service

@@ -5168,6 +5168,42 @@ TEST_F(CmisPrecodingReadbackTest, readbackGivesUpAfterThreeAttempts) {
   EXPECT_EQ(operationalPrecoding(), std::nullopt);
 }
 
+// The published state has the precoding requested for the module's ports and
+// the precoding the module reports.
+TEST_F(
+    CmisPrecodingReadbackTest,
+    tcvrStateHasPrecodingConfigAndOperationalState) {
+  setPortPrecoding(
+      {kCdbPrecodingHostOverrideSupportedMask |
+           kCdbPrecodingHostOperationalValidMask,
+       0,
+       0x0F,
+       0,
+       0,
+       0});
+  refresh(10);
+
+  const auto tcvrState = *xcvr_->getTransceiverInfo().tcvrState();
+  link::PrecodingPorts expected;
+  expected.portPrecodingMap().ensure()[portName_].tcvrPrecoding() =
+      toPrecodingState({.hostTx = true});
+  ASSERT_TRUE(tcvrState.settings().has_value());
+  EXPECT_EQ(tcvrState.settings()->precodingConfig().to_optional(), expected);
+  EXPECT_EQ(
+      tcvrState.settings()->precodingOperationalState().to_optional(),
+      expected);
+}
+
+// Modules that can't override precoding don't publish it.
+TEST_F(CmisTest, tcvrStateHasNoPrecodingWithoutPrecodingSupport) {
+  auto xcvr = overrideCmisModule<Cmis400GLr4Transceiver>(TransceiverID(1));
+
+  const auto tcvrState = *xcvr->getTransceiverInfo().tcvrState();
+  ASSERT_TRUE(tcvrState.settings().has_value());
+  EXPECT_FALSE(tcvrState.settings()->precodingConfig().has_value());
+  EXPECT_FALSE(tcvrState.settings()->precodingOperationalState().has_value());
+}
+
 TEST_F(CmisTest, setPrecodingSendsNothingForUnsupportedSidesOnly) {
   auto xcvr = overrideCmisModule<HostPrecodingTransceiver>(TransceiverID(0));
 

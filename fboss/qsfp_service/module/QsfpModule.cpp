@@ -25,6 +25,7 @@
 #include "fboss/lib/AlertLogger.h"
 #include "fboss/lib/link_snapshots/AsyncFileWriterFactory.h"
 #include "fboss/lib/phy/gen-cpp2/phy_types.h"
+#include "fboss/qsfp_service/QsfpConfig.h"
 #include "fboss/qsfp_service/StatsPublisher.h"
 #include "fboss/qsfp_service/if/gen-cpp2/transceiver_types.h"
 #include "fboss/qsfp_service/module/TransceiverImpl.h"
@@ -643,6 +644,16 @@ void QsfpModule::updateCachedTransceiverInfoLocked(ModuleStatus moduleStatus) {
     if (diagCapability.has_value()) {
       tcvrState.diagCapability() = diagCapability.value();
     }
+    if (diagCapability &&
+        (*diagCapability->precodingSupport()->system() ||
+         *diagCapability->precodingSupport()->line())) {
+      // The ports programmed on the module may have changed since its
+      // precoding was last read
+      updatePrecodingOperationalStateLocked();
+      auto& settings = tcvrState.settings().ensure();
+      settings.precodingConfig() = getPrecodingConfigLocked();
+      settings.precodingOperationalState() = precodingOperationalState_;
+    }
     // lpoModule() Deprecated. Use ModuleTechnolgy instead.
     tcvrState.lpoModule() = isLpoModule();
 
@@ -1011,6 +1022,18 @@ std::set<uint8_t> QsfpModule::getPortLanes(
       side == phy::Side::SYSTEM ? portNameToHostLanes_ : portNameToMediaLanes_;
   auto lanes = portNameToLanes.find(portName);
   return lanes == portNameToLanes.end() ? std::set<uint8_t>{} : lanes->second;
+}
+
+link::PrecodingPorts QsfpModule::getPrecodingConfigLocked() const {
+  link::PrecodingPorts precodingConfig;
+  auto& portPrecodingMap = precodingConfig.portPrecodingMap().ensure();
+  for (const auto& [portName, _] : portNameToHostLanes_) {
+    portPrecodingMap[portName].tcvrPrecoding() =
+        toPrecodingState(getPrecodingRequest(
+            tcvrConfig_ ? tcvrConfig_->precodingConfig_ : std::nullopt,
+            portName));
+  }
+  return precodingConfig;
 }
 
 void QsfpModule::refresh() {

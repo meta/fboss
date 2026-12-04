@@ -1441,7 +1441,7 @@ class CmisModule : public QsfpModule {
       const std::string& portName,
       std::string_view direction) const;
   // Updates precodingOperationalState_ from precodingLanes_
-  void updatePrecodingOperationalStateLocked();
+  void updatePrecodingOperationalStateLocked() override;
   // Same, for a module that can override the precoding of the given sides.
   // Used during discovery, which holds the diagsCapability_ lock.
   void updatePrecodingOperationalStateLocked(

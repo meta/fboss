@@ -752,6 +752,14 @@ class QsfpModule : public Transceiver {
       bool /* setLoopback */,
       phy::LoopbackMode /* mode */) {}
 
+  // Updates precodingOperationalState_ from the precoding last read from the
+  // module
+  virtual void updatePrecodingOperationalStateLocked() {}
+
+  // Returns the precoding of the ports programmed on the module, from the
+  // qsfp_service config
+  link::PrecodingPorts getPrecodingConfigLocked() const;
+
   virtual std::optional<TunableLaserStatus> getTunableLaserStatus() {
     return std::nullopt;
   }
