@@ -12,7 +12,8 @@ const darkCodeTheme = require('prism-react-renderer/themes/dracula');
 (module.exports = {
   title: 'FBOSS Documentation', // TODO
   tagline: 'https://github.com/meta/fboss', // TODO
-  url: 'https://internalfb.com',
+  // GitHub Pages serves the public site, so its feed and sitemap links need that host.
+  url: process.env.GITHUB_ACTIONS ? 'https://meta.github.io' : 'https://internalfb.com',
   baseUrl: '/fboss/',
   onBrokenLinks: 'throw',
   onBrokenMarkdownLinks: 'throw',
@@ -41,7 +42,18 @@ const darkCodeTheme = require('prism-react-renderer/themes/dracula');
         staticDocsProject: 'fboss',
         trackingFile: 'fbcode/staticdocs/WATCHED_FILES',
         blog: {
-          showReadingTime: true,
+          path: 'changelog',
+          routeBasePath: 'changelog',
+          blogTitle: 'FBOSS OSS Changelog',
+          blogDescription: 'Monthly changes to FBOSS OSS that affect how vendors build, test and integrate FBOSS',
+          blogSidebarTitle: 'All months',
+          blogSidebarCount: 'ALL',
+          showReadingTime: false,
+          feedOptions: {
+            type: ['rss', 'atom'],
+            title: 'FBOSS OSS Changelog',
+            copyright: 'Copyright © 2004-Present Facebook. All Rights Reserved.',
+          },
           editUrl: 'https://www.internalfb.com/code/fbsource/fbcode/fboss/github/docs', // TODO change to path to your project in fbsource/www
         },
         theme: {
@@ -74,7 +86,16 @@ const darkCodeTheme = require('prism-react-renderer/themes/dracula');
           {label: 'Lab Distro', position: 'left', docId: 'lab_distro/distro_image_manifest', type: 'doc'},
           {label: 'Architecture', position: 'left', docId: 'architecture/meta_switch_architecture', type: 'doc'},
           {label: 'Test Results', position: 'left', docId: 'test_results/test_results', type: 'doc'},
-          {label: 'Wiki Updates', to: '/wiki-updates', position: 'left'},
+          {
+            type: 'dropdown',
+            label: 'Changelog',
+            to: '/changelog',
+            position: 'left',
+            items: [
+              {label: 'OSS Changelog', to: '/changelog'},
+              {label: 'Wiki Updates', to: '/wiki-updates'},
+            ],
+          },
           {
             href: 'https://github.com/meta/fboss',
             label: 'GitHub',
