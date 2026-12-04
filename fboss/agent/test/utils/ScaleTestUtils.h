@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 DECLARE_int32(ecmp_resource_percentage);
 
@@ -30,6 +31,13 @@ constexpr auto evenUcmpWeight = 2;
 
 // C(n, k): ceiling on how many width-wide distinct groups n ports supply.
 uint64_t numDistinctEcmpGroups(size_t numPorts, size_t groupWidth);
+
+// The rank-th groupSize-element combination of poolSize indexes, in
+// increasing order. Distinct ranks give distinct sets, and retrieving
+// one rank avoids materializing all C(poolSize, groupSize) combinations.
+// Throws std::out_of_range when rank >= C(poolSize, groupSize).
+std::vector<size_t>
+combinationAtRank(size_t rank, size_t groupSize, size_t poolSize);
 
 std::vector<std::vector<PortDescriptor>> generateEcmpGroupScale(
     const std::vector<PortDescriptor>& inputs,

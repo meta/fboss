@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <stdexcept>
 
 namespace facebook::fboss::utility {
 const int kMaxEcmpGroups = 5000;
@@ -73,6 +74,34 @@ uint64_t numDistinctEcmpGroups(size_t numPorts, size_t groupWidth) {
     }
   }
   return static_cast<uint64_t>(result);
+}
+
+// The rank-th combination, via the combinatorial number system: at each
+// position, skip whole blocks of combinations starting with a larger
+// index. Distinct ranks give distinct sets, so a test cycling pool
+// indexes (pool[(i + j) % n]) cannot collapse to n groups.
+std::vector<size_t>
+combinationAtRank(size_t rank, size_t groupSize, size_t poolSize) {
+  if (rank >= numDistinctEcmpGroups(poolSize, groupSize)) {
+    throw std::out_of_range("combination rank out of range");
+  }
+  std::vector<size_t> result;
+  result.reserve(groupSize);
+  size_t start = 0;
+  size_t remainingRank = rank;
+  for (size_t pos = 0; pos < groupSize; ++pos) {
+    size_t remaining = groupSize - pos - 1;
+    for (size_t x = start;; ++x) {
+      uint64_t count = numDistinctEcmpGroups(poolSize - x - 1, remaining);
+      if (remainingRank < count) {
+        result.push_back(x);
+        start = x + 1;
+        break;
+      }
+      remainingRank -= static_cast<size_t>(count);
+    }
+  }
+  return result;
 }
 
 // Generate all possible combinations of k selections of the input
