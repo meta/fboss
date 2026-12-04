@@ -1,0 +1,39 @@
+flowchart LR
+  subgraph SRC["Platform inputs"]
+    direction TB
+    PM["<b>platform_mapping/</b><br/>static mapping, port profiles,<br/>SI settings, platform descriptor CSVs"]
+    AC["<b>asic_config/asic_config.json</b><br/>ASIC family defaults, platform<br/>overrides, variants"]
+    FS["<b>forwarding_stack/</b><br/>config_generation.json<br/>link_topology/*.csv"]
+  end
+
+  SH["<b>Shared feature defaults</b><br/>generic/forwarding_stack/agent/<br/>feature_default_command_args_config.json"]
+
+  subgraph GEN["Generated inputs"]
+    direction TB
+    PMG["<b>platform_mapping/generated/</b><br/>platform_descriptor.json<br/>raw_platform_mapping.json<br/>port_id_to_port_assignment.json"]
+    ACG["<b>asic_config/generated/</b><br/>default.yml, hw_test.yml,<br/>benchmark.yml"]
+  end
+
+  PM -- "platform_mapping_v2" --> PMG
+  AC -- "asic_config_v3" --> ACG
+
+  CLI{{"<b>fboss2 config gen agent</b>"}}
+  PMG --> CLI
+  ACG --> CLI
+  FS --> CLI
+  SH --> CLI
+
+  subgraph OUT["forwarding_stack/generated/agent/"]
+    direction TB
+    HW["hw_test.conf"]
+    BM["benchmark.conf"]
+    LT["link_test[_variant].conf"]
+    DF["default.conf"]
+  end
+
+  CLI --> HW & BM & LT & DF
+
+  HW --> T1["Agent HW and SAI tests"]
+  BM --> T2["Agent benchmarks"]
+  LT --> T3["Link tests"]
+  DF --> T4["Standalone Agent"]
