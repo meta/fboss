@@ -40,6 +40,20 @@ static constexpr uint16_t kCdbCommandGetFirmwareInfo = 0x0100;
 static constexpr uint16_t kCdbCommandModuleQuery = 0x0000;
 static constexpr uint16_t kCdbCommandSymbolErrorHistogram = 0x9000;
 static constexpr uint16_t kCdbCommandRxErrorHistogram = 0x9001;
+static constexpr uint16_t kCdbCommandVsCapabilitiesAdvertisement = 0xA040;
+static constexpr uint16_t kCdbCommandSetPrecoding = 0xA082;
+static constexpr uint16_t kCdbCommandGetPrecoding = 0xA083;
+
+// SET_Precoding (0xA082) LPL layout: host Tx, host Rx, media Tx and media Rx
+// fields of two bytes each, with two bits per lane
+static constexpr uint8_t kCdbSetPrecodingLplLength = 8;
+static constexpr int kCdbSetPrecodingHostTxOffset = 0;
+static constexpr int kCdbSetPrecodingHostRxOffset = 2;
+static constexpr int kCdbSetPrecodingMediaTxOffset = 4;
+static constexpr int kCdbSetPrecodingMediaRxOffset = 6;
+static constexpr uint8_t kCdbSetPrecodingEnable = 1;
+static constexpr uint8_t kCdbSetPrecodingDisable = 2;
+static constexpr int kCdbSetPrecodingNumLanes = 8;
 
 // CDB command busy status values (internal to CDB polling loop)
 static constexpr uint8_t kCdbCommandStatusReadFailureUnknown = 0x00;
@@ -671,6 +685,107 @@ void CdbCommandBlock::createCdbCmdRxErrorHistogram(
 
   cdbFields_.cdbLplMemory.cdbLplFlatMemory[1] = laneId;
   cdbFields_.cdbLplMemory.cdbLplFlatMemory[2] = mediaSide ? 0x0 : 0x1;
+  cdbFields_.cdbChecksum = onesComplementSum();
+}
+
+/*
+ * createCdbCmdPrecodingCapabilitiesAdvertisement
+ *
+ * Creates the vendor-specific Capabilities Advertisement command (CMD 0xA040)
+ * asking the module whether it implements the SET_Precoding (0xA082) and
+ * GET_Precoding (0xA083) commands. The reply is a bitmask with one bit per
+ * command, starting at the requested CdbCodeRangeStart.
+ * Command Data (LPL):
+ *   Bytes 136-137: CdbCodeRangeStart (0xA082)
+ *   Bytes 138-139: RangeLength (2)
+ */
+void CdbCommandBlock::createCdbCmdPrecodingCapabilitiesAdvertisement() {
+  resetCdbBlock();
+  cdbFields_.cdbCommandCode = htons(kCdbCommandVsCapabilitiesAdvertisement);
+  cdbFields_.cdbEplLength = 0;
+  cdbFields_.cdbLplLength = 4;
+
+  constexpr uint16_t kRangeLength = 2;
+  auto* lpl = cdbFields_.cdbLplMemory.cdbLplFlatMemory;
+  lpl[0] = kCdbCommandSetPrecoding >> 8;
+  lpl[1] = kCdbCommandSetPrecoding & 0xff;
+  lpl[2] = kRangeLength >> 8;
+  lpl[3] = kRangeLength & 0xff;
+  cdbFields_.cdbChecksum = onesComplementSum();
+}
+
+/*
+ * createCdbCmdGetPrecoding
+ *
+ * Creates the vendor-specific GET_Precoding command (CMD 0xA083). The reply
+ * carries the precoding override capabilities and the operational per-lane
+ * precoding of the host and media side.
+ */
+void CdbCommandBlock::createCdbCmdGetPrecoding() {
+  resetCdbBlock();
+  cdbFields_.cdbCommandCode = htons(kCdbCommandGetPrecoding);
+  cdbFields_.cdbEplLength = 0;
+
+  cdbFields_.cdbLplLength = 0;
+  cdbFields_.cdbChecksum = onesComplementSum();
+}
+
+/*
+ * Fills one two byte SET_Precoding field: enable on the owned lanes set in
+ * enabledLanes, disable on the other owned lanes and no change on the rest.
+ */
+static void fillSetPrecodingField(
+    uint8_t* field,
+    uint8_t ownedLanes,
+    uint8_t enabledLanes) {
+  for (int lane = 0; lane < kCdbSetPrecodingNumLanes; lane++) {
+    if (!(ownedLanes & (1 << lane))) {
+      continue;
+    }
+    const uint8_t value = (enabledLanes & (1 << lane))
+        ? kCdbSetPrecodingEnable
+        : kCdbSetPrecodingDisable;
+    field[lane / 4] |= value << ((lane % 4) * 2);
+  }
+}
+
+/*
+ * createCdbCmdSetPrecoding
+ *
+ * Creates the vendor-specific SET_Precoding command (CMD 0xA082) that sets the
+ * host and media side Tx and Rx precoding in one command, as described in
+ * PrecodingLaneSettings. The module stores the setting and only applies it on
+ * the next ApplyDPInit or ApplyImmediate.
+ * Command Data (LPL), two bits per lane (0: no change, 1: enable, 2: disable):
+ *   Bytes 136-137: host Tx, Bytes 138-139: host Rx
+ *   Bytes 140-141: media Tx, Bytes 142-143: media Rx
+ * Within each two byte field, the first byte carries lanes 3..0 and the second
+ * byte carries lanes 7..4, with the lowest lane in bits [1:0].
+ */
+void CdbCommandBlock::createCdbCmdSetPrecoding(
+    const PrecodingLaneSettings& settings) {
+  resetCdbBlock();
+  cdbFields_.cdbCommandCode = htons(kCdbCommandSetPrecoding);
+  cdbFields_.cdbEplLength = 0;
+  cdbFields_.cdbLplLength = kCdbSetPrecodingLplLength;
+
+  auto* lpl = cdbFields_.cdbLplMemory.cdbLplFlatMemory;
+  fillSetPrecodingField(
+      &lpl[kCdbSetPrecodingHostTxOffset],
+      settings.hostLanes,
+      settings.hostTxLanes);
+  fillSetPrecodingField(
+      &lpl[kCdbSetPrecodingHostRxOffset],
+      settings.hostLanes,
+      settings.hostRxLanes);
+  fillSetPrecodingField(
+      &lpl[kCdbSetPrecodingMediaTxOffset],
+      settings.mediaLanes,
+      settings.mediaTxLanes);
+  fillSetPrecodingField(
+      &lpl[kCdbSetPrecodingMediaRxOffset],
+      settings.mediaLanes,
+      settings.mediaRxLanes);
   cdbFields_.cdbChecksum = onesComplementSum();
 }
 

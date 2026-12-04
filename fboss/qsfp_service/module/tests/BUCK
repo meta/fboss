@@ -35,6 +35,7 @@ cpp_unittest(
     deps = [
         ":fake-transceiver-impl",
         ":transceiver-tests-helper",
+        "//fboss/qsfp_service/module:firmware_upgrader",
         "//fboss/qsfp_service/module:qsfp-module",
         "//fboss/qsfp_service/module/cmis:cmis-cpp2-types",
         "//fboss/qsfp_service/module/properties:transceiver-properties-manager",

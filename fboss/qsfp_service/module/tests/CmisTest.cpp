@@ -8,6 +8,7 @@
  *
  */
 
+#include "fboss/qsfp_service/module/CdbCommandBlock.h"
 #include "fboss/qsfp_service/module/cmis/CmisHelper.h"
 #include "fboss/qsfp_service/module/cmis/CmisModule.h"
 #include "fboss/qsfp_service/module/cmis/gen-cpp2/cmis_types.h"
@@ -4468,5 +4469,85 @@ TEST_F(CmisTest, cmis800GZr2x400GProgramsConfiguredAppSel) {
     EXPECT_EQ(*mediaInterface[0].code(), MediaInterfaceCode::ZR_400G)
         << "appSel " << static_cast<int>(appSel);
   }
+}
+
+namespace {
+std::vector<uint8_t> cdbLpl(const CdbCommandBlock& cdb) {
+  const uint8_t* lpl = cdb.getCdbLplFlatMemory();
+  return std::vector<uint8_t>(lpl, lpl + cdb.getCdbLplLength());
+}
+} // namespace
+
+TEST(CdbCommandBlockTest, precodingCapabilitiesAdvertisementRange) {
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdPrecodingCapabilitiesAdvertisement();
+
+  EXPECT_EQ(ntohs(cdb.getCdbCommandCode()), 0xA040);
+  // CdbCodeRangeStart 0xA082, RangeLength 2
+  const std::vector<uint8_t> expectedLpl = {0xA0, 0x82, 0x00, 0x02};
+  EXPECT_EQ(cdbLpl(cdb), expectedLpl);
+}
+
+TEST(CdbCommandBlockTest, getPrecodingHasNoPayload) {
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdGetPrecoding();
+
+  EXPECT_EQ(ntohs(cdb.getCdbCommandCode()), 0xA083);
+  EXPECT_EQ(cdb.getCdbLplLength(), 0);
+}
+
+TEST(CdbCommandBlockTest, setPrecodingSetsAllDirectionsInOneCommand) {
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdSetPrecoding(
+      PrecodingLaneSettings{
+          .hostLanes = 0x0F,
+          .mediaLanes = 0x01,
+          .hostTxLanes = 0x0F,
+          .hostRxLanes = 0x0F,
+          .mediaTxLanes = 0x01,
+          .mediaRxLanes = 0x01});
+
+  EXPECT_EQ(ntohs(cdb.getCdbCommandCode()), 0xA082);
+  // Host lanes 0-3 and media lane 0 set to enable (01b) in Tx and Rx
+  const std::vector<uint8_t> expectedLpl = {
+      0x55, 0x00, 0x55, 0x00, 0x01, 0x00, 0x01, 0x00};
+  EXPECT_EQ(cdbLpl(cdb), expectedLpl);
+}
+
+TEST(CdbCommandBlockTest, setPrecodingDisablesOwnedLanesNotEnabled) {
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdSetPrecoding(
+      PrecodingLaneSettings{.hostLanes = 0x03, .hostTxLanes = 0x03});
+
+  // Host lanes 0-1 set to enable (01b) in Tx and disable (10b) in Rx
+  const std::vector<uint8_t> expectedLpl = {
+      0x05, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00};
+  EXPECT_EQ(cdbLpl(cdb), expectedLpl);
+}
+
+TEST(CdbCommandBlockTest, setPrecodingLeavesLanesNotOwnedUnchanged) {
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdSetPrecoding(
+      PrecodingLaneSettings{
+          .mediaLanes = 0xF0, .mediaTxLanes = 0xF0, .mediaRxLanes = 0x30});
+
+  // Media lanes 4-7 enabled in Tx; lanes 4-5 enabled and 6-7 disabled in Rx.
+  // Host lanes and media lanes 0-3 are left as no change (00b).
+  const std::vector<uint8_t> expectedLpl = {
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x55, 0x00, 0xA5};
+  EXPECT_EQ(cdbLpl(cdb), expectedLpl);
+}
+
+TEST(CdbCommandBlockTest, setPrecodingPacksLaneBitsLowestLaneFirst) {
+  CdbCommandBlock cdb;
+  // Lane 2 and lane 5
+  cdb.createCdbCmdSetPrecoding(
+      PrecodingLaneSettings{
+          .hostLanes = 0x24, .hostTxLanes = 0x24, .hostRxLanes = 0x24});
+
+  // Lane 2 is bits [5:4] of the first byte, lane 5 is bits [3:2] of the second
+  const std::vector<uint8_t> expectedLpl = {
+      0x10, 0x04, 0x10, 0x04, 0x00, 0x00, 0x00, 0x00};
+  EXPECT_EQ(cdbLpl(cdb), expectedLpl);
 }
 } // namespace facebook::fboss

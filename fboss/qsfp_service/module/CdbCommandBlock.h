@@ -43,6 +43,23 @@ constexpr int kCdbFwFeatureMaxDurationWriteLoOffset = 13;
 // Minimum reply length needed to read MaxDurationWrite
 constexpr int kCdbFwFeatureMinRlplLength = 14;
 
+/*
+ * Per-lane settings (bit n = lane n) of the vendor-specific CDB command 0xA082
+ * (SET_Precoding). Precoding is enabled on the owned lanes of a side that are
+ * set in that direction's mask and disabled on its other owned lanes. Lanes
+ * that aren't owned are left unchanged.
+ */
+struct PrecodingLaneSettings {
+  uint8_t hostLanes{0};
+  uint8_t mediaLanes{0};
+  uint8_t hostTxLanes{0};
+  uint8_t hostRxLanes{0};
+  uint8_t mediaTxLanes{0};
+  uint8_t mediaRxLanes{0};
+
+  bool operator==(const PrecodingLaneSettings&) const = default;
+};
+
 // Maximum CDB command timeout guardrail (120 seconds in microseconds).
 // Prevents indefinite waits even if a module misreports MaxDurationWrite.
 constexpr uint64_t kMaxCdbTimeoutUsec = 120000000;
@@ -106,6 +123,14 @@ class CdbCommandBlock {
   void createCdbCmdSymbolErrorHistogram(uint8_t datapathId, bool mediaSide);
   // Create Rx Error Histogram command
   void createCdbCmdRxErrorHistogram(uint8_t laneId, bool mediaSide);
+  // Create vendor-specific Capabilities Advertisement command (CMD 0xA040)
+  // querying support for the precoding commands 0xA082-0xA083
+  void createCdbCmdPrecodingCapabilitiesAdvertisement();
+  // Create vendor-specific GET_Precoding command (CMD 0xA083)
+  void createCdbCmdGetPrecoding();
+  // Create vendor-specific SET_Precoding command (CMD 0xA082) setting the host
+  // and media side Tx and Rx precoding in one command
+  void createCdbCmdSetPrecoding(const PrecodingLaneSettings& settings);
   // Create generic command structure
   void createCdbCmdGeneric(uint16_t commandCode, std::vector<uint8_t>& lplData);
 
