@@ -683,7 +683,8 @@ class SwSwitch : public HwSwitchCallback {
    */
   bool sendNetworkControlPacketAsync(
       std::unique_ptr<TxPacket> pkt,
-      std::optional<PortDescriptor> portDescriptor) noexcept;
+      std::optional<PortDescriptor> portDescriptor,
+      const LocalSwitchIDs& switchIds = {}) noexcept;
 
   /*
    * Pipeline bypass if portDescriptor it set.
@@ -693,11 +694,15 @@ class SwSwitch : public HwSwitchCallback {
    * NPU switches will use pipeline bypass or pipeline lookup.
    *
    * Egress queue to send the packet out from can be set for pipeline bypass.
+   *
+   * switchIds selects the HwSwitch(es) doing the pipeline lookup. It is
+   * ignored for pipeline bypass, where the egress port picks the HwSwitch.
    */
   bool sendPacketAsync(
       std::unique_ptr<TxPacket> pkt,
       std::optional<PortDescriptor> portDescriptor = std::nullopt,
-      std::optional<uint8_t> queueId = std::nullopt) noexcept;
+      std::optional<uint8_t> queueId = std::nullopt,
+      const LocalSwitchIDs& switchIds = {}) noexcept;
 
   bool sendPacketOutOfPortAsync(
       std::unique_ptr<TxPacket> pkt,
@@ -731,6 +736,17 @@ class SwSwitch : public HwSwitchCallback {
   bool sendPacketSwitchedAsync(
       std::unique_ptr<TxPacket> pkt,
       const LocalSwitchIDs& switchIds = {}) noexcept;
+
+  /*
+   * HwSwitch that must do the pipeline lookup for a packet the CPU sends on
+   * intf. With several L3 HwSwitches behind one SwAgent (e.g. dual-NPU
+   * switches), a VLAN RIF is programmed on one HwSwitch only; any other one
+   * drops the packet. Empty (first connected HwSwitch) with a single L3
+   * HwSwitch, for non-VLAN RIFs (not handled), or when intf is not in state.
+   */
+  LocalSwitchIDs getTxSwitchIds(
+      const std::shared_ptr<Interface>& intf,
+      const std::shared_ptr<SwitchState>& state) const;
 
   /**
    * Send out L3 packet through HW

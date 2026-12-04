@@ -27,6 +27,7 @@
 #include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/FileBasedWarmbootUtils.h"
 #include "fboss/agent/HwAsicTable.h"
+#include "fboss/agent/HwSwitchMatcher.h"
 #include "fboss/agent/IPv4Handler.h"
 #include "fboss/agent/IPv6Handler.h"
 #include "fboss/agent/L2Entry.h"
@@ -3638,7 +3639,8 @@ std::unique_ptr<TxPacket> SwSwitch::allocateL3TxPacket(
 
 bool SwSwitch::sendNetworkControlPacketAsync(
     std::unique_ptr<TxPacket> pkt,
-    std::optional<PortDescriptor> portDescriptor) noexcept {
+    std::optional<PortDescriptor> portDescriptor,
+    const LocalSwitchIDs& switchIds) noexcept {
   // TODO(joseph5wu): Control this by distinguishing the highest priority
   // queue from the config.
   static const uint8_t kNCStrictPriorityQueue = 7;
@@ -3647,13 +3649,15 @@ bool SwSwitch::sendNetworkControlPacketAsync(
       std::move(pkt),
       portDescriptor,
       portDescriptor ? std::make_optional(kNCStrictPriorityQueue)
-                     : std::nullopt);
+                     : std::nullopt,
+      switchIds);
 }
 
 bool SwSwitch::sendPacketAsync(
     std::unique_ptr<TxPacket> pkt,
     std::optional<PortDescriptor> portDescriptor,
-    std::optional<uint8_t> queueId) noexcept {
+    std::optional<uint8_t> queueId,
+    const LocalSwitchIDs& switchIds) noexcept {
   if (portDescriptor.has_value()) {
     switch (portDescriptor.value().type()) {
       case PortDescriptor::PortType::PHYSICAL:
@@ -3668,9 +3672,29 @@ bool SwSwitch::sendPacketAsync(
     };
   } else {
     CHECK(!queueId.has_value());
-    return this->sendPacketSwitchedAsync(std::move(pkt));
+    return this->sendPacketSwitchedAsync(std::move(pkt), switchIds);
   }
   return true;
+}
+
+LocalSwitchIDs SwSwitch::getTxSwitchIds(
+    const std::shared_ptr<Interface>& intf,
+    const std::shared_ptr<SwitchState>& state) const {
+  // Only VLAN RIFs on several L3 HwSwitches need a target.
+  if (!intf || intf->getType() != cfg::InterfaceType::VLAN ||
+      switchInfoTable_.getL3SwitchIDs().size() <= 1) {
+    return {};
+  }
+  // A VLAN cannot span HwSwitches: its RIF is programmed on exactly one, the
+  // HwSwitch whose interface map holds it.
+  const auto& intfs = state->getInterfaces();
+  for (auto it = intfs->cbegin(); it != intfs->cend(); ++it) {
+    if (it->second->getNodeIf(intf->getID())) {
+      const HwSwitchMatcher matcher(it->first);
+      return LocalSwitchIDs({*matcher.switchIds().begin()});
+    }
+  }
+  return {};
 }
 
 bool SwSwitch::sendPacketOutOfPortAsync(

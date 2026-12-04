@@ -3,10 +3,12 @@
 #include "fboss/agent/state/Srv6Tunnel.h" // must precede SwSwitch.h to avoid template conflicts
 #include "fboss/agent/state/VxlanTunnel.h" // must precede SwSwitch.h to avoid template conflicts
 
+#include "fboss/agent/AgentConfig.h"
 #include "fboss/agent/HwSwitchMatcher.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwitchIdScopeResolver.h"
 #include "fboss/agent/SwitchInfoTable.h"
+#include "fboss/agent/TxPacket.h"
 #include "fboss/agent/state/BufferPoolConfig.h"
 #include "fboss/agent/state/InterfaceVrf.h"
 #include "fboss/agent/state/MySid.h"
@@ -18,6 +20,8 @@
 #include "fboss/agent/test/TestUtils.h"
 
 #include <gtest/gtest.h>
+
+#include <set>
 
 using namespace facebook::fboss;
 
@@ -943,4 +947,159 @@ TYPED_TEST(SwitchIdScopeResolverTest, mySidMapScope) {
   } else {
     this->expectL3(std::shared_ptr<MySidMap>());
   }
+}
+
+namespace {
+// Two NPUs behind one SwAgent, as on dual-NPU Tomahawk 6 switches. Ports up
+// to 11 are on switch 0, so with testConfigA VLAN 1 (ports 1-11) is on switch
+// 0 and VLAN 55 (ports 12-20) on switch 1. The default VLAN gets no RIF: the
+// default VLAN's RIF would be programmed on every L3 switch.
+cfg::AgentConfig makeMultiNpuAgentConfig() {
+  constexpr int64_t kNpu0PortIdMax = 11;
+  constexpr int kDefaultVlan = 4094;
+  cfg::AgentConfig agentConfig;
+  agentConfig.sw() = testConfigA();
+  agentConfig.sw()->switchSettings()->switchIdToSwitchInfo() = {
+      {0,
+       createSwitchInfo(
+           cfg::SwitchType::NPU,
+           cfg::AsicType::ASIC_TYPE_TOMAHAWK6,
+           cfg::switch_config_constants::DEFAULT_PORT_ID_RANGE_MIN(),
+           kNpu0PortIdMax,
+           0 /* switchIndex */)},
+      {1,
+       createSwitchInfo(
+           cfg::SwitchType::NPU,
+           cfg::AsicType::ASIC_TYPE_TOMAHAWK6,
+           kNpu0PortIdMax + 1,
+           cfg::switch_config_constants::DEFAULT_PORT_ID_RANGE_MAX(),
+           1 /* switchIndex */)},
+  };
+  cfg::Vlan defaultVlan;
+  defaultVlan.id() = kDefaultVlan;
+  defaultVlan.name() = "default";
+  agentConfig.sw()->vlans()->push_back(defaultVlan);
+  agentConfig.sw()->defaultVlan() = kDefaultVlan;
+  agentConfig.defaultCommandLineArgs()->emplace("multi_switch", "true");
+  return agentConfig;
+}
+
+using SentPackets =
+    folly::Synchronized<std::vector<std::pair<int, std::string>>>;
+
+// Records the switch ID and bytes of every packet its HwSwitch is handed.
+class RecordingHwSwitchHandler : public MockMultiSwitchHwSwitchHandler {
+ public:
+  RecordingHwSwitchHandler(
+      const SwitchID& switchId,
+      const cfg::SwitchInfo& info,
+      SwSwitch* sw,
+      SentPackets* sent)
+      : MockMultiSwitchHwSwitchHandler(switchId, info, sw),
+        switchId_(switchId),
+        sent_(sent) {
+    using ::testing::_;
+    ON_CALL(*this, stateChanged(_, _))
+        .WillByDefault(
+            [](const StateDelta& delta, bool) { return delta.newState(); });
+    ON_CALL(*this, stateChanged(_, _, _, _, _, _)).WillByDefault([](auto&&...) {
+      return std::make_pair(
+          fsdb::OperDelta{},
+          HwSwitchStateUpdateStatus::HWSWITCH_STATE_UPDATE_SUCCEEDED);
+    });
+  }
+
+  bool sendPacketSwitchedAsync(
+      std::unique_ptr<TxPacket> pkt) noexcept override {
+    pkt->buf()->coalesce();
+    sent_->wlock()->emplace_back(
+        static_cast<int>(switchId_),
+        std::string(
+            reinterpret_cast<const char*>(pkt->buf()->data()),
+            pkt->buf()->length()));
+    return true;
+  }
+
+ private:
+  SwitchID switchId_;
+  SentPackets* sent_;
+};
+} // namespace
+
+class MultiNpuTxTest : public ::testing::Test {
+ public:
+  void SetUp() override {
+    savedMultiSwitch_ = FLAGS_multi_switch;
+    FLAGS_multi_switch = true;
+    auto agentConfig = makeMultiNpuAgentConfig();
+    config_ = *agentConfig.sw();
+    platform_ = createMockPlatform(cfg::SwitchType::NPU, 0, &config_);
+    agentConfig_ = std::make_unique<AgentConfig>(agentConfig);
+    sw_ = createSwSwitchWithMultiSwitch(
+        agentConfig_.get(),
+        platform_->getDirectoryUtil(),
+        [this](
+            const SwitchID& switchId,
+            const cfg::SwitchInfo& info,
+            SwSwitch* sw) {
+          return std::make_unique<RecordingHwSwitchHandler>(
+              switchId, info, sw, &sent_);
+        });
+    sw_->getHwSwitchHandler()->start();
+    for (int switchId : {0, 1}) {
+      sw_->getHwSwitchHandler()->connected(SwitchID(switchId));
+    }
+    sw_->setConfig(std::make_unique<AgentConfig>(agentConfig));
+    sw_->init(HwWriteBehavior::WRITE, SwitchFlags::DEFAULT);
+    sw_->applyConfig("initial config", config_);
+    sw_->initialConfigApplied(std::chrono::steady_clock::now());
+    waitForStateUpdates(sw_.get());
+  }
+
+  void TearDown() override {
+    sw_.reset();
+    platform_.reset();
+    FLAGS_multi_switch = savedMultiSwitch_;
+  }
+
+ protected:
+  std::shared_ptr<Interface> intf(int id) const {
+    return sw_->getState()->getInterfaces()->getNode(InterfaceID(id));
+  }
+
+  // Switches that were handed a packet containing ip, each listed once.
+  std::vector<int> sentTo(const folly::IPAddress& ip) const {
+    const std::string needle(
+        reinterpret_cast<const char*>(ip.bytes()), ip.byteCount());
+    std::set<int> switchIds;
+    for (const auto& [switchId, bytes] : *sent_.rlock()) {
+      if (bytes.find(needle) != std::string::npos) {
+        switchIds.insert(switchId);
+      }
+    }
+    return {switchIds.begin(), switchIds.end()};
+  }
+
+  cfg::SwitchConfig config_;
+  std::unique_ptr<MockPlatform> platform_;
+  std::unique_ptr<AgentConfig> agentConfig_;
+  std::unique_ptr<SwSwitch> sw_;
+  SentPackets sent_;
+
+ private:
+  bool savedMultiSwitch_{false};
+};
+
+// A VLAN RIF's TX switch is the HwSwitch it is programmed on: VLAN 55's is
+// switch 1, VLAN 1's switch 0.
+TEST_F(MultiNpuTxTest, txSwitchIdsIsVlanSwitch) {
+  const auto txSwitchIds = [this](int intfId) {
+    std::vector<int> ids;
+    for (auto id : sw_->getTxSwitchIds(intf(intfId), sw_->getState())) {
+      ids.push_back(static_cast<int>(id));
+    }
+    return ids;
+  };
+  EXPECT_EQ(txSwitchIds(55), std::vector<int>({1}));
+  EXPECT_EQ(txSwitchIds(1), std::vector<int>({0}));
 }
