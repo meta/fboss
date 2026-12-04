@@ -1013,7 +1013,8 @@ SaiSwitchManager::supportedCustomDropBitmapStats() const {
 }
 
 void SaiSwitchManager::updateDropReasonStats() {
-  if (!platform_->getAsic()->isSupported(
+  if (!FLAGS_enable_drop_reason_stats ||
+      !platform_->getAsic()->isSupported(
           HwAsic::Feature::SWITCH_DROP_REASON_LIST_SUPPORT)) {
     return;
   }

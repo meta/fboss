@@ -361,6 +361,11 @@ DEFINE_uint32(
     1,
     "Counter refresh interval in seconds. Set it to 0 to fetch stats from HW");
 
+DEFINE_bool(
+    enable_drop_reason_stats,
+    true,
+    "Read and log ASIC drop-reason IDs during watermark stats collection.");
+
 DEFINE_bool(run_forever, false, "run the test forever");
 DEFINE_bool(run_forever_on_failure, false, "run the test forever on failure");
 

@@ -113,6 +113,7 @@ DECLARE_int32(switch_index_for_testing);
 DECLARE_int32(switch_id_for_testing);
 DECLARE_int32(num_npus_for_testing);
 DECLARE_uint32(counter_refresh_interval);
+DECLARE_bool(enable_drop_reason_stats);
 
 DECLARE_bool(run_forever);
 DECLARE_bool(run_forever_on_failure);
