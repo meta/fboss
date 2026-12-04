@@ -1,7 +1,9 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
 #include <fmt/format.h>
+#include <folly/String.h>
 #include <gtest/gtest.h>
+#include <algorithm>
 #include "fboss/agent/AgentConfig.h"
 #include "fboss/agent/hw/test/ConfigFactory.h"
 #include "fboss/agent/test/link_tests/AgentEnsembleLinkTest.h"
@@ -14,6 +16,17 @@
 
 using namespace ::testing;
 using namespace facebook::fboss;
+
+namespace {
+std::string profileNames(const std::vector<cfg::PortProfileID>& profiles) {
+  std::vector<std::string> names;
+  names.reserve(profiles.size());
+  for (auto profile : profiles) {
+    names.push_back(apache::thrift::util::enumNameSafe(profile));
+  }
+  return folly::join(",", names);
+}
+} // namespace
 
 struct SpeedAndProfile {
   cfg::PortSpeed speed;
@@ -36,11 +49,10 @@ class AgentEnsembleSpeedChangeTest : public AgentEnsembleLinkTest {
   cfg::SwitchConfig initialConfig(const AgentEnsemble& ensemble) override;
 
  protected:
-  // Query Qsfp service for eligible port profiles. If current port speed is the
-  // same as from_speed and there exists eligible port profiles for to_speed,
-  // return that info to the caller.
-  std::map<int, cfg::PortProfileID> getEligibleOpticalPortsAndProfile(
-      cfg::SwitchConfig cfg,
+  // Query Qsfp service for the to_speed profiles that the optics of each port
+  // currently at from_speed support.
+  std::map<PortID, std::vector<cfg::PortProfileID>> getSupportedOpticalProfiles(
+      const cfg::SwitchConfig& cfg,
       cfg::PortSpeed fromSpeed,
       cfg::PortSpeed toSpeed) {
     std::map<std::string, std::vector<cfg::PortProfileID>> supportedProfiles;
@@ -70,7 +82,7 @@ class AgentEnsembleSpeedChangeTest : public AgentEnsembleLinkTest {
     }
 
     auto transceiverInfos = utility::waitForTransceiverInfo(transceiverIds);
-    std::map<int, cfg::PortProfileID> eligiblePortsAndProfile;
+    std::map<PortID, std::vector<cfg::PortProfileID>> supportedToSpeedProfiles;
     for (const auto& port : ports) {
       CHECK(port.name().has_value());
       PortID portID = PortID(*port.logicalID());
@@ -85,13 +97,57 @@ class AgentEnsembleSpeedChangeTest : public AgentEnsembleLinkTest {
               supportedProfiles.find(*port.name()) != supportedProfiles.end()) {
             for (const auto& profile : supportedProfiles.at(*port.name())) {
               if (utility::getSpeed(profile) == toSpeed) {
-                eligiblePortsAndProfile.emplace(*port.logicalID(), profile);
-                break;
+                supportedToSpeedProfiles[portID].push_back(profile);
               }
             }
           }
         }
       }
+    }
+    return supportedToSpeedProfiles;
+  }
+
+  // A cabled pair is eligible only if both ends support a common to_speed
+  // profile
+  std::map<int, cfg::PortProfileID> getEligibleOpticalPortsAndProfile(
+      const cfg::SwitchConfig& cfg,
+      cfg::PortSpeed fromSpeed,
+      cfg::PortSpeed toSpeed,
+      const std::set<std::pair<PortID, PortID>>& connectedPairs) {
+    const auto supportedProfiles =
+        getSupportedOpticalProfiles(cfg, fromSpeed, toSpeed);
+    auto profilesFor = [&](PortID port) {
+      auto it = supportedProfiles.find(port);
+      return it == supportedProfiles.end() ? std::vector<cfg::PortProfileID>{}
+                                           : it->second;
+    };
+
+    std::map<int, cfg::PortProfileID> eligiblePortsAndProfile;
+    for (const auto& [portA, portB] : connectedPairs) {
+      const auto profilesA = profilesFor(portA);
+      const auto profilesB = profilesFor(portB);
+      if (profilesA.empty() && profilesB.empty()) {
+        continue;
+      }
+      auto common = std::find_first_of(
+          profilesA.begin(),
+          profilesA.end(),
+          profilesB.begin(),
+          profilesB.end());
+      if (common == profilesA.end()) {
+        XLOG(WARN) << fmt::format(
+            "Not changing speed on {} <-> {}: no common {} profile ({} supports [{}], {} supports [{}])",
+            getPortName(portA),
+            getPortName(portB),
+            apache::thrift::util::enumName(toSpeed),
+            getPortName(portA),
+            profileNames(profilesA),
+            getPortName(portB),
+            profileNames(profilesB));
+        continue;
+      }
+      eligiblePortsAndProfile.emplace(static_cast<int>(portA), *common);
+      eligiblePortsAndProfile.emplace(static_cast<int>(portB), *common);
     }
     return eligiblePortsAndProfile;
   }
@@ -101,14 +157,14 @@ class AgentEnsembleSpeedChangeTest : public AgentEnsembleLinkTest {
       cfg::PortSpeed toSpeed) {
     cfg::AgentConfig testConfig = getSw()->getAgentConfig();
     auto swConfig = *testConfig.sw();
+    const auto connectedPairs = getConnectedPairs();
 
-    // Iterate through ports to find eligible ports
-    auto eligilePortsAndProfile =
-        getEligibleOpticalPortsAndProfile(swConfig, fromSpeed, toSpeed);
+    auto eligilePortsAndProfile = getEligibleOpticalPortsAndProfile(
+        swConfig, fromSpeed, toSpeed, connectedPairs);
     CHECK(!eligilePortsAndProfile.empty())
-        << "No eligible optical ports found for speed change from "
+        << "No cabled optical port pairs support a speed change from "
         << apache::thrift::util::enumName(fromSpeed) << " to "
-        << apache::thrift::util::enumName(toSpeed);
+        << apache::thrift::util::enumName(toSpeed) << " on both ends";
 
     for (const auto& [portId, _] : eligilePortsAndProfile) {
       addTestedPort(PortID(portId));
