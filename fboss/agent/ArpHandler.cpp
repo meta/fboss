@@ -201,7 +201,8 @@ static void sendArp(
     IPAddressV4 senderIP,
     MacAddress targetMac,
     IPAddressV4 targetIP,
-    const std::optional<PortDescriptor>& portDesc = std::nullopt) {
+    const std::optional<PortDescriptor>& portDesc = std::nullopt,
+    const LocalSwitchIDs& switchIds = {}) {
   if (FLAGS_disable_neighbor_updates) {
     XLOG(DBG4)
         << "skipping sending ARP packet since neighbor updates are disabled";
@@ -241,7 +242,7 @@ static void sendArp(
   // Fill the padding with 0s
   memset(cursor.writableData(), 0, cursor.length());
 
-  sw->sendNetworkControlPacketAsync(std::move(pkt), portDesc);
+  sw->sendNetworkControlPacketAsync(std::move(pkt), portDesc, switchIds);
 }
 
 void ArpHandler::floodGratuituousArp() {
@@ -291,7 +292,8 @@ void ArpHandler::floodGratuituousArp() {
             v4Addr,
             MacAddress::BROADCAST,
             v4Addr,
-            portDescriptor);
+            portDescriptor,
+            sw_->getTxSwitchIds(intf, state));
       }
     }
   }
@@ -350,7 +352,8 @@ void ArpHandler::sendArpRequest(
       senderIP,
       MacAddress::BROADCAST,
       targetIP,
-      portDescriptor);
+      portDescriptor,
+      sw->getTxSwitchIds(intf, sw->getState()));
 }
 
 void ArpHandler::sendArpRequest(

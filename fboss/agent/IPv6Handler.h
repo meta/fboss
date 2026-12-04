@@ -9,6 +9,7 @@
  */
 #pragma once
 
+#include "fboss/agent/LocalSwitchIds.h"
 #include "fboss/agent/StateObserver.h"
 #include "fboss/agent/ndp/IPv6RouteAdvertiser.h"
 #include "fboss/agent/packet/ICMPHdr.h"
@@ -81,7 +82,8 @@ class IPv6Handler : public StateObserver {
       folly::MacAddress dstMac,
       folly::IPAddressV6 dstIP,
       const std::optional<PortDescriptor>& portDescriptor =
-          std::optional<PortDescriptor>());
+          std::optional<PortDescriptor>(),
+      const LocalSwitchIDs& switchIds = {});
 
   // Send a multicast NDP solicitation for targetIP out of intf, if intf
   // reaches it. Every interface reaches fe80::/64, so a link-local target is
@@ -213,7 +215,8 @@ class IPv6Handler : public StateObserver {
       const std::optional<VlanID>& vlanID,
       const std::optional<PortDescriptor>& portDescriptor =
           std::optional<PortDescriptor>(),
-      const NDPOptions& options = NDPOptions());
+      const NDPOptions& options = NDPOptions(),
+      const LocalSwitchIDs& switchIds = {});
 
   template <typename VlanOrIntfT>
   void receivedNdpNotMine(

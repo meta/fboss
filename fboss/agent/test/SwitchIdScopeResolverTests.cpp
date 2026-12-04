@@ -4,7 +4,9 @@
 #include "fboss/agent/state/VxlanTunnel.h" // must precede SwSwitch.h to avoid template conflicts
 
 #include "fboss/agent/AgentConfig.h"
+#include "fboss/agent/ArpHandler.h"
 #include "fboss/agent/HwSwitchMatcher.h"
+#include "fboss/agent/IPv6Handler.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwitchIdScopeResolver.h"
 #include "fboss/agent/SwitchInfoTable.h"
@@ -1102,4 +1104,21 @@ TEST_F(MultiNpuTxTest, txSwitchIdsIsVlanSwitch) {
   };
   EXPECT_EQ(txSwitchIds(55), std::vector<int>({1}));
   EXPECT_EQ(txSwitchIds(1), std::vector<int>({0}));
+}
+
+// ARP and NDP solicitations for a VLAN RIF go to the HwSwitch the RIF is
+// programmed on: VLAN 55 to switch 1, VLAN 1 to switch 0.
+TEST_F(MultiNpuTxTest, neighborSolicitationGoesToVlanSwitch) {
+  const folly::IPAddressV4 arp55("10.0.55.99"), arp1("10.0.0.99");
+  ArpHandler::sendArpRequest(sw_.get(), intf(55), arp55);
+  ArpHandler::sendArpRequest(sw_.get(), intf(1), arp1);
+  EXPECT_EQ(sentTo(arp55), std::vector<int>({1}));
+  EXPECT_EQ(sentTo(arp1), std::vector<int>({0}));
+
+  const folly::IPAddressV6 ns55("2401:db00:2110:3055::99"),
+      ns1("2401:db00:2110:3001::99");
+  IPv6Handler::sendMulticastNeighborSolicitation(sw_.get(), intf(55), ns55);
+  IPv6Handler::sendMulticastNeighborSolicitation(sw_.get(), intf(1), ns1);
+  EXPECT_EQ(sentTo(ns55), std::vector<int>({1}));
+  EXPECT_EQ(sentTo(ns1), std::vector<int>({0}));
 }

@@ -185,7 +185,10 @@ void IPv6RAImpl::sendRouteAdvertisement() {
               << "existent interface: " << intfID_;
     return;
   }
-  sw_->sendNetworkControlPacketAsync(std::move(pkt), portDescriptor);
+  sw_->sendNetworkControlPacketAsync(
+      std::move(pkt),
+      portDescriptor,
+      sw_->getTxSwitchIds(intf, sw_->getState()));
   sw_->interfaceStats(intfID_)->sentRouterAdvertisement();
 }
 

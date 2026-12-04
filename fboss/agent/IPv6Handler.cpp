@@ -1097,7 +1097,8 @@ void IPv6Handler::sendMulticastNeighborSolicitation(
       targetIP,
       vlanID,
       portDescriptor,
-      ndpOptions);
+      ndpOptions,
+      sw->getTxSwitchIds(intf, sw->getState()));
 }
 
 /* unicast neighbor solicitation */
@@ -1363,7 +1364,8 @@ void IPv6Handler::floodNeighborAdvertisements() {
             addrEntry.asV6(),
             MacAddress::BROADCAST,
             IPAddressV6(),
-            portDescriptor);
+            portDescriptor,
+            sw_->getTxSwitchIds(intf, state));
       }
     }
   }
@@ -1375,7 +1377,8 @@ void IPv6Handler::sendNeighborAdvertisement(
     IPAddressV6 srcIP,
     MacAddress dstMac,
     IPAddressV6 dstIP,
-    const std::optional<PortDescriptor>& portDescriptor) {
+    const std::optional<PortDescriptor>& portDescriptor,
+    const LocalSwitchIDs& switchIds) {
   if (FLAGS_disable_neighbor_updates) {
     XLOG(DBG4)
         << "skipping sending neighbor advertisement since neighbor updates are disabled";
@@ -1416,7 +1419,7 @@ void IPv6Handler::sendNeighborAdvertisement(
       ICMPv6Code::ICMPV6_CODE_NDP_MESSAGE_CODE,
       bodyLength,
       serializeBody);
-  sw_->sendNetworkControlPacketAsync(std::move(pkt), portDescriptor);
+  sw_->sendNetworkControlPacketAsync(std::move(pkt), portDescriptor, switchIds);
 }
 
 void IPv6Handler::sendNeighborSolicitation(
@@ -1428,7 +1431,8 @@ void IPv6Handler::sendNeighborSolicitation(
     const folly::IPAddressV6& neighborIP,
     const std::optional<VlanID>& vlanID,
     const std::optional<PortDescriptor>& portDescriptor,
-    const NDPOptions& ndpOptions) {
+    const NDPOptions& ndpOptions,
+    const LocalSwitchIDs& switchIds) {
   sw->getPacketLogger()->log(
       "NDP", "TX", vlanID, srcMac.toString(), srcIP.str(), neighborIP.str());
   auto state = sw->getState();
@@ -1453,7 +1457,7 @@ void IPv6Handler::sendNeighborSolicitation(
       ICMPv6Code::ICMPV6_CODE_NDP_MESSAGE_CODE,
       bodyLength,
       serializeBody);
-  sw->sendNetworkControlPacketAsync(std::move(pkt), portDescriptor);
+  sw->sendNetworkControlPacketAsync(std::move(pkt), portDescriptor, switchIds);
 }
 
 template <typename VlanOrIntfT>
