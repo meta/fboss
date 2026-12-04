@@ -28,7 +28,7 @@ fixmyfboss --hostname rsw1.snc1 --json             # machine-readable CheckRepor
 | `--no-bmc` | The switch has no BMC; skip all BMC-related checks. |
 | `--transport` | `auto` (sush2 if installed), `ssh` or `sush2`. |
 | `--include-disruptive` | Also run checks that reboot or power cycle the switch. |
-| `--hw-tests-dir` | Prebuilt platform hw tests and OpenBMC `tests2/`; see `facebook/build_hw_tests.sh`. |
+| `--hw-tests-dir` | Prebuilt platform hw tests and OpenBMC `tests2/`. |
 | `--bmc-platform` | Platform for the BMC CIT runner. Default: lowercase platform name. |
 
 If the x86 or BMC rejects key login but accepts a password, fixmyfboss asks
