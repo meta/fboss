@@ -848,19 +848,9 @@
     "i2c_piix4",
     "spd5118",
     "i2c_mux",
-    "fbiob_pci",
-    "nh_fpga_i2c",
-    "nh_fpga_mux",
-    "nh_fpga_info",
-    "nh_fpga_asic_temp",
-    "nh_fpga_fan",
-    "nh_fpga_led",
-    "nh_fpga_port_led",
-    "nh_fpga_psu",
     "tmp464",
     "adm1266",
-    "pmbus",
-    "nh_xcvr_ctrl"
+    "pmbus"
   ],
   "versionedPmUnitConfigs": {
     "SMB": [
