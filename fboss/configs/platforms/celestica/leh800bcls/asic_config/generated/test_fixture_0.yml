@@ -6,57 +6,57 @@ device:
         PC_PM_ID: 1
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x20317654
+        RX_LANE_MAP: 0x20763154
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x46572031
+        TX_LANE_MAP: 0x46205731
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xC7
+        RX_POLARITY_FLIP: 0xD3
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x3A
+        TX_POLARITY_FLIP: 0x2E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 2
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x20317654
+        RX_LANE_MAP: 0x20763154
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x46572031
+        TX_LANE_MAP: 0x46205731
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xC7
+        RX_POLARITY_FLIP: 0xD3
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x3A
+        TX_POLARITY_FLIP: 0x2E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 3
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x20317654
+        RX_LANE_MAP: 0x20763154
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x46572031
+        TX_LANE_MAP: 0x46205731
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xC7
+        RX_POLARITY_FLIP: 0xD3
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x3A
+        TX_POLARITY_FLIP: 0x2E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 4
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x20317654
+        RX_LANE_MAP: 0x20763154
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x46572031
+        TX_LANE_MAP: 0x46205731
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xC7
+        RX_POLARITY_FLIP: 0xD3
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x3B
+        TX_POLARITY_FLIP: 0x2F
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 5
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x21306574
+        RX_LANE_MAP: 0x21653074
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47561203
+        TX_LANE_MAP: 0x47125603
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xE8
         RX_POLARITY_FLIP_AUTO: 0
@@ -66,47 +66,47 @@ device:
         PC_PM_ID: 6
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xCE
+        TX_POLARITY_FLIP: 0xF2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 7
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xCE
+        TX_POLARITY_FLIP: 0xF2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 8
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xCE
+        TX_POLARITY_FLIP: 0xF2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 9
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x12035647
+        RX_LANE_MAP: 0x12560347
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74652130
+        TX_LANE_MAP: 0x74216530
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xC5
+        RX_POLARITY_FLIP: 0xD1
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0xC3
         TX_POLARITY_FLIP_AUTO: 0
@@ -114,141 +114,141 @@ device:
         PC_PM_ID: 10
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC5
+        TX_POLARITY_FLIP: 0xD1
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 11
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC5
+        TX_POLARITY_FLIP: 0xD1
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 12
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC5
+        TX_POLARITY_FLIP: 0xD1
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 13
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC6
+        TX_POLARITY_FLIP: 0xD2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 14
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC6
+        TX_POLARITY_FLIP: 0xD2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 15
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC6
+        TX_POLARITY_FLIP: 0xD2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 16
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC6
+        TX_POLARITY_FLIP: 0xD2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 17
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC5
+        TX_POLARITY_FLIP: 0xD1
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 18
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC5
+        TX_POLARITY_FLIP: 0xD1
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 19
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC5
+        TX_POLARITY_FLIP: 0xD1
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 20
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC5
+        TX_POLARITY_FLIP: 0xD1
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 21
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x21306574
+        RX_LANE_MAP: 0x21653074
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47561203
+        TX_LANE_MAP: 0x47125603
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xE8
         RX_POLARITY_FLIP_AUTO: 0
@@ -258,47 +258,47 @@ device:
         PC_PM_ID: 22
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC6
+        TX_POLARITY_FLIP: 0xD2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 23
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC6
+        TX_POLARITY_FLIP: 0xD2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 24
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x32107465
+        RX_LANE_MAP: 0x32741065
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651023
+        TX_LANE_MAP: 0x74106523
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0xC1
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC6
+        TX_POLARITY_FLIP: 0xD2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 25
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x12035647
+        RX_LANE_MAP: 0x12560347
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74652130
+        TX_LANE_MAP: 0x74216530
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xC5
+        RX_POLARITY_FLIP: 0xD1
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0xC3
         TX_POLARITY_FLIP_AUTO: 0
@@ -306,11 +306,11 @@ device:
         PC_PM_ID: 26
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0xC1
         TX_POLARITY_FLIP_AUTO: 0
@@ -318,11 +318,11 @@ device:
         PC_PM_ID: 27
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0xC1
         TX_POLARITY_FLIP_AUTO: 0
@@ -330,11 +330,11 @@ device:
         PC_PM_ID: 28
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x31204657
+        RX_LANE_MAP: 0x31462057
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560123
+        TX_LANE_MAP: 0x47015623
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x32
+        RX_POLARITY_FLIP: 0x0E
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0xC1
         TX_POLARITY_FLIP_AUTO: 0
@@ -342,107 +342,107 @@ device:
         PC_PM_ID: 29
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13450267
+        RX_LANE_MAP: 0x13024567
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x75136402
+        TX_LANE_MAP: 0x75641302
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xF2
+        RX_POLARITY_FLIP: 0xCE
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x11
+        TX_POLARITY_FLIP: 0x05
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 30
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13450267
+        RX_LANE_MAP: 0x13024567
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x75136402
+        TX_LANE_MAP: 0x75641302
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xF2
+        RX_POLARITY_FLIP: 0xCE
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x11
+        TX_POLARITY_FLIP: 0x05
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 31
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13450267
+        RX_LANE_MAP: 0x13024567
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x75136402
+        TX_LANE_MAP: 0x75641302
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xF2
+        RX_POLARITY_FLIP: 0xCE
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x11
+        TX_POLARITY_FLIP: 0x05
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 32
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13450267
+        RX_LANE_MAP: 0x13024567
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x75136402
+        TX_LANE_MAP: 0x75641302
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xF2
+        RX_POLARITY_FLIP: 0xCE
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x31
+        TX_POLARITY_FLIP: 0x0D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 33
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x54317620
+        RX_LANE_MAP: 0x54763120
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x31572046
+        TX_LANE_MAP: 0x31205746
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x0B
+        RX_POLARITY_FLIP: 0x23
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x77
+        TX_POLARITY_FLIP: 0x5F
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 34
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x54317620
+        RX_LANE_MAP: 0x54763120
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x31572046
+        TX_LANE_MAP: 0x31205746
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x0B
+        RX_POLARITY_FLIP: 0x23
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x77
+        TX_POLARITY_FLIP: 0x5F
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 35
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x54317620
+        RX_LANE_MAP: 0x54763120
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x31572046
+        TX_LANE_MAP: 0x31205746
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x0B
+        RX_POLARITY_FLIP: 0x23
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x77
+        TX_POLARITY_FLIP: 0x5F
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 36
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x54317620
+        RX_LANE_MAP: 0x54763120
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x31572046
+        TX_LANE_MAP: 0x31205746
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x0B
+        RX_POLARITY_FLIP: 0x23
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x37
+        TX_POLARITY_FLIP: 0x1F
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 37
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x21306574
+        RX_LANE_MAP: 0x21653074
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47561203
+        TX_LANE_MAP: 0x47125603
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x35
+        RX_POLARITY_FLIP: 0x1D
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0x3C
         TX_POLARITY_FLIP_AUTO: 0
@@ -450,11 +450,11 @@ device:
         PC_PM_ID: 38
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0x3D
         TX_POLARITY_FLIP_AUTO: 0
@@ -462,11 +462,11 @@ device:
         PC_PM_ID: 39
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0x3D
         TX_POLARITY_FLIP_AUTO: 0
@@ -474,11 +474,11 @@ device:
         PC_PM_ID: 40
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0x3D
         TX_POLARITY_FLIP_AUTO: 0
@@ -486,9 +486,9 @@ device:
         PC_PM_ID: 41
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x12035647
+        RX_LANE_MAP: 0x12560347
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74652130
+        TX_LANE_MAP: 0x74216530
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x2B
         RX_POLARITY_FLIP_AUTO: 0
@@ -498,143 +498,143 @@ device:
         PC_PM_ID: 42
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x36
+        TX_POLARITY_FLIP: 0x1E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 43
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x36
+        TX_POLARITY_FLIP: 0x1E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 44
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x36
+        TX_POLARITY_FLIP: 0x1E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 45
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x35
+        TX_POLARITY_FLIP: 0x1D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 46
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x35
+        TX_POLARITY_FLIP: 0x1D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 47
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x35
+        TX_POLARITY_FLIP: 0x1D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 48
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x35
+        TX_POLARITY_FLIP: 0x1D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 49
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x36
+        TX_POLARITY_FLIP: 0x1E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 50
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x36
+        TX_POLARITY_FLIP: 0x1E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 51
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x36
+        TX_POLARITY_FLIP: 0x1E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 52
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x36
+        TX_POLARITY_FLIP: 0x1E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 53
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x21306574
+        RX_LANE_MAP: 0x21653074
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47561203
+        TX_LANE_MAP: 0x47125603
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x35
+        RX_POLARITY_FLIP: 0x1D
         RX_POLARITY_FLIP_AUTO: 0
         TX_POLARITY_FLIP: 0x3C
         TX_POLARITY_FLIP_AUTO: 0
@@ -642,45 +642,45 @@ device:
         PC_PM_ID: 54
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x35
+        TX_POLARITY_FLIP: 0x1D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 55
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x35
+        TX_POLARITY_FLIP: 0x1D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 56
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x13026475
+        RX_LANE_MAP: 0x13640275
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74651032
+        TX_LANE_MAP: 0x74106532
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0xCE
+        RX_POLARITY_FLIP: 0xF2
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x35
+        TX_POLARITY_FLIP: 0x1D
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 57
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x12035647
+        RX_LANE_MAP: 0x12560347
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x74652130
+        TX_LANE_MAP: 0x74216530
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x2B
         RX_POLARITY_FLIP_AUTO: 0
@@ -690,85 +690,85 @@ device:
         PC_PM_ID: 58
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x32
+        TX_POLARITY_FLIP: 0x0E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 59
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x32
+        TX_POLARITY_FLIP: 0x0E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 60
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x23014756
+        RX_LANE_MAP: 0x23470156
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x47560132
+        TX_LANE_MAP: 0x47015632
         TX_LANE_MAP_AUTO: 0
         RX_POLARITY_FLIP: 0x3D
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0x32
+        TX_POLARITY_FLIP: 0x0E
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 61
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x02136745
+        RX_LANE_MAP: 0x02671345
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x64750213
+        TX_LANE_MAP: 0x64027513
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x34
+        RX_POLARITY_FLIP: 0x1C
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xCA
+        TX_POLARITY_FLIP: 0xE2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 62
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x02136745
+        RX_LANE_MAP: 0x02671345
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x64750213
+        TX_LANE_MAP: 0x64027513
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x34
+        RX_POLARITY_FLIP: 0x1C
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xCA
+        TX_POLARITY_FLIP: 0xE2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 63
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x02136745
+        RX_LANE_MAP: 0x02671345
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x64750213
+        TX_LANE_MAP: 0x64027513
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x34
+        RX_POLARITY_FLIP: 0x1C
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xCA
+        TX_POLARITY_FLIP: 0xE2
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 64
         CORE_INDEX: 0
       :
-        RX_LANE_MAP: 0x02136745
+        RX_LANE_MAP: 0x02671345
         RX_LANE_MAP_AUTO: 0
-        TX_LANE_MAP: 0x64750213
+        TX_LANE_MAP: 0x64027513
         TX_LANE_MAP_AUTO: 0
-        RX_POLARITY_FLIP: 0x34
+        RX_POLARITY_FLIP: 0x1C
         RX_POLARITY_FLIP_AUTO: 0
-        TX_POLARITY_FLIP: 0xC8
+        TX_POLARITY_FLIP: 0xE0
         TX_POLARITY_FLIP_AUTO: 0
       ?
         PC_PM_ID: 65

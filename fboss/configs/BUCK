@@ -13,6 +13,21 @@ buck_filegroup(
     srcs = glob(["platforms/*/*/platform_stack/platform_manager.json"]),
 )
 
+# Generators only consume static mappings (lane and polarity maps); widen the
+# platform_mapping globs if they start reading other mapping inputs.
+buck_filegroup(
+    name = "asic_config_v3_inputs",
+    srcs = glob([
+        "asic_vendors/**",
+        "platforms/*/*/asic_config/**",
+        "platforms/*/*/platform_mapping/*_static_mapping.csv",
+        "platforms/*/*/platform_mapping/facebook/*_static_mapping.csv",
+        "platforms/*/*/variants/*/platform_mapping/*_static_mapping.csv",
+        "platforms/*/*/variants/*/platform_mapping/facebook/*_static_mapping.csv",
+    ]),
+    visibility = ["//fboss/lib/asic_config_v3/..."],
+)
+
 export_file(
     name = "example_integrated_optics_platform_mapping.json",
     src = "platforms/generic/example_integrated_optics/platform_mapping/generated/platform_mapping.json",

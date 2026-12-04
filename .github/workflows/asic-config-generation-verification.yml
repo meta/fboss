@@ -1,0 +1,67 @@
+name: Verify Generated ASIC Configs
+run-name: Verify Generated ASIC Configs
+
+on:
+  pull_request:
+    paths:
+      - 'fboss/configs/asic_vendors/**'
+      - 'fboss/configs/platforms/*/*/asic_config/**'
+      - 'fboss/configs/platforms/*/*/platform_mapping/*_static_mapping.csv'
+      - 'fboss/configs/platforms/*/*/variants/*/platform_mapping/*_static_mapping.csv'
+      - 'fboss/lib/asic_config_v3/**'
+      - 'fboss/lib/platform_mapping_v2/**'
+      - 'cmake/AsicConfigV3ConfigCli.cmake'
+      - 'cmake/AsicConfigV3ValidateContentsCli.cmake'
+      - '.github/workflows/asic-config-generation-verification.yml'
+  workflow_dispatch:
+  # Catch dependency or trigger omissions after ShipIt synchronizes OSS.
+  schedule:
+    - cron: '21 2,14 * * *'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify-generated-asic-configs:
+    if: github.repository_owner == 'meta'
+    runs-on: 32-core-ubuntu
+    timeout-minutes: 120
+    steps:
+      - run: echo "Confirming hardware specifications:"; sudo lscpu
+      - name: Clean workspace
+        run: sudo rm -rf ${{ github.workspace }}/*
+      - name: Check out repository code
+        uses: actions/checkout@v7
+      - name: Build fboss-asic-config-v3-validate-contents
+        run: >
+          sudo
+          ./fboss/oss/scripts/docker-build.py
+          --scratch-path
+          ${{ github.workspace }}/.build_dir
+          --target
+          fboss-asic-config-v3-validate-contents.GEN_PY_EXE
+          --no-docker-output
+          --env-var
+          GITHUB_ACTIONS_BUILD
+          --local
+          --num-jobs
+          18
+      - name: Verify generated ASIC configs
+        run: >
+          sudo
+          docker
+          run
+          --rm
+          -v
+          ${{ github.workspace }}:/var/FBOSS/fboss:z
+          -v
+          ${{ github.workspace }}/.build_dir:/var/FBOSS/tmp_bld_dir:z
+          fboss_image:latest
+          python3
+          /var/FBOSS/tmp_bld_dir/build/fboss/fboss-asic-config-v3-validate-contents
+          --fboss-root
+          /var/FBOSS/fboss/fboss
