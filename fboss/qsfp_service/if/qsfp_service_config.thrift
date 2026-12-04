@@ -12,6 +12,7 @@ namespace py neteng.fboss.qsfp_service_config
 namespace py3 neteng.fboss
 namespace py.asyncio neteng.fboss.asyncio.qsfp_service_config
 
+include "fboss/lib/phy/link.thrift"
 include "fboss/qsfp_service/if/transceiver_validation.thrift"
 include "fboss/qsfp_service/if/transceiver.thrift"
 include "fboss/agent/switch_config.thrift"
@@ -207,4 +208,8 @@ struct QsfpServiceConfig {
   12: optional list<
     transceiver.TransceiverVendorOverride
   > transceiverVendorOverrides;
+
+  // Precoding of each port, set through the vendor-specific precoding CDB
+  // commands on modules that support it
+  13: optional link.PrecodingPorts precodingConfig;
 }

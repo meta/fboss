@@ -97,7 +97,8 @@ void WedgeManager::loadConfig() {
   tcvrConfig_ = std::make_shared<TransceiverConfig>(
       *qsfpCfg.transceiverConfigOverrides(),
       partNumberToFwHandle,
-      qsfpCfg.transceiverVendorOverrides().to_optional());
+      qsfpCfg.transceiverVendorOverrides().to_optional(),
+      qsfpCfg.precodingConfig().to_optional());
 
   qsfpConfig_->writePhyConfigToFile();
 

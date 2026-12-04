@@ -2293,6 +2293,12 @@ std::optional<CdbPrecodingInfo> CmisModule::getPrecodingInfoFromCdbLocked() {
   return precodingInfo;
 }
 
+PortPrecodingRequest CmisModule::getPortPrecodingRequest(
+    const std::string& portName) const {
+  return getPrecodingRequest(
+      tcvrConfig_ ? tcvrConfig_->precodingConfig_ : std::nullopt, portName);
+}
+
 std::optional<VdmDiagsStats> CmisModule::getVdmDiagsStatsInfo() {
   VdmDiagsStats vdmStats;
 

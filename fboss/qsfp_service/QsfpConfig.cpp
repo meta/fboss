@@ -28,6 +28,34 @@ DEFINE_string(
 
 namespace facebook::fboss {
 
+PortPrecodingRequest getPrecodingRequest(
+    const std::optional<link::PrecodingPorts>& precodingConfig,
+    const std::string& portName) {
+  PortPrecodingRequest request;
+  if (precodingConfig && precodingConfig->portPrecodingMap()) {
+    const auto& portPrecodingMap = *precodingConfig->portPrecodingMap();
+    auto portPrecoding = portPrecodingMap.find(portName);
+    if (portPrecoding != portPrecodingMap.end() &&
+        portPrecoding->second.tcvrPrecoding()) {
+      const auto& state = *portPrecoding->second.tcvrPrecoding();
+      request.hostTx = *state.systemTx();
+      request.hostRx = *state.systemRx();
+      request.mediaTx = *state.lineTx();
+      request.mediaRx = *state.lineRx();
+    }
+  }
+  return request;
+}
+
+link::PrecodingState toPrecodingState(const PortPrecodingRequest& request) {
+  link::PrecodingState state;
+  state.systemTx() = request.hostTx;
+  state.systemRx() = request.hostRx;
+  state.lineTx() = request.mediaTx;
+  state.lineRx() = request.mediaRx;
+  return state;
+}
+
 std::unique_ptr<QsfpConfig> QsfpConfig::fromDefaultFile() {
   try {
     return fromFile(FLAGS_qsfp_config);

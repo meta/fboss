@@ -694,6 +694,7 @@ thrift_add_library(
     json
     reflection
   DEPENDS
+    link_cpp2
     transceiver_cpp2
     transceiver_validation_cpp2
     switch_config_cpp2

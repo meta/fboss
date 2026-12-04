@@ -107,6 +107,7 @@ thrift_library(
         ":transceiver",
         ":transceiver_validation",
         "//fboss/agent:switch_config",
+        "//fboss/lib/phy:link",
         "//thrift/annotation:thrift",
     ],
 )

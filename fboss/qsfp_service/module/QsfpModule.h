@@ -74,13 +74,16 @@ struct TransceiverConfig {
       const TransceiverOverrides& overrides,
       const std::map<std::string, std::string>& partNumberToFwHandle = {},
       const std::optional<std::vector<TransceiverVendorOverride>>&
-          vendorOverrides = std::nullopt)
+          vendorOverrides = std::nullopt,
+      const std::optional<link::PrecodingPorts>& precodingConfig = std::nullopt)
       : overridesConfig_(overrides),
         partNumberToFwHandle_(partNumberToFwHandle),
-        vendorOverrides_(vendorOverrides) {}
+        vendorOverrides_(vendorOverrides),
+        precodingConfig_(precodingConfig) {}
   TransceiverOverrides overridesConfig_;
   std::map<std::string, std::string> partNumberToFwHandle_;
   std::optional<std::vector<TransceiverVendorOverride>> vendorOverrides_;
+  std::optional<link::PrecodingPorts> precodingConfig_;
 };
 
 /*

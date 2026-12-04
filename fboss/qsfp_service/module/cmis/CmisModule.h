@@ -7,6 +7,7 @@
 
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 #include "fboss/lib/firmware_storage/FbossFirmware.h"
+#include "fboss/qsfp_service/QsfpConfig.h"
 #include "fboss/qsfp_service/if/gen-cpp2/qsfp_service_config_types.h"
 #include "fboss/qsfp_service/if/gen-cpp2/transceiver_types.h"
 #include "fboss/qsfp_service/module/CdbCommandBlock.h"
@@ -905,6 +906,11 @@ class CmisModule : public QsfpModule {
   std::vector<uint8_t> mediaLanesForApplication(
       const ApplicationAdvertisingField& applicationAdvertisingField,
       uint8_t startHostLane) const;
+
+  // Returns the precoding directions requested for portName by the precoding
+  // config
+  PortPrecodingRequest getPortPrecodingRequest(
+      const std::string& portName) const;
 
   /*
    * Set the Transceiver Tx channel enable/disable

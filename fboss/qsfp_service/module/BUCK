@@ -67,6 +67,7 @@ cpp_library(
         "//fboss/lib/phy:phy-cpp2-serialization",
         "//fboss/lib/phy:prbs-cpp2-serialization",
         "//fboss/lib/usb:i2-api",
+        "//fboss/qsfp_service:qsfp-config",
         "//fboss/qsfp_service:transceiver-manager",
         "//fboss/qsfp_service/if:config-cpp2-serialization",
         "//fboss/qsfp_service/if:transceiver-cpp2-serialization",

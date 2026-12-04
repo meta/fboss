@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include "fboss/qsfp_service/if/gen-cpp2/qsfp_service_config_types.h"
@@ -36,6 +37,25 @@ struct QsfpConfig {
   const cfg::QsfpServiceConfig thrift;
   const std::string raw;
 };
+
+// Precoding directions requested for a port
+struct PortPrecodingRequest {
+  bool hostTx{false};
+  bool hostRx{false};
+  bool mediaTx{false};
+  bool mediaRx{false};
+
+  bool operator==(const PortPrecodingRequest&) const = default;
+};
+
+// Returns the precoding directions requested for portName by the precoding
+// config. A port that isn't in the config gets none.
+PortPrecodingRequest getPrecodingRequest(
+    const std::optional<link::PrecodingPorts>& precodingConfig,
+    const std::string& portName);
+
+// Returns the transceiver precoding state of a request
+link::PrecodingState toPrecodingState(const PortPrecodingRequest& request);
 
 std::unique_ptr<facebook::fboss::QsfpConfig> createEmptyQsfpConfig();
 std::unique_ptr<facebook::fboss::QsfpConfig> createFakeQsfpConfig(

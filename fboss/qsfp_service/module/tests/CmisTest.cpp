@@ -64,6 +64,7 @@ class MockCmisModule : public CmisModule {
   using CmisModule::getLaneValuePtr;
   using CmisModule::getMaxNumBanks;
   using CmisModule::getMediaInterfaceId;
+  using CmisModule::getPortPrecodingRequest;
   using CmisModule::getQsfpValuePtr;
   using CmisModule::getTunableLaserStatus;
   using CmisModule::getVdmLaneValueF16;
@@ -207,6 +208,17 @@ ProgramTransceiverState makeZrProgramState(
 
 ProgramTransceiverState make3x200GZrProgramState() {
   return makeZrProgramState(cfg::PortSpeed::TWOHUNDREDG, 2, {0, 2, 4}, 9);
+}
+
+// Returns a precoding config requesting the given precoding on each port
+link::PrecodingPorts makePrecodingConfig(
+    const std::map<std::string, PortPrecodingRequest>& requests) {
+  link::PrecodingPorts precodingConfig;
+  auto& portPrecodingMap = precodingConfig.portPrecodingMap().ensure();
+  for (const auto& [portName, request] : requests) {
+    portPrecodingMap[portName].tcvrPrecoding() = toPrecodingState(request);
+  }
+  return precodingConfig;
 }
 } // namespace
 
@@ -4350,6 +4362,32 @@ TEST_F(CmisTest, resetDataPathSkipsLanesWithoutApplication) {
   xcvr->refresh();
 
   EXPECT_NO_THROW(xcvr->resetDataPath("eth1/1/1"));
+}
+
+// A port gets the precoding directions of its config entry, and a port that
+// isn't in the config gets none.
+TEST_F(CmisTest, portPrecodingRequestFromConfig) {
+  auto precodingConfig = makePrecodingConfig(
+      {{"eth1/1/1", {.hostTx = true, .mediaRx = true}},
+       {"eth1/1/5", {.mediaRx = true}}});
+  // A port without transceiver precoding gets none
+  (*precodingConfig.portPrecodingMap())["eth1/1/7"].xphyPrecoding() =
+      toPrecodingState({.hostTx = true});
+  tcvrConfig_ = std::make_shared<const TransceiverConfig>(
+      TransceiverOverrides{},
+      std::map<std::string, std::string>{},
+      std::nullopt,
+      precodingConfig);
+  auto xcvr = overrideCmisModule<Cmis400GLr4Transceiver>(TransceiverID(1));
+
+  EXPECT_EQ(
+      xcvr->getPortPrecodingRequest("eth1/1/1"),
+      (PortPrecodingRequest{.hostTx = true, .mediaRx = true}));
+  EXPECT_EQ(
+      xcvr->getPortPrecodingRequest("eth1/1/5"),
+      PortPrecodingRequest{.mediaRx = true});
+  EXPECT_EQ(xcvr->getPortPrecodingRequest("eth1/1/3"), PortPrecodingRequest{});
+  EXPECT_EQ(xcvr->getPortPrecodingRequest("eth1/1/7"), PortPrecodingRequest{});
 }
 
 // Programming all ports deinitializes every lane in the current and new

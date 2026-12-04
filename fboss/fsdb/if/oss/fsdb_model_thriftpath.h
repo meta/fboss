@@ -63,140 +63,6 @@ class ChildThriftPath<::facebook::fboss::fsdb::FsdbOperStateRoot, ::facebook::fb
 
 
 template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::ModuleStatus, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
-  public StructuredThriftPath<
-    ::facebook::fboss::ModuleStatus,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::ModuleStatus> {
-  static_assert(
-      ::std::is_same_v<
-          detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::ModuleStatus>>,
-      "ChildThriftPath<::facebook::fboss::ModuleStatus> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::ModuleStatus.");
-
- public:
-  using Self = StructuredThriftPath<
-    ::facebook::fboss::ModuleStatus,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::ModuleStatus>;
-
-  template <typename Name>
-  using TypeFor = typename Self::template TypeFor<Name>;
-  using Self::Self;
-  
-    STRUCT_CHILD_GETTERS(dataNotReady, 1);
-    STRUCT_CHILD_GETTERS(interruptL, 2);
-    STRUCT_CHILD_GETTERS(cmisModuleState, 3);
-    STRUCT_CHILD_GETTERS(fwStatus, 4);
-    STRUCT_CHILD_GETTERS(cmisStateChanged, 5);
-    STRUCT_CHILD_GETTERS(modeMismatchFlag, 6);
-    STRUCT_CHILD_GETTERS(dspTempNegativeMarginFlag, 7);
-    STRUCT_CHILD_GETTERS(laserTempNegativeMarginFlag, 8);
-};
-
-
-template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::HostLaneSignals, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
-  public StructuredThriftPath<
-    ::facebook::fboss::HostLaneSignals,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::HostLaneSignals> {
-  static_assert(
-      ::std::is_same_v<
-          detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::HostLaneSignals>>,
-      "ChildThriftPath<::facebook::fboss::HostLaneSignals> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::HostLaneSignals.");
-
- public:
-  using Self = StructuredThriftPath<
-    ::facebook::fboss::HostLaneSignals,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::HostLaneSignals>;
-
-  template <typename Name>
-  using TypeFor = typename Self::template TypeFor<Name>;
-  using Self::Self;
-  
-    STRUCT_CHILD_GETTERS(lane, 1);
-    STRUCT_CHILD_GETTERS(dataPathDeInit, 2);
-    STRUCT_CHILD_GETTERS(cmisLaneState, 3);
-    STRUCT_CHILD_GETTERS(txLos, 4);
-    STRUCT_CHILD_GETTERS(txLol, 5);
-    STRUCT_CHILD_GETTERS(txAdaptEqFault, 6);
-    STRUCT_CHILD_GETTERS(modeMismatch, 7);
-};
-
-
-template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::AlarmThreshold, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
-  public StructuredThriftPath<
-    ::facebook::fboss::AlarmThreshold,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::AlarmThreshold> {
-  static_assert(
-      ::std::is_same_v<
-          detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::AlarmThreshold>>,
-      "ChildThriftPath<::facebook::fboss::AlarmThreshold> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::AlarmThreshold.");
-
- public:
-  using Self = StructuredThriftPath<
-    ::facebook::fboss::AlarmThreshold,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::AlarmThreshold>;
-
-  template <typename Name>
-  using TypeFor = typename Self::template TypeFor<Name>;
-  using Self::Self;
-  
-    STRUCT_CHILD_GETTERS(temp, 1);
-    STRUCT_CHILD_GETTERS(vcc, 2);
-    STRUCT_CHILD_GETTERS(rxPwr, 3);
-    STRUCT_CHILD_GETTERS(txBias, 4);
-    STRUCT_CHILD_GETTERS(txPwr, 5);
-};
-
-
-template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::PrecodingSupport, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
-  public StructuredThriftPath<
-    ::facebook::fboss::PrecodingSupport,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::PrecodingSupport> {
-  static_assert(
-      ::std::is_same_v<
-          detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::PrecodingSupport>>,
-      "ChildThriftPath<::facebook::fboss::PrecodingSupport> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::PrecodingSupport.");
-
- public:
-  using Self = StructuredThriftPath<
-    ::facebook::fboss::PrecodingSupport,
-    ::facebook::fboss::fsdb::FsdbOperStateRoot,
-    Parent,
-    ::facebook::fboss::PrecodingSupport>;
-
-  template <typename Name>
-  using TypeFor = typename Self::template TypeFor<Name>;
-  using Self::Self;
-  
-    STRUCT_CHILD_GETTERS(line, 1);
-    STRUCT_CHILD_GETTERS(system, 2);
-};
-
-
-template<typename Parent, typename Tag>
 class ChildThriftPath<::facebook::fboss::Cable, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
     ::facebook::fboss::Cable,
@@ -429,6 +295,77 @@ class ChildThriftPath<::facebook::fboss::Thresholds, ::facebook::fboss::fsdb::Fs
 
 
 template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::HostLaneSignals, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::HostLaneSignals,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::HostLaneSignals> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::HostLaneSignals>>,
+      "ChildThriftPath<::facebook::fboss::HostLaneSignals> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::HostLaneSignals.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::HostLaneSignals,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::HostLaneSignals>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(lane, 1);
+    STRUCT_CHILD_GETTERS(dataPathDeInit, 2);
+    STRUCT_CHILD_GETTERS(cmisLaneState, 3);
+    STRUCT_CHILD_GETTERS(txLos, 4);
+    STRUCT_CHILD_GETTERS(txLol, 5);
+    STRUCT_CHILD_GETTERS(txAdaptEqFault, 6);
+    STRUCT_CHILD_GETTERS(modeMismatch, 7);
+};
+
+
+template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::ModuleStatus, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::ModuleStatus,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::ModuleStatus> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::ModuleStatus>>,
+      "ChildThriftPath<::facebook::fboss::ModuleStatus> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::ModuleStatus.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::ModuleStatus,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::ModuleStatus>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(dataNotReady, 1);
+    STRUCT_CHILD_GETTERS(interruptL, 2);
+    STRUCT_CHILD_GETTERS(cmisModuleState, 3);
+    STRUCT_CHILD_GETTERS(fwStatus, 4);
+    STRUCT_CHILD_GETTERS(cmisStateChanged, 5);
+    STRUCT_CHILD_GETTERS(modeMismatchFlag, 6);
+    STRUCT_CHILD_GETTERS(dspTempNegativeMarginFlag, 7);
+    STRUCT_CHILD_GETTERS(laserTempNegativeMarginFlag, 8);
+};
+
+
+template<typename Parent, typename Tag>
 class ChildThriftPath<::facebook::fboss::ThresholdLevels, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
     ::facebook::fboss::ThresholdLevels,
@@ -512,33 +449,32 @@ class ChildThriftPath<::facebook::fboss::DiagsCapability, ::facebook::fboss::fsd
 
 
 template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::cfg::TransceiverConfigOverrideFactor, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+class ChildThriftPath<::facebook::fboss::link::PrecodingSetting, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
-    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor,
+    ::facebook::fboss::link::PrecodingSetting,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor> {
+    ::facebook::fboss::link::PrecodingSetting> {
   static_assert(
       ::std::is_same_v<
           detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::cfg::TransceiverConfigOverrideFactor>>,
-      "ChildThriftPath<::facebook::fboss::cfg::TransceiverConfigOverrideFactor> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::cfg::TransceiverConfigOverrideFactor.");
+          ::apache::thrift::type::infer_tag<::facebook::fboss::link::PrecodingSetting>>,
+      "ChildThriftPath<::facebook::fboss::link::PrecodingSetting> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::link::PrecodingSetting.");
 
  public:
   using Self = StructuredThriftPath<
-    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor,
+    ::facebook::fboss::link::PrecodingSetting,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor>;
+    ::facebook::fboss::link::PrecodingSetting>;
 
   template <typename Name>
   using TypeFor = typename Self::template TypeFor<Name>;
   using Self::Self;
   
-    STRUCT_CHILD_GETTERS(transceiverPartNumber, 1);
-    STRUCT_CHILD_GETTERS(applicationCode, 2);
-    STRUCT_CHILD_GETTERS(hostApplicationCode, 3);
+    STRUCT_CHILD_GETTERS(tcvrPrecoding, 1);
+    STRUCT_CHILD_GETTERS(xphyPrecoding, 2);
 };
 
 
@@ -694,6 +630,38 @@ class ChildThriftPath<::facebook::fboss::cfg::CenterFrequencyConfig, ::facebook:
 
 
 template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::cfg::TransceiverDspDelayInfo, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::cfg::TransceiverDspDelayInfo,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::cfg::TransceiverDspDelayInfo> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::cfg::TransceiverDspDelayInfo>>,
+      "ChildThriftPath<::facebook::fboss::cfg::TransceiverDspDelayInfo> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::cfg::TransceiverDspDelayInfo.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::cfg::TransceiverDspDelayInfo,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::cfg::TransceiverDspDelayInfo>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(txDelayNs, 1);
+    STRUCT_CHILD_GETTERS(rxDelayNs, 2);
+    STRUCT_CHILD_GETTERS(txErrorNs, 3);
+    STRUCT_CHILD_GETTERS(rxErrorNs, 4);
+};
+
+
+template<typename Parent, typename Tag>
 class ChildThriftPath<::facebook::fboss::cfg::TransceiverDelayConstants, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
     ::facebook::fboss::cfg::TransceiverDelayConstants,
@@ -756,34 +724,93 @@ class ChildThriftPath<::facebook::fboss::state::QsfpState, ::facebook::fboss::fs
 
 
 template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::cfg::TransceiverDspDelayInfo, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+class ChildThriftPath<::facebook::fboss::cfg::TransceiverConfigOverrideFactor, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
-    ::facebook::fboss::cfg::TransceiverDspDelayInfo,
+    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::cfg::TransceiverDspDelayInfo> {
+    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor> {
   static_assert(
       ::std::is_same_v<
           detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::cfg::TransceiverDspDelayInfo>>,
-      "ChildThriftPath<::facebook::fboss::cfg::TransceiverDspDelayInfo> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::cfg::TransceiverDspDelayInfo.");
+          ::apache::thrift::type::infer_tag<::facebook::fboss::cfg::TransceiverConfigOverrideFactor>>,
+      "ChildThriftPath<::facebook::fboss::cfg::TransceiverConfigOverrideFactor> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::cfg::TransceiverConfigOverrideFactor.");
 
  public:
   using Self = StructuredThriftPath<
-    ::facebook::fboss::cfg::TransceiverDspDelayInfo,
+    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::cfg::TransceiverDspDelayInfo>;
+    ::facebook::fboss::cfg::TransceiverConfigOverrideFactor>;
 
   template <typename Name>
   using TypeFor = typename Self::template TypeFor<Name>;
   using Self::Self;
   
-    STRUCT_CHILD_GETTERS(txDelayNs, 1);
-    STRUCT_CHILD_GETTERS(rxDelayNs, 2);
-    STRUCT_CHILD_GETTERS(txErrorNs, 3);
-    STRUCT_CHILD_GETTERS(rxErrorNs, 4);
+    STRUCT_CHILD_GETTERS(transceiverPartNumber, 1);
+    STRUCT_CHILD_GETTERS(applicationCode, 2);
+    STRUCT_CHILD_GETTERS(hostApplicationCode, 3);
+};
+
+
+template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::PimState, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::PimState,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::PimState> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::PimState>>,
+      "ChildThriftPath<::facebook::fboss::PimState> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::PimState.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::PimState,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::PimState>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(errors, 1);
+};
+
+
+template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::MediaInterfaceId, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::MediaInterfaceId,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::MediaInterfaceId> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::MediaInterfaceId>>,
+      "ChildThriftPath<::facebook::fboss::MediaInterfaceId> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::MediaInterfaceId.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::MediaInterfaceId,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::MediaInterfaceId>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(lane, 1);
+    STRUCT_CHILD_GETTERS(media, 2);
+    STRUCT_CHILD_GETTERS(code, 3);
 };
 
 
@@ -853,6 +880,7 @@ class ChildThriftPath<::facebook::fboss::cfg::QsfpServiceConfig, ::facebook::fbo
     STRUCT_CHILD_GETTERS(thriftApiToRateLimitInQps, 10);
     STRUCT_CHILD_GETTERS(transceiverProperties_DEPRECATED, 11);
     STRUCT_CHILD_GETTERS(transceiverVendorOverrides, 12);
+    STRUCT_CHILD_GETTERS(precodingConfig, 13);
 };
 
 
@@ -958,62 +986,65 @@ class ChildThriftPath<::facebook::fboss::cfg::QsfpTestConfig, ::facebook::fboss:
 
 
 template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::PimState, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+class ChildThriftPath<::facebook::fboss::PrecodingSupport, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
-    ::facebook::fboss::PimState,
+    ::facebook::fboss::PrecodingSupport,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::PimState> {
+    ::facebook::fboss::PrecodingSupport> {
   static_assert(
       ::std::is_same_v<
           detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::PimState>>,
-      "ChildThriftPath<::facebook::fboss::PimState> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::PimState.");
+          ::apache::thrift::type::infer_tag<::facebook::fboss::PrecodingSupport>>,
+      "ChildThriftPath<::facebook::fboss::PrecodingSupport> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::PrecodingSupport.");
 
  public:
   using Self = StructuredThriftPath<
-    ::facebook::fboss::PimState,
+    ::facebook::fboss::PrecodingSupport,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::PimState>;
+    ::facebook::fboss::PrecodingSupport>;
 
   template <typename Name>
   using TypeFor = typename Self::template TypeFor<Name>;
   using Self::Self;
   
-    STRUCT_CHILD_GETTERS(errors, 1);
+    STRUCT_CHILD_GETTERS(line, 1);
+    STRUCT_CHILD_GETTERS(system, 2);
 };
 
 
 template<typename Parent, typename Tag>
-class ChildThriftPath<::facebook::fboss::MediaInterfaceId, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+class ChildThriftPath<::facebook::fboss::AlarmThreshold, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
-    ::facebook::fboss::MediaInterfaceId,
+    ::facebook::fboss::AlarmThreshold,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::MediaInterfaceId> {
+    ::facebook::fboss::AlarmThreshold> {
   static_assert(
       ::std::is_same_v<
           detail::unwrap_type_tag_t<Tag>,
-          ::apache::thrift::type::infer_tag<::facebook::fboss::MediaInterfaceId>>,
-      "ChildThriftPath<::facebook::fboss::MediaInterfaceId> specialization instantiated with a Tag "
-      "that does not describe ::facebook::fboss::MediaInterfaceId.");
+          ::apache::thrift::type::infer_tag<::facebook::fboss::AlarmThreshold>>,
+      "ChildThriftPath<::facebook::fboss::AlarmThreshold> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::AlarmThreshold.");
 
  public:
   using Self = StructuredThriftPath<
-    ::facebook::fboss::MediaInterfaceId,
+    ::facebook::fboss::AlarmThreshold,
     ::facebook::fboss::fsdb::FsdbOperStateRoot,
     Parent,
-    ::facebook::fboss::MediaInterfaceId>;
+    ::facebook::fboss::AlarmThreshold>;
 
   template <typename Name>
   using TypeFor = typename Self::template TypeFor<Name>;
   using Self::Self;
   
-    STRUCT_CHILD_GETTERS(lane, 1);
-    STRUCT_CHILD_GETTERS(media, 2);
-    STRUCT_CHILD_GETTERS(code, 3);
+    STRUCT_CHILD_GETTERS(temp, 1);
+    STRUCT_CHILD_GETTERS(vcc, 2);
+    STRUCT_CHILD_GETTERS(rxPwr, 3);
+    STRUCT_CHILD_GETTERS(txBias, 4);
+    STRUCT_CHILD_GETTERS(txPwr, 5);
 };
 
 
@@ -4378,6 +4409,38 @@ class ChildThriftPath<::facebook::fboss::state::BlockedMacAddress, ::facebook::f
 
 
 template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::link::PrecodingState, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::link::PrecodingState,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::link::PrecodingState> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::link::PrecodingState>>,
+      "ChildThriftPath<::facebook::fboss::link::PrecodingState> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::link::PrecodingState.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::link::PrecodingState,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::link::PrecodingState>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(systemTx, 1);
+    STRUCT_CHILD_GETTERS(systemRx, 2);
+    STRUCT_CHILD_GETTERS(lineTx, 3);
+    STRUCT_CHILD_GETTERS(lineRx, 4);
+};
+
+
+template<typename Parent, typename Tag>
 class ChildThriftPath<::facebook::bgp::bgp_policy::SetAsPathPrepend, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
   public StructuredThriftPath<
     ::facebook::bgp::bgp_policy::SetAsPathPrepend,
@@ -7103,6 +7166,35 @@ class ChildThriftPath<::facebook::fboss::cfg::RedirectNextHop, ::facebook::fboss
     STRUCT_CHILD_GETTERS(intfID, 2);
     STRUCT_CHILD_GETTERS(tunnelType, 3);
     STRUCT_CHILD_GETTERS(tunnelId, 4);
+};
+
+
+template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::link::PrecodingPorts, ::facebook::fboss::fsdb::FsdbOperStateRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::link::PrecodingPorts,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::link::PrecodingPorts> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::link::PrecodingPorts>>,
+      "ChildThriftPath<::facebook::fboss::link::PrecodingPorts> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::link::PrecodingPorts.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::link::PrecodingPorts,
+    ::facebook::fboss::fsdb::FsdbOperStateRoot,
+    Parent,
+    ::facebook::fboss::link::PrecodingPorts>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(portPrecodingMap, 1);
 };
 
 
