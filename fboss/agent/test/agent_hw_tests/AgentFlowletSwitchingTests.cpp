@@ -20,6 +20,7 @@
 #include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/packet/PktFactory.h"
+#include "fboss/agent/state/RouteNextHop.h"
 #include "fboss/agent/test/AgentHwTest.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/TestUtils.h"
@@ -31,6 +32,7 @@
 #include "fboss/agent/test/utils/PortTestUtils.h"
 #include "fboss/agent/test/utils/ScaleTestUtils.h"
 #include "fboss/agent/test/utils/UdfTestUtils.h"
+#include "fboss/agent/test/utils/VxlanTestUtils.h"
 #include "fboss/agent/types.h"
 #include "fboss/lib/CommonUtils.h"
 #include "fboss/lib/config/PlatformConfigUtils.h"
@@ -69,6 +71,323 @@ class AgentFlowletSwitchingTest : public AgentArsBase {
     FLAGS_force_init_fp = false;
     FLAGS_enable_ecmp_random_spray = true;
   }
+
+  static EcmpGroupSettingsMap splitHorizonOn(
+      const std::vector<cfg::EcmpGroupType>& groupTypes) {
+    cfg::EcmpGroupSettings settings;
+    settings.enableSplitHorizon() = true;
+    EcmpGroupSettingsMap enabled;
+    for (auto groupType : groupTypes) {
+      enabled.emplace(groupType, settings);
+    }
+    return enabled;
+  }
+};
+
+// Encap direction: a regular RoCE packet ingresses in an overlay VRF and
+// resolves through one VXLAN tunnel next hop to an underlay ARS group.
+// Follows AgentVxlanEncapTest::setupUnderlayEcmp, with the underlay group
+// made ARS by the flowlet config and with a single fixed stream instead
+// of varying flows, so only DLB can spread it.
+class AgentVxlanArsTest : public AgentFlowletSwitchingTest {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    auto features = AgentFlowletSwitchingTest::getProductionFeaturesVerified();
+    features.push_back(ProductionFeature::VXLAN_ENCAP);
+    features.push_back(ProductionFeature::ARS_FLOWLET);
+    features.push_back(ProductionFeature::ARS_SPRAY);
+    features.push_back(ProductionFeature::ARS_SOURCE_PORT_PRUNE);
+    features.push_back(ProductionFeature::MULTI_VRF);
+    return features;
+  }
+
+ protected:
+  static inline const RouterID kOverlayVrf{1001};
+  static constexpr uint32_t kVni{10001};
+  static inline const std::string kTunnelId{"vxlantunnel0"};
+  static inline const folly::IPAddressV6 kLocalVtep{"10::1"};
+  static inline const folly::IPAddressV6 kRemoteVtep{"10::2"};
+  static inline const folly::IPAddressV6 kOverlayPrefix{"2001::"};
+  static constexpr int kOverlayIngressPortIdx = 4;
+  static constexpr int kUnderlayWidth = 4;
+  static constexpr int kPacketCount = 16384;
+  static constexpr int kNonDlbL4DstPort = 1024;
+  static constexpr int kMaxDlbLoadBalanceDeviationPct = 25;
+  static constexpr int64_t kVxlanOverhead = 70;
+
+  void setCmdLineFlagOverrides() const override {
+    AgentFlowletSwitchingTest::setCmdLineFlagOverrides();
+    FLAGS_enable_nexthop_id_manager = true;
+    FLAGS_resolve_nexthops_from_id = true;
+    FLAGS_enable_hierarchical_ecmp = true;
+  }
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = AgentFlowletSwitchingTest::initialConfig(ensemble);
+    // PHY loopback on 800G ports, as in AgentAdjFrrRouteTest: the
+    // underlay members below are drawn from the PHY-loopback ports.
+    // Iterate the built config, whose port speeds are populated;
+    // programmed-state speeds are not populated yet at this point.
+    for (auto& port : *cfg.ports()) {
+      if (*port.speed() == cfg::PortSpeed::EIGHTHUNDREDG) {
+        port.loopbackMode() = cfg::PortLoopbackMode::PHY;
+      }
+    }
+    utility::addLoadBalancerToConfig(
+        cfg,
+        checkSameAndGetAsicForTesting(ensemble.getL3Asics()),
+        utility::LBHash::FULL_HASH);
+    cfg.switchSettings()->ecmpGroupSettings() = splitHorizonSettings();
+    auto tunnel = utility::makeVxlanTunnelConfig(
+        kTunnelId,
+        InterfaceID(cfg.interfaces()[0].intfID().value()),
+        kLocalVtep,
+        kRemoteVtep);
+    cfg.vxlanTunnels() = {tunnel};
+    return cfg;
+  }
+
+  std::vector<PortID> underlayPorts() const {
+    // Members come from the PHY-loopback ports, as in the FRR tests:
+    // the first kUnderlayWidth interface ports in PHY loopback mode.
+    // Position in masterLogicalPortIds() is not speed-filtered and
+    // picks mostly 400G ports on Montblanc. Filter the programmed
+    // state directly: the base getTestPorts() here is unfiltered,
+    // the PHY-filtered one lives only on the prune fixture.
+    std::vector<PortID> phyPorts;
+    auto state = getProgrammedState();
+    for (auto portId : masterLogicalInterfacePortIds()) {
+      auto port = state->getPorts()->getNodeIf(portId);
+      if (port && port->getLoopbackMode() == cfg::PortLoopbackMode::PHY) {
+        phyPorts.emplace_back(portId);
+      }
+    }
+    CHECK_GE(phyPorts.size(), kUnderlayWidth)
+        << "need " << kUnderlayWidth << " ports in PHY loopback, found "
+        << phyPorts.size();
+    return std::vector<PortID>(
+        phyPorts.begin(), phyPorts.begin() + kUnderlayWidth);
+  }
+
+  PortID overlayIngressPort() const {
+    // Keep the ingress port out of the underlay group: with PHY
+    // members, the positional index can land on a member port.
+    auto members = underlayPorts();
+    auto portIds = masterLogicalPortIds();
+    auto ingress = portIds[kOverlayIngressPortIdx];
+    if (std::find(members.begin(), members.end(), ingress) == members.end()) {
+      return ingress;
+    }
+    for (const auto& portId : portIds) {
+      if (std::find(members.begin(), members.end(), portId) == members.end()) {
+        return portId;
+      }
+    }
+    CHECK(false) << "no interface port outside the underlay members";
+  }
+
+  folly::MacAddress stationMac() const {
+    auto switchId = getAgentEnsemble()
+                        ->scopeResolver()
+                        .scope(masterLogicalPortIds()[0])
+                        .switchId();
+    return getSw()->getLocalMac(switchId);
+  }
+
+  void addBgpRoute(
+      RouterID vrf,
+      const folly::IPAddress& prefix,
+      uint8_t prefixLength,
+      const RouteNextHopSet& nextHops,
+      int32_t level = 0) {
+    auto updater = getSw()->getRouteUpdater();
+    updater.addRoute(
+        vrf,
+        prefix,
+        prefixLength,
+        ClientID::BGPD,
+        RouteNextHopEntry(nextHops, AdminDistance::EBGP),
+        std::nullopt,
+        level == 0 ? std::nullopt : std::optional<int32_t>(level));
+    updater.program();
+  }
+
+  ResolvedNextHop vxlanNextHop(
+      InterfaceID intf,
+      const folly::MacAddress& overlayDstMac) const {
+    return ResolvedNextHop(
+        folly::IPAddress(kRemoteVtep),
+        intf,
+        ECMP_WEIGHT,
+        std::nullopt,
+        std::nullopt,
+        std::nullopt,
+        std::nullopt,
+        {},
+        TunnelType::VXLAN,
+        kTunnelId,
+        std::nullopt,
+        NextHopRole::PRIMARY,
+        RouterID(0),
+        false /* resolvedInNextLevel */,
+        overlayDstMac,
+        static_cast<int32_t>(kVni));
+  }
+
+  void setupUnderlayArs() {
+    if (!getProgrammedState()->getVrfs()->getNodeIf(kOverlayVrf)) {
+      VrfEntry entry;
+      entry.vrfId() = kOverlayVrf;
+      entry.vni() = kVni;
+      getSw()->addVrfs({entry});
+    }
+    std::map<InterfaceID, RouterID> interfaceVrfs;
+    interfaceVrfs.emplace(
+        getProgrammedState()->getInterfaceIDForPort(
+            PortDescriptor(overlayIngressPort())),
+        kOverlayVrf);
+    getSw()->updateInterfaceVrfs(interfaceVrfs);
+
+    auto members = underlayPorts();
+    std::vector<PortDescriptor> portDescsVec;
+    portDescsVec.reserve(members.size());
+    for (const auto& port : members) {
+      portDescsVec.emplace_back(port);
+    }
+    boost::container::flat_set<PortDescriptor> portDescs(
+        portDescsVec.begin(), portDescsVec.end());
+    applyNewState([&portDescs, this](const std::shared_ptr<SwitchState>& in) {
+      return helper_->resolveNextHops(in, portDescs);
+    });
+
+    std::vector<ResolvedNextHop> nhopVec;
+    nhopVec.reserve(members.size());
+    for (const auto& port : members) {
+      auto nhop = helper_->nhop(PortDescriptor(port));
+      nhopVec.emplace_back(folly::IPAddress(nhop.ip), nhop.intf, ECMP_WEIGHT);
+    }
+    RouteNextHopSet underlayNhops(nhopVec.begin(), nhopVec.end());
+    addBgpRoute(RouterID(0), folly::IPAddress(kRemoteVtep), 128, underlayNhops);
+
+    auto firstNhop = helper_->nhop(PortDescriptor(members[0]));
+    addBgpRoute(
+        kOverlayVrf,
+        folly::IPAddress(kOverlayPrefix),
+        64,
+        {vxlanNextHop(firstNhop.intf, stationMac())},
+        1);
+
+    applyNewState([&](const std::shared_ptr<SwitchState>& in) {
+      auto out = in->clone();
+      for (const auto& [_, switchSetting] :
+           std::as_const(*out->getSwitchSettings())) {
+        auto newSwitchSettings = switchSetting->modify(&out);
+        newSwitchSettings->setForceEcmpDynamicMemberUp(true);
+      }
+      return out;
+    });
+  }
+
+  // Sends one fixed 5-tuple burst and checks how the underlay group
+  // spread it. The queue-pair id varies inside the RoCE payload, as in
+  // every pumpRoCETraffic burst, but the hash fields do not.
+  void sendSingleStreamAndVerify(int destPort, bool expectDlb) {
+    auto members = underlayPorts();
+    auto statsBefore = getNextUpdatedPortStats(members);
+    auto aclPktsBefore =
+        utility::getAclInOutPackets(getSw(), getCounterName(AclType::FLOWLET));
+    std::vector<uint8_t> rethHdr(16);
+    rethHdr[15] = 0xFF;
+    auto txSize = sendRoceTraffic(
+        overlayIngressPort(),
+        utility::kUdfRoceOpcodeWriteImmediate,
+        rethHdr,
+        kPacketCount,
+        destPort,
+        0);
+
+    WITH_RETRIES({
+      auto statsAfter = getNextUpdatedPortStats(members);
+      int64_t egressed = 0;
+      int membersWithTraffic = 0;
+      int64_t lowestDelta = std::numeric_limits<int64_t>::max();
+      int64_t highestDelta = 0;
+      for (auto port : members) {
+        auto deltaPkts = *statsAfter.at(port).outUnicastPkts_() -
+            *statsBefore.at(port).outUnicastPkts_();
+        auto deltaBytes = *statsAfter.at(port).outBytes_() -
+            *statsBefore.at(port).outBytes_();
+        if (deltaPkts > 0) {
+          membersWithTraffic++;
+          lowestDelta = std::min(lowestDelta, deltaPkts);
+          highestDelta = std::max(highestDelta, deltaPkts);
+          EXPECT_EVENTUALLY_EQ(
+              deltaBytes,
+              deltaPkts * (static_cast<int64_t>(txSize) + kVxlanOverhead));
+        }
+        egressed += deltaPkts;
+      }
+      EXPECT_EVENTUALLY_EQ(egressed, kPacketCount);
+      auto aclPktsAfter = utility::getAclInOutPackets(
+          getSw(), getCounterName(AclType::FLOWLET));
+      if (expectDlb) {
+        EXPECT_EVENTUALLY_GE(aclPktsAfter, aclPktsBefore + kPacketCount);
+        EXPECT_EVENTUALLY_EQ(membersWithTraffic, kUnderlayWidth);
+        EXPECT_EVENTUALLY_TRUE(
+            utility::isDeviationWithinThreshold(
+                lowestDelta, highestDelta, kMaxDlbLoadBalanceDeviationPct));
+      } else {
+        EXPECT_EVENTUALLY_EQ(aclPktsAfter, aclPktsBefore);
+        EXPECT_EVENTUALLY_EQ(membersWithTraffic, 1);
+        EXPECT_EVENTUALLY_EQ(highestDelta, kPacketCount);
+      }
+    });
+  }
+
+  void verifyVxlanEncapUnderlayArs() {
+    auto setup = [&]() {
+      generateApplyConfig(AclType::FLOWLET);
+      setupUnderlayArs();
+    };
+    auto verify = [&]() {
+      // Phase 1: ARS-eligible stream, sprayed across the group.
+      sendSingleStreamAndVerify(utility::kUdfL4DstPort, true);
+      // Phase 2: non-eligible stream, statically hashed to one member.
+      sendSingleStreamAndVerify(kNonDlbL4DstPort, false);
+    };
+    verifyAcrossWarmBoots(setup, verify);
+  }
+
+  // Split horizon is CREATE_ONLY and SaiSwitch rejects an ecmpGroupSettings
+  // change after the first config application, so the value can only arrive
+  // through initialConfig(). A split-horizon-on variant is therefore its own
+  // fixture overriding this, not a setter called mid-test. Empty here: this
+  // fixture is the split-horizon-off side.
+  virtual EcmpGroupSettingsMap splitHorizonSettings() const {
+    return {};
+  }
+};
+
+// Split horizon on for ARS groups. Split horizon is CREATE_ONLY and the
+// setting cannot change after the first config application, so this is a
+// fixture of its own rather than a flag flipped inside the test.
+class AgentVxlanArsSplitHorizonOnTest : public AgentVxlanArsTest {
+ protected:
+  EcmpGroupSettingsMap splitHorizonSettings() const override {
+    return splitHorizonOn({cfg::EcmpGroupType::ARS});
+  }
+};
+
+TEST_F(
+    AgentVxlanArsSplitHorizonOnTest,
+    VerifyVxlanEncapUnderlaySplitHorizonOn) {
+  verifyVxlanEncapUnderlayArs();
+};
+
+TEST_F(AgentVxlanArsTest, VerifyVxlanEncapUnderlaySplitHorizonOff) {
+  verifyVxlanEncapUnderlayArs();
 };
 
 // Prune keys off the link state the ASIC sees, and BRCM only reports that with
@@ -169,17 +488,6 @@ class AgentFlowletSourcePortPruneTest : public AgentFlowletSwitchingTest {
   // the prune-off side.
   virtual EcmpGroupSettingsMap splitHorizonSettings() const {
     return {};
-  }
-
-  static EcmpGroupSettingsMap splitHorizonOn(
-      const std::vector<cfg::EcmpGroupType>& groupTypes) {
-    cfg::EcmpGroupSettings settings;
-    settings.enableSplitHorizon() = true;
-    EcmpGroupSettingsMap enabled;
-    for (auto groupType : groupTypes) {
-      enabled.emplace(groupType, settings);
-    }
-    return enabled;
   }
 
   // Derived from the programmed state rather than cached from initialConfig(),

@@ -112,6 +112,7 @@ target_link_libraries(agent_ars_test_src
   scale_test_utils
   switch_asics
   udf_test_utils
+  vxlan_test_utils
   Folly::folly
 )
 

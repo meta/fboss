@@ -55,15 +55,11 @@ class AgentVxlanTest : public AgentHwTest {
       const cfg::SwitchConfig& cfg,
       const folly::IPAddressV6& localVtep,
       const folly::IPAddressV6& remoteVtep) const {
-    auto tunnel = utility::makeVxlanTunnelConfig(
+    return utility::makeVxlanTunnelConfig(
         kTunnelId,
         InterfaceID(cfg.interfaces()[0].intfID().value()),
         localVtep,
         remoteVtep);
-    tunnel.ttlMode() = cfg::TunnelMode::UNIFORM;
-    tunnel.dscpMode() = cfg::TunnelMode::UNIFORM;
-    tunnel.ecnMode() = cfg::TunnelMode::UNIFORM;
-    return tunnel;
   }
 
   // Overlay VRFs and the indexes of the logical ports in them
