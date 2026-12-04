@@ -7,7 +7,11 @@ fi
 
 # The description uses KIWI's DNF4 backend. Fedora's minimal box uses DNF5.
 if ! command -v dnf-3 >/dev/null 2>&1; then
-  dnf -y install python3-dnf || exit 1
+  for attempt in {1..5}; do
+    dnf -y install python3-dnf && break
+    [ "$attempt" -eq 5 ] && exit 1
+    sleep 2
+  done
 fi
 
 # The box copies results out with `kiwi-ng result bundle`, which by default
