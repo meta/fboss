@@ -50,6 +50,8 @@ constexpr uint16_t kL4SrcPort = 10000;
 constexpr uint16_t kL4DstPort = 20000;
 constexpr int kNumPkts = 10;
 constexpr uint64_t kVariance = 2;
+// 802.1Q tag size carried by the TxPacket (P200 strips it before the ACL).
+constexpr uint64_t kVlanTagBytes = 4;
 constexpr auto kPbrRoutePrefix = "2222::";
 constexpr auto kPbrDstIp = "2222::1";
 constexpr auto kPbrSrcIp = "2001::1";
@@ -379,9 +381,17 @@ class AgentPbrTest : public AgentHwTest {
           utility::getAclInOutPackets(getSw(), *counterName),
           pktsBefore + kNumPkts);
       if (byteCounters) {
+        // On P200 the ACL counts the untagged frame: the TxPacket carries a
+        // 4-byte VLAN tag per packet that is stripped before the ACL, so allow
+        // that much slack per packet. Other ASICs keep the exact expectation.
+        uint64_t expectedBytes = bytesBefore + bytesSent;
+        if (checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
+                ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200) {
+          expectedBytes -= kVlanTagBytes * kNumPkts;
+        }
         EXPECT_EVENTUALLY_GE(
             utility::getAclInOutPackets(getSw(), *counterName, true /*bytes*/),
-            bytesBefore + bytesSent);
+            expectedBytes);
       }
     });
   }
