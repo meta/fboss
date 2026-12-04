@@ -2293,6 +2293,33 @@ std::optional<CdbPrecodingInfo> CmisModule::getPrecodingInfoFromCdbLocked() {
   return precodingInfo;
 }
 
+bool CmisModule::setPrecodingLocked(PrecodingLaneSettings settings) {
+  if (!isPrecodingSupported(phy::Side::SYSTEM)) {
+    settings.hostLanes = settings.hostTxLanes = settings.hostRxLanes = 0;
+  }
+  if (!isPrecodingSupported(phy::Side::LINE)) {
+    settings.mediaLanes = settings.mediaTxLanes = settings.mediaRxLanes = 0;
+  }
+  if (!settings.hostLanes && !settings.mediaLanes) {
+    return false;
+  }
+
+  CdbCommandBlock commandBlockBuf;
+  commandBlockBuf.createCdbCmdSetPrecoding(settings);
+  if (!runPrecodingCdbCommandLocked(commandBlockBuf, "SET_Precoding")) {
+    return false;
+  }
+  QSFP_LOG(INFO, this) << fmt::format(
+      "Set precoding on host lanes {:#x} (Tx {:#x}, Rx {:#x}) and media lanes {:#x} (Tx {:#x}, Rx {:#x})",
+      settings.hostLanes,
+      settings.hostTxLanes,
+      settings.hostRxLanes,
+      settings.mediaLanes,
+      settings.mediaTxLanes,
+      settings.mediaRxLanes);
+  return true;
+}
+
 PortPrecodingRequest CmisModule::getPortPrecodingRequest(
     const std::string& portName) const {
   return getPrecodingRequest(

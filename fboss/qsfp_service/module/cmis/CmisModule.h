@@ -942,6 +942,14 @@ class CmisModule : public QsfpModule {
    */
   bool isPrecodingSupported(phy::Side side) const;
 
+  /*
+   * Set the host and media side Tx and Rx precoding through one CDB 0xA082
+   * command. The lanes of a side that doesn't support precoding are left
+   * unchanged, and nothing is sent if neither side has lanes left. Returns
+   * true if the command was sent and succeeded.
+   */
+  bool setPrecodingLocked(PrecodingLaneSettings settings);
+
   /* How long this module needs to repopulate page 14h after DIAG_SEL changes,
    * keyed off the part number. */
   int getDiagSelLatchWaitUsec() const;

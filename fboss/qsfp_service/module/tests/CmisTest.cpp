@@ -77,6 +77,7 @@ class MockCmisModule : public CmisModule {
   using CmisModule::programmedStartLaneToPortName_;
   using CmisModule::readModifyWriteCmisField;
   using CmisModule::resetDataPath;
+  using CmisModule::setPrecodingLocked;
   using CmisModule::triggerModuleReset;
 
  private:
@@ -4531,6 +4532,7 @@ std::vector<uint8_t> cdbLpl(const CdbCommandBlock& cdb) {
 }
 
 constexpr uint16_t kCdbCmdVsCapabilities = 0xA040;
+constexpr uint16_t kCdbCmdSetPrecoding = 0xA082;
 constexpr uint16_t kCdbCmdGetPrecoding = 0xA083;
 
 struct CdbCommand {
@@ -4846,6 +4848,86 @@ TEST_F(CmisTest, precodingUnsupportedOnCdbException) {
   ASSERT_TRUE(diags.has_value());
   EXPECT_FALSE(*diags->precodingSupport()->system());
   EXPECT_FALSE(*diags->precodingSupport()->line());
+}
+
+namespace {
+using BothSidesPrecodingTransceiver = PrecodingCmis200GTransceiver<
+    kPrecodingCommandsSupported,
+    kCdbPrecodingHostOverrideSupportedMask |
+        kCdbPrecodingMediaOverrideSupportedMask>;
+using HostPrecodingTransceiver = PrecodingCmis200GTransceiver<
+    kPrecodingCommandsSupported,
+    kCdbPrecodingHostOverrideSupportedMask>;
+
+std::vector<CdbCommand> setPrecodingCommands(
+    const std::vector<CdbCommand>& commands) {
+  std::vector<CdbCommand> setCommands;
+  std::copy_if(
+      commands.begin(),
+      commands.end(),
+      std::back_inserter(setCommands),
+      [](const CdbCommand& command) {
+        return command.code == kCdbCmdSetPrecoding;
+      });
+  return setCommands;
+}
+} // namespace
+
+TEST_F(CmisTest, setPrecodingSendsBothSidesInOneCommand) {
+  auto xcvr =
+      overrideCmisModule<BothSidesPrecodingTransceiver>(TransceiverID(0));
+
+  EXPECT_TRUE(xcvr->setPrecodingLocked(
+      PrecodingLaneSettings{
+          .hostLanes = 0x0F,
+          .mediaLanes = 0x01,
+          .hostTxLanes = 0x0F,
+          .hostRxLanes = 0x0F,
+          .mediaTxLanes = 0x01,
+          .mediaRxLanes = 0x01}));
+
+  const auto setCommands = setPrecodingCommands(
+      static_cast<BothSidesPrecodingTransceiver*>(lastQsfpImpl())
+          ->cdbCommands());
+  ASSERT_EQ(setCommands.size(), 1);
+  // Host lanes 0-3 and media lane 0 set to enable (01b) in Tx and Rx
+  const std::vector<uint8_t> expectedLpl = {
+      0x55, 0x00, 0x55, 0x00, 0x01, 0x00, 0x01, 0x00};
+  EXPECT_EQ(setCommands[0].lpl, expectedLpl);
+}
+
+TEST_F(CmisTest, setPrecodingLeavesUnsupportedSideUnchanged) {
+  auto xcvr = overrideCmisModule<HostPrecodingTransceiver>(TransceiverID(0));
+
+  EXPECT_TRUE(xcvr->setPrecodingLocked(
+      PrecodingLaneSettings{
+          .hostLanes = 0x0F,
+          .mediaLanes = 0x01,
+          .hostTxLanes = 0x0F,
+          .hostRxLanes = 0x0F,
+          .mediaTxLanes = 0x01,
+          .mediaRxLanes = 0x01}));
+
+  const auto setCommands = setPrecodingCommands(
+      static_cast<HostPrecodingTransceiver*>(lastQsfpImpl())->cdbCommands());
+  ASSERT_EQ(setCommands.size(), 1);
+  // Only the host lanes are set; the media lanes are left as no change (00b)
+  const std::vector<uint8_t> expectedLpl = {
+      0x55, 0x00, 0x55, 0x00, 0x00, 0x00, 0x00, 0x00};
+  EXPECT_EQ(setCommands[0].lpl, expectedLpl);
+}
+
+TEST_F(CmisTest, setPrecodingSendsNothingForUnsupportedSidesOnly) {
+  auto xcvr = overrideCmisModule<HostPrecodingTransceiver>(TransceiverID(0));
+
+  EXPECT_FALSE(xcvr->setPrecodingLocked(
+      PrecodingLaneSettings{
+          .mediaLanes = 0x01, .mediaTxLanes = 0x01, .mediaRxLanes = 0x01}));
+
+  EXPECT_TRUE(
+      setPrecodingCommands(
+          static_cast<HostPrecodingTransceiver*>(lastQsfpImpl())->cdbCommands())
+          .empty());
 }
 
 TEST(CdbCommandBlockTest, precodingCapabilitiesAdvertisementRange) {
