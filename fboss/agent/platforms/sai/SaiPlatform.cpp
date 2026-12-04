@@ -519,7 +519,10 @@ SaiSwitchTraits::CreateAttributes SaiPlatform::getSwitchAttributes(
   }
   std::optional<SaiSwitchTraits::Attributes::CablePropagationDelayMeasurement>
       measureCableLengths{std::nullopt};
-  if (getAsic()->isSupported(HwAsic::Feature::CABLE_PROPOGATION_DELAY)) {
+  if (getAsic()->isSupported(HwAsic::Feature::CABLE_PROPOGATION_DELAY) &&
+      SaiSwitchTraits::Attributes::CablePropagationDelayMeasurement::
+          optionalExtensionAttributeId()
+              .has_value()) {
     auto agentCfg = config();
     if (agentCfg->thrift.sw()->switchSettings()->measureCableLengths()) {
       measureCableLengths =
