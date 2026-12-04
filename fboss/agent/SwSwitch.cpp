@@ -4032,7 +4032,7 @@ void SwSwitch::sendL3Packet(
     // the packet out to the HW. The HW will drop the packet if the vlan is
     // deleted.
     stats()->pktFromHost(l3Len);
-    sendPacketSwitchedAsync(std::move(pkt));
+    sendPacketSwitchedAsync(std::move(pkt), getTxSwitchIds(intf, state));
   } catch (const std::exception& ex) {
     XLOG(ERR) << "Failed to send out L3 packet :" << folly::exceptionStr(ex);
   }

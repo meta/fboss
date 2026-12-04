@@ -19,6 +19,7 @@
 #include "fboss/agent/state/Vlan.h"
 #include "fboss/agent/state/Vrf.h"
 #include "fboss/agent/test/HwTestHandle.h"
+#include "fboss/agent/test/TestPacketFactory.h"
 #include "fboss/agent/test/TestUtils.h"
 
 #include <gtest/gtest.h>
@@ -1121,4 +1122,23 @@ TEST_F(MultiNpuTxTest, neighborSolicitationGoesToVlanSwitch) {
   IPv6Handler::sendMulticastNeighborSolicitation(sw_.get(), intf(1), ns1);
   EXPECT_EQ(sentTo(ns55), std::vector<int>({1}));
   EXPECT_EQ(sentTo(ns1), std::vector<int>({0}));
+}
+
+// Kernel packets handed over on a VLAN RIF go to the HwSwitch the RIF is
+// programmed on. Matched on the source address, which unlike the NS sent to
+// resolve dst, only the kernel packet carries.
+TEST_F(MultiNpuTxTest, hostPacketGoesToVlanSwitch) {
+  const folly::IPAddressV6 src55("2401:db00:2110:3055::42"),
+      dst55("2401:db00:2110:3055::99"), src1("2401:db00:2110:3001::42"),
+      dst1("2401:db00:2110:3001::99");
+  for (const auto& [intfId, src, dst] :
+       {std::make_tuple(55, src55, dst55), std::make_tuple(1, src1, dst1)}) {
+    sw_->sendL3Packet(
+        createTxPacket(
+            sw_.get(),
+            createV6Packet(src, dst, folly::MacAddress(), folly::MacAddress())),
+        InterfaceID(intfId));
+  }
+  EXPECT_EQ(sentTo(src55), std::vector<int>({1}));
+  EXPECT_EQ(sentTo(src1), std::vector<int>({0}));
 }
