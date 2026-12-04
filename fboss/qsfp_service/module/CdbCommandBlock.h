@@ -43,6 +43,40 @@ constexpr int kCdbFwFeatureMaxDurationWriteLoOffset = 13;
 // Minimum reply length needed to read MaxDurationWrite
 constexpr int kCdbFwFeatureMinRlplLength = 14;
 
+// Vendor-specific CDB command 0xA040 (Capabilities Advertisement) reply bits
+// when queried for the range starting at 0xA082 with length 2
+constexpr uint8_t kCdbVsCapSetPrecodingMask = 0x01; // CMD 0xA082
+constexpr uint8_t kCdbVsCapGetPrecodingMask = 0x02; // CMD 0xA083
+
+// Vendor-specific CDB command 0xA083 (GET_Precoding) reply LPL offsets
+// Capability mask at byte 136 (LPL offset 0)
+constexpr int kCdbPrecodingCapabilityOffset = 0;
+constexpr uint8_t kCdbPrecodingHostOverrideSupportedMask = 0x01;
+constexpr uint8_t kCdbPrecodingMediaOverrideSupportedMask = 0x02;
+constexpr uint8_t kCdbPrecodingHostOperationalValidMask = 0x04;
+constexpr uint8_t kCdbPrecodingMediaOperationalValidMask = 0x08;
+// Operational per-lane precoding bitmasks at bytes 138-141 (LPL offset 2-5)
+constexpr int kCdbPrecodingOperHostTxOffset = 2;
+constexpr int kCdbPrecodingOperHostRxOffset = 3;
+constexpr int kCdbPrecodingOperMediaTxOffset = 4;
+constexpr int kCdbPrecodingOperMediaRxOffset = 5;
+// Minimum reply length needed to read all the operational bitmasks
+constexpr int kCdbPrecodingMinRlplLength = 6;
+
+/*
+ * Parsed reply of the vendor-specific CDB command 0xA083 (GET_Precoding).
+ * The operational per-lane bitmasks (bit n = lane n) are only populated when
+ * the module reports the operational precoding of that side as valid.
+ */
+struct CdbPrecodingInfo {
+  bool hostPrecodingOverrideSupported{false};
+  bool mediaPrecodingOverrideSupported{false};
+  std::optional<uint8_t> hostTxLanes;
+  std::optional<uint8_t> hostRxLanes;
+  std::optional<uint8_t> mediaTxLanes;
+  std::optional<uint8_t> mediaRxLanes;
+};
+
 /*
  * Per-lane settings (bit n = lane n) of the vendor-specific CDB command 0xA082
  * (SET_Precoding). Precoding is enabled on the owned lanes of a side that are
@@ -235,6 +269,18 @@ class CdbCommandBlock {
     }
     return std::nullopt;
   }
+
+  // Parse the CDB command support bitmask from CDB command 0xA040 response.
+  // Returns std::nullopt if the response is empty or RLPLLen is above the LPL
+  // size.
+  std::optional<uint8_t> getPrecodingSupportMask() const;
+
+  // Read the CDB command 0xA040 support bitmask from the EPL (page A0h)
+  static uint8_t readPrecodingSupportMaskFromEpl(TransceiverImpl* bus);
+
+  // Parse precoding capabilities and operational status from CDB command
+  // 0xA083 response. Returns std::nullopt if the response is too short.
+  std::optional<CdbPrecodingInfo> getPrecodingInfo() const;
 
  private:
   // Data block

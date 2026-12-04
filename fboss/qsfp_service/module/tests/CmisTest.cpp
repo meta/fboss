@@ -4476,7 +4476,212 @@ std::vector<uint8_t> cdbLpl(const CdbCommandBlock& cdb) {
   const uint8_t* lpl = cdb.getCdbLplFlatMemory();
   return std::vector<uint8_t>(lpl, lpl + cdb.getCdbLplLength());
 }
+
+constexpr uint16_t kCdbCmdVsCapabilities = 0xA040;
+constexpr uint16_t kCdbCmdGetPrecoding = 0xA083;
+
+struct CdbCommand {
+  uint16_t code;
+  std::vector<uint8_t> lpl;
+};
+
+// Answers CDB commands on top of a fake EEPROM: writing the command code LSB
+// (byte 129 of page 9Fh) completes the command with success and loads the
+// reply set for that command code, or an empty reply.
+template <typename BaseTransceiver>
+class CdbReplyingTransceiver : public BaseTransceiver {
+ public:
+  using BaseTransceiver::BaseTransceiver;
+
+  void setCdbReply(uint16_t commandCode, std::vector<uint8_t> reply) {
+    replies_[commandCode] = std::move(reply);
+  }
+
+  const std::vector<CdbCommand>& cdbCommands() const {
+    return cdbCommands_;
+  }
+
+  // Makes the module report rlplLength as the reply length of commandCode
+  void setRlplLength(uint16_t commandCode, uint8_t rlplLength) {
+    rlplLengths_[commandCode] = rlplLength;
+  }
+
+  // Sets the content of the first EPL page (A0h) from byte 128
+  void setEpl(std::vector<uint8_t> epl) {
+    epl_ = std::move(epl);
+  }
+
+  int readTransceiver(
+      const TransceiverAccessParameter& param,
+      uint8_t* fieldValue,
+      const int field) override {
+    if (page_ == kEplPage && param.offset >= kEplOffset) {
+      const size_t start = param.offset - kEplOffset;
+      for (int i = 0; i < param.len; i++) {
+        fieldValue[i] = start + i < epl_.size() ? epl_[start + i] : 0;
+      }
+      return param.len;
+    }
+    return BaseTransceiver::readTransceiver(param, fieldValue, field);
+  }
+
+  int writeTransceiver(
+      const TransceiverAccessParameter& param,
+      const uint8_t* fieldValue,
+      uint64_t sleep,
+      const int field) override {
+    const int ret =
+        BaseTransceiver::writeTransceiver(param, fieldValue, sleep, field);
+    if (param.offset == kPageSelectOffset) {
+      page_ = *fieldValue;
+    } else if (page_ == kCdbPage && param.offset == kCdbCommandLsbOffset) {
+      completeCdbCommand();
+    }
+    return ret;
+  }
+
+ private:
+  static constexpr uint8_t kCdbPage = 0x9f;
+  static constexpr uint8_t kEplPage = 0xa0;
+  static constexpr int kEplOffset = 128;
+  static constexpr int kPageSelectOffset = 127;
+  static constexpr int kCdbStatusOffset = 37;
+  static constexpr int kCdbCommandMsbOffset = 128;
+  static constexpr int kCdbCommandLsbOffset = 129;
+  static constexpr int kCdbLplLengthOffset = 132;
+  static constexpr int kCdbRlplLengthOffset = 134;
+  static constexpr int kCdbLplOffset = 136;
+
+  std::vector<uint8_t> read(int offset, int len) {
+    std::vector<uint8_t> data(len);
+    BaseTransceiver::readTransceiver(
+        {TransceiverAccessParameter::ADDR_QSFP, offset, len}, data.data(), 0);
+    return data;
+  }
+
+  void write(int offset, const std::vector<uint8_t>& data) {
+    BaseTransceiver::writeTransceiver(
+        {TransceiverAccessParameter::ADDR_QSFP,
+         offset,
+         static_cast<int>(data.size())},
+        data.data(),
+        0,
+        0);
+  }
+
+  void completeCdbCommand() {
+    const auto code = read(kCdbCommandMsbOffset, 2);
+    const auto lplLength = read(kCdbLplLengthOffset, 1)[0];
+    CdbCommand command{
+        .code = static_cast<uint16_t>(code[0] << 8 | code[1]),
+        .lpl = lplLength ? read(kCdbLplOffset, lplLength)
+                         : std::vector<uint8_t>{}};
+
+    const auto reply = replies_.find(command.code);
+    if (reply != replies_.end() && !reply->second.empty()) {
+      write(kCdbLplOffset, reply->second);
+    }
+    const auto rlplLength = rlplLengths_.find(command.code);
+    write(
+        kCdbRlplLengthOffset,
+        {rlplLength != rlplLengths_.end()
+             ? rlplLength->second
+             : static_cast<uint8_t>(
+                   reply == replies_.end() ? 0 : reply->second.size())});
+    write(kCdbStatusOffset, {kCdbCommandStatusSuccess});
+    cdbCommands_.push_back(std::move(command));
+  }
+
+  uint8_t page_{0};
+  std::map<uint16_t, std::vector<uint8_t>> replies_;
+  std::map<uint16_t, uint8_t> rlplLengths_;
+  std::vector<uint8_t> epl_;
+  std::vector<CdbCommand> cdbCommands_;
+};
+
+using CdbReplyingCmis200GTransceiver =
+    CdbReplyingTransceiver<Cmis200GTransceiver>;
 } // namespace
+
+TEST(CdbCommandBlockTest, precodingSupportMaskIsTheFirstReplyByte) {
+  CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
+  tcvr.setCdbReply(kCdbCmdVsCapabilities, {0x03, 0xff});
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdPrecodingCapabilitiesAdvertisement();
+
+  ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
+  EXPECT_EQ(cdb.getPrecodingSupportMask(), std::make_optional<uint8_t>(0x03));
+}
+
+TEST(CdbCommandBlockTest, precodingSupportMaskNeedsAReply) {
+  CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdPrecodingCapabilitiesAdvertisement();
+
+  ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
+  EXPECT_EQ(cdb.getPrecodingSupportMask(), std::nullopt);
+}
+
+// Some modules reply to 0xA040 in the EPL and report an RLPLLen above the LPL
+// size, leaving the request in the LPL
+TEST(CdbCommandBlockTest, precodingSupportMaskReadFromEplOnInvalidRlplLength) {
+  CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
+  tcvr.setRlplLength(kCdbCmdVsCapabilities, 0xf0);
+  tcvr.setEpl({0x03});
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdPrecodingCapabilitiesAdvertisement();
+
+  ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
+  EXPECT_EQ(cdb.getPrecodingSupportMask(), std::nullopt);
+  EXPECT_EQ(CdbCommandBlock::readPrecodingSupportMaskFromEpl(&tcvr), 0x03);
+}
+
+TEST(CdbCommandBlockTest, precodingInfoHasOperationalLanesOfValidSidesOnly) {
+  CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
+  // Host override supported and host operational precoding valid, media
+  // neither
+  tcvr.setCdbReply(kCdbCmdGetPrecoding, {0x05, 0x00, 0x0f, 0x03, 0xaa, 0xbb});
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdGetPrecoding();
+
+  ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
+  const auto info = cdb.getPrecodingInfo();
+  ASSERT_TRUE(info.has_value());
+  EXPECT_TRUE(info->hostPrecodingOverrideSupported);
+  EXPECT_FALSE(info->mediaPrecodingOverrideSupported);
+  EXPECT_EQ(info->hostTxLanes, std::make_optional<uint8_t>(0x0f));
+  EXPECT_EQ(info->hostRxLanes, std::make_optional<uint8_t>(0x03));
+  EXPECT_EQ(info->mediaTxLanes, std::nullopt);
+  EXPECT_EQ(info->mediaRxLanes, std::nullopt);
+}
+
+TEST(CdbCommandBlockTest, precodingInfoReadsMediaOperationalLanes) {
+  CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
+  // Media override supported and media operational precoding valid
+  tcvr.setCdbReply(kCdbCmdGetPrecoding, {0x0a, 0x00, 0x0f, 0x03, 0x01, 0x02});
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdGetPrecoding();
+
+  ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
+  const auto info = cdb.getPrecodingInfo();
+  ASSERT_TRUE(info.has_value());
+  EXPECT_FALSE(info->hostPrecodingOverrideSupported);
+  EXPECT_TRUE(info->mediaPrecodingOverrideSupported);
+  EXPECT_EQ(info->hostTxLanes, std::nullopt);
+  EXPECT_EQ(info->hostRxLanes, std::nullopt);
+  EXPECT_EQ(info->mediaTxLanes, std::make_optional<uint8_t>(0x01));
+  EXPECT_EQ(info->mediaRxLanes, std::make_optional<uint8_t>(0x02));
+}
+
+TEST(CdbCommandBlockTest, precodingInfoNeedsAllOperationalMasks) {
+  CdbReplyingCmis200GTransceiver tcvr(0, nullptr);
+  tcvr.setCdbReply(kCdbCmdGetPrecoding, {0x0f, 0x00, 0x0f, 0x03, 0x01});
+  CdbCommandBlock cdb;
+  cdb.createCdbCmdGetPrecoding();
+
+  ASSERT_TRUE(cdb.cmisRunCdbCommand(&tcvr));
+  EXPECT_EQ(cdb.getPrecodingInfo(), std::nullopt);
+}
 
 TEST(CdbCommandBlockTest, precodingCapabilitiesAdvertisementRange) {
   CdbCommandBlock cdb;

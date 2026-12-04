@@ -75,6 +75,8 @@ constexpr uint8_t kPageSelectReg = 127;
 constexpr uint8_t kCdbCommandMsbReg = 128;
 constexpr uint8_t kCdbCommandLsbReg = 129;
 constexpr uint8_t kCdbRlplLengthReg = 134;
+constexpr int kCdbEplFirstPage = 0xa0;
+constexpr int kCdbEplStartReg = 128;
 
 // CdbCmdCompleteFlag1 is at byte 8, bit 6 (page 00h lower memory)
 constexpr uint8_t kCdbCmdCompleteFlag1Mask = 0x40;
@@ -787,6 +789,73 @@ void CdbCommandBlock::createCdbCmdSetPrecoding(
       settings.mediaLanes,
       settings.mediaRxLanes);
   cdbFields_.cdbChecksum = onesComplementSum();
+}
+
+/*
+ * getPrecodingSupportMask
+ *
+ * Returns the CDB command support bitmask from the CDB command 0xA040 reply.
+ */
+std::optional<uint8_t> CdbCommandBlock::getPrecodingSupportMask() const {
+  if (cdbFields_.cdbRlplLength < 1 ||
+      cdbFields_.cdbRlplLength > kCdbLplMemoryLength) {
+    return std::nullopt;
+  }
+  return cdbFields_.cdbLplMemory.cdbLplFlatMemory[0];
+}
+
+/*
+ * readPrecodingSupportMaskFromEpl
+ *
+ * Reads the CDB command support bitmask of the CDB command 0xA040 reply from
+ * the first byte of the EPL (page A0h byte 128). Some modules reply there and
+ * report an RLPLLen above the LPL size.
+ */
+uint8_t CdbCommandBlock::readPrecodingSupportMaskFromEpl(TransceiverImpl* bus) {
+  uint8_t page = kCdbEplFirstPage;
+  bus->writeTransceiver(
+      {TransceiverAccessParameter::ADDR_QSFP, kPageSelectReg, 1, kLowerPage},
+      &page,
+      POST_I2C_WRITE_NO_DELAY_US,
+      kCmisCommand);
+  uint8_t supportMask = 0;
+  bus->readTransceiver(
+      {TransceiverAccessParameter::ADDR_QSFP,
+       kCdbEplStartReg,
+       1,
+       kCdbEplFirstPage},
+      &supportMask,
+      kCmisCommand);
+  return supportMask;
+}
+
+/*
+ * getPrecodingInfo
+ *
+ * Returns the precoding capabilities and operational status from the CDB
+ * command 0xA083 reply.
+ */
+std::optional<CdbPrecodingInfo> CdbCommandBlock::getPrecodingInfo() const {
+  if (cdbFields_.cdbRlplLength < kCdbPrecodingMinRlplLength) {
+    return std::nullopt;
+  }
+  const uint8_t* resp = cdbFields_.cdbLplMemory.cdbLplFlatMemory;
+  const uint8_t capability = resp[kCdbPrecodingCapabilityOffset];
+
+  CdbPrecodingInfo info;
+  info.hostPrecodingOverrideSupported =
+      (capability & kCdbPrecodingHostOverrideSupportedMask) != 0;
+  info.mediaPrecodingOverrideSupported =
+      (capability & kCdbPrecodingMediaOverrideSupportedMask) != 0;
+  if (capability & kCdbPrecodingHostOperationalValidMask) {
+    info.hostTxLanes = resp[kCdbPrecodingOperHostTxOffset];
+    info.hostRxLanes = resp[kCdbPrecodingOperHostRxOffset];
+  }
+  if (capability & kCdbPrecodingMediaOperationalValidMask) {
+    info.mediaTxLanes = resp[kCdbPrecodingOperMediaTxOffset];
+    info.mediaRxLanes = resp[kCdbPrecodingOperMediaRxOffset];
+  }
+  return info;
 }
 
 /*
