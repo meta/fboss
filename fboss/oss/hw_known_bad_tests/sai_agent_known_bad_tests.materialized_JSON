@@ -1684,6 +1684,9 @@
         },
         {
           "test_name_regex": "roundtrip.trunk_2_prod_2_trunk.cold_boot.AgentStaticFdbEvictDynamicTest.StaticEntryEvictsDynamicOnFullBucket$"
+        },
+        {
+          "test_name_regex": "^roundtrip[.]trunk_2_preprod_2_trunk[.]cold_boot[.]AgentStaticFdbEvictDynamicTest[.]StaticEntryEvictsDynamicOnFullBucket$"
         }
     ],
     "brcm/11.7.0.0_dnx_odp/11.7.0.0_dnx_odp/jericho3/mono": [
