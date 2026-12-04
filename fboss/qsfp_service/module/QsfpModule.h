@@ -824,6 +824,20 @@ class QsfpModule : public Transceiver {
   // own port.
   std::map<uint8_t, std::string> programmedStartLaneToPortName_;
 
+  // Precoding of each port as the module reports it through the
+  // vendor-specific GET_Precoding CDB command, see link::PrecodingPorts. Unset
+  // on modules that can't override precoding.
+  link::PrecodingPorts precodingOperationalState_;
+
+  // Returns the host (phy::Side::SYSTEM) or media (phy::Side::LINE) lanes of
+  // portName, or an empty set if the port isn't programmed on the module
+  std::set<uint8_t> getPortLanes(const std::string& portName, phy::Side side)
+      const;
+
+  // Reads back the precoding of the module on the periodic refresh. fullRefresh
+  // is set on the refreshes that read all the pages.
+  virtual void refreshPrecodingOperationalStateLocked(bool /* fullRefresh */) {}
+
  private:
   // no copy or assignment
   QsfpModule(QsfpModule const&) = delete;

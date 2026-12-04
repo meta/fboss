@@ -50,6 +50,7 @@ class MockCmisModule : public CmisModule {
   using CmisModule::configuredMediaLanes;
   using CmisModule::configureRxConsActHoldOffTimer;
   using CmisModule::disableTxRxSquelchForTunableOptics;
+  using CmisModule::enablePrecodingLocked;
   using CmisModule::enableRxLfInsertionForTunableOptics;
   using CmisModule::frequencyGridToGridSelection;
   using CmisModule::getAllPortsResetLaneMasks;
@@ -65,6 +66,8 @@ class MockCmisModule : public CmisModule {
   using CmisModule::getMaxNumBanks;
   using CmisModule::getMediaInterfaceId;
   using CmisModule::getPortPrecodingRequest;
+  using CmisModule::getPrecodingLaneSettings;
+  using CmisModule::getPrecodingPlan;
   using CmisModule::getQsfpValuePtr;
   using CmisModule::getTunableLaserStatus;
   using CmisModule::getVdmLaneValueF16;
@@ -74,9 +77,11 @@ class MockCmisModule : public CmisModule {
   using CmisModule::isRxConsActImplSupported;
   using CmisModule::isTunableOptics;
   using CmisModule::portDatapathStates_;
+  using CmisModule::precodingOperationalState_;
   using CmisModule::programmedStartLaneToPortName_;
   using CmisModule::readModifyWriteCmisField;
   using CmisModule::resetDataPath;
+  using CmisModule::setPrecodingLanesLocked;
   using CmisModule::setPrecodingLocked;
   using CmisModule::triggerModuleReset;
 
@@ -4392,6 +4397,60 @@ TEST_F(CmisTest, portPrecodingRequestFromConfig) {
   EXPECT_EQ(xcvr->getPortPrecodingRequest("eth1/1/7"), PortPrecodingRequest{});
 }
 
+// Each 3x200G datapath belongs to its port, with its own host lanes, the shared
+// media lane and the precoding the config requests for that port.
+TEST_F(CmisTest, precodingPlanFor3x200GZr) {
+  tcvrConfig_ = std::make_shared<const TransceiverConfig>(
+      TransceiverOverrides{},
+      std::map<std::string, std::string>{},
+      std::nullopt,
+      makePrecodingConfig(
+          {{"eth1/1/1", {.hostTx = true, .mediaTx = true}},
+           {"eth1/1/3", {.mediaTx = true}}}));
+  auto xcvr = overrideCmisModule<Cmis800GZr3x200GTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  CmisModule::AllLaneConfig stageSet0Config{};
+  std::copy(
+      k3x200GActiveAppSel.begin(),
+      k3x200GActiveAppSel.end(),
+      stageSet0Config.begin());
+  const std::map<uint8_t, std::string> startLaneToPortName = {
+      {0, "eth1/1/1"}, {2, "eth1/1/3"}, {4, "eth1/1/5"}};
+
+  const PrecodingPlan expected = {
+      {"eth1/1/1",
+       {.hostLanes = 0x03,
+        .mediaLanes = 0x01,
+        .request = {.hostTx = true, .mediaTx = true}}},
+      {"eth1/1/3",
+       {.hostLanes = 0x0C, .mediaLanes = 0x01, .request = {.mediaTx = true}}},
+      {"eth1/1/5", {.hostLanes = 0x30, .mediaLanes = 0x01}}};
+  EXPECT_EQ(
+      xcvr->getPrecodingPlan(0, stageSet0Config, startLaneToPortName),
+      expected);
+}
+
+// The SET settings own the lanes of the planned ports and enable the requested
+// directions.
+TEST(CmisPrecodingPlanTest, laneSettingsOwnThePlannedLanes) {
+  const PrecodingPlan plan = {
+      {"eth1/1/1",
+       {.hostLanes = 0x03,
+        .mediaLanes = 0x01,
+        .request = {.hostTx = true, .mediaTx = true}}},
+      {"eth1/1/3",
+       {.hostLanes = 0x0C, .mediaLanes = 0x02, .request = {.hostRx = true}}}};
+
+  EXPECT_EQ(
+      MockCmisModule::getPrecodingLaneSettings(plan),
+      (PrecodingLaneSettings{
+          .hostLanes = 0x0F,
+          .mediaLanes = 0x03,
+          .hostTxLanes = 0x03,
+          .hostRxLanes = 0x0C,
+          .mediaTxLanes = 0x01}));
+}
+
 // Programming all ports deinitializes every lane in the current and new
 // configs and initializes every lane the new config puts in an application.
 TEST_F(CmisTest, allPortsResetLaneMasks) {
@@ -4915,6 +4974,198 @@ TEST_F(CmisTest, setPrecodingLeavesUnsupportedSideUnchanged) {
   const std::vector<uint8_t> expectedLpl = {
       0x55, 0x00, 0x55, 0x00, 0x00, 0x00, 0x00, 0x00};
   EXPECT_EQ(setCommands[0].lpl, expectedLpl);
+}
+
+// Each port's SET_Precoding only owns the lanes of its datapath, so programming
+// a port leaves the precoding of the other ports unchanged.
+TEST_F(CmisTest, enablePrecodingLeavesOtherPortsUnchanged) {
+  tcvrConfig_ = std::make_shared<const TransceiverConfig>(
+      TransceiverOverrides{},
+      std::map<std::string, std::string>{},
+      std::nullopt,
+      makePrecodingConfig(
+          {{"eth1/1/1", {.hostTx = true}}, {"eth1/1/5", {.hostTx = true}}}));
+  auto xcvr = overrideCmisModule<HostPrecodingTransceiver>(TransceiverID(0));
+  xcvr->programmedStartLaneToPortName_ = {{0, "eth1/1/1"}, {4, "eth1/1/5"}};
+  auto enablePortPrecoding = [xcvr](
+                                 const std::string& portName,
+                                 uint8_t startHostLane,
+                                 uint8_t apSelCode) {
+    CmisModule::AllLaneConfig stageSet0Config{};
+    std::fill_n(stageSet0Config.begin() + startHostLane, 4, apSelCode);
+    TransceiverPortState state;
+    state.portName = portName;
+    state.startHostLane = startHostLane;
+    xcvr->enablePrecodingLocked(state, stageSet0Config);
+  };
+
+  // AppSel 1 on datapaths starting at host lanes 0 and 4
+  enablePortPrecoding("eth1/1/1", 0, 0x10);
+  enablePortPrecoding("eth1/1/5", 4, 0x18);
+
+  const auto setCommands = setPrecodingCommands(
+      static_cast<HostPrecodingTransceiver*>(lastQsfpImpl())->cdbCommands());
+  ASSERT_EQ(setCommands.size(), 2);
+  // Host lanes 0-3, then 4-7, set to enable (01b) in Tx and disable (10b) in
+  // Rx. The lanes of the other port are left as no change (00b).
+  const std::vector<uint8_t> expectedFirstLpl = {
+      0x55, 0x00, 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00};
+  const std::vector<uint8_t> expectedSecondLpl = {
+      0x00, 0x55, 0x00, 0xAA, 0x00, 0x00, 0x00, 0x00};
+  EXPECT_EQ(setCommands[0].lpl, expectedFirstLpl);
+  EXPECT_EQ(setCommands[1].lpl, expectedSecondLpl);
+}
+
+namespace {
+size_t numGetPrecodingCommands(const std::vector<CdbCommand>& commands) {
+  return std::count_if(
+      commands.begin(), commands.end(), [](const CdbCommand& command) {
+        return command.code == kCdbCmdGetPrecoding;
+      });
+}
+
+// Sends the SET_Precoding of the port's datapath on host lanes 0-3
+void enablePortPrecoding(MockCmisModule* xcvr, const std::string& portName) {
+  CmisModule::AllLaneConfig stageSet0Config{};
+  std::fill_n(stageSet0Config.begin(), 4, 0x10);
+  TransceiverPortState state;
+  state.portName = portName;
+  state.startHostLane = 0;
+  xcvr->enablePrecodingLocked(state, stageSet0Config);
+}
+} // namespace
+
+// A port is listed once the module reports the precoding of all its lanes on
+// the sides it can override, and they agree. The sides it can't override are
+// off.
+TEST_F(CmisTest, precodingOperationalStateFromGetReply) {
+  auto xcvr = overrideCmisModule<HostPrecodingTransceiver>(TransceiverID(0));
+  const auto portName =
+      *transceiverManager_->getPortNames(TransceiverID(0)).begin();
+  programSinglePort(xcvr, portName, cfg::PortSpeed::TWOHUNDREDG);
+  auto setHostLanes = [xcvr](uint8_t hostTxLanes, uint8_t hostRxLanes) {
+    xcvr->setPrecodingLanesLocked(
+        CdbPrecodingInfo{
+            .hostPrecodingOverrideSupported = true,
+            .hostTxLanes = hostTxLanes,
+            .hostRxLanes = hostRxLanes},
+        true /* hostSupported */,
+        false /* mediaSupported */);
+  };
+
+  setHostLanes(0x0F, 0x00);
+  link::PrecodingPorts expected;
+  expected.portPrecodingMap().ensure()[portName].tcvrPrecoding() =
+      toPrecodingState({.hostTx = true});
+  EXPECT_EQ(xcvr->precodingOperationalState_, expected);
+
+  // Host Rx precoding is only enabled on some of the port's lanes
+  setHostLanes(0x0F, 0x03);
+  expected.portPrecodingMap()->clear();
+  EXPECT_EQ(xcvr->precodingOperationalState_, expected);
+}
+
+// A port without precoding requested only gets a SET_Precoding if its lanes
+// may have precoding enabled, as they do after a SET_Precoding until they are
+// read back.
+TEST_F(CmisTest, enablePrecodingDisablesLanesNotKnownToBeDisabled) {
+  using Transceiver = PrecodingCmis200GTransceiver<
+      kPrecodingCommandsSupported,
+      kCdbPrecodingHostOverrideSupportedMask |
+          kCdbPrecodingHostOperationalValidMask>;
+  tcvrConfig_ = std::make_shared<const TransceiverConfig>(
+      TransceiverOverrides{},
+      std::map<std::string, std::string>{},
+      std::nullopt,
+      makePrecodingConfig({{"eth1/1/1", {.hostTx = true}}}));
+  auto xcvr = overrideCmisModule<Transceiver>(TransceiverID(0));
+  auto* impl = static_cast<Transceiver*>(lastQsfpImpl());
+
+  // The module reported precoding disabled on every lane at discovery
+  enablePortPrecoding(xcvr, "eth1/1/3");
+  EXPECT_TRUE(setPrecodingCommands(impl->cdbCommands()).empty());
+
+  enablePortPrecoding(xcvr, "eth1/1/1");
+  EXPECT_EQ(setPrecodingCommands(impl->cdbCommands()).size(), 1);
+
+  enablePortPrecoding(xcvr, "eth1/1/3");
+  const auto setCommands = setPrecodingCommands(impl->cdbCommands());
+  ASSERT_EQ(setCommands.size(), 2);
+  // Host lanes 0-3 set to disable (10b) in Tx and Rx
+  const std::vector<uint8_t> expectedLpl = {
+      0xAA, 0x00, 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00};
+  EXPECT_EQ(setCommands[1].lpl, expectedLpl);
+}
+
+class CmisPrecodingReadbackTest : public CmisTest {
+ public:
+  // Sends a SET_Precoding enabling host Tx precoding on the 200G port, after
+  // which the module replies precodingReply to GET_Precoding
+  void setPortPrecoding(std::vector<uint8_t> precodingReply) {
+    portName_ = *transceiverManager_->getPortNames(TransceiverID(0)).begin();
+    tcvrConfig_ = std::make_shared<const TransceiverConfig>(
+        TransceiverOverrides{},
+        std::map<std::string, std::string>{},
+        std::nullopt,
+        makePrecodingConfig({{portName_, {.hostTx = true}}}));
+    xcvr_ = overrideCmisModule<HostPrecodingTransceiver>(TransceiverID(0));
+    impl_ = static_cast<HostPrecodingTransceiver*>(lastQsfpImpl());
+    programSinglePort(xcvr_, portName_, cfg::PortSpeed::TWOHUNDREDG);
+    enablePortPrecoding(xcvr_, portName_);
+    ASSERT_EQ(setPrecodingCommands(impl_->cdbCommands()).size(), 1);
+    impl_->setCdbReply(kCdbCmdGetPrecoding, std::move(precodingReply));
+  }
+
+  // Returns the port's precoding as the module reports it, if it's listed
+  std::optional<link::PrecodingState> operationalPrecoding() const {
+    const auto& portPrecodingMap =
+        xcvr_->precodingOperationalState_.portPrecodingMap();
+    if (!portPrecodingMap) {
+      return std::nullopt;
+    }
+    auto portPrecoding = portPrecodingMap->find(portName_);
+    if (portPrecoding == portPrecodingMap->end()) {
+      return std::nullopt;
+    }
+    return portPrecoding->second.tcvrPrecoding().to_optional();
+  }
+
+  // Refreshes the module and returns the GET_Precoding commands sent
+  size_t refresh(int numRefreshes) {
+    const auto before = numGetPrecodingCommands(impl_->cdbCommands());
+    for (int i = 0; i < numRefreshes; i++) {
+      xcvr_->refresh();
+    }
+    return numGetPrecodingCommands(impl_->cdbCommands()) - before;
+  }
+
+  std::string portName_;
+  MockCmisModule* xcvr_{nullptr};
+  HostPrecodingTransceiver* impl_{nullptr};
+};
+
+// The precoding is read back once, at the latest 3 refreshes after the
+// SET_Precoding if the datapaths aren't activated before.
+TEST_F(CmisPrecodingReadbackTest, readsBackPrecodingOnce) {
+  setPortPrecoding(
+      {kCdbPrecodingHostOverrideSupportedMask |
+           kCdbPrecodingHostOperationalValidMask,
+       0,
+       0x0F,
+       0,
+       0,
+       0});
+
+  EXPECT_EQ(refresh(10), 1);
+  EXPECT_EQ(operationalPrecoding(), toPrecodingState({.hostTx = true}));
+}
+
+// A module that doesn't report its precoding as valid is asked 3 times.
+TEST_F(CmisPrecodingReadbackTest, readbackGivesUpAfterThreeAttempts) {
+  setPortPrecoding({kCdbPrecodingHostOverrideSupportedMask, 0, 0, 0, 0, 0});
+
+  EXPECT_EQ(refresh(10), 3);
+  EXPECT_EQ(operationalPrecoding(), std::nullopt);
 }
 
 TEST_F(CmisTest, setPrecodingSendsNothingForUnsupportedSidesOnly) {

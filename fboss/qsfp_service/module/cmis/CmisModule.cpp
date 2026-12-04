@@ -76,6 +76,12 @@ constexpr int kCdbSymErrHistCurOffset = 5;
 
 // Definitions for vendor-specific precoding CDB commands
 constexpr uint64_t kPrecodingCdbTimeoutUsec = 1000000;
+// The module drops a SET_Precoding sent before it finishes applying the release
+// of the lanes (AppSel 0).
+constexpr int kUsecAfterReleaseBeforeSetPrecoding = 500000; // 500 ms
+// Refreshes to wait for the datapaths of a SET_Precoding to activate, and
+// GET_Precoding attempts, before its read back is given up
+constexpr int kPrecodingReadbackRefreshes = 3;
 // CdbStatus bit 7 set means the command is still in progress
 constexpr uint8_t kCdbCommandStatusBusyMask = 0x80;
 
@@ -2262,6 +2268,11 @@ void CmisModule::setPrecodingCapability(DiagsCapability& diags) {
       precodingInfo->hostPrecodingOverrideSupported;
   diags.precodingSupport()->line() =
       precodingInfo->mediaPrecodingOverrideSupported;
+  // Lets the first programming know whether a SET_Precoding is needed
+  setPrecodingLanesLocked(
+      *precodingInfo,
+      precodingInfo->hostPrecodingOverrideSupported,
+      precodingInfo->mediaPrecodingOverrideSupported);
   QSFP_LOG(INFO, this) << fmt::format(
       "Precoding override support: host {}, media {}",
       precodingInfo->hostPrecodingOverrideSupported,
@@ -2324,6 +2335,343 @@ PortPrecodingRequest CmisModule::getPortPrecodingRequest(
     const std::string& portName) const {
   return getPrecodingRequest(
       tcvrConfig_ ? tcvrConfig_->precodingConfig_ : std::nullopt, portName);
+}
+
+PrecodingPlan CmisModule::getPrecodingPlan(
+    uint8_t bank,
+    const AllLaneConfig& stageSet0Config,
+    const std::map<uint8_t, std::string>& startLaneToPortName) const {
+  PrecodingPlan plan;
+  for (uint8_t lane = 0; lane < kMaxOsfpNumLanes; lane++) {
+    const uint8_t apSelCode =
+        (stageSet0Config[lane] & APP_SEL_MASK) >> APP_SEL_BITSHIFT;
+    const uint8_t dataPathId =
+        (stageSet0Config[lane] & DATA_PATH_ID_MASK) >> DATA_PATH_ID_BITSHIFT;
+    // Each datapath is accounted for once, from its first lane
+    if (apSelCode == 0 || dataPathId != lane) {
+      continue;
+    }
+    const uint8_t startHostLane = globalLane(bank, lane);
+    const auto portName = startLaneToPortName.find(startHostLane);
+    if (portName == startLaneToPortName.end()) {
+      continue;
+    }
+    const auto capability = std::find_if(
+        moduleCapabilities_.begin(),
+        moduleCapabilities_.end(),
+        [apSelCode](const auto& field) {
+          return field.ApSelCode == apSelCode;
+        });
+    if (capability == moduleCapabilities_.end()) {
+      continue;
+    }
+    PortPrecodingPlan portPlan{
+        .hostLanes = laneMask(lane, capability->hostLaneCount),
+        .request = getPortPrecodingRequest(portName->second)};
+    for (auto mediaLane :
+         mediaLanesForApplication(*capability, startHostLane)) {
+      portPlan.mediaLanes |= 1 << laneInBank(mediaLane);
+    }
+    plan[portName->second] = portPlan;
+  }
+  return plan;
+}
+
+PrecodingLaneSettings CmisModule::getPrecodingLaneSettings(
+    const PrecodingPlan& plan) {
+  PrecodingLaneSettings settings;
+  for (const auto& [portName, portPlan] : plan) {
+    const auto& request = portPlan.request;
+    // Datapaths multiplexed onto one media datapath share its media lanes,
+    // which end up enabled if any of their ports requests it
+    const uint8_t sharedMediaLanes = settings.mediaLanes & portPlan.mediaLanes;
+    if ((settings.mediaTxLanes & sharedMediaLanes) !=
+            (request.mediaTx ? sharedMediaLanes : 0) ||
+        (settings.mediaRxLanes & sharedMediaLanes) !=
+            (request.mediaRx ? sharedMediaLanes : 0)) {
+      XLOG(WARNING) << fmt::format(
+          "Port {} requests different media precoding than the other ports on shared media lanes {:#x}",
+          portName,
+          sharedMediaLanes);
+    }
+    settings.hostLanes |= portPlan.hostLanes;
+    settings.mediaLanes |= portPlan.mediaLanes;
+    if (request.hostTx) {
+      settings.hostTxLanes |= portPlan.hostLanes;
+    }
+    if (request.hostRx) {
+      settings.hostRxLanes |= portPlan.hostLanes;
+    }
+    if (request.mediaTx) {
+      settings.mediaTxLanes |= portPlan.mediaLanes;
+    }
+    if (request.mediaRx) {
+      settings.mediaRxLanes |= portPlan.mediaLanes;
+    }
+  }
+  return settings;
+}
+
+void CmisModule::setPrecodingLanesLocked(
+    const CdbPrecodingInfo& precodingInfo,
+    bool hostSupported,
+    bool mediaSupported) {
+  auto toLanes = [](bool supported, std::optional<uint8_t> enabledLanes) {
+    if (!supported || !enabledLanes) {
+      return PrecodingLanes{};
+    }
+    return PrecodingLanes{.known = 0xFF, .enabled = *enabledLanes};
+  };
+  precodingLanes_ = ModulePrecodingLanes{
+      .hostTx = toLanes(hostSupported, precodingInfo.hostTxLanes),
+      .hostRx = toLanes(hostSupported, precodingInfo.hostRxLanes),
+      .mediaTx = toLanes(mediaSupported, precodingInfo.mediaTxLanes),
+      .mediaRx = toLanes(mediaSupported, precodingInfo.mediaRxLanes)};
+  updatePrecodingOperationalStateLocked(hostSupported, mediaSupported);
+}
+
+bool CmisModule::readPrecodingLanesLocked() {
+  const bool hostSupported = isPrecodingSupported(phy::Side::SYSTEM);
+  const bool mediaSupported = isPrecodingSupported(phy::Side::LINE);
+  const auto precodingInfo = getPrecodingInfoFromCdbLocked();
+  if (!precodingInfo) {
+    return false;
+  }
+  setPrecodingLanesLocked(*precodingInfo, hostSupported, mediaSupported);
+  return (!hostSupported || precodingInfo->hostTxLanes.has_value()) &&
+      (!mediaSupported || precodingInfo->mediaTxLanes.has_value());
+}
+
+std::optional<bool> CmisModule::getPortPrecodingLocked(
+    const PrecodingLanes& lanes,
+    uint8_t portLanes,
+    const std::string& portName,
+    std::string_view direction) const {
+  if (!portLanes || (lanes.known & portLanes) != portLanes) {
+    return std::nullopt;
+  }
+  const uint8_t enabledLanes = lanes.enabled & portLanes;
+  if (enabledLanes && enabledLanes != portLanes) {
+    QSFP_LOG(WARN, this) << fmt::format(
+        "Port {} has {} precoding enabled on lanes {:#x} of its lanes {:#x}",
+        portName,
+        direction,
+        enabledLanes,
+        portLanes);
+    return std::nullopt;
+  }
+  return enabledLanes == portLanes;
+}
+
+void CmisModule::updatePrecodingOperationalStateLocked() {
+  updatePrecodingOperationalStateLocked(
+      isPrecodingSupported(phy::Side::SYSTEM),
+      isPrecodingSupported(phy::Side::LINE));
+}
+
+void CmisModule::updatePrecodingOperationalStateLocked(
+    bool hostSupported,
+    bool mediaSupported) {
+  if (!hostSupported && !mediaSupported) {
+    precodingOperationalState_ = link::PrecodingPorts();
+    return;
+  }
+  // Returns the lanes (bit n = lane n) of a port on side, or 0 if it has lanes
+  // outside the first bank, which GET_Precoding doesn't report
+  auto getPortLaneMask = [this](const std::string& portName, phy::Side side) {
+    uint8_t portLanes = 0;
+    for (auto lane : getPortLanes(portName, side)) {
+      if (lane >= kMaxOsfpNumLanes) {
+        return static_cast<uint8_t>(0);
+      }
+      portLanes |= 1 << lane;
+    }
+    return portLanes;
+  };
+
+  std::map<std::string, link::PrecodingSetting> portPrecodingMap;
+  for (const auto& [portName, _] : getPortNameToHostLanes()) {
+    const uint8_t hostLanes = getPortLaneMask(portName, phy::Side::SYSTEM);
+    const uint8_t mediaLanes = getPortLaneMask(portName, phy::Side::LINE);
+    // The port is only listed if every direction it can override is known
+    link::PrecodingState state;
+    bool known = true;
+    auto setDirection = [&](auto enabled,
+                            bool supported,
+                            const PrecodingLanes& lanes,
+                            uint8_t portLanes,
+                            std::string_view direction) {
+      if (!supported) {
+        return;
+      }
+      const auto portPrecoding =
+          getPortPrecodingLocked(lanes, portLanes, portName, direction);
+      if (portPrecoding) {
+        enabled = *portPrecoding;
+      } else {
+        known = false;
+      }
+    };
+    setDirection(
+        state.systemTx(),
+        hostSupported,
+        precodingLanes_.hostTx,
+        hostLanes,
+        "host Tx");
+    setDirection(
+        state.systemRx(),
+        hostSupported,
+        precodingLanes_.hostRx,
+        hostLanes,
+        "host Rx");
+    setDirection(
+        state.lineTx(),
+        mediaSupported,
+        precodingLanes_.mediaTx,
+        mediaLanes,
+        "media Tx");
+    setDirection(
+        state.lineRx(),
+        mediaSupported,
+        precodingLanes_.mediaRx,
+        mediaLanes,
+        "media Rx");
+    if (known) {
+      portPrecodingMap[portName].tcvrPrecoding() = std::move(state);
+    }
+  }
+  precodingOperationalState_.portPrecodingMap() = std::move(portPrecodingMap);
+}
+
+bool CmisModule::mayHavePrecodingEnabledLocked(
+    const PrecodingLaneSettings& settings) const {
+  auto mayBeEnabled = [](const PrecodingLanes& lanes, uint8_t ownedLanes) {
+    return ((lanes.enabled | static_cast<uint8_t>(~lanes.known)) &
+            ownedLanes) != 0;
+  };
+  return (isPrecodingSupported(phy::Side::SYSTEM) &&
+          (mayBeEnabled(precodingLanes_.hostTx, settings.hostLanes) ||
+           mayBeEnabled(precodingLanes_.hostRx, settings.hostLanes))) ||
+      (isPrecodingSupported(phy::Side::LINE) &&
+       (mayBeEnabled(precodingLanes_.mediaTx, settings.mediaLanes) ||
+        mayBeEnabled(precodingLanes_.mediaRx, settings.mediaLanes)));
+}
+
+bool CmisModule::needsSetPrecodingLocked(
+    const PrecodingLaneSettings& settings) const {
+  const bool anyRequested = settings.hostTxLanes || settings.hostRxLanes ||
+      settings.mediaTxLanes || settings.mediaRxLanes;
+  return anyRequested || mayHavePrecodingEnabledLocked(settings);
+}
+
+void CmisModule::startPrecodingReadbackLocked(
+    const PrecodingLaneSettings& settings) {
+  const uint8_t hostLanes =
+      isPrecodingSupported(phy::Side::SYSTEM) ? settings.hostLanes : 0;
+  const uint8_t mediaLanes =
+      isPrecodingSupported(phy::Side::LINE) ? settings.mediaLanes : 0;
+  if (!hostLanes && !mediaLanes) {
+    return;
+  }
+  auto markNotKnown = [](PrecodingLanes& lanes, uint8_t notKnownLanes) {
+    lanes.known &= static_cast<uint8_t>(~notKnownLanes);
+    lanes.enabled &= static_cast<uint8_t>(~notKnownLanes);
+  };
+  markNotKnown(precodingLanes_.hostTx, hostLanes);
+  markNotKnown(precodingLanes_.hostRx, hostLanes);
+  markNotKnown(precodingLanes_.mediaTx, mediaLanes);
+  markNotKnown(precodingLanes_.mediaRx, mediaLanes);
+  updatePrecodingOperationalStateLocked();
+
+  precodingReadbackHostLanes_ |= settings.hostLanes;
+  precodingReadbackWaitsLeft_ = kPrecodingReadbackRefreshes;
+  precodingReadbackAttemptsLeft_ = kPrecodingReadbackRefreshes;
+}
+
+void CmisModule::refreshPrecodingOperationalStateLocked(bool fullRefresh) {
+  if (!present_ ||
+      (!isPrecodingSupported(phy::Side::SYSTEM) &&
+       !isPrecodingSupported(phy::Side::LINE))) {
+    return;
+  }
+  if (precodingReadbackAttemptsLeft_ == 0) {
+    if (fullRefresh) {
+      readPrecodingLanesLocked();
+    }
+    return;
+  }
+
+  // The module only reports the precoding of a SET_Precoding once the
+  // ApplyDPInit that executes it has activated the datapaths
+  auto datapathsActivated = [this]() {
+    for (uint8_t lane = 0; lane < kMaxOsfpNumLanes; lane++) {
+      if ((precodingReadbackHostLanes_ & (1 << lane)) &&
+          getDatapathLaneStateLocked(lane) != CmisLaneState::ACTIVATED) {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (precodingReadbackWaitsLeft_ > 0 && !datapathsActivated()) {
+    precodingReadbackWaitsLeft_--;
+    return;
+  }
+  precodingReadbackAttemptsLeft_--;
+  if (readPrecodingLanesLocked()) {
+    precodingReadbackAttemptsLeft_ = 0;
+  } else if (precodingReadbackAttemptsLeft_ == 0) {
+    QSFP_LOG(WARN, this) << fmt::format(
+        "Precoding not read back after {} GET_Precoding attempts",
+        kPrecodingReadbackRefreshes);
+  }
+  if (precodingReadbackAttemptsLeft_ == 0) {
+    precodingReadbackHostLanes_ = 0;
+  }
+}
+
+// Mirrors the checks of enablePrecodingLocked and setPrecodingLocked, so that
+// the caller can wait for the module before the SET_Precoding is sent
+bool CmisModule::willSetPrecodingLocked(
+    const TransceiverPortState& state,
+    const AllLaneConfig& stageSet0Config) const {
+  if (!isPrecodingSupported(phy::Side::SYSTEM) &&
+      !isPrecodingSupported(phy::Side::LINE)) {
+    return false;
+  }
+  auto startLaneToPortName = programmedStartLaneToPortName_;
+  startLaneToPortName[state.startHostLane] = state.portName;
+  const auto appliedPorts = getPrecodingPlan(
+      laneToBank(state.startHostLane), stageSet0Config, startLaneToPortName);
+  return needsSetPrecodingLocked(getPrecodingLaneSettings(appliedPorts));
+}
+
+void CmisModule::enablePrecodingLocked(
+    const TransceiverPortState& state,
+    const AllLaneConfig& stageSet0Config) {
+  auto startLaneToPortName = programmedStartLaneToPortName_;
+  startLaneToPortName[state.startHostLane] = state.portName;
+  const auto appliedPorts = getPrecodingPlan(
+      laneToBank(state.startHostLane), stageSet0Config, startLaneToPortName);
+
+  const auto settings = getPrecodingLaneSettings(appliedPorts);
+  if (!needsSetPrecodingLocked(settings)) {
+    return;
+  }
+  // SET_Precoding (CDB 0xA082) is stored by the module and only executed on the
+  // next ApplyDPInit, so it is sent right before the AppSel ApplyDPInit. It
+  // only owns the lanes of the datapaths being initialized and leaves the
+  // lanes of the other ports unchanged. This ordering needs to be verified on
+  // hardware.
+  setPrecodingLocked(settings);
+  startPrecodingReadbackLocked(settings);
+}
+
+void CmisModule::clearPrecodingStateLocked() {
+  precodingLanes_ = ModulePrecodingLanes();
+  precodingOperationalState_ = link::PrecodingPorts();
+  precodingReadbackHostLanes_ = 0;
+  precodingReadbackWaitsLeft_ = 0;
+  precodingReadbackAttemptsLeft_ = 0;
 }
 
 std::optional<VdmDiagsStats> CmisModule::getVdmDiagsStatsInfo() {
@@ -3099,6 +3447,9 @@ void CmisModule::updateQsfpData(bool allPages) {
                          << " qsfp data cache refresh";
     readCmisField(CmisField::PAGE_LOWER, lowerPage_);
     lastQsfpDataUpdateTime_ = std::time(nullptr);
+    if (dirty_) {
+      clearPrecodingStateLocked();
+    }
     dirty_ = false;
     setQsfpFlatMem();
     cacheMaxNumBanks();
@@ -3339,6 +3690,14 @@ void CmisModule::setApplicationSelectCode(
       (dataPathId << DATA_PATH_ID_BITSHIFT) | explicitControl;
   QSFP_LOG(INFO, this) << fmt::format("newApSelCode: {:#x}", newApSelCode);
 
+  // Built before the release, so that the wait after it knows whether a
+  // SET_Precoding will be sent for the port
+  AllLaneConfig portStageSet0Config{};
+  for (uint8_t lane = dataPathId; lane < dataPathId + numHostLanes; lane++) {
+    portStageSet0Config[lane] = newApSelCode;
+  }
+  const bool setPrecoding = willSetPrecodingLocked(state, portStageSet0Config);
+
   // First release the lanes if they are already part of any datapath
   std::vector<uint8_t> zeroApSelCode(lanesToRelease.size(), 0);
   for (auto it = lanesToRelease.begin(); it != lanesToRelease.end(); it++) {
@@ -3352,6 +3711,16 @@ void CmisModule::setApplicationSelectCode(
   writeCmisField(
       CmisField::STAGE_CTRL_SET_0, &applySetForReleaseLanes, false, bank);
 
+  // The module drops a SET_Precoding sent while it is still applying the
+  // release above, so give it time before the AppSel and the SET_Precoding
+  if (setPrecoding) {
+    QSFP_LOG(INFO, this) << fmt::format(
+        "Waiting {} ms after releasing lanes before setting precoding",
+        kUsecAfterReleaseBeforeSetPrecoding / 1000);
+    /* sleep override */
+    usleep(kUsecAfterReleaseBeforeSetPrecoding);
+  }
+
   std::set<uint8_t> lanesToProgramAppSel;
   std::vector<uint8_t> appSelCode;
   for (uint8_t lane = dataPathId; lane < dataPathId + numHostLanes; lane++) {
@@ -3363,6 +3732,8 @@ void CmisModule::setApplicationSelectCode(
   }
   writeCmisField(
       laneToAppSelField(lanesToProgramAppSel), appSelCode.data(), false, bank);
+
+  enablePrecodingLocked(state, portStageSet0Config);
 
   writeCmisField(
       CmisField::STAGE_CTRL_SET_0, &applySetForConfigureLanes, false, bank);
@@ -3516,6 +3887,8 @@ void CmisModule::setApplicationSelectCodeAllPorts(
   }
   writeCmisField(
       CmisField::APP_SEL_LANE_1_8, stageSet0Config->data(), false, bank);
+
+  enablePrecodingLocked(state, *stageSet0Config);
 
   // Trigger the Set 0 application code setting to be applied on data
   // path init for all the lanes. The actual data-path init will be

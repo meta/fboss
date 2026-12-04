@@ -996,6 +996,21 @@ void QsfpModule::periodicUpdateQsfpData() {
     QSFP_LOG(DBG2, this) << "Refreshing all pages";
   }
   updateQsfpData(updatedAllPages);
+  // Give the module time to boot after a firmware upgrade before reading its
+  // precoding through CDB
+  if ((std::time(nullptr) - lastFwUpgradeEndTime_) >
+      FLAGS_time_for_tcvr_ready_after_fw_upgrade_s) {
+    refreshPrecodingOperationalStateLocked(updatedAllPages);
+  }
+}
+
+std::set<uint8_t> QsfpModule::getPortLanes(
+    const std::string& portName,
+    phy::Side side) const {
+  const auto& portNameToLanes =
+      side == phy::Side::SYSTEM ? portNameToHostLanes_ : portNameToMediaLanes_;
+  auto lanes = portNameToLanes.find(portName);
+  return lanes == portNameToLanes.end() ? std::set<uint8_t>{} : lanes->second;
 }
 
 void QsfpModule::refresh() {

@@ -118,6 +118,39 @@ enum class DiagnosticFeatureEncoding : uint8_t {
   LATCHED_BER = 0x11,
 };
 
+// Precoding of a programmed port: the intra-bank lanes of its datapath and the
+// precoding directions requested for it
+struct PortPrecodingPlan {
+  uint8_t hostLanes{0};
+  uint8_t mediaLanes{0};
+  PortPrecodingRequest request;
+
+  bool operator==(const PortPrecodingPlan&) const = default;
+};
+
+// Precoding of the ports programmed on a module, keyed by port name
+using PrecodingPlan = std::map<std::string, PortPrecodingPlan>;
+
+// Per-lane precoding of one side and direction (bit n = lane n)
+struct PrecodingLanes {
+  // Lanes whose precoding is known
+  uint8_t known{0};
+  // Known lanes with precoding enabled
+  uint8_t enabled{0};
+
+  bool operator==(const PrecodingLanes&) const = default;
+};
+
+// Per-lane precoding of a module
+struct ModulePrecodingLanes {
+  PrecodingLanes hostTx;
+  PrecodingLanes hostRx;
+  PrecodingLanes mediaTx;
+  PrecodingLanes mediaRx;
+
+  bool operator==(const ModulePrecodingLanes&) const = default;
+};
+
 class CmisModule : public QsfpModule {
  public:
   explicit CmisModule(
@@ -912,6 +945,43 @@ class CmisModule : public QsfpModule {
   PortPrecodingRequest getPortPrecodingRequest(
       const std::string& portName) const;
 
+  // Returns the precoding plan of the datapaths in the stage set 0 AppSel
+  // config of a bank. Each datapath belongs to the port starting at its first
+  // host lane in startLaneToPortName (global lanes). Datapaths without a port
+  // are left out.
+  PrecodingPlan getPrecodingPlan(
+      uint8_t bank,
+      const AllLaneConfig& stageSet0Config,
+      const std::map<uint8_t, std::string>& startLaneToPortName) const;
+
+  // Returns the SET_Precoding lane settings of the ports in plan. Lanes of
+  // other ports are left unchanged.
+  static PrecodingLaneSettings getPrecodingLaneSettings(
+      const PrecodingPlan& plan);
+
+  // Whether enablePrecodingLocked would send a SET_Precoding for the datapaths
+  // in stageSet0Config, applied for state
+  bool willSetPrecodingLocked(
+      const TransceiverPortState& state,
+      const AllLaneConfig& stageSet0Config) const;
+
+  // Sends one SET_Precoding for the datapaths in stageSet0Config, applied for
+  // state. Only their lanes are set; the lanes of the other ports are left
+  // unchanged. Nothing is sent if no precoding is requested and none may be
+  // enabled on their lanes. Must be called right before the ApplyDPInit.
+  void enablePrecodingLocked(
+      const TransceiverPortState& state,
+      const AllLaneConfig& stageSet0Config);
+
+  // Get the precoding operational state from module with GET_Precoding, and
+  // updates precodingOperationalState_
+  void setPrecodingLanesLocked(
+      const CdbPrecodingInfo& precodingInfo,
+      bool hostSupported,
+      bool mediaSupported);
+
+  void refreshPrecodingOperationalStateLocked(bool fullRefresh) override;
+
   /*
    * Set the Transceiver Tx channel enable/disable
    */
@@ -1340,6 +1410,45 @@ class CmisModule : public QsfpModule {
       std::string_view commandName);
   // Read the precoding capabilities through CDB 0xA083
   std::optional<CdbPrecodingInfo> getPrecodingInfoFromCdbLocked();
+
+  // Last per-lane precoding read through GET_Precoding, used to decide whether
+  // a SET_Precoding is needed. Local only, not published.
+  ModulePrecodingLanes precodingLanes_;
+  // Host lanes of the SET_Precoding being read back, refreshes left to wait for
+  // their datapaths to activate, and GET_Precoding attempts left
+  uint8_t precodingReadbackHostLanes_{0};
+  int precodingReadbackWaitsLeft_{0};
+  int precodingReadbackAttemptsLeft_{0};
+
+  // Reads the per-lane precoding through GET_Precoding. Returns whether the
+  // module reported every side it can override.
+  bool readPrecodingLanesLocked();
+  // Whether precoding may be enabled on the lanes settings owns, on a side the
+  // module can override: enabled or not known in either direction
+  bool mayHavePrecodingEnabledLocked(
+      const PrecodingLaneSettings& settings) const;
+  // Whether a SET_Precoding is needed for settings
+  bool needsSetPrecodingLocked(const PrecodingLaneSettings& settings) const;
+  // Marks the lanes of a SET_Precoding as not known, and reads them back once
+  // their datapaths are activated
+  void startPrecodingReadbackLocked(const PrecodingLaneSettings& settings);
+  // Returns whether all of portLanes have precoding enabled in lanes, or
+  // std::nullopt if they aren't all known or only some of them have it
+  // enabled, which is logged
+  std::optional<bool> getPortPrecodingLocked(
+      const PrecodingLanes& lanes,
+      uint8_t portLanes,
+      const std::string& portName,
+      std::string_view direction) const;
+  // Updates precodingOperationalState_ from precodingLanes_
+  void updatePrecodingOperationalStateLocked();
+  // Same, for a module that can override the precoding of the given sides.
+  // Used during discovery, which holds the diagsCapability_ lock.
+  void updatePrecodingOperationalStateLocked(
+      bool hostSupported,
+      bool mediaSupported);
+  // Drops the precoding read from a (re)discovered or reset module
+  void clearPrecodingStateLocked();
 
   void clearTransceiverPrbsStats(const std::string& portName, phy::Side side)
       override;
