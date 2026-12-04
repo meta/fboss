@@ -2903,10 +2903,20 @@ void SwSwitch::linkStateChanged(
   if (portType == cfg::PortType::FABRIC_PORT) {
     updateState(
         "Fabric Port OperState (UP/DOWN) Update", std::move(updateOperStateFn));
+  } else if (up) {
+    // Coalesce port-UP events. A mass cold re-bringup (e.g. 512-port
+    // coldboot) produces hundreds of port-UP state updates; without
+    // coalescing each becomes an independent serial commit on the single
+    // state-update thread, so the queue drains at only a few updates/sec.
+    // Coalescing merges the same-tick UPs into fewer state generations.
+    updateState(
+        "Port OperState (UP) Update (coalesced)", std::move(updateOperStateFn));
   } else {
+    // Keep DOWN events non-coalesced so NDP/ARP neighbor-entry expiry is
+    // still triggered promptly per port (unchanged behavior).
     updateStateNoCoalescing(
         "Port OperState (UP/DOWN) Update", std::move(updateOperStateFn));
-    if (!up && aggPortId.has_value()) {
+    if (aggPortId.has_value()) {
       XLOG(DBG2) << "set neighbor caches pending for trunk port "
                  << aggPortId.value();
       getNeighborUpdater()->portDown(PortDescriptor(aggPortId.value()));
