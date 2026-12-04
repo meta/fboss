@@ -900,6 +900,12 @@ class CmisModule : public QsfpModule {
   std::vector<uint8_t> configuredMediaLanes(
       uint8_t startHostLane) const override;
 
+  // Returns the list of media lanes of the datapath starting at the provided
+  // startHostLane for the given application
+  std::vector<uint8_t> mediaLanesForApplication(
+      const ApplicationAdvertisingField& applicationAdvertisingField,
+      uint8_t startHostLane) const;
+
   /*
    * Set the Transceiver Tx channel enable/disable
    */

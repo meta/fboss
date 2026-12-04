@@ -1386,65 +1386,75 @@ std::vector<uint8_t> CmisModule::configuredHostLanes(
 // provided startHostLane
 std::vector<uint8_t> CmisModule::configuredMediaLanes(
     uint8_t startHostLane) const {
-  std::vector<uint8_t> cfgLanes;
   if (flatMem_) {
     // FlatMem_ modules won't have page01 to read the media lane assignment
-    return cfgLanes;
+    return {};
   }
 
   auto currentMediaInterface =
       currentConfiguredMediaInterfaceCode(startHostLane);
   if (auto applicationAdvertisingField =
           getApplicationField(currentMediaInterface, startHostLane)) {
-    // Module capabilities advertise per-bank (intra-bank) lane assignments. A
-    // port's host and media lanes live in the same bank, so match against the
-    // intra-bank host start lane and offset the resulting media lanes back to
-    // the port's bank to report global media lanes.
-    const uint8_t bank = laneToBank(startHostLane);
-    const uint8_t intraStartHostLane = laneInBank(startHostLane);
+    return mediaLanesForApplication(
+        *applicationAdvertisingField, startHostLane);
+  }
+  return {};
+}
 
-    // The assignment byte has a '1' for every datapath that starts at that
-    // lane. We first need to find out the 'index (say n)' of the datapath
-    // using the given start host lane. We'll then look for a nth '1' in the
-    // corresponding media lane assignment.
-    // For example, if the hostLaneAssignment is 0x55, the corresponding
-    // mediaLaneAssignment can be 0xF. Which means that the pairing of
-    // host->media lanes will be (hostLane:0, mediaLane:0), (hostLane:2,
-    // mediaLane:1), (hostLane:4, mediaLane:2), (hostLane:6, mediaLane:3)
-    const auto& hostStartLanes = applicationAdvertisingField->hostStartLanes;
-    const auto it = std::find(
-        hostStartLanes.begin(), hostStartLanes.end(), intraStartHostLane);
-    if (it == hostStartLanes.end()) {
-      QSFP_LOG(ERR, this) << fmt::format(
-          "Couldn't find the intra-bank hostStartLane {} (global {}, bank {}) in the advertised host start lanes",
-          intraStartHostLane,
-          startHostLane,
-          bank);
-      return cfgLanes;
-    }
+// Returns the list of media lanes of the datapath starting at the provided
+// startHostLane for the given application
+std::vector<uint8_t> CmisModule::mediaLanesForApplication(
+    const ApplicationAdvertisingField& applicationAdvertisingField,
+    uint8_t startHostLane) const {
+  std::vector<uint8_t> cfgLanes;
+  // Module capabilities advertise per-bank (intra-bank) lane assignments. A
+  // port's host and media lanes live in the same bank, so match against the
+  // intra-bank host start lane and offset the resulting media lanes back to
+  // the port's bank to report global media lanes.
+  const uint8_t bank = laneToBank(startHostLane);
+  const uint8_t intraStartHostLane = laneInBank(startHostLane);
 
-    const auto index = std::distance(hostStartLanes.begin(), it);
-    const auto& mediaStartLanes = applicationAdvertisingField->mediaStartLanes;
-    uint8_t mediaStartLane = 0;
-    if (index < mediaStartLanes.size()) {
-      mediaStartLane = globalLane(bank, mediaStartLanes[index]);
-    } else if (mediaStartLanes.size() == 1) {
-      // Multiple host datapaths multiplexed onto a single media datapath (e.g.
-      // 3x200G ZR on one coherent media lane) all share that media lane
-      mediaStartLane = globalLane(bank, mediaStartLanes[0]);
-    } else {
-      QSFP_LOG(ERR, this) << "Index " << index << " out of range for "
-                          << folly::join(
-                                 ",",
-                                 applicationAdvertisingField->mediaStartLanes);
-      return cfgLanes;
-    }
+  // The assignment byte has a '1' for every datapath that starts at that
+  // lane. We first need to find out the 'index (say n)' of the datapath
+  // using the given start host lane. We'll then look for a nth '1' in the
+  // corresponding media lane assignment.
+  // For example, if the hostLaneAssignment is 0x55, the corresponding
+  // mediaLaneAssignment can be 0xF. Which means that the pairing of
+  // host->media lanes will be (hostLane:0, mediaLane:0), (hostLane:2,
+  // mediaLane:1), (hostLane:4, mediaLane:2), (hostLane:6, mediaLane:3)
+  const auto& hostStartLanes = applicationAdvertisingField.hostStartLanes;
+  const auto it = std::find(
+      hostStartLanes.begin(), hostStartLanes.end(), intraStartHostLane);
+  if (it == hostStartLanes.end()) {
+    QSFP_LOG(ERR, this) << fmt::format(
+        "Couldn't find the intra-bank hostStartLane {} (global {}, bank {}) in the advertised host start lanes",
+        intraStartHostLane,
+        startHostLane,
+        bank);
+    return cfgLanes;
+  }
 
-    for (uint8_t start = mediaStartLane;
-         start < mediaStartLane + applicationAdvertisingField->mediaLaneCount;
-         start++) {
-      cfgLanes.push_back(start);
-    }
+  const auto index = std::distance(hostStartLanes.begin(), it);
+  const auto& mediaStartLanes = applicationAdvertisingField.mediaStartLanes;
+  uint8_t mediaStartLane = 0;
+  if (index < mediaStartLanes.size()) {
+    mediaStartLane = globalLane(bank, mediaStartLanes[index]);
+  } else if (mediaStartLanes.size() == 1) {
+    // Multiple host datapaths multiplexed onto a single media datapath (e.g.
+    // 3x200G ZR on one coherent media lane) all share that media lane
+    mediaStartLane = globalLane(bank, mediaStartLanes[0]);
+  } else {
+    QSFP_LOG(ERR, this) << "Index " << index << " out of range for "
+                        << folly::join(
+                               ",",
+                               applicationAdvertisingField.mediaStartLanes);
+    return cfgLanes;
+  }
+
+  for (uint8_t start = mediaStartLane;
+       start < mediaStartLane + applicationAdvertisingField.mediaLaneCount;
+       start++) {
+    cfgLanes.push_back(start);
   }
   return cfgLanes;
 }
