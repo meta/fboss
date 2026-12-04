@@ -818,6 +818,12 @@ class QsfpModule : public Transceiver {
   // skips these lanes since they were just reset.
   std::map<uint8_t, uint8_t> datapathInitDoneInProgramMask_;
 
+  // Port name of each port of the current programTransceiver call, keyed by its
+  // start host lane. Set before any application is programmed, so that a
+  // datapath programmed on behalf of another port can be attributed to its
+  // own port.
+  std::map<uint8_t, std::string> programmedStartLaneToPortName_;
+
  private:
   // no copy or assignment
   QsfpModule(QsfpModule const&) = delete;

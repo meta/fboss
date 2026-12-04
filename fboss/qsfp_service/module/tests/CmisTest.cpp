@@ -74,6 +74,7 @@ class MockCmisModule : public CmisModule {
   using CmisModule::isRxConsActImplSupported;
   using CmisModule::isTunableOptics;
   using CmisModule::portDatapathStates_;
+  using CmisModule::programmedStartLaneToPortName_;
   using CmisModule::readModifyWriteCmisField;
   using CmisModule::resetDataPath;
   using CmisModule::triggerModuleReset;
@@ -4417,6 +4418,20 @@ TEST_F(CmisTest, allPortsResetLaneMasks) {
   EXPECT_EQ(
       xcvr->getAllPortsResetLaneMasks(state, state.numHostLanes),
       std::make_pair(uint8_t(0x02), uint8_t(0x02)));
+}
+
+// Programming records the port name of every port by its start host lane.
+TEST_F(CmisTest, programTransceiverRecordsPortNamePerStartLane) {
+  TransceiverPropertiesManager::initDefault();
+  auto xcvr = overrideCmisModule<Cmis800GZr3x200GTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto programTcvrState = make3x200GZrProgramState();
+
+  xcvr->programTransceiver(programTcvrState, false);
+
+  const std::map<uint8_t, std::string> expected = {
+      {0, "eth1/1/1"}, {2, "eth1/1/3"}, {4, "eth1/1/5"}};
+  EXPECT_EQ(xcvr->programmedStartLaneToPortName_, expected);
 }
 
 // Moving a ZR from 800G to 3x200G programs all three datapaths in one

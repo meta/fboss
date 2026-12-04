@@ -1556,6 +1556,10 @@ void QsfpModule::programTransceiver(
             " - Cache is not valid, so cannot program the transceiver");
       }
       datapathInitDoneInProgramMask_.clear();
+      programmedStartLaneToPortName_.clear();
+      for (const auto& [portName, portState] : programTcvrState.ports) {
+        programmedStartLaneToPortName_[portState.startHostLane] = portName;
+      }
       // Make sure customize xcvr first so that we can set the application code
       // correctly and then call configureModule() later to program serdes like
       // Rx equalizer setting based on QSFP config
