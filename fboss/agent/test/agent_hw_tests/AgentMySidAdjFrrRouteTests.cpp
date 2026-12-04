@@ -20,6 +20,7 @@
 
 #include <fmt/format.h>
 
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -231,7 +232,7 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
 
   // Sends one packet at the protected SID and asserts exactly one of
   // `liveLags` carried it while every lag in `downLags` stayed flat.
-  void verifyForwardedViaOneOfLags(
+  std::optional<PortID> verifyForwardedViaOneOfLags(
       const std::vector<int>& liveLags,
       const std::vector<int>& downLags) {
     auto lagPorts = allLagPorts();
@@ -244,11 +245,14 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
 
     sendPacketToProtectedSid(injectPort);
 
+    std::optional<PortID> carriedPort;
     WITH_RETRIES({
       int carried = 0;
+      carriedPort.reset();
       for (auto lag : liveLags) {
         if (*getLatestPortStats(lagPorts[lag]).outBytes_() > bytesBefore[lag]) {
           ++carried;
+          carriedPort = lagPorts[lag];
         }
       }
       EXPECT_EVENTUALLY_EQ(carried, 1);
@@ -260,6 +264,7 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
           << "traffic egressed lag " << lag << " on port " << lagPorts[lag]
           << ", which should not be carrying";
     }
+    return carriedPort;
   }
 
   void verifyShiftedPacket(
@@ -325,9 +330,11 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
     // traffic class are copied from the shifted packet, and whose flow label
     // carries nonzero entropy. Strip that header and apply the same
     // verification used for direct primary forwarding.
-    verifyForwardedViaOneOfLags(liveLags, downLags);
+    const auto carriedPort = verifyForwardedViaOneOfLags(liveLags, downLags);
+    ASSERT_TRUE(carriedPort.has_value());
 
-    utility::SwSwitchPacketSnooper snooper(getSw(), "mySidSrv6BackupSnooper");
+    utility::SwSwitchPacketSnooper snooper(
+        getSw(), "mySidSrv6BackupSnooper", *carriedPort);
     std::map<PortID, int64_t> bytesBefore;
     for (const auto lag : liveLags) {
       const auto port = getEgressPort(lagPortDesc(lag));
