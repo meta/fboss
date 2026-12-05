@@ -50,6 +50,22 @@ jobs:
           --local
           --num-jobs
           18
+      - name: Validate ASIC config schemas
+        run: >
+          sudo
+          docker
+          run
+          --rm
+          -v
+          ${{ github.workspace }}:/var/FBOSS/fboss:z
+          -w
+          /var/FBOSS/fboss
+          fboss_image:latest
+          python3
+          -m
+          fboss.lib.asic_config_v3.test.validate_asic_configs_schemas
+          --fboss-root
+          /var/FBOSS/fboss/fboss
       - name: Verify generated ASIC configs
         run: >
           sudo
@@ -61,7 +77,11 @@ jobs:
           -v
           ${{ github.workspace }}/.build_dir:/var/FBOSS/tmp_bld_dir:z
           fboss_image:latest
-          python3
-          /var/FBOSS/tmp_bld_dir/build/fboss/fboss-asic-config-v3-validate-contents
-          --fboss-root
-          /var/FBOSS/fboss/fboss
+          bash -c
+          "set -ex &&
+          INSTALLED=/var/FBOSS/tmp_bld_dir/installed &&
+          python3 -m pip install --no-deps \$INSTALLED/fbthrift-python/share/thrift/wheels/*.whl &&
+          export PYTHONPATH=\$INSTALLED/folly-python/lib64/python3.12/site-packages &&
+          export LD_LIBRARY_PATH=\$(ls -d \$INSTALLED/*/lib \$INSTALLED/*/lib64 2>/dev/null | paste -sd:) &&
+          python3 /var/FBOSS/tmp_bld_dir/build/fboss/fboss-asic-config-v3-validate-contents
+          --fboss-root /var/FBOSS/fboss/fboss"
