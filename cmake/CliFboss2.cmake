@@ -418,6 +418,16 @@ thrift_add_library(
 )
 
 thrift_add_library(
+  show_interface_transceiver_model
+  fboss/cli/fboss2/commands/show/interface/transceiver/model.thrift
+  LANGUAGE cpp2
+  OPTIONS
+    json
+  DEPENDS
+    transceiver_cpp2
+)
+
+thrift_add_library(
   show_interface_transceiver_capabilities_model
   fboss/cli/fboss2/commands/show/interface/transceiver/capabilities/model.thrift
   LANGUAGE cpp2
@@ -964,6 +974,8 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEepromDump.cpp
   fboss/cli/fboss2/commands/show/interface/transceiver/performancemonitoring/CmdShowInterfaceTransceiverPerformanceMonitoring.h
   fboss/cli/fboss2/commands/show/interface/transceiver/performancemonitoring/CmdShowInterfaceTransceiverPerformanceMonitoring.cpp
+  fboss/cli/fboss2/commands/show/interface/transceiver/verbose/CmdShowInterfaceTransceiverVerbose.h
+  fboss/cli/fboss2/commands/show/interface/transceiver/verbose/CmdShowInterfaceTransceiverVerbose.cpp
   fboss/cli/fboss2/commands/show/interface/phy/CmdShowInterfacePhy.h
   fboss/cli/fboss2/commands/show/interface/phy/CmdShowInterfacePhy.cpp
   fboss/cli/fboss2/commands/show/interface/phymap/CmdShowInterfacePhymap.h
@@ -1112,6 +1124,8 @@ add_library(fboss2_lib
   fboss/cli/fboss2/utils/PrbsUtils.cpp
   fboss/cli/fboss2/utils/SafetyPromptUtils.h
   fboss/cli/fboss2/utils/SafetyPromptUtils.cpp
+  fboss/cli/fboss2/utils/TransceiverUtils.h
+  fboss/cli/fboss2/utils/TransceiverUtils.cpp
   fboss/cli/fboss2/utils/oss/CmdClientUtils.cpp
   fboss/cli/fboss2/utils/oss/CmdUtils.cpp
   fboss/cli/fboss2/options/OutputFormat.h
@@ -1205,6 +1219,7 @@ target_link_libraries(fboss2_lib
   show_interface_counters_fec_uncorrectable
   show_interface_transceiver_performancemonitoring
   show_interface_transceiver_capabilities_model
+  show_interface_transceiver_model
   thrift_service_client
   ${RE2}
 )

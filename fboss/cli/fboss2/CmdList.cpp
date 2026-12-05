@@ -130,6 +130,7 @@
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEeprom.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEepromDump.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/performancemonitoring/CmdShowInterfaceTransceiverPerformanceMonitoring.h"
+#include "fboss/cli/fboss2/commands/show/interface/transceiver/verbose/CmdShowInterfaceTransceiverVerbose.h"
 #include "fboss/cli/fboss2/commands/show/l2/CmdShowL2.h"
 #include "fboss/cli/fboss2/commands/show/lldp/CmdShowLldp.h"
 #include "fboss/cli/fboss2/commands/show/mac/CmdShowMacAddrToBlock.h"
@@ -700,7 +701,7 @@ const CommandTree& kCommandTree() {
                  argTypeHandler<CmdShowInterfacePrbsStatsTraits>},
             }},
            {"transceiver",
-            "Show Transceiver information for the interface",
+            "Show transceiver details for the interface",
             commandHandler<CmdShowInterfaceTransceiver>,
             argTypeHandler<CmdShowInterfaceTransceiverTraits>,
             {
@@ -725,6 +726,10 @@ const CommandTree& kCommandTree() {
                      CmdShowInterfaceTransceiverPerformanceMonitoring>,
                  argTypeHandler<
                      CmdShowInterfaceTransceiverPerformanceMonitoringTraits>},
+                {"verbose",
+                 "Show transceiver details with interrupt flags and thresholds",
+                 commandHandler<CmdShowInterfaceTransceiverVerbose>,
+                 argTypeHandler<CmdShowInterfaceTransceiverVerboseTraits>},
             }},
        }},
       {"show",
