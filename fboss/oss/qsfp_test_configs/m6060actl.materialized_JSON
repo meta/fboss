@@ -1,0 +1,1197 @@
+{
+  "defaultCommandLineArgs": {
+    "firmware_upgrade_on_link_down": "false",
+    "firmware_upgrade_on_tcvr_insert": "true",
+    "firmware_upgrade_supported": "true",
+    "mode": "m6060actl",
+    "platform_descriptor_config_path": "/opt/fboss/PMCG/descriptor_config",
+    "remediation_enabled": "false"
+  },
+  "transceiverConfigOverrides": [
+
+  ],
+  "qsfpTestConfig": {
+    "cabledPortPairs": [
+      {
+        "aPortName": "eth1/1/1",
+        "zPortName": "eth1/2/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/1/5",
+        "zPortName": "eth1/2/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/3/1",
+        "zPortName": "eth1/4/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/3/5",
+        "zPortName": "eth1/4/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/5/1",
+        "zPortName": "eth1/6/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/5/5",
+        "zPortName": "eth1/6/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/7/1",
+        "zPortName": "eth1/8/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/7/5",
+        "zPortName": "eth1/8/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/9/1",
+        "zPortName": "eth1/10/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/9/5",
+        "zPortName": "eth1/10/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/11/1",
+        "zPortName": "eth1/12/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/11/5",
+        "zPortName": "eth1/12/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/13/1",
+        "zPortName": "eth1/14/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/13/5",
+        "zPortName": "eth1/14/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/15/1",
+        "zPortName": "eth1/16/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/15/5",
+        "zPortName": "eth1/16/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/17/1",
+        "zPortName": "eth1/18/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/17/5",
+        "zPortName": "eth1/18/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/19/1",
+        "zPortName": "eth1/20/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/19/5",
+        "zPortName": "eth1/20/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/21/1",
+        "zPortName": "eth1/22/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/21/5",
+        "zPortName": "eth1/22/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/23/1",
+        "zPortName": "eth1/24/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/23/5",
+        "zPortName": "eth1/24/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/25/1",
+        "zPortName": "eth1/26/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/25/5",
+        "zPortName": "eth1/26/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/27/1",
+        "zPortName": "eth1/28/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/27/5",
+        "zPortName": "eth1/28/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/29/1",
+        "zPortName": "eth1/30/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/29/5",
+        "zPortName": "eth1/30/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/31/1",
+        "zPortName": "eth1/32/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/31/5",
+        "zPortName": "eth1/32/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/33/1",
+        "zPortName": "eth1/34/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/33/5",
+        "zPortName": "eth1/34/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/35/1",
+        "zPortName": "eth1/36/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/35/5",
+        "zPortName": "eth1/36/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/37/1",
+        "zPortName": "eth1/38/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/37/5",
+        "zPortName": "eth1/38/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/39/1",
+        "zPortName": "eth1/40/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/39/5",
+        "zPortName": "eth1/40/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/41/1",
+        "zPortName": "eth1/42/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/41/5",
+        "zPortName": "eth1/42/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/43/1",
+        "zPortName": "eth1/44/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/43/5",
+        "zPortName": "eth1/44/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/45/1",
+        "zPortName": "eth1/46/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/45/5",
+        "zPortName": "eth1/46/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/47/1",
+        "zPortName": "eth1/48/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/47/5",
+        "zPortName": "eth1/48/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/49/1",
+        "zPortName": "eth1/50/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/49/5",
+        "zPortName": "eth1/50/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/51/1",
+        "zPortName": "eth1/52/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/51/5",
+        "zPortName": "eth1/52/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/53/1",
+        "zPortName": "eth1/54/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/53/5",
+        "zPortName": "eth1/54/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/55/1",
+        "zPortName": "eth1/56/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/55/5",
+        "zPortName": "eth1/56/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/57/1",
+        "zPortName": "eth1/58/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/57/5",
+        "zPortName": "eth1/58/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/59/1",
+        "zPortName": "eth1/60/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/59/5",
+        "zPortName": "eth1/60/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/61/1",
+        "zPortName": "eth1/62/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/61/5",
+        "zPortName": "eth1/62/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/63/1",
+        "zPortName": "eth1/64/1",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/63/5",
+        "zPortName": "eth1/64/5",
+        "profileID": 38
+      },
+      {
+        "aPortName": "eth1/65/1",
+        "zPortName": "eth1/65/1",
+        "profileID": 23
+      }
+    ],
+    "qsfpServiceMemLimitBytes": 2500000000
+  },
+  "transceiverFirmwareVersions": {
+    "versionsMap": {
+      "C-OS08CERNC-MT": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1.8192"
+            }
+          ]
+      },
+      "C-OS08LERNC-MT": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1.8192"
+            }
+          ]
+      },
+      "CAC812321A1BC1MT": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.7"
+            }
+          ]
+      },
+      "CAC81X321A1BC1MT": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.7"
+            }
+          ]
+      },
+      "CAC822321A1BC1MT": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.7"
+            }
+          ]
+      },
+      "CAC82X321A1BC1MT": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.7"
+            }
+          ]
+      },
+      "DP08SFP8-LRB-291": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "10.40.15"
+            }
+          ]
+      },
+      "DP08SFP8-LRB-29B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "10.40.15"
+            }
+          ]
+      },
+      "DP08SFP8-LRB-29D": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "10.40.15"
+            }
+          ]
+      },
+      "DP08SFP8-ZRB-291": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "10.40.15"
+            }
+          ]
+      },
+      "DP08SFP8-ZRB-29B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "10.40.15"
+            }
+          ]
+      },
+      "DP08SFP8-ZRB-29D": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "10.40.15"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-1B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-1T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-3B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-3T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-6B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-6T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-6W": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-7B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.7"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-9B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-AB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-BB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-GB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-5H-T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "EOLO-138HG-E5HSD": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.7"
+            }
+          ]
+      },
+      "EOLO-13T-5H-1B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.3"
+            }
+          ]
+      },
+      "EOLO-13T-5H-1T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.3"
+            }
+          ]
+      },
+      "EOLO-13T-5H-3B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.1"
+            }
+          ]
+      },
+      "EOLO-13T-5H-4B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.1"
+            }
+          ]
+      },
+      "EOLO-13T-5H-5B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.1"
+            }
+          ]
+      },
+      "EOLO-13T-5H-SDR1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.3"
+            }
+          ]
+      },
+      "EOLO-168HG-02-1B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.12"
+            }
+          ]
+      },
+      "EOLO-168HG-02-1T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.12"
+            }
+          ]
+      },
+      "EOLO-168HG-02-9B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.12"
+            }
+          ]
+      },
+      "EOLO-168HG-02-9T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.12"
+            }
+          ]
+      },
+      "EOLO-168HG-10-1B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.0"
+            }
+          ]
+      },
+      "EOLO-168HG-10-1T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.0"
+            }
+          ]
+      },
+      "EOLO-168HG-10-2B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.0"
+            }
+          ]
+      },
+      "EOLO-168HG-10-2T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.0"
+            }
+          ]
+      },
+      "EOLO-168HG-5H-4B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.4"
+            }
+          ]
+      },
+      "EOLO-168HG-5H-4T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.4"
+            }
+          ]
+      },
+      "EOLO-168HG-5H-8B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.4"
+            }
+          ]
+      },
+      "EOLO-168HG-5H-8T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.4"
+            }
+          ]
+      },
+      "EOLO-16T-02-1B": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.3"
+            }
+          ]
+      },
+      "EOLO-16T-02-1T": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.3"
+            }
+          ]
+      },
+      "EOLO-16T-02-R1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.3"
+            }
+          ]
+      },
+      "FTCD4313E2PCL-FB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.19"
+            }
+          ]
+      },
+      "FTCD4313E2PCLFBC": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "FTCD4313E2PCLFBE": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.5"
+            }
+          ]
+      },
+      "FTCE2707E1PCB-FB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.11"
+            }
+          ]
+      },
+      "FTCE4717E1PCB-FB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.17"
+            }
+          ]
+      },
+      "FTCE4717E1PCBFB1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.17"
+            }
+          ]
+      },
+      "FTCE4717E1PCBFB3": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.17"
+            }
+          ]
+      },
+      "FTCF2519E3PCA-FB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.6"
+            }
+          ]
+      },
+      "FTCF2519E3PCAFB1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.6"
+            }
+          ]
+      },
+      "FTCF2519E3PCAFB2": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.6"
+            }
+          ]
+      },
+      "FTCF2519E3PCAFB3": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.6"
+            }
+          ]
+      },
+      "FTCF2519E6PCA-FB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1"
+            }
+          ]
+      },
+      "FTCF2519E6PCAFB2": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1"
+            }
+          ]
+      },
+      "FTCF4719E6PCB-FB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.2"
+            }
+          ]
+      },
+      "FTCF4719E6PCBFB1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.2"
+            }
+          ]
+      },
+      "FTCF4719E6PCBFB2": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.2"
+            }
+          ]
+      },
+      "FTCF4719E6PCBFB3": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "3.2"
+            }
+          ]
+      },
+      "QDD-400G-XDR4": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "14.3"
+            },
+            {
+              "fwType": 2,
+              "version": "209.7"
+            }
+          ]
+      },
+      "SPQ28E28FOCOAFB1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "0.11"
+            }
+          ]
+      },
+      "SPQ8E44DOCOA": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "0.1"
+            }
+          ]
+      },
+      "SPTSHP3CLCK2": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.3"
+            }
+          ]
+      },
+      "SPTSHP3CLCKS": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.6"
+            }
+          ]
+      },
+      "T-FX4FNT-HF4": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "7.146"
+            }
+          ]
+      },
+      "T-FX4FNT-HF5": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "7.146"
+            }
+          ]
+      },
+      "T-FX4FNT-HF9": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "106.1"
+            }
+          ]
+      },
+      "T-FX4FNT-HFE": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "106.1"
+            }
+          ]
+      },
+      "T-FX4FNT-HFP": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "7.146"
+            }
+          ]
+      },
+      "T-FX4FNT-HFS": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "7.146"
+            }
+          ]
+      },
+      "T-FX4FNT-HFU": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "106.1"
+            }
+          ]
+      },
+      "T-FX4FNT-HFV": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "106.1"
+            }
+          ]
+      },
+      "T-OH8CNH-NFB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "36.200"
+            }
+          ]
+      },
+      "T-OH8CNH-NFL": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "36.200"
+            }
+          ]
+      },
+      "T-OH8CNH-NFM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "36.200"
+            }
+          ]
+      },
+      "T-OH8CNH-NFY": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "36.200"
+            }
+          ]
+      },
+      "T-OL8CNH-NFB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNH-NFL": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNH-NFM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNH-NFY": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNH-NST": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNH-NYT": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNL-NFL": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNL-NFM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNL-NFY": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "114.149"
+            }
+          ]
+      },
+      "T-OL8CNT-NF2": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "103.137"
+            }
+          ]
+      },
+      "T-OL8CNT-NFB": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "103.137"
+            }
+          ]
+      },
+      "T-OL8CNT-NFL": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "103.137"
+            }
+          ]
+      },
+      "T-OL8CNT-NFM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "103.137"
+            }
+          ]
+      },
+      "T-OP4EDH-NBM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "170.131"
+            }
+          ]
+      },
+      "T-RH8ENH-N00": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "86.247"
+            }
+          ]
+      },
+      "T-RH8ENH-NBM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "99.162"
+            }
+          ]
+      },
+      "T-RH8ENH-NBY": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "99.162"
+            }
+          ]
+      },
+      "T-RH8ENH-NFM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "86.247"
+            }
+          ]
+      },
+      "T-RL8ENT-N1M": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
+      "T-RL8ENT-NBM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
+      "T-RL8ENT-NML": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
+      "T-RL8ENT-NMM": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      },
+      "T-RL8ENT-NMY": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "27.248"
+            }
+          ]
+      }
+    }
+  },
+  "transceiverI2cLogging": {
+    "writeLog": true,
+    "readLog": true,
+    "disableOnFail": false,
+    "bufferSlots": 20480
+  }
+}
