@@ -375,4 +375,7 @@ enum CmisField {
   // Page 44h, Byte 136: Host Rx alarm advertisement (C-CMIS)
   //   Bit 2: HostRxLOAImpl, Bit 1: HostRxRFImpl, Bit 0: HostRxLFImpl
   HOST_RX_ALARM_IMPL = 477,
+  // Page 3Bh (banked per data path), Bytes 195-196: Latched host Tx/Rx alarms
+  //   Bit 2: LOA, Bit 1: RF, Bit 0: LF
+  DP_HOST_TX_RX_FLAGS = 478,
 }

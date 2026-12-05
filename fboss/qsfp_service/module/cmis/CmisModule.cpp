@@ -5,6 +5,7 @@
 #include <boost/assign.hpp>
 #include <boost/bimap.hpp>
 #include <fmt/core.h>
+#include <folly/ScopeGuard.h>
 #include <folly/io/IOBuf.h>
 #include <folly/io/async/EventBase.h>
 #include <folly/logging/xlog.h>
@@ -437,6 +438,8 @@ static const QsfpFieldInfo<CmisField, CmisPages>::QsfpFieldMap cmisFields = {
     {CmisField::CONS_ACT_CONTROL, {CmisPages::PAGE38, 137, 1}},
     // Page 38h, Bytes 141-142 - Rx Consequent Action Hold-off Timer
     {CmisField::CONS_ACT_HOLD_OFF_TMR, {CmisPages::PAGE38, 141, 2}},
+    // Page 3Bh, Bytes 195-196 - Latched host Tx/Rx alarms (banked)
+    {CmisField::DP_HOST_TX_RX_FLAGS, {CmisPages::PAGE3B, 195, 2}},
     // Page 44h - Alarm Advertisement
     {CmisField::HOST_TX_ALARM_IMPL, {CmisPages::PAGE44, 135, 1}},
     {CmisField::HOST_RX_ALARM_IMPL, {CmisPages::PAGE44, 136, 1}},
@@ -3480,6 +3483,7 @@ void CmisModule::updateQsfpData(bool allPages) {
         }
         readSnrDiagPageLocked(page14_);
         updateVdmCacheLocked();
+        updateDatapathLatchedFlagsLocked();
       }
     }
 
@@ -6642,6 +6646,113 @@ void CmisModule::updateVdmCacheLocked() {
     readCmisField(CmisField::PAGE_UPPER35H, page35_);
     readCmisField(CmisField::PAGE_UPPER38H, page38_);
     readCmisField(CmisField::PAGE_UPPER45H, page45_);
+  }
+}
+
+void CmisModule::forceSelectPageAndBankLocked(uint8_t bank, uint8_t page) {
+  std::array<uint8_t, 2> bankAndPage = {bank, page};
+  qsfpImpl_->writeTransceiver(
+      {TransceiverAccessParameter::ADDR_QSFP,
+       kBankSelectByteOffset,
+       bankAndPage.size(),
+       static_cast<int>(CmisPages::LOWER)},
+      bankAndPage.data(),
+      POST_I2C_WRITE_DELAY_US,
+      CAST_TO_INT(CmisField::BANK_SELECT));
+}
+
+void CmisModule::updateDatapathLatchedFlagsLocked() {
+  // The capability is only read once per module, so also check the current
+  // EEPROM in case a different module has since been plugged in
+  if (!isTunableOptics()) {
+    return;
+  }
+  const auto diagsCapability = getDiagsCapability();
+  if (!diagsCapability.has_value()) {
+    return;
+  }
+  const bool hostAlarmsSupported =
+      *diagsCapability->datapathTxLossOfAlignment() ||
+      *diagsCapability->datapathTxRemoteFault() ||
+      *diagsCapability->datapathTxLocalFault() ||
+      *diagsCapability->datapathRxLossOfAlignment() ||
+      *diagsCapability->datapathRxRemoteFault() ||
+      *diagsCapability->datapathRxLocalFault();
+  if (!hostAlarmsSupported) {
+    return;
+  }
+
+  const auto& portNameToHostLanes = getPortNameToHostLanes();
+  if (portNameToHostLanes.empty()) {
+    return;
+  }
+
+  // Page 3Bh is banked per data path even on modules that advertise a single
+  // CMIS bank, so select the bank directly instead of through
+  // selectPageAndBank. The rest of the refresh assumes bank 0, so restore it
+  // even if a read fails.
+  SCOPE_EXIT {
+    try {
+      forceSelectPageAndBankLocked(0, static_cast<uint8_t>(CmisPages::PAGE00));
+    } catch (const std::exception& ex) {
+      QSFP_LOG(ERR, this) << "Failed to restore bank 0: " << ex.what();
+    }
+  };
+
+  for (const auto& [portName, hostLanes] : portNameToHostLanes) {
+    if (hostLanes.empty()) {
+      continue;
+    }
+    // The bank index of a data path is its lowest host lane
+    forceSelectPageAndBankLocked(
+        *hostLanes.begin(), static_cast<uint8_t>(CmisPages::PAGE3B));
+    std::array<uint8_t, 2> hostFlags{};
+    readCmisField(
+        CmisField::DP_HOST_TX_RX_FLAGS,
+        hostFlags.data(),
+        /*skipBankAndPageChange=*/true);
+    auto& flags = datapathLatchedFlags_[portName];
+    // Only report the alarms the module advertises as implemented
+    auto latch = [](apache::thrift::optional_field_ref<bool&> flag,
+                    bool supported,
+                    uint8_t latched,
+                    uint8_t mask) {
+      if (supported) {
+        flag = flag.value_or(false) || (latched & mask);
+      }
+    };
+    const uint8_t txFlags = hostFlags[0];
+    const uint8_t rxFlags = hostFlags[1];
+    latch(
+        flags.txLossOfAlignmentLatched(),
+        *diagsCapability->datapathTxLossOfAlignment(),
+        txFlags,
+        FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK);
+    latch(
+        flags.txRemoteFaultLatched(),
+        *diagsCapability->datapathTxRemoteFault(),
+        txFlags,
+        FieldMasks::HOST_REMOTE_FAULT_MASK);
+    latch(
+        flags.txLocalFaultLatched(),
+        *diagsCapability->datapathTxLocalFault(),
+        txFlags,
+        FieldMasks::HOST_LOCAL_FAULT_MASK);
+    latch(
+        flags.rxLossOfAlignmentLatched(),
+        *diagsCapability->datapathRxLossOfAlignment(),
+        rxFlags,
+        FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK);
+    latch(
+        flags.rxRemoteFaultLatched(),
+        *diagsCapability->datapathRxRemoteFault(),
+        rxFlags,
+        FieldMasks::HOST_REMOTE_FAULT_MASK);
+    latch(
+        flags.rxLocalFaultLatched(),
+        *diagsCapability->datapathRxLocalFault(),
+        rxFlags,
+        FieldMasks::HOST_LOCAL_FAULT_MASK);
   }
 }
 

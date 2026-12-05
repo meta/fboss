@@ -561,6 +561,11 @@ void QsfpModule::updateCachedTransceiverInfoLocked(ModuleStatus moduleStatus) {
     tcvrState.status() = currentStatus;
     cacheStatusFlags(currentStatus);
 
+    if (auto latchedFlags = getAndClearDatapathLatchedFlags();
+        !latchedFlags.empty()) {
+      tcvrState.portNameToDatapathLatchedFlags() = std::move(latchedFlags);
+    }
+
     // Tunable optics parameter
     auto tunableLaserstatus = getTunableLaserStatus();
     if (tunableLaserstatus) {

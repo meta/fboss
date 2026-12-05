@@ -5323,4 +5323,119 @@ TEST(CdbCommandBlockTest, setPrecodingPacksLaneBitsLowestLaneFirst) {
       0x10, 0x04, 0x10, 0x04, 0x00, 0x00, 0x00, 0x00};
   EXPECT_EQ(cdbLpl(cdb), expectedLpl);
 }
+
+namespace {
+constexpr uint8_t kPage3Bh = 0x3B;
+// Page 3Bh, Bytes 195-196: latched host Tx/Rx alarms
+constexpr int kDatapathTxRxFlagsOffset = 195;
+
+void setDatapathFlags(
+    FakeTransceiverImpl* impl,
+    uint8_t bank,
+    uint8_t txFlags,
+    uint8_t rxFlags) {
+  selectBank(impl, bank);
+  writeUpperPage(impl, kPage3Bh, kDatapathTxRxFlagsOffset, {txFlags, rxFlags});
+  selectBank(impl, 0);
+}
+
+uint8_t readBankSelect(FakeTransceiverImpl* impl) {
+  uint8_t bank;
+  TransceiverAccessParameter param(
+      TransceiverAccessParameter::ADDR_QSFP, kBankSelectOffset, 1);
+  impl->readTransceiver(param, &bank, 0);
+  return bank;
+}
+} // namespace
+
+// Each 3x200G port's datapath alarms are read from the bank of its lowest host
+// lane (0, 2 and 4), reserved bits are ignored, and the bank select is left on
+// bank 0.
+TEST_F(CmisTest, cmis800GZrDatapathLatchedFlagsPerBank) {
+  TransceiverPropertiesManager::initDefault();
+  auto xcvr = overrideCmisModule<Cmis800GZr3x200GTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto programTcvrState = make3x200GZrProgramState();
+  xcvr->programTransceiver(programTcvrState, false);
+
+  auto impl = lastQsfpImpl();
+  setDatapathFlags(impl, 0, 0x04 /* LOA */, 0x00);
+  setDatapathFlags(impl, 2, 0xf8 /* reserved */, 0x02 /* RF */);
+  setDatapathFlags(impl, 4, 0x03 /* RF, LF */, 0x05 /* LOA, LF */);
+  xcvr->refresh();
+
+  auto info = xcvr->getTransceiverInfo();
+  ASSERT_TRUE(info.tcvrState()->portNameToDatapathLatchedFlags().has_value());
+  auto flags = *info.tcvrState()->portNameToDatapathLatchedFlags();
+  ASSERT_EQ(flags.size(), 3);
+
+  const auto& port1 = flags.at("eth1/1/1");
+  EXPECT_TRUE(*port1.txLossOfAlignmentLatched());
+  EXPECT_FALSE(*port1.txRemoteFaultLatched());
+  EXPECT_FALSE(*port1.txLocalFaultLatched());
+  EXPECT_FALSE(*port1.rxLossOfAlignmentLatched());
+  EXPECT_FALSE(*port1.rxRemoteFaultLatched());
+  EXPECT_FALSE(*port1.rxLocalFaultLatched());
+
+  const auto& port3 = flags.at("eth1/1/3");
+  EXPECT_FALSE(*port3.txLossOfAlignmentLatched());
+  EXPECT_FALSE(*port3.txRemoteFaultLatched());
+  EXPECT_FALSE(*port3.txLocalFaultLatched());
+  EXPECT_FALSE(*port3.rxLossOfAlignmentLatched());
+  EXPECT_TRUE(*port3.rxRemoteFaultLatched());
+  EXPECT_FALSE(*port3.rxLocalFaultLatched());
+
+  const auto& port5 = flags.at("eth1/1/5");
+  EXPECT_FALSE(*port5.txLossOfAlignmentLatched());
+  EXPECT_TRUE(*port5.txRemoteFaultLatched());
+  EXPECT_TRUE(*port5.txLocalFaultLatched());
+  EXPECT_TRUE(*port5.rxLossOfAlignmentLatched());
+  EXPECT_FALSE(*port5.rxRemoteFaultLatched());
+  EXPECT_TRUE(*port5.rxLocalFaultLatched());
+
+  EXPECT_EQ(readBankSelect(impl), 0);
+
+  // Published latches are cleared: once the module stops reporting alarms the
+  // next refresh reports none
+  for (uint8_t bank : {0, 2, 4}) {
+    setDatapathFlags(impl, bank, 0x00, 0x00);
+  }
+  xcvr->refresh();
+  info = xcvr->getTransceiverInfo();
+  ASSERT_TRUE(info.tcvrState()->portNameToDatapathLatchedFlags().has_value());
+  for (const auto& [portName, portFlags] :
+       *info.tcvrState()->portNameToDatapathLatchedFlags()) {
+    EXPECT_FALSE(*portFlags.txLossOfAlignmentLatched()) << portName;
+    EXPECT_FALSE(*portFlags.txRemoteFaultLatched()) << portName;
+    EXPECT_FALSE(*portFlags.txLocalFaultLatched()) << portName;
+    EXPECT_FALSE(*portFlags.rxLossOfAlignmentLatched()) << portName;
+    EXPECT_FALSE(*portFlags.rxRemoteFaultLatched()) << portName;
+    EXPECT_FALSE(*portFlags.rxLocalFaultLatched()) << portName;
+  }
+}
+
+// An alarm the module doesn't advertise on Page 44h is left unset, even if its
+// latch bit reads as set.
+TEST_F(CmisTest, cmis800GZrUnadvertisedDatapathAlarmUnset) {
+  TransceiverPropertiesManager::initDefault();
+  auto xcvrID = TransceiverID(1);
+  auto xcvr = overrideCmisModule<Cmis800GZr3x200GNoRxLoaTransceiver>(
+      xcvrID, TransceiverModuleIdentifier::OSFP);
+  auto diagsCap = transceiverManager_->getDiagsCapability(xcvrID);
+  ASSERT_TRUE(diagsCap.has_value());
+  ASSERT_FALSE(*diagsCap->datapathRxLossOfAlignment());
+
+  auto programTcvrState = make3x200GZrProgramState();
+  xcvr->programTransceiver(programTcvrState, false);
+  setDatapathFlags(lastQsfpImpl(), 0, 0x00, 0x07 /* LOA, RF, LF */);
+  xcvr->refresh();
+
+  auto info = xcvr->getTransceiverInfo();
+  ASSERT_TRUE(info.tcvrState()->portNameToDatapathLatchedFlags().has_value());
+  const auto& port1 =
+      info.tcvrState()->portNameToDatapathLatchedFlags()->at("eth1/1/1");
+  EXPECT_FALSE(port1.rxLossOfAlignmentLatched().has_value());
+  EXPECT_TRUE(*port1.rxRemoteFaultLatched());
+  EXPECT_TRUE(*port1.rxLocalFaultLatched());
+}
 } // namespace facebook::fboss

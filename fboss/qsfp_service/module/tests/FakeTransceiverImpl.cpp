@@ -32,6 +32,7 @@ bool isFakeBankedPage(int page) {
     case 0x25:
     case 0x26:
     case 0x27:
+    case 0x3B:
       return true;
     default:
       return false;
@@ -164,12 +165,12 @@ int FakeTransceiverImpl::writeTransceiver(
   auto dataAddress = *(param.i2cAddress);
   auto offset = param.offset;
   auto len = param.len;
-  if (offset == kPageSelectByteOffset) {
-    page_ = *fieldValue;
+  // A write can cover both the bank-select and page-select registers
+  if (offset <= kPageSelectByteOffset && offset + len > kPageSelectByteOffset) {
+    page_ = fieldValue[kPageSelectByteOffset - offset];
   }
-  if (offset == kBankSelectByteOffset) {
-    // Bank-select register.
-    selectedBank_ = *fieldValue;
+  if (offset <= kBankSelectByteOffset && offset + len > kBankSelectByteOffset) {
+    selectedBank_ = fieldValue[kBankSelectByteOffset - offset];
   }
   if (offset < QsfpModule::MAX_QSFP_PAGE_SIZE) {
     EXPECT_LE(offset + len, QsfpModule::MAX_QSFP_PAGE_SIZE);
@@ -2390,8 +2391,9 @@ std::map<int, std::array<uint8_t, 128>> kCmis800GZrUpperPagesA0 = {
     {0x26, kCmis800GZrPage26}, {0x27, kCmis800GZrPage27},
     {0x2c, kCmis800GZrPage2c}, {0x2f, kCmis800GZrPage2f},
     {0x34, kCmis800GZrPage34}, {0x35, kCmis800GZrPage35},
-    {0x38, kCmis800GZrPage38}, {0x44, kCmis800GZrPage44},
-    {0x45, kCmis800GZrPage45}, {0xc0, kCmis800GZrPageC0},
+    {0x38, kCmis800GZrPage38}, {0x3b, {}},
+    {0x44, kCmis800GZrPage44}, {0x45, kCmis800GZrPage45},
+    {0xc0, kCmis800GZrPageC0},
 };
 
 std::map<uint8_t, std::map<int, std::array<uint8_t, 128>>>
@@ -4153,6 +4155,21 @@ Cmis800GZr3x200GTransceiver::Cmis800GZr3x200GTransceiver(
   std::array<uint8_t, 4> app9 = {0x4E, 0x6A, 0x21, 0x15};
   writeTransceiver(appParam, app9.data(), 0, 0);
   setAppSelGatedDatapath();
+}
+
+Cmis800GZr3x200GNoRxLoaTransceiver::Cmis800GZr3x200GNoRxLoaTransceiver(
+    int module,
+    TransceiverManager* mgr)
+    : Cmis800GZr3x200GTransceiver(module, mgr) {
+  // Page 44h, Byte 136: HostRxRFImpl and HostRxLFImpl only
+  TransceiverAccessParameter pageParam(
+      TransceiverAccessParameter::ADDR_QSFP, 127, 1);
+  uint8_t page44 = 0x44;
+  writeTransceiver(pageParam, &page44, 0, 0);
+  TransceiverAccessParameter implParam(
+      TransceiverAccessParameter::ADDR_QSFP, 136, 1);
+  uint8_t rxAlarmImpl = 0x03;
+  writeTransceiver(implParam, &rxAlarmImpl, 0, 0);
 }
 
 Cmis800GZrNoHoldOffTmrTransceiver::Cmis800GZrNoHoldOffTmrTransceiver(

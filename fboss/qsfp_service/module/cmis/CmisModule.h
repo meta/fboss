@@ -49,6 +49,7 @@ enum class CmisPages : int {
   PAGE34 = 0x34,
   PAGE35 = 0x35,
   PAGE38 = 0x38,
+  PAGE3B = 0x3B,
   PAGE44 = 0x44,
   PAGE45 = 0x45,
   PAGEC0 = 0xC0,
@@ -338,6 +339,10 @@ class CmisModule : public QsfpModule {
   uint8_t page38_[MAX_QSFP_PAGE_SIZE]{};
   // Page 45h - Host Lane Provisioning Advertisement
   uint8_t page45_[MAX_QSFP_PAGE_SIZE]{};
+
+  // Per-port datapath latched flags, accumulated by
+  // updateDatapathLatchedFlagsLocked().
+  std::map<std::string, DatapathLatchedFlags> datapathLatchedFlags_;
 
   // Some of the pages are static and they need not be read every refresh cycle
   bool staticPagesCached_{false};
@@ -831,6 +836,11 @@ class CmisModule : public QsfpModule {
 
   ThermalMargins getThermalMargins() override;
 
+  std::map<std::string, DatapathLatchedFlags> getAndClearDatapathLatchedFlags()
+      override {
+    return std::exchange(datapathLatchedFlags_, {});
+  }
+
   virtual std::optional<VdmDiagsStats> getVdmDiagsStatsInfo() override;
 
   virtual std::optional<VdmPerfMonitorStats> getVdmPerfMonitorStats() override;
@@ -895,6 +905,22 @@ class CmisModule : public QsfpModule {
    * This will be removed from the code once we get a FW fix.
    */
   void setPcsToAmTransparent();
+
+  /*
+   * Read the datapath latched flags for each port and OR them into
+   * datapathLatchedFlags_: the C-CMIS Page 3Bh host Tx/Rx alarms the
+   * module advertises on Page 44h. The flags are read-to-clear and this can run
+   * more than once per refresh, so it accumulates rather than overwrites;
+   * getAndClearDatapathLatchedFlags() resets the cache.
+   */
+  void updateDatapathLatchedFlagsLocked();
+
+  /*
+   * Select bank and page in a single write, as CMIS requires, regardless of
+   * the number of CMIS banks the module advertises. For pages banked per data
+   * path, such as C-CMIS Page 3Bh.
+   */
+  void forceSelectPageAndBankLocked(uint8_t bank, uint8_t page);
 
   /*
    * Check if the module advertises Rx Consequent Action support.

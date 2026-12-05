@@ -788,6 +788,22 @@ struct ModuleStatus {
   8: optional bool laserTempNegativeMarginFlag;
 }
 
+// Per-port datapath latched alarms. Tx is the host to media direction (switch
+// to line), Rx is media to host (line to switch), so the Rx alarms mostly
+// reflect the line and far end. Each flag is only set when the module supports
+// it. These are read-to-clear, so each value covers the interval since the
+// last refresh.
+struct DatapathLatchedFlags {
+  // C-CMIS Page 3Bh Tx alarms
+  1: optional bool txLossOfAlignmentLatched;
+  2: optional bool txRemoteFaultLatched;
+  3: optional bool txLocalFaultLatched;
+  // C-CMIS Page 3Bh Rx alarms
+  4: optional bool rxLossOfAlignmentLatched;
+  5: optional bool rxRemoteFaultLatched;
+  6: optional bool rxLocalFaultLatched;
+}
+
 enum TransceiverErrorState {
   INVALID_IDENTIFIER = 0x1,
   INVALID_DATA_PATH_LANE_STATE = 0x2,
@@ -854,6 +870,10 @@ struct TcvrState {
   // Copied from QsfpServiceConfig.transceiverVendorOverrides. Unset if the
   // config doesn't have it.
   34: optional list<TransceiverVendorOverride> vendorOverrides;
+  35: optional map<
+    string,
+    DatapathLatchedFlags
+  > portNameToDatapathLatchedFlags;
 }
 
 struct TcvrStats {

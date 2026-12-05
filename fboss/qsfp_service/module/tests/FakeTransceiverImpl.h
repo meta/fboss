@@ -227,6 +227,15 @@ class Cmis800GZr3x200GTransceiver : public Cmis800GZrTransceiver {
   explicit Cmis800GZr3x200GTransceiver(int module, TransceiverManager* mgr);
 };
 
+// Cmis800GZr3x200G variant whose Page 44h advertises host Rx Remote and Local
+// Fault but not host Rx Loss of Alignment, as some ZR modules do.
+class Cmis800GZr3x200GNoRxLoaTransceiver : public Cmis800GZr3x200GTransceiver {
+ public:
+  explicit Cmis800GZr3x200GNoRxLoaTransceiver(
+      int module,
+      TransceiverManager* mgr);
+};
+
 // Cmis800GZr variant that does NOT advertise rxConsActHoldOffTmrImpl support
 // (Page 45h, Byte 129, Bit 2 cleared) for testing the unsupported-module path
 // of configureRxConsActHoldOffTimer.

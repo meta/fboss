@@ -41,6 +41,7 @@ cpp_library(
     compiler_flags = QSFP_COMMON_COMPILER_FLAGS,
     deps = [
         "fbsource//third-party/re2:re2",
+        "fbsource//xplat/folly:scope_guard",
         "fbsource//xplat/folly:string",
         "fbsource//xplat/folly/io:iobuf",
         "//common/strings/icu:icu_string",

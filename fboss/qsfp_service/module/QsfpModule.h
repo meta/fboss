@@ -716,6 +716,15 @@ class QsfpModule : public Transceiver {
     return ThermalMargins{};
   }
 
+  /*
+   * Return the datapath latched flags accumulated since the last call
+   * and reset them, so each cached TcvrState reports every latch exactly once.
+   */
+  virtual std::map<std::string, DatapathLatchedFlags>
+  getAndClearDatapathLatchedFlags() {
+    return {};
+  }
+
   virtual std::optional<VdmPerfMonitorStats> getVdmPerfMonitorStats() {
     return std::nullopt;
   }
