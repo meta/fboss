@@ -195,19 +195,20 @@ void ManagedFdbEntry::update(const std::shared_ptr<MacEntry>& updated) {
   CHECK_EQ(getMac(), updated->getMac());
   auto fdbEntry = getSaiObject();
   CHECK(fdbEntry != nullptr) << "updating non-programmed fdb entry";
-  fdbEntry->setAttribute(
-      SaiFdbTraits::Attributes::Type(
-          updated->getType() == MacEntryType::STATIC_ENTRY
-              ? SAI_FDB_ENTRY_TYPE_STATIC
-              : SAI_FDB_ENTRY_TYPE_DYNAMIC));
+  type_ = updated->getType() == MacEntryType::STATIC_ENTRY
+      ? SAI_FDB_ENTRY_TYPE_STATIC
+      : SAI_FDB_ENTRY_TYPE_DYNAMIC;
+  fdbEntry->setAttribute(SaiFdbTraits::Attributes::Type(type_));
   // When dynamic entry is updated to static entry, need to remove the entry
   // when neighbor is removed.
   if (!supportsPending_ && updated->getType() == MacEntryType::STATIC_ENTRY) {
     fdbEntry->setSkipRemove(false);
   }
-  sai_uint32_t metadata = updated->getClassID()
-      ? static_cast<sai_uint32_t>(updated->getClassID().value())
-      : 0;
+  metadata_ = updated->getClassID()
+      ? std::optional<sai_uint32_t>(
+            static_cast<sai_uint32_t>(updated->getClassID().value()))
+      : std::nullopt;
+  sai_uint32_t metadata = metadata_.value_or(0);
   fdbEntry->setOptionalAttribute(SaiFdbTraits::Attributes::Metadata{metadata});
 }
 
@@ -350,7 +351,7 @@ void SaiFdbManager::handleLinkDown(SaiPortDescriptor portId) {
   }
 }
 
-void SaiFdbManager::flushDynamicEntries(SaiPortDescriptor port) {
+bool SaiFdbManager::flushDynamicEntries(SaiPortDescriptor port) {
   std::shared_ptr<SaiBridgePort> bridgePort;
   if (port.isPhysicalPort()) {
     if (auto handle =
@@ -365,13 +366,39 @@ void SaiFdbManager::flushDynamicEntries(SaiPortDescriptor port) {
   }
   if (!bridgePort) {
     XLOG(ERR) << "No bridge port to flush fdb entries on " << port.str();
-    return;
+    return false;
   }
   XLOG(INFO) << "Flushing dynamic fdb entries on " << port.str();
   SaiApiTable::getInstance()->fdbApi().flush(
       managerTable_->switchManager().getSwitchSaiId(),
       bridgePort->adapterKey(),
       SAI_FDB_FLUSH_ENTRY_TYPE_DYNAMIC);
+  return true;
+}
+
+std::vector<L2Entry> SaiFdbManager::dynamicL2Entries(
+    std::optional<SaiPortDescriptor> portId) const {
+  std::vector<L2Entry> entries;
+  auto collect = [&](const auto& keys) {
+    for (const auto& key : keys) {
+      auto itr = managedFdbEntries_.find(key);
+      if (itr != managedFdbEntries_.end() &&
+          itr->second->getType() == SAI_FDB_ENTRY_TYPE_DYNAMIC) {
+        entries.push_back(itr->second->toL2Entry());
+      }
+    }
+  };
+  if (portId) {
+    auto itr = portToKeys_.find(*portId);
+    if (itr != portToKeys_.end()) {
+      collect(itr->second);
+    }
+  } else {
+    for (const auto& [_, keys] : portToKeys_) {
+      collect(keys);
+    }
+  }
+  return entries;
 }
 
 L2EntryThrift SaiFdbManager::fdbToL2Entry(

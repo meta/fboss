@@ -10,6 +10,8 @@
 
 #include "fboss/agent/hw/sai/switch/SaiSwitch.h"
 
+#include "fboss/agent/AgentFeatures.h"
+
 #include "fboss/agent/Constants.h"
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/FibHelpers.h"
@@ -149,17 +151,18 @@ namespace {
 constexpr auto kExtOperStatusLatchWarmBootCaptureDelayMs = 1000;
 #endif
 /*
- * For the devices/SDK we use, the only events we should get (and process)
- * are LEARN and AGED.
- * Learning generates LEARN, aging generates AGED, while Mac move results in
- * DELETE followed by ADD.
- * We ASSERT this explicitly via HW tests.
+ * Learning generates LEARN and aging generates AGED; a MAC move results in
+ * DELETE followed by ADD. FLUSHED is delivered when the SDK drops entries on
+ * its own (e.g. a port-scoped flush) and is treated as a delete so the SW
+ * table stays in sync.
  */
 const std::map<sai_fdb_event_t, facebook::fboss::L2EntryUpdateType>
     kL2AddrUpdateOperationsOfInterest = {
         {SAI_FDB_EVENT_LEARNED,
          facebook::fboss::L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_ADD},
         {SAI_FDB_EVENT_AGED,
+         facebook::fboss::L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_DELETE},
+        {SAI_FDB_EVENT_FLUSHED,
          facebook::fboss::L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_DELETE},
 };
 
@@ -3445,6 +3448,7 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
   // condition.
   std::map<PortID, std::pair<bool, cfg::PortType>> swPortId2StatusAndType;
   std::map<PortID, std::optional<AggregatePortID>> swPortId2DownAggPort;
+  std::vector<SaiPortDescriptor> portsToFlush;
   for (auto i = 0; i < operStatus.size(); i++) {
     bool up = utility::isPortOperUp(operStatus[i].port_state);
 
@@ -3510,6 +3514,7 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
           // will point to drop and next hop group will shrink.
           managerTable_->fdbManager().handleLinkDown(
               SaiPortDescriptor(swAggPort.value()));
+          portsToFlush.emplace_back(swAggPort.value());
           if (!needL2EntryForNeighbor_DEPRECATED()) {
             // A neighbor on a port rif over an aggregate is keyed on the lag,
             // not on the member whose link went down, so the per member
@@ -3530,6 +3535,10 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
         }
       }
       managerTable_->fdbManager().handleLinkDown(SaiPortDescriptor(swPortId));
+      if (!swAggPort) {
+        // A LAG member has no bridge port; its entries are on the LAG.
+        portsToFlush.emplace_back(swPortId);
+      }
       if (!needL2EntryForNeighbor_DEPRECATED()) {
         XLOG(INFO) << "handleLinkDown: " << swPortId;
         // On VOQ switches or for neighbors on port rif, there are not FDB
@@ -3542,6 +3551,16 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
       }
     }
     swPortId2StatusAndType[swPortId] = std::make_pair(up, portType);
+  }
+  // Dynamic MACs learned on a down port are flushed from the fdb event thread
+  // so the resulting deletes stay ordered with any learn the ASIC reports
+  // once the port is back.
+  if (FLAGS_flush_dynamic_macs_on_port_down &&
+      platform_->getAsic()->isSupported(HwAsic::Feature::BRIDGE_PORT_8021Q)) {
+    for (const auto& port : portsToFlush) {
+      fdbEventBottomHalfEventBase_.runInFbossEventBaseThread(
+          [this, port]() { flushDynamicFdbEntriesBottomHalf(port); });
+    }
   }
   // Issue callbacks in a separate loop so fast link status change
   // processing is not at the mercy of what the callback (SwSwitch, HwTest)
@@ -5251,6 +5270,27 @@ void SaiSwitch::fdbEventCallbackLockedBottomHalf(
     }
 
     for (const auto& fdbNotification : fdbNotifications) {
+      if (fdbNotification.eventType == SAI_FDB_EVENT_FLUSHED &&
+          fromSaiMacAddress(fdbNotification.fdbEntry.mac_address) ==
+              folly::MacAddress::ZERO) {
+        // Consolidated flush: one event for every entry on the bridge port
+        // (or on the switch when the bridge port is null).
+        std::optional<SaiPortDescriptor> port;
+        if (fdbNotification.bridgePortSaiId) {
+          port = bridgePortToPortDescriptor(fdbNotification.bridgePortSaiId);
+          if (!port) {
+            continue;
+          }
+        }
+        for (auto& l2Entry :
+             managerTable_->fdbManager().dynamicL2Entries(port)) {
+          XLOG(DBG2) << "Expanded FDB flush notification to: " << l2Entry.str();
+          l2Entries.emplace_back(
+              std::move(l2Entry),
+              L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_DELETE);
+        }
+        continue;
+      }
       auto ditr =
           kL2AddrUpdateOperationsOfInterest.find(fdbNotification.eventType);
       if (ditr != kL2AddrUpdateOperationsOfInterest.end()) {
@@ -5268,6 +5308,76 @@ void SaiSwitch::fdbEventCallbackLockedBottomHalf(
   for (auto& l2Entry : l2Entries) {
     callback_->l2LearningUpdateReceived(l2Entry.first, l2Entry.second);
   }
+}
+
+void SaiSwitch::flushDynamicFdbEntriesBottomHalf(
+    const SaiPortDescriptor& port) {
+  if (getSwitchRunState() == SwitchRunState::EXITING) {
+    return;
+  }
+  std::vector<L2Entry> flushed;
+  {
+    std::lock_guard<std::mutex> lock(saiSwitchMutex_);
+    auto& fdbManager = managerTable_->fdbManager();
+    const auto asic = platform_->getAsic();
+    if (asic->isSupported(HwAsic::Feature::PORT_MAC_FLUSH)) {
+      try {
+        if (!fdbManager.flushDynamicEntries(port)) {
+          return;
+        }
+      } catch (const SaiApiError& e) {
+        XLOG(ERR) << "Failed to flush dynamic fdb entries on " << port.str()
+                  << ": " << e.what();
+        return;
+      }
+    } else if (!asic->isSupported(HwAsic::Feature::PENDING_L2_ENTRY)) {
+      // Dynamic entries are skip-remove here, so a SW delete would not reach
+      // the SDK and would leave SW and HW out of sync.
+      return;
+    }
+    // Without per-port flush, removing the entries from the switch state is
+    // what removes them from the SDK.
+    flushed = fdbManager.dynamicL2Entries(port);
+  }
+  for (auto& l2Entry : flushed) {
+    XLOG(DBG2) << "Flushed dynamic fdb entry: " << l2Entry.str();
+    callback_->l2LearningUpdateReceived(
+        l2Entry, L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_DELETE);
+  }
+}
+
+std::optional<SaiPortDescriptor> SaiSwitch::bridgePortToPortDescriptor(
+    BridgePortSaiId bridgePortSaiId) const {
+  sai_object_id_t portOrLagSaiId = SAI_NULL_OBJECT_ID;
+  try {
+    portOrLagSaiId = SaiApiTable::getInstance()->bridgeApi().getAttribute(
+        bridgePortSaiId, SaiBridgePortTraits::Attributes::PortId{});
+  } catch (const SaiApiError& e) {
+    if (e.getSaiStatus() != SAI_STATUS_ITEM_NOT_FOUND) {
+      XLOG(ERR) << "Failed to resolve bridge port " << bridgePortSaiId << ": "
+                << e.what();
+    }
+    return std::nullopt;
+  }
+  switch (sai_object_type_query(portOrLagSaiId)) {
+    case SAI_OBJECT_TYPE_PORT: {
+      auto itr = concurrentIndices_->portSaiId2PortInfo.find(
+          PortSaiId(portOrLagSaiId));
+      if (itr != concurrentIndices_->portSaiId2PortInfo.end()) {
+        return SaiPortDescriptor(itr->second.portID);
+      }
+    } break;
+    case SAI_OBJECT_TYPE_LAG: {
+      auto itr =
+          concurrentIndices_->aggregatePortIds.find(LagSaiId(portOrLagSaiId));
+      if (itr != concurrentIndices_->aggregatePortIds.end()) {
+        return SaiPortDescriptor(itr->second);
+      }
+    } break;
+    default:
+      break;
+  }
+  return std::nullopt;
 }
 
 std::optional<L2Entry> SaiSwitch::getL2Entry(
@@ -5314,6 +5424,7 @@ std::optional<L2Entry> SaiSwitch::getL2Entry(
       }
       break;
     case SAI_FDB_EVENT_AGED:
+    case SAI_FDB_EVENT_FLUSHED:
       entryType = L2Entry::L2EntryType::L2_ENTRY_TYPE_VALIDATED;
       break;
     default:
