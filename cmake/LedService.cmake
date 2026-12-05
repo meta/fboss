@@ -68,6 +68,7 @@ add_library(led_manager_lib
   fboss/led_service/Icecube800banwLedManager.cpp
   fboss/led_service/Icecube800bcLedManager.cpp
   fboss/led_service/M4052ACTMLedManager.cpp
+  fboss/led_service/M4052CLSILedManager.cpp
   fboss/led_service/M4061nhpLedManager.cpp
   fboss/led_service/M4062nhpLedManager.cpp
   fboss/led_service/M4340nhpLedManager.cpp
