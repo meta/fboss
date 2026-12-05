@@ -169,6 +169,7 @@ uint16_t uplinksCountFromSwitch(PlatformType mode) {
     case PM::PLATFORM_M4061NHP:
     case PM::PLATFORM_M4062NHP:
     case PM::PLATFORM_M5120CSC:
+    case PM::PLATFORM_M4061CLSCL:
       return 4;
     case PM::PLATFORM_MINIPACK3N:
     case PM::PLATFORM_YANGRA:
