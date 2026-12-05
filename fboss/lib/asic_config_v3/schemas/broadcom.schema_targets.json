@@ -2,6 +2,7 @@
   "asic_vendor": "broadcom",
   "platform_schemas": {
     "jericho3": "platform_config.schema.json",
+    "qumran4d": "platform_config.schema.json",
     "tomahawk5": "platform_config.schema.json",
     "tomahawk6": "platform_config.schema.json"
   },
