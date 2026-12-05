@@ -108,7 +108,6 @@ bool YubaAsic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::DEDICATED_CPU_BUFFER_POOL:
     case HwAsic::Feature::SAI_FEC_CORRECTED_BITS:
     case HwAsic::Feature::CPU_QUEUE_WATERMARK_STATS:
-    case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
     case HwAsic::Feature::SAI_SET_TC_WITH_USER_DEFINED_TRAP_CPU_ACTION:
     case HwAsic::Feature::RESOURCE_USAGE_STATS:
     case HwAsic::Feature::DEVICE_WATERMARK_SUPPORT:
@@ -297,6 +296,7 @@ bool YubaAsic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::PORT_MAC_FLUSH:
     case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
     case HwAsic::Feature::STATIC_FDB_EVICT_DYNAMIC:
+    case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
       return false;
   }
   return false;
