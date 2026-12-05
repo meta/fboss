@@ -1132,6 +1132,15 @@ struct DiagsCapability {
   // commands. This reflects the capability of the transceiver to support
   // precoding.
   25: PrecodingSupport precodingSupport;
+  // C-CMIS datapath alarm advertisement, Page 44h Bytes 135-136. Tx is the
+  // host to media direction (switch to line), Rx is media to host (line to
+  // switch).
+  26: bool datapathTxLossOfAlignment = false;
+  27: bool datapathTxRemoteFault = false;
+  28: bool datapathTxLocalFault = false;
+  29: bool datapathRxLossOfAlignment = false;
+  30: bool datapathRxRemoteFault = false;
+  31: bool datapathRxLocalFault = false;
 }
 
 enum TransceiverStateMachineState {

@@ -98,6 +98,10 @@ enum FieldMasks : uint8_t {
   LASER_TEMP_NEGATIVE_MARGIN_FLAG_MASK = 0x04,
   // 3 bits for PROTOCOL_SEL
   HOST_ETH_PROTOCOL_SELECT_MASK = 0x7,
+  // C-CMIS Page 44h host alarm advertisement and Page 3Bh host alarm latches
+  HOST_LOSS_OF_ALIGNMENT_MASK = 0x04,
+  HOST_REMOTE_FAULT_MASK = 0x02,
+  HOST_LOCAL_FAULT_MASK = 0x01,
 };
 
 enum FieldBitShift : uint8_t {

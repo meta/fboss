@@ -2463,6 +2463,40 @@ TEST_F(CmisTest, cmis800GZrHoldOffTimerNegativeValue) {
   EXPECT_THROW(xcvr->configureRxConsActHoldOffTimer(-1), FbossError);
 }
 
+// The ZR fixture's Page 44h is a real module dump advertising every host Tx/Rx
+// Loss of Alignment, Remote Fault and Local Fault alarm.
+TEST_F(CmisTest, cmis800GZrDatapathAlarmCapability) {
+  auto xcvrID = TransceiverID(1);
+  overrideCmisModule<Cmis800GZrTransceiver>(
+      xcvrID, TransceiverModuleIdentifier::OSFP);
+
+  auto diagsCap = transceiverManager_->getDiagsCapability(xcvrID);
+  ASSERT_TRUE(diagsCap.has_value());
+  EXPECT_TRUE(*diagsCap->datapathTxLossOfAlignment());
+  EXPECT_TRUE(*diagsCap->datapathTxRemoteFault());
+  EXPECT_TRUE(*diagsCap->datapathTxLocalFault());
+  EXPECT_TRUE(*diagsCap->datapathRxLossOfAlignment());
+  EXPECT_TRUE(*diagsCap->datapathRxRemoteFault());
+  EXPECT_TRUE(*diagsCap->datapathRxLocalFault());
+}
+
+// Page 44h is C-CMIS only, so non-coherent modules advertise no datapath
+// alarms.
+TEST_F(CmisTest, nonCoherentNoDatapathAlarmCapability) {
+  auto xcvrID = TransceiverID(1);
+  overrideCmisModule<Cmis2x400GFr4Transceiver>(
+      xcvrID, TransceiverModuleIdentifier::OSFP);
+
+  auto diagsCap = transceiverManager_->getDiagsCapability(xcvrID);
+  ASSERT_TRUE(diagsCap.has_value());
+  EXPECT_FALSE(*diagsCap->datapathTxLossOfAlignment());
+  EXPECT_FALSE(*diagsCap->datapathTxRemoteFault());
+  EXPECT_FALSE(*diagsCap->datapathTxLocalFault());
+  EXPECT_FALSE(*diagsCap->datapathRxLossOfAlignment());
+  EXPECT_FALSE(*diagsCap->datapathRxRemoteFault());
+  EXPECT_FALSE(*diagsCap->datapathRxLocalFault());
+}
+
 // On a module that does NOT advertise support for programming the hold-off
 // timer, configureRxConsActHoldOffTimer reads the current register value and
 // only no-ops when it already matches the request; otherwise it throws instead

@@ -405,6 +405,12 @@ class ChildThriftPath<::facebook::fboss::DiagsCapability, ::facebook::fboss::fsd
     STRUCT_CHILD_GETTERS(laserTempMargin, 23);
     STRUCT_CHILD_GETTERS(loopbackCapability, 24);
     STRUCT_CHILD_GETTERS(precodingSupport, 25);
+    STRUCT_CHILD_GETTERS(datapathTxLossOfAlignment, 26);
+    STRUCT_CHILD_GETTERS(datapathTxRemoteFault, 27);
+    STRUCT_CHILD_GETTERS(datapathTxLocalFault, 28);
+    STRUCT_CHILD_GETTERS(datapathRxLossOfAlignment, 29);
+    STRUCT_CHILD_GETTERS(datapathRxRemoteFault, 30);
+    STRUCT_CHILD_GETTERS(datapathRxLocalFault, 31);
 };
 
 

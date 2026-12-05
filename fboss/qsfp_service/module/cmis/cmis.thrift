@@ -368,4 +368,11 @@ enum CmisField {
   MEDIA_MODE_MISMATCH = 474,
   // Page C0, Byte 131: Host Lane Ethernet Control (ZR modules)
   HOST_LANE_ETH_CTRL = 475,
+
+  // Page 44h, Byte 135: Host Tx alarm advertisement (C-CMIS)
+  //   Bit 2: HostTxLOAImpl, Bit 1: HostTxRFImpl, Bit 0: HostTxLFImpl
+  HOST_TX_ALARM_IMPL = 476,
+  // Page 44h, Byte 136: Host Rx alarm advertisement (C-CMIS)
+  //   Bit 2: HostRxLOAImpl, Bit 1: HostRxRFImpl, Bit 0: HostRxLFImpl
+  HOST_RX_ALARM_IMPL = 477,
 }

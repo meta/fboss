@@ -437,6 +437,9 @@ static const QsfpFieldInfo<CmisField, CmisPages>::QsfpFieldMap cmisFields = {
     {CmisField::CONS_ACT_CONTROL, {CmisPages::PAGE38, 137, 1}},
     // Page 38h, Bytes 141-142 - Rx Consequent Action Hold-off Timer
     {CmisField::CONS_ACT_HOLD_OFF_TMR, {CmisPages::PAGE38, 141, 2}},
+    // Page 44h - Alarm Advertisement
+    {CmisField::HOST_TX_ALARM_IMPL, {CmisPages::PAGE44, 135, 1}},
+    {CmisField::HOST_RX_ALARM_IMPL, {CmisPages::PAGE44, 136, 1}},
     // Page 45h - Host Lane Provisioning Advertisement
     {CmisField::PAGE_UPPER45H, {CmisPages::PAGE45, 128, 128}},
     // Page 45h, Byte 129 - Host Lane Provisioning Advertisement
@@ -5484,6 +5487,26 @@ void CmisModule::setDiagsCapability() {
       if (*diags.vdm()) {
         readCmisField(CmisField::VDM_GROUPS_SUPPORT, &data);
         vdmSupportedGroupsMax_ = (data & VDM_GROUPS_SUPPORT_MASK) + 1;
+      }
+
+      // isTunableOptics() reads only the cache, which may not be valid yet here
+      readFromCacheOrHw(CmisField::MEDIA_INTERFACE_TECHNOLOGY, &data);
+      bool tunableOptics =
+          data == DeviceTechnologyCmis::C_BAND_TUNABLE_LASER_CMIS ||
+          data == DeviceTechnologyCmis::L_BAND_TUNABLE_LASER_CMIS;
+      if (tunableOptics) {
+        readCmisField(CmisField::HOST_TX_ALARM_IMPL, &data);
+        diags.datapathTxLossOfAlignment() =
+            data & FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK;
+        diags.datapathTxRemoteFault() =
+            data & FieldMasks::HOST_REMOTE_FAULT_MASK;
+        diags.datapathTxLocalFault() = data & FieldMasks::HOST_LOCAL_FAULT_MASK;
+        readCmisField(CmisField::HOST_RX_ALARM_IMPL, &data);
+        diags.datapathRxLossOfAlignment() =
+            data & FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK;
+        diags.datapathRxRemoteFault() =
+            data & FieldMasks::HOST_REMOTE_FAULT_MASK;
+        diags.datapathRxLocalFault() = data & FieldMasks::HOST_LOCAL_FAULT_MASK;
       }
 
       setCustomFeatureCapability(diags);
