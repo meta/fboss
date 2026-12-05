@@ -28,7 +28,6 @@ In an open-source FBOSS checkout, the exported skills are expected under:
 fboss/skills/
   build-fboss-oss-local/
   add-config-cli-oss/
-  debug-agent-hw-test/
   vendor-escalation/
   debug-link-test/
   debug-qsfp-hw-test/
@@ -59,7 +58,6 @@ mechanism supported by your coding agent. Then ask the agent to use the relevant
 skill by name:
 
 ```text
-Use debug-agent-hw-test to debug AgentAclTest.AclNexthopTest on my switch.
 Use debug-qsfp-hw-test to find why warm_boot.HwStateMachineTest.CheckPortsProgrammed failed in this log.
 Use debug-link-test to find why cold_boot.AgentEnsembleEmptyLinkTest.CheckInit failed in this link test log.
 Use fboss-distro-image to explain and build fboss-image/from_source.json.
@@ -81,23 +79,6 @@ Use this skill to add a `fboss2-dev config` command or a related command
 family that updates `SwitchConfig`. It covers field mapping, config action
 levels, handlers, command registration, build files, unit tests, and device
 integration tests.
-
-### `debug-agent-hw-test`
-
-Use this skill when building, running, and debugging FBOSS AgentHwTest failures.
-It covers:
-
-- Running one test or a batch of tests.
-- Mono and multi-switch AgentHwTest flows.
-- Building test binaries and copying them to a switch.
-- Running cold boot and warm boot test cycles.
-- Reading test output, SAI replayer logs, and crash logs.
-- Categorizing failures as FBOSS, vendor SDK, timeout, config, or pass.
-- Handing `FAIL_VENDOR` tests to `vendor-escalation`.
-
-The skill is intentionally environment-neutral. The open-source references use
-standard `ssh`/`scp` style examples. Meta environments may provide their own
-device-access and build-system overrides.
 
 ### `vendor-escalation`
 
@@ -260,14 +241,9 @@ covers:
 
 ## Typical Usage
 
-For an AgentHwTest failure:
-
-1. Use `debug-agent-hw-test`.
-2. Gather the test name, mode, SDK/vendor SAI, switch, and config file.
-3. Build the relevant binaries.
-4. Run cold boot and warm boot.
-5. Analyze logs only for failing tests.
-6. Categorize the result and record the evidence.
+For an AgentHwTest failure, collect the test name, boot phase, SDK version,
+config and existing logs. Report what those logs establish and hand off any
+required device work to an authorized lab operator.
 
 For code changes:
 
