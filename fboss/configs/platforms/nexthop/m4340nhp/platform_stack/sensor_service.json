@@ -372,10 +372,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in7_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.892,
-            "minAlarmVal": 0.665,
-            "upperCriticalVal": 0.936,
-            "lowerCriticalVal": 0.65
+            "maxAlarmVal": 0.895,
+            "minAlarmVal": 0.741,
+            "upperCriticalVal": 0.98,
+            "lowerCriticalVal": 0.702
           },
           "compute": "@/1000.0"
         },
@@ -384,10 +384,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in8_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.892,
-            "minAlarmVal": 0.665,
-            "upperCriticalVal": 0.936,
-            "lowerCriticalVal": 0.65
+            "maxAlarmVal": 0.889,
+            "minAlarmVal": 0.741,
+            "upperCriticalVal": 0.98,
+            "lowerCriticalVal": 0.702
           },
           "compute": "@/1000.0"
         },
@@ -396,10 +396,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in9_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.892,
-            "minAlarmVal": 0.741,
+            "maxAlarmVal": 0.965,
+            "minAlarmVal": 0.67,
             "upperCriticalVal": 0.98,
-            "lowerCriticalVal": 0.702
+            "lowerCriticalVal": 0.65
           },
           "compute": "@/1000.0"
         },
@@ -408,10 +408,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in10_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.892,
-            "minAlarmVal": 0.741,
+            "maxAlarmVal": 0.965,
+            "minAlarmVal": 0.67,
             "upperCriticalVal": 0.98,
-            "lowerCriticalVal": 0.702
+            "lowerCriticalVal": 0.65
           },
           "compute": "@/1000.0"
         },
@@ -420,10 +420,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in11_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.892,
-            "minAlarmVal": 0.741,
+            "maxAlarmVal": 0.965,
+            "minAlarmVal": 0.67,
             "upperCriticalVal": 0.98,
-            "lowerCriticalVal": 0.702
+            "lowerCriticalVal": 0.65
           },
           "compute": "@/1000.0"
         },
@@ -432,10 +432,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in12_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.892,
-            "minAlarmVal": 0.741,
+            "maxAlarmVal": 0.965,
+            "minAlarmVal": 0.67,
             "upperCriticalVal": 0.98,
-            "lowerCriticalVal": 0.702
+            "lowerCriticalVal": 0.65
           },
           "compute": "@/1000.0"
         },
@@ -444,9 +444,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in13_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.788,
+            "maxAlarmVal": 0.82,
             "minAlarmVal": 0.712,
-            "upperCriticalVal": 0.9,
+            "upperCriticalVal": 0.856,
             "lowerCriticalVal": 0.675
           },
           "compute": "@/1000.0"
@@ -456,9 +456,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in14_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.945,
+            "maxAlarmVal": 1.003,
             "minAlarmVal": 0.855,
-            "upperCriticalVal": 1.08,
+            "upperCriticalVal": 1.035,
             "lowerCriticalVal": 0.81
           },
           "compute": "@/1000.0"
@@ -468,9 +468,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in15_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.788,
+            "maxAlarmVal": 0.814,
             "minAlarmVal": 0.712,
-            "upperCriticalVal": 0.9,
+            "upperCriticalVal": 0.856,
             "lowerCriticalVal": 0.675
           },
           "compute": "@/1000.0"
@@ -480,9 +480,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in16_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.945,
+            "maxAlarmVal": 1.004,
             "minAlarmVal": 0.855,
-            "upperCriticalVal": 1.08,
+            "upperCriticalVal": 1.035,
             "lowerCriticalVal": 0.81
           },
           "compute": "@/1000.0"
@@ -492,9 +492,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_1/in17_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.756,
+            "maxAlarmVal": 0.832,
             "minAlarmVal": 0.684,
-            "upperCriticalVal": 0.864,
+            "upperCriticalVal": 0.865,
             "lowerCriticalVal": 0.648
           },
           "compute": "@/1000.0"
@@ -516,9 +516,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in2_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.788,
+            "maxAlarmVal": 0.841,
             "minAlarmVal": 0.712,
-            "upperCriticalVal": 0.9,
+            "upperCriticalVal": 0.856,
             "lowerCriticalVal": 0.675
           },
           "compute": "@/1000.0"
@@ -528,9 +528,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in3_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.756,
+            "maxAlarmVal": 0.837,
             "minAlarmVal": 0.684,
-            "upperCriticalVal": 0.864,
+            "upperCriticalVal": 0.865,
             "lowerCriticalVal": 0.648
           },
           "compute": "@/1000.0"
@@ -540,9 +540,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in4_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.788,
+            "maxAlarmVal": 0.84,
             "minAlarmVal": 0.712,
-            "upperCriticalVal": 0.9,
+            "upperCriticalVal": 0.856,
             "lowerCriticalVal": 0.675
           },
           "compute": "@/1000.0"
@@ -552,9 +552,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in5_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.756,
+            "maxAlarmVal": 0.846,
             "minAlarmVal": 0.684,
-            "upperCriticalVal": 0.864,
+            "upperCriticalVal": 0.865,
             "lowerCriticalVal": 0.648
           },
           "compute": "@/1000.0"
@@ -564,9 +564,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in6_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 1.155,
+            "maxAlarmVal": 1.248,
             "minAlarmVal": 1.045,
-            "upperCriticalVal": 1.32,
+            "upperCriticalVal": 1.386,
             "lowerCriticalVal": 0.99
           },
           "compute": "@/1000.0"
@@ -576,9 +576,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in7_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.756,
+            "maxAlarmVal": 0.848,
             "minAlarmVal": 0.684,
-            "upperCriticalVal": 0.864,
+            "upperCriticalVal": 0.865,
             "lowerCriticalVal": 0.648
           },
           "compute": "@/1000.0"
@@ -588,9 +588,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in8_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 1.155,
+            "maxAlarmVal": 1.238,
             "minAlarmVal": 1.045,
-            "upperCriticalVal": 1.32,
+            "upperCriticalVal": 1.386,
             "lowerCriticalVal": 0.99
           },
           "compute": "@/1000.0"
@@ -600,9 +600,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in9_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.756,
+            "maxAlarmVal": 0.85,
             "minAlarmVal": 0.684,
-            "upperCriticalVal": 0.864,
+            "upperCriticalVal": 0.865,
             "lowerCriticalVal": 0.648
           },
           "compute": "@/1000.0"
@@ -612,9 +612,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in10_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 1.155,
+            "maxAlarmVal": 1.268,
             "minAlarmVal": 1.045,
-            "upperCriticalVal": 1.32,
+            "upperCriticalVal": 1.386,
             "lowerCriticalVal": 0.99
           },
           "compute": "@/1000.0"
@@ -624,9 +624,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in11_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.756,
+            "maxAlarmVal": 0.849,
             "minAlarmVal": 0.684,
-            "upperCriticalVal": 0.864,
+            "upperCriticalVal": 0.865,
             "lowerCriticalVal": 0.648
           },
           "compute": "@/1000.0"
@@ -636,9 +636,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in12_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 1.155,
+            "maxAlarmVal": 1.256,
             "minAlarmVal": 1.045,
-            "upperCriticalVal": 1.32,
+            "upperCriticalVal": 1.386,
             "lowerCriticalVal": 0.99
           },
           "compute": "@/1000.0"
@@ -648,10 +648,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in13_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 3.465,
-            "minAlarmVal": 3.135,
-            "upperCriticalVal": 3.6,
-            "lowerCriticalVal": 2
+            "maxAlarmVal": 3.573,
+            "minAlarmVal": 3.23,
+            "upperCriticalVal": 3.65,
+            "lowerCriticalVal": 2.97
           },
           "compute": "@/1000.0"
         },
@@ -660,9 +660,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in14_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.788,
+            "maxAlarmVal": 0.83,
             "minAlarmVal": 0.712,
-            "upperCriticalVal": 0.9,
+            "upperCriticalVal": 0.856,
             "lowerCriticalVal": 0.675
           },
           "compute": "@/1000.0"
@@ -672,10 +672,10 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in15_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 3.465,
-            "minAlarmVal": 3.135,
-            "upperCriticalVal": 3.6,
-            "lowerCriticalVal": 2
+            "maxAlarmVal": 3.589,
+            "minAlarmVal": 3.23,
+            "upperCriticalVal": 3.65,
+            "lowerCriticalVal": 2.97
           },
           "compute": "@/1000.0"
         },
@@ -684,9 +684,9 @@
           "sysfsPath": "/run/devmap/sensors/DPM_2/in16_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 0.788,
+            "maxAlarmVal": 0.832,
             "minAlarmVal": 0.712,
-            "upperCriticalVal": 0.9,
+            "upperCriticalVal": 0.856,
             "lowerCriticalVal": 0.675
           },
           "compute": "@/1000.0"
