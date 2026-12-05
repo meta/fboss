@@ -28,6 +28,8 @@ from typing import Any, cast, ClassVar, NamedTuple, Optional
 from unittest.mock import patch
 
 import yaml
+from yaml.nodes import MappingNode, ScalarNode, SequenceNode
+
 from fboss.lib.asic_config_v3.base_generator import (
     GeneratedVariant,
     resolve_variant_config,
@@ -51,7 +53,6 @@ from fboss.lib.asic_config_v3.paths import (
     ResolvedInput,
 )
 from fboss.lib.asic_config_v3.registry import AsicConfigRegistry, load_registry
-from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
 
 class ComparisonResult(Enum):
@@ -129,18 +130,27 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         suffix = "" if variant == "default" else f"_{variant}"
         return f"{platform}{suffix}{extension}"
 
-    def _read_materialized_reference(self, path: str) -> str:
+    def _read_materialized_reference(self, path: str, extension: str) -> str:
         with open(path, encoding="utf-8") as f:
             value: Any = json.load(f)
 
-        for key in self._MATERIALIZED_YAML_PATH:
+        keys = self._MATERIALIZED_YAML_PATH
+        if extension == ".json":
+            # Stop at "common": the DNX config is a mapping, not a YAML string.
+            keys = keys[:-1]
+        for key in keys:
             if not isinstance(value, dict) or key not in value:
                 raise ValueError(
-                    f"Materialized config {path} does not contain "
-                    f"{'.'.join(self._MATERIALIZED_YAML_PATH)}"
+                    f"Materialized config {path} does not contain {'.'.join(keys)}"
                 )
             value = value[key]
 
+        if extension == ".json":
+            if not isinstance(value, dict):
+                raise ValueError(
+                    f"Materialized config {path} has a non-mapping ASIC config"
+                )
+            return json.dumps({"common": value}, indent=2)
         if not isinstance(value, str):
             raise ValueError(f"Materialized config {path} has a non-string YAML config")
         return value
@@ -180,7 +190,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 paths.fboss_root, materialized_relative_path
             )
             return materialized_relative_path, self._read_materialized_reference(
-                materialized_path
+                materialized_path, os.path.splitext(output_filename)[1]
             )
 
         reference_extension = os.path.splitext(output_filename)[1]
@@ -314,11 +324,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         platform_config = discovered.config
         try:
             generator = get_generator(
-                platform,
-                variant,
-                platform_config,
-                paths,
-                registry=self._get_registry(),
+                platform, variant, platform_config, paths, registry=self._get_registry()
             )
         except Exception as error:
             return (
