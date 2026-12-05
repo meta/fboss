@@ -30,5 +30,14 @@ bool CmisModule::shouldRetryCdbFwInfo() const {
 
 void CmisModule::setPcsToAmTransparent() {}
 
+void CmisModule::setDatapathPcsCapability(
+    DiagsCapability& /* diags */,
+    bool /* tunableOptics */) {}
+
+void CmisModule::readDatapathPcsLatchedFlagsLocked(
+    uint8_t /* bank */,
+    DatapathLatchedFlags& /* flags */,
+    const DiagsCapability& /* diags */) {}
+
 } // namespace fboss
 } // namespace facebook

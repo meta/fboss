@@ -802,6 +802,9 @@ struct DatapathLatchedFlags {
   4: optional bool rxLossOfAlignmentLatched;
   5: optional bool rxRemoteFaultLatched;
   6: optional bool rxLocalFaultLatched;
+  // PCS alarms
+  7: optional bool txPcsAlarmLatched;
+  8: optional bool rxPcsAlarmLatched;
 }
 
 enum TransceiverErrorState {
@@ -1161,6 +1164,9 @@ struct DiagsCapability {
   29: bool datapathRxLossOfAlignment = false;
   30: bool datapathRxRemoteFault = false;
   31: bool datapathRxLocalFault = false;
+  // Datapath PCS alarm support
+  32: bool datapathTxPcsAlarm = false;
+  33: bool datapathRxPcsAlarm = false;
 }
 
 enum TransceiverStateMachineState {

@@ -376,6 +376,8 @@ class ChildThriftPath<::facebook::fboss::DiagsCapability, ::facebook::fboss::fsd
     STRUCT_CHILD_GETTERS(datapathRxLossOfAlignment, 29);
     STRUCT_CHILD_GETTERS(datapathRxRemoteFault, 30);
     STRUCT_CHILD_GETTERS(datapathRxLocalFault, 31);
+    STRUCT_CHILD_GETTERS(datapathTxPcsAlarm, 32);
+    STRUCT_CHILD_GETTERS(datapathRxPcsAlarm, 33);
 };
 
 
@@ -986,6 +988,8 @@ class ChildThriftPath<::facebook::fboss::DatapathLatchedFlags, ::facebook::fboss
     STRUCT_CHILD_GETTERS(rxLossOfAlignmentLatched, 4);
     STRUCT_CHILD_GETTERS(rxRemoteFaultLatched, 5);
     STRUCT_CHILD_GETTERS(rxLocalFaultLatched, 6);
+    STRUCT_CHILD_GETTERS(txPcsAlarmLatched, 7);
+    STRUCT_CHILD_GETTERS(rxPcsAlarmLatched, 8);
 };
 
 

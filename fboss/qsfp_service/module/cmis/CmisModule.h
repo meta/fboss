@@ -909,8 +909,9 @@ class CmisModule : public QsfpModule {
   /*
    * Read the datapath latched flags for each port and OR them into
    * datapathLatchedFlags_: the C-CMIS Page 3Bh host Tx/Rx alarms the
-   * module advertises on Page 44h. The flags are read-to-clear and this can run
-   * more than once per refresh, so it accumulates rather than overwrites;
+   * module advertises on Page 44h, plus the PCS alarms it advertises in
+   * DiagsCapability. The flags are read-to-clear and this can run more than
+   * once per refresh, so it accumulates rather than overwrites;
    * getAndClearDatapathLatchedFlags() resets the cache.
    */
   void updateDatapathLatchedFlagsLocked();
@@ -921,6 +922,18 @@ class CmisModule : public QsfpModule {
    * path, such as C-CMIS Page 3Bh.
    */
   void forceSelectPageAndBankLocked(uint8_t bank, uint8_t page);
+
+  // Populate the datapath PCS alarm support bits.
+  void setDatapathPcsCapability(DiagsCapability& diags, bool tunableOptics);
+
+  /*
+   * Read the datapath PCS latches that diags advertises for the data path in
+   * bank, and OR them into flags.
+   */
+  void readDatapathPcsLatchedFlagsLocked(
+      uint8_t bank,
+      DatapathLatchedFlags& flags,
+      const DiagsCapability& diags);
 
   /*
    * Check if the module advertises Rx Consequent Action support.

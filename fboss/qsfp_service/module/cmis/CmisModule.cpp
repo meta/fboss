@@ -5513,6 +5513,7 @@ void CmisModule::setDiagsCapability() {
         diags.datapathRxLocalFault() = data & FieldMasks::HOST_LOCAL_FAULT_MASK;
       }
 
+      setDatapathPcsCapability(diags, tunableOptics);
       setCustomFeatureCapability(diags);
       setPrecodingCapability(diags);
 
@@ -6678,7 +6679,9 @@ void CmisModule::updateDatapathLatchedFlagsLocked() {
       *diagsCapability->datapathRxLossOfAlignment() ||
       *diagsCapability->datapathRxRemoteFault() ||
       *diagsCapability->datapathRxLocalFault();
-  if (!hostAlarmsSupported) {
+  const bool pcsAlarmsSupported = *diagsCapability->datapathTxPcsAlarm() ||
+      *diagsCapability->datapathRxPcsAlarm();
+  if (!hostAlarmsSupported && !pcsAlarmsSupported) {
     return;
   }
 
@@ -6704,55 +6707,65 @@ void CmisModule::updateDatapathLatchedFlagsLocked() {
       continue;
     }
     // The bank index of a data path is its lowest host lane
-    forceSelectPageAndBankLocked(
-        *hostLanes.begin(), static_cast<uint8_t>(CmisPages::PAGE3B));
-    std::array<uint8_t, 2> hostFlags{};
-    readCmisField(
-        CmisField::DP_HOST_TX_RX_FLAGS,
-        hostFlags.data(),
-        /*skipBankAndPageChange=*/true);
-    auto& flags = datapathLatchedFlags_[portName];
-    // Only report the alarms the module advertises as implemented
-    auto latch = [](apache::thrift::optional_field_ref<bool&> flag,
-                    bool supported,
-                    uint8_t latched,
-                    uint8_t mask) {
-      if (supported) {
-        flag = flag.value_or(false) || (latched & mask);
-      }
-    };
-    const uint8_t txFlags = hostFlags[0];
-    const uint8_t rxFlags = hostFlags[1];
-    latch(
-        flags.txLossOfAlignmentLatched(),
-        *diagsCapability->datapathTxLossOfAlignment(),
-        txFlags,
-        FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK);
-    latch(
-        flags.txRemoteFaultLatched(),
-        *diagsCapability->datapathTxRemoteFault(),
-        txFlags,
-        FieldMasks::HOST_REMOTE_FAULT_MASK);
-    latch(
-        flags.txLocalFaultLatched(),
-        *diagsCapability->datapathTxLocalFault(),
-        txFlags,
-        FieldMasks::HOST_LOCAL_FAULT_MASK);
-    latch(
-        flags.rxLossOfAlignmentLatched(),
-        *diagsCapability->datapathRxLossOfAlignment(),
-        rxFlags,
-        FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK);
-    latch(
-        flags.rxRemoteFaultLatched(),
-        *diagsCapability->datapathRxRemoteFault(),
-        rxFlags,
-        FieldMasks::HOST_REMOTE_FAULT_MASK);
-    latch(
-        flags.rxLocalFaultLatched(),
-        *diagsCapability->datapathRxLocalFault(),
-        rxFlags,
-        FieldMasks::HOST_LOCAL_FAULT_MASK);
+    const uint8_t bank = *hostLanes.begin();
+    // Update a copy so that a failed read publishes nothing for this port
+    auto it = datapathLatchedFlags_.find(portName);
+    auto flags =
+        it != datapathLatchedFlags_.end() ? it->second : DatapathLatchedFlags{};
+    if (hostAlarmsSupported) {
+      forceSelectPageAndBankLocked(
+          bank, static_cast<uint8_t>(CmisPages::PAGE3B));
+      std::array<uint8_t, 2> hostFlags{};
+      readCmisField(
+          CmisField::DP_HOST_TX_RX_FLAGS,
+          hostFlags.data(),
+          /*skipBankAndPageChange=*/true);
+      // Only report the alarms the module advertises as implemented
+      auto latch = [](apache::thrift::optional_field_ref<bool&> flag,
+                      bool supported,
+                      uint8_t latched,
+                      uint8_t mask) {
+        if (supported) {
+          flag = flag.value_or(false) || (latched & mask);
+        }
+      };
+      const uint8_t txFlags = hostFlags[0];
+      const uint8_t rxFlags = hostFlags[1];
+      latch(
+          flags.txLossOfAlignmentLatched(),
+          *diagsCapability->datapathTxLossOfAlignment(),
+          txFlags,
+          FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK);
+      latch(
+          flags.txRemoteFaultLatched(),
+          *diagsCapability->datapathTxRemoteFault(),
+          txFlags,
+          FieldMasks::HOST_REMOTE_FAULT_MASK);
+      latch(
+          flags.txLocalFaultLatched(),
+          *diagsCapability->datapathTxLocalFault(),
+          txFlags,
+          FieldMasks::HOST_LOCAL_FAULT_MASK);
+      latch(
+          flags.rxLossOfAlignmentLatched(),
+          *diagsCapability->datapathRxLossOfAlignment(),
+          rxFlags,
+          FieldMasks::HOST_LOSS_OF_ALIGNMENT_MASK);
+      latch(
+          flags.rxRemoteFaultLatched(),
+          *diagsCapability->datapathRxRemoteFault(),
+          rxFlags,
+          FieldMasks::HOST_REMOTE_FAULT_MASK);
+      latch(
+          flags.rxLocalFaultLatched(),
+          *diagsCapability->datapathRxLocalFault(),
+          rxFlags,
+          FieldMasks::HOST_LOCAL_FAULT_MASK);
+    }
+    if (pcsAlarmsSupported) {
+      readDatapathPcsLatchedFlagsLocked(bank, flags, *diagsCapability);
+    }
+    datapathLatchedFlags_[portName] = std::move(flags);
   }
 }
 
