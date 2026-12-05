@@ -567,8 +567,9 @@ void SaiPortManager::changePortImpl(
   }
   processPortBufferPoolConfigs(newPort);
 
-  changeMirror(oldPort, newPort);
+  changeMirror(oldPort, newPort, MirrorAction::STOP);
   changeSamplePacket(oldPort, newPort);
+  changeMirror(oldPort, newPort, MirrorAction::START);
   changePfc(oldPort, newPort);
   changeRxLaneSquelch(oldPort, newPort);
   changeTxEnable(oldPort, newPort);
