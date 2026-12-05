@@ -73,9 +73,7 @@ CmdConfigQosDefaultPolicyTraits::RetType CmdConfigQosDefaultPolicy::queryClient(
             available.empty() ? "<none>" : folly::join(", ", available)));
   }
 
-  if (!switchConfig.dataPlaneTrafficPolicy().has_value()) {
-    switchConfig.dataPlaneTrafficPolicy() = cfg::TrafficPolicyConfig{};
-  }
+  switchConfig.dataPlaneTrafficPolicy().ensure();
   switchConfig.dataPlaneTrafficPolicy()->defaultQosPolicy() = name;
 
   session.saveConfig(cli::ServiceType::AGENT, cli::ConfigActionLevel::HITLESS);

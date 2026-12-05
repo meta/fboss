@@ -162,14 +162,8 @@ void applyAttrs(
   }
 
   if (hasSflowAttrs(attrs)) {
-    if (!destination.tunnel().has_value()) {
-      destination.tunnel() = cfg::MirrorTunnel{};
-    }
-    auto& tunnel = *destination.tunnel();
-    if (!tunnel.sflowTunnel().has_value()) {
-      tunnel.sflowTunnel() = cfg::SflowTunnel{};
-    }
-    auto& sflow = *tunnel.sflowTunnel();
+    auto& tunnel = destination.tunnel().ensure();
+    auto& sflow = tunnel.sflowTunnel().ensure();
 
     if (auto it = attrs.find(std::string(kDestinationIp)); it != attrs.end()) {
       sflow.ip() = it->second;

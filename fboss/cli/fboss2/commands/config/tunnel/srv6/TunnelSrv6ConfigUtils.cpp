@@ -250,10 +250,7 @@ std::vector<std::string> applyTunnelConfig(
         "SRv6 decap tunnels cannot have source or destination addresses");
   }
 
-  if (!swConfig.srv6Tunnels().has_value()) {
-    swConfig.srv6Tunnels() = std::vector<cfg::Srv6Tunnel>{};
-  }
-  auto& tunnels = *swConfig.srv6Tunnels();
+  auto& tunnels = swConfig.srv6Tunnels().ensure();
   auto it =
       std::find_if(tunnels.begin(), tunnels.end(), [&](const auto& tunnel) {
         return *tunnel.srv6TunnelId() == tunnelId;

@@ -137,9 +137,7 @@ CmdConfigInterfacePfcConfig::queryClient(
           fmt::format("Port not found for interface {}", intf.name()));
     }
     // Ensure pfc struct exists
-    if (!port->pfc().has_value()) {
-      port->pfc() = cfg::PortPfc();
-    }
+    port->pfc().ensure();
 
     // Process each attribute-value pair
     for (const auto& [attr, value] : config.getAttributes()) {
@@ -154,20 +152,14 @@ CmdConfigInterfacePfcConfig::queryClient(
       } else if (attr == "priority-group-policy") {
         port->pfc()->portPgConfigName() = value;
       } else if (attr == "watchdog-detection-time") {
-        if (!port->pfc()->watchdog().has_value()) {
-          port->pfc()->watchdog() = cfg::PfcWatchdog();
-        }
+        port->pfc()->watchdog().ensure();
         port->pfc()->watchdog()->detectionTimeMsecs() = utils::parseMsec(value);
       } else if (attr == "watchdog-recovery-action") {
-        if (!port->pfc()->watchdog().has_value()) {
-          port->pfc()->watchdog() = cfg::PfcWatchdog();
-        }
+        port->pfc()->watchdog().ensure();
         port->pfc()->watchdog()->recoveryAction() =
             utils::parseRecoveryAction(value);
       } else if (attr == "watchdog-recovery-time") {
-        if (!port->pfc()->watchdog().has_value()) {
-          port->pfc()->watchdog() = cfg::PfcWatchdog();
-        }
+        port->pfc()->watchdog().ensure();
         port->pfc()->watchdog()->recoveryTimeMsecs() = utils::parseMsec(value);
       }
     }
