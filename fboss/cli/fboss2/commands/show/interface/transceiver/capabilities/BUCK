@@ -1,0 +1,36 @@
+load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+load("@fbcode_macros//build_defs:thrift_library.bzl", "thrift_library")
+
+oncall("fboss_optics_phy")
+
+thrift_library(
+    name = "model",
+    languages = [
+        "cpp2",
+    ],
+    thrift_cpp2_options = "json",
+    thrift_srcs = {"model.thrift": []},
+    deps = [
+        "//fboss/qsfp_service/if:transceiver",
+    ],
+)
+
+cpp_library(
+    name = "CmdShowInterfaceTransceiverCapabilities",
+    srcs = ["CmdShowInterfaceTransceiverCapabilities.cpp"],
+    headers = [
+        "CmdShowInterfaceTransceiverCapabilities.h",
+    ],
+    labels = ["autodeps2_generated"],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:string",
+        "//fboss/qsfp_service/if:qsfp-cpp2-services",
+        "//thrift/lib/cpp/util:enum_utils",
+    ],
+    exported_deps = [
+        "//fboss/cli/fboss2:cmd-handler",
+        "//fboss/cli/fboss2:fboss2-lib",
+        "//fboss/qsfp_service/if:transceiver-cpp2-types",
+    ],
+)

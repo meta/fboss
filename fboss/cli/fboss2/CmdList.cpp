@@ -126,6 +126,7 @@
 #include "fboss/cli/fboss2/commands/show/interface/status/CmdShowInterfaceStatus.h"
 #include "fboss/cli/fboss2/commands/show/interface/traffic/CmdShowInterfaceTraffic.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/CmdShowInterfaceTransceiver.h"
+#include "fboss/cli/fboss2/commands/show/interface/transceiver/capabilities/CmdShowInterfaceTransceiverCapabilities.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEeprom.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEepromDump.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/performancemonitoring/CmdShowInterfaceTransceiverPerformanceMonitoring.h"
@@ -703,6 +704,10 @@ const CommandTree& kCommandTree() {
             commandHandler<CmdShowInterfaceTransceiver>,
             argTypeHandler<CmdShowInterfaceTransceiverTraits>,
             {
+                {"capabilities",
+                 "Show transceiver diagnostic capabilities",
+                 commandHandler<CmdShowInterfaceTransceiverCapabilities>,
+                 argTypeHandler<CmdShowInterfaceTransceiverCapabilitiesTraits>},
                 {"eeprom",
                  "Read transceiver EEPROM registers",
                  commandHandler<CmdShowInterfaceTransceiverEeprom>,

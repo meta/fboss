@@ -418,6 +418,16 @@ thrift_add_library(
 )
 
 thrift_add_library(
+  show_interface_transceiver_capabilities_model
+  fboss/cli/fboss2/commands/show/interface/transceiver/capabilities/model.thrift
+  LANGUAGE cpp2
+  OPTIONS
+    json
+  DEPENDS
+    transceiver_cpp2
+)
+
+thrift_add_library(
   show_teflow_model
   fboss/cli/fboss2/commands/show/teflow/model.thrift
   LANGUAGE cpp2
@@ -946,6 +956,8 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/interface/counters/mka/CmdShowInterfaceCountersMKA.cpp
   fboss/cli/fboss2/commands/show/interface/transceiver/CmdShowInterfaceTransceiver.h
   fboss/cli/fboss2/commands/show/interface/transceiver/CmdShowInterfaceTransceiver.cpp
+  fboss/cli/fboss2/commands/show/interface/transceiver/capabilities/CmdShowInterfaceTransceiverCapabilities.h
+  fboss/cli/fboss2/commands/show/interface/transceiver/capabilities/CmdShowInterfaceTransceiverCapabilities.cpp
   fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEeprom.h
   fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEeprom.cpp
   fboss/cli/fboss2/commands/show/interface/transceiver/eeprom/CmdShowInterfaceTransceiverEepromDump.h
@@ -1192,6 +1204,7 @@ target_link_libraries(fboss2_lib
   show_vrf_model
   show_interface_counters_fec_uncorrectable
   show_interface_transceiver_performancemonitoring
+  show_interface_transceiver_capabilities_model
   thrift_service_client
   ${RE2}
 )

@@ -207,6 +207,7 @@ cpp_unittest(
         "CmdShowInterfaceStatusTest.cpp",
         "CmdShowInterfaceTest.cpp",
         "CmdShowInterfaceTrafficTest.cpp",
+        "CmdShowInterfaceTransceiverCapabilitiesTest.cpp",
         "CmdShowInterfaceTransceiverEepromTest.cpp",
         "CmdShowL2Test.cpp",
         "CmdShowLldpTest.cpp",
