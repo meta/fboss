@@ -680,6 +680,9 @@ class HwAsic {
     // Buffer pool shared watermark (SAI_BUFFER_POOL_STAT_WATERMARK_BYTES). The
     // headroom watermark is BUFFER_POOL_HEADROOM_WATERMARK.
     BUFFER_POOL_WATERMARK,
+    // The adapter attaches a default serdes object to every port it creates
+    // and rejects a second create_port_serdes; the agent adopts that object
+    PORT_SERDES_CREATED_WITH_PORT,
   };
 
   enum class AsicMode {
