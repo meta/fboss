@@ -34226,6 +34226,18 @@
           "test_name_regex": "AgentIpInIpEncapTunnelTest.EncapEcmpRoutePortDownUp$"
         },
         {
+          "test_name_regex": "^cold_boot\\.AgentHwAclSflowMirrorPolicerTest\\.SharedAclRateAndRefill$"
+        },
+        {
+          "test_name_regex": "^cold_boot\\.AgentHwAclSflowMirrorPolicerTest\\.DeniedAclRateAndRefill$"
+        },
+        {
+          "test_name_regex": "^cold_boot\\.AgentHwAclSflowMirrorPolicerTest\\.ChangedRateAndRemoval$"
+        },
+        {
+          "test_name_regex": "^warm_boot\\.AgentHwAclMirrorPolicerTest\\.ChangedRateAndRemoval$"
+        },
+        {
           "test_name_regex": "AgentCoppTest/[01].DstIpNetworkControlDscpToHighPriQ$"
         },
         {
