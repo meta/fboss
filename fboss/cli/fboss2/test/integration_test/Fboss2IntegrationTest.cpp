@@ -110,7 +110,7 @@ void Fboss2IntegrationTest::discardSession() const {
 std::string Fboss2IntegrationTest::snapshotConfig() const {
   discardSession();
   auto snapshot = apache::thrift::SimpleJSONSerializer::serialize<std::string>(
-      ConfigSession::getInstance().getAgentConfig());
+      ConfigSession::getInstance().config<AgentConfigDomain>());
   discardSession();
   return snapshot;
 }
@@ -125,7 +125,7 @@ void Fboss2IntegrationTest::restoreConfig(
 
   XLOG(INFO) << "Restoring config snapshot...";
   auto& session = ConfigSession::getInstance();
-  auto& config = session.getAgentConfig();
+  auto& config = session.config<AgentConfigDomain>();
   apache::thrift::SimpleJSONSerializer::deserialize(configJson, config);
   session.saveConfig(cli::ServiceType::AGENT, actionLevel);
   commitConfig();

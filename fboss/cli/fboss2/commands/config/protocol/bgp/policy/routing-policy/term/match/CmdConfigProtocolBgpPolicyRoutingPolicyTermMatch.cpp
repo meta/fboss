@@ -26,6 +26,7 @@
 #include "fboss/cli/fboss2/commands/config/protocol/bgp/policy/as-path-list/BgpAsPathListCliUtils.h"
 #include "fboss/cli/fboss2/commands/config/protocol/bgp/policy/prefix-list/BgpPrefixListCliUtils.h"
 #include "fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/BgpRoutingPolicyCliUtils.h"
+#include "fboss/cli/fboss2/session/BgpConfigDomain.h"
 #include "fboss/cli/fboss2/session/ConfigSession.h"
 #include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/HostInfo.h"
@@ -230,7 +231,7 @@ CmdConfigProtocolBgpPolicyRoutingPolicyTermMatch::queryClient(
   }
 
   auto& session = ConfigSession::getInstance();
-  auto& cfg = session.getBgpConfig();
+  auto& cfg = session.config<BgpConfigDomain>();
   // bgpd resolves as_path_list_names at config load and fails the load on a
   // dangling one (the mirror of the as-path-list delete guard), so a
   // misspelled or forward reference is refused before anything is created.
@@ -279,9 +280,9 @@ CmdConfigProtocolBgpPolicyRoutingPolicyTermMatch::queryClient(
         " for routing-policy {} term {} match",
         policyArgs.policyName(),
         termArgs.seqNum());
-    session.saveBgpConfig();
-    result.message +=
-        fmt::format("\nConfig saved to: {}", session.getBgpSessionConfigPath());
+    session.save<BgpConfigDomain>();
+    result.message += fmt::format(
+        "\nConfig saved to: {}", session.stagedPath(cli::ServiceType::BGP));
   } else {
     // A rejected value must not leave a phantom term (or a phantom policy
     // implicitly created for it) visible to later lookups in this process.
