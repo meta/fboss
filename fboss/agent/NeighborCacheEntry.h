@@ -217,6 +217,10 @@ class NeighborCacheEntry : private folly::AsyncTimeout {
         state_ == NeighborEntryState::INCOMPLETE;
   }
 
+  bool isSlowRetrying() const {
+    return slowRetries_;
+  }
+
   state::NeighborEntryType getType() const {
     return type_;
   }

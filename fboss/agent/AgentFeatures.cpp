@@ -480,6 +480,12 @@ DEFINE_bool(
     "Initiate neighbor solicitation for static neighbors");
 
 DEFINE_bool(
+    ndp_demote_unresponsive_desired_peer,
+    false,
+    "Mark a resolved desiredPeerAddressIPv6 neighbor pending once it exhausts "
+    "its probes and enters slow retries, instead of keeping it programmed as "
+    "reachable; requires ndp_static_neighbor");
+DEFINE_bool(
     dsf_single_stage_r128_f40_e16_8k_sys_ports,
     false,
     "Allow upto 8K system ports on single stage DSF (default=6144)");

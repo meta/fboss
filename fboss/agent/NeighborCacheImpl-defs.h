@@ -12,6 +12,8 @@
 #include <folly/MacAddress.h>
 #include <folly/logging/xlog.h>
 #include <list>
+#include <type_traits>
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/ArpHandler.h"
 #include "fboss/agent/EncapIndexAllocator.h"
 #include "fboss/agent/FbossError.h"
@@ -711,10 +713,31 @@ bool NeighborCacheImpl<NTable>::setPendingEntry(
 template <typename NTable>
 void NeighborCacheImpl<NTable>::processEntry(AddressType ip) {
   auto entry = getCacheEntry(ip);
-  if (entry) {
-    entry->process();
-    if (entry->getState() == NeighborEntryState::EXPIRED) {
-      flushEntry(ip);
+  if (!entry) {
+    return;
+  }
+  entry->process();
+  if (entry->getState() == NeighborEntryState::EXPIRED) {
+    flushEntry(ip);
+    return;
+  }
+  if constexpr (std::is_same_v<AddressType, folly::IPAddressV6>) {
+    // A resolved desired peer never expires: once its probes are exhausted it
+    // stays in PROBE with slow retries, and PROBE does not touch SwitchState,
+    // so it would stay programmed as reachable with a stale MAC/port. Mark it
+    // pending (as on port down) so we stop forwarding to it, and keep probing
+    // with multicast solicitations until the peer answers.
+    if (FLAGS_ndp_demote_unresponsive_desired_peer &&
+        FLAGS_ndp_static_neighbor &&
+        (entry->getState() == NeighborEntryState::PROBE) &&
+        entry->isSlowRetrying() && !entry->isPending() &&
+        entry->getPort().isPhysicalPort() &&
+        sw_->hasQualifiedConfiguredDesiredPeer(entry->getIntfID(), ip)) {
+      auto port = entry->getPort();
+      XLOG(WARN) << "Desired peer " << ip.str() << " on interface " << intfID_
+                 << " did not answer probes on " << port.str()
+                 << ", marking neighbor pending";
+      setPendingEntry(ip, port, true /* force */);
     }
   }
 }

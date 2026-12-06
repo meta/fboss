@@ -7,7 +7,10 @@
  *  of patent rights can be found in the PATENTS file in the same directory.
  *
  */
+#include <folly/synchronization/Baton.h>
+#include <gflags/gflags.h>
 #include <gtest/gtest.h>
+#include <netinet/icmp6.h>
 
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/test/HwTestHandle.h"
@@ -182,6 +185,227 @@ class PortUpdateHandlerNDPTest : public ::testing::Test {
 
   SwSwitch* sw_{};
 };
+
+class NdpResolvedDesiredPeerTest : public PortUpdateHandlerNDPTest {
+ protected:
+  static constexpr int kMaxNeighborProbes = 3;
+
+  std::unique_ptr<HwTestHandle> setupResolvedPeer() {
+    auto config = createVlanInterfaceConfig();
+    config.maxNeighborProbes() = kMaxNeighborProbes;
+    config.arpTimeoutSeconds() = 1;
+    auto handle = setupTestHandle(config);
+    sw_->linkStateChanged(PortID(PORT_ID), true, cfg::PortType::INTERFACE_PORT);
+    waitForStateUpdates(sw_);
+    waitForNeighborCacheThread(sw_);
+    sw_->getNeighborUpdater()
+        ->flushEntryForIntf(InterfaceID(INTERFACE_ID), peer())
+        .get();
+    waitForStateUpdates(sw_);
+    receiveAdvertisement();
+    auto nbr = programmedPeer();
+    EXPECT_NE(nbr, nullptr);
+    if (nbr) {
+      EXPECT_FALSE(nbr->isPending());
+      EXPECT_EQ(nbr->getMac(), peerMac());
+    }
+    return handle;
+  }
+
+  void receiveAdvertisement() {
+    sw_->getNeighborUpdater()
+        ->receivedNdpMineForIntf(
+            InterfaceID(INTERFACE_ID),
+            peer(),
+            peerMac(),
+            PortDescriptor(PortID(PORT_ID)),
+            ICMPv6Type::ICMPV6_TYPE_NDP_NEIGHBOR_ADVERTISEMENT,
+            ND_NA_FLAG_SOLICITED | ND_NA_FLAG_OVERRIDE)
+        .get();
+    waitForStateUpdates(sw_);
+  }
+
+  std::shared_ptr<NdpEntry> programmedPeer() {
+    return sw_->getState()
+        ->getInterfaces()
+        ->getNode(InterfaceID(INTERFACE_ID))
+        ->getNdpTable()
+        ->getEntryIf(peer());
+  }
+
+  std::optional<NdpEntryThrift> cachedPeer() {
+    auto cache = sw_->getNeighborUpdater()->getNdpCacheDataForIntf().get();
+    auto entry = std::find_if(cache.begin(), cache.end(), [](auto& nbr) {
+      return nbr.ip() == facebook::network::toBinaryAddress(peer());
+    });
+    return entry == cache.end() ? std::nullopt : std::make_optional(*entry);
+  }
+
+  void waitForProbeWindow() {
+    auto done = std::make_shared<folly::Baton<>>();
+    auto* evb = sw_->getNeighborCacheEvb();
+    evb->runInEventBaseThread(
+        [evb, done] { evb->runAfterDelay([done] { done->post(); }, 1000); });
+    ASSERT_TRUE(done->try_wait_for(std::chrono::seconds(5)));
+  }
+
+  void waitForSlowRetries() {
+    WITH_RETRIES_N_TIMED(50, std::chrono::milliseconds(100), {
+      auto entry = cachedPeer();
+      ASSERT_EVENTUALLY_TRUE(entry.has_value());
+      EXPECT_EVENTUALLY_EQ(*entry->state(), "PROBE");
+      EXPECT_EVENTUALLY_EQ(*entry->probesLeft(), 1);
+    });
+    waitForProbeWindow();
+    auto entry = cachedPeer();
+    ASSERT_TRUE(entry.has_value());
+    ASSERT_EQ(*entry->state(), "PROBE");
+    ASSERT_EQ(*entry->probesLeft(), 1);
+  }
+
+  void verifyPeerNotDemotedAtExhaustion() {
+    WITH_RETRIES_N_TIMED(350, std::chrono::milliseconds(100), {
+      auto entry = cachedPeer();
+      ASSERT_EVENTUALLY_TRUE(entry.has_value());
+      EXPECT_EVENTUALLY_EQ(*entry->state(), "PROBE");
+      EXPECT_EVENTUALLY_EQ(*entry->probesLeft(), 0);
+    });
+    auto nbr = programmedPeer();
+    ASSERT_NE(nbr, nullptr);
+    EXPECT_FALSE(nbr->isPending());
+    EXPECT_EQ(nbr->getMac(), peerMac());
+  }
+
+  static folly::IPAddressV6 peer() {
+    return folly::IPAddressV6("2001:db8:100::2");
+  }
+
+  static folly::MacAddress peerMac() {
+    return folly::MacAddress("02:00:00:00:00:01");
+  }
+
+ private:
+  gflags::FlagSaver flagSaver_;
+};
+
+TEST_F(NdpResolvedDesiredPeerTest, ReachableAfterFirstUnansweredProbe) {
+  FLAGS_ndp_demote_unresponsive_desired_peer = true;
+  auto handle = setupResolvedPeer();
+  WITH_RETRIES_N_TIMED(50, std::chrono::milliseconds(100), {
+    auto entry = cachedPeer();
+    ASSERT_EVENTUALLY_TRUE(entry.has_value());
+    EXPECT_EVENTUALLY_NE(*entry->state(), "REACHABLE");
+    EXPECT_EVENTUALLY_EQ(*entry->probesLeft(), kMaxNeighborProbes - 1);
+  });
+  waitForStateUpdates(sw_);
+  auto entry = cachedPeer();
+  ASSERT_TRUE(entry.has_value());
+  EXPECT_EQ(*entry->state(), "PROBE");
+  EXPECT_EQ(*entry->probesLeft(), kMaxNeighborProbes - 1);
+  auto nbr = programmedPeer();
+  ASSERT_NE(nbr, nullptr);
+  EXPECT_EQ(nbr->getState(), NeighborState::REACHABLE);
+  EXPECT_EQ(nbr->getMac(), peerMac());
+  EXPECT_EQ(nbr->getPort(), PortDescriptor(PortID(PORT_ID)));
+}
+
+TEST_F(NdpResolvedDesiredPeerTest, UnresponsivePeerMarkedPending) {
+  FLAGS_ndp_demote_unresponsive_desired_peer = true;
+  auto handle = setupResolvedPeer();
+  // Reachable lifetime is at most 1.5s, then legacy probes run at 1s intervals.
+  WITH_RETRIES_N_TIMED(50, std::chrono::milliseconds(100), {
+    auto entry = cachedPeer();
+    ASSERT_EVENTUALLY_TRUE(entry.has_value());
+    EXPECT_EVENTUALLY_EQ(*entry->state(), "INCOMPLETE");
+    auto nbr = programmedPeer();
+    ASSERT_EVENTUALLY_NE(nbr, nullptr);
+    EXPECT_EVENTUALLY_TRUE(nbr->isPending());
+  });
+
+  // The peer answers again: it is programmed reachable with its MAC.
+  receiveAdvertisement();
+  auto nbr = programmedPeer();
+  ASSERT_NE(nbr, nullptr);
+  EXPECT_FALSE(nbr->isPending());
+  EXPECT_EQ(nbr->getMac(), peerMac());
+  auto entry = cachedPeer();
+  ASSERT_TRUE(entry.has_value());
+  EXPECT_EQ(*entry->state(), "REACHABLE");
+  EXPECT_EQ(*entry->probesLeft(), kMaxNeighborProbes);
+}
+
+TEST_F(NdpResolvedDesiredPeerTest, DisabledDemotionKeepsPeerReachable) {
+  FLAGS_ndp_demote_unresponsive_desired_peer = false;
+  auto handle = setupResolvedPeer();
+  // Wait until the probes are exhausted and slow retries started.
+  WITH_RETRIES_N_TIMED(50, std::chrono::milliseconds(100), {
+    auto entry = cachedPeer();
+    ASSERT_EVENTUALLY_TRUE(entry.has_value());
+    EXPECT_EVENTUALLY_EQ(*entry->state(), "PROBE");
+    EXPECT_EVENTUALLY_EQ(*entry->probesLeft(), 1);
+  });
+  waitForProbeWindow();
+  auto nbr = programmedPeer();
+  ASSERT_NE(nbr, nullptr);
+  EXPECT_FALSE(nbr->isPending());
+  EXPECT_EQ(nbr->getMac(), peerMac());
+}
+
+TEST_F(NdpResolvedDesiredPeerTest, StaticNeighborsDisabledAfterSlowRetries) {
+  FLAGS_ndp_demote_unresponsive_desired_peer = false;
+  auto handle = setupResolvedPeer();
+  waitForSlowRetries();
+  ASSERT_FALSE(HasFatalFailure());
+
+  sw_->getNeighborCacheEvb()->runInEventBaseThreadAndWait([] {
+    FLAGS_ndp_static_neighbor = false;
+    FLAGS_ndp_demote_unresponsive_desired_peer = true;
+  });
+  verifyPeerNotDemotedAtExhaustion();
+}
+
+TEST_F(NdpResolvedDesiredPeerTest, DesiredPeerChangedAfterSlowRetries) {
+  FLAGS_ndp_demote_unresponsive_desired_peer = false;
+  auto handle = setupResolvedPeer();
+  waitForSlowRetries();
+  ASSERT_FALSE(HasFatalFailure());
+
+  auto config = createVlanInterfaceConfig();
+  config.maxNeighborProbes() = kMaxNeighborProbes;
+  config.arpTimeoutSeconds() = 1;
+  config.interfaces()[0].desiredPeerAddressIPv6() = "2001:db8:100::3/64";
+  sw_->applyConfig("Change desired peer", config);
+  waitForStateUpdates(sw_);
+  waitForNeighborCacheThread(sw_);
+  ASSERT_FALSE(sw_->hasQualifiedConfiguredDesiredPeer(
+      InterfaceID(INTERFACE_ID), peer()));
+  sw_->getNeighborCacheEvb()->runInEventBaseThreadAndWait(
+      [] { FLAGS_ndp_demote_unresponsive_desired_peer = true; });
+  verifyPeerNotDemotedAtExhaustion();
+}
+
+TEST_F(NdpResolvedDesiredPeerTest, NonDesiredPeerNotMarkedPending) {
+  FLAGS_ndp_demote_unresponsive_desired_peer = true;
+  auto config = createVlanInterfaceConfig();
+  config.maxNeighborProbes() = kMaxNeighborProbes;
+  config.arpTimeoutSeconds() = 1;
+  config.interfaces()[0].desiredPeerAddressIPv6().reset();
+  auto handle = setupTestHandle(config);
+  sw_->linkStateChanged(PortID(PORT_ID), true, cfg::PortType::INTERFACE_PORT);
+  waitForStateUpdates(sw_);
+  waitForNeighborCacheThread(sw_);
+  receiveAdvertisement();
+  ASSERT_NE(programmedPeer(), nullptr);
+  // Without a desired peer the entry expires and is flushed, never pending.
+  // Reachable lifetime is at most 1.5s, then 3 legacy probes at 1s each.
+  WITH_RETRIES_N_TIMED(100, std::chrono::milliseconds(100), {
+    auto nbr = programmedPeer();
+    if (nbr) {
+      EXPECT_FALSE(nbr->isPending());
+    }
+    EXPECT_EVENTUALLY_EQ(nbr, nullptr);
+  });
+}
 
 // Test that NDP solicitation is NOT called when desiredPeerAddressIPv6 is
 // missing
