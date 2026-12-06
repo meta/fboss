@@ -32,6 +32,15 @@ std::string kIpv6AclTable() {
   return "ipv6-acl-table";
 }
 
+std::string getIpv6AclTableName(const HwAsic& asic) {
+  if (FLAGS_enable_acl_table_group &&
+      (asic.getAsicType() == cfg::AsicType::ASIC_TYPE_QUMRAN4D ||
+       asic.getAsicType() == cfg::AsicType::ASIC_TYPE_JERICHO4)) {
+    return kIpv6AclTable();
+  }
+  return kDefaultAclTable();
+}
+
 int getAclTableIndex(
     cfg::AclTableGroup* aclTableGroup,
     const std::string& tableName) {

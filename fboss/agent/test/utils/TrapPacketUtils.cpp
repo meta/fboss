@@ -128,7 +128,11 @@ void addTrapPacketAcl(
         prefix.first.isV6() ? cfg::EtherType::IPv6 : cfg::EtherType::IPv4;
   }
   entry.actionType() = cfg::AclActionType::PERMIT;
-  utility::addAclEntry(config, entry, utility::kDefaultAclTable());
+  utility::addAclEntry(
+      config,
+      entry,
+      prefix.first.isV6() ? utility::getIpv6AclTableName(*asic)
+                          : utility::kDefaultAclTable());
 
   cfg::MatchAction action;
   action.toCpuAction() = toCpuAction;
