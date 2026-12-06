@@ -13,6 +13,7 @@
 #include "fboss/cli/fboss2/commands/config/protocol/bgp/policy/prefix-list/BgpPrefixListCliUtils.h"
 #include "fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/term/CmdConfigProtocolBgpPolicyRoutingPolicyTerm.h"
 #include "fboss/cli/fboss2/commands/config/protocol/bgp/policy/routing-policy/term/match/CmdConfigProtocolBgpPolicyRoutingPolicyTermMatch.h"
+#include "fboss/cli/fboss2/session/BgpConfigDomain.h"
 #include "fboss/cli/fboss2/session/ConfigSession.h"
 #include "fboss/cli/fboss2/test/config/CmdConfigTestBase.h"
 #include "fboss/cli/fboss2/utils/HostInfo.h"
@@ -60,7 +61,7 @@ class CmdConfigBgpPolicyRoutingPolicyTermMatchTestFixture
 
   const std::vector<bgp::bgp_policy::BgpPolicyStatement>& policies() {
     return *ConfigSession::getInstance()
-                .getBgpConfig()
+                .config<BgpConfigDomain>()
                 .policies()
                 .ensure()
                 .bgp_policy_statements();
@@ -85,22 +86,22 @@ class CmdConfigBgpPolicyRoutingPolicyTermMatchTestFixture
       bgp::routing_policy::BooleanOperator op =
           bgp::routing_policy::BooleanOperator::OR) {
     auto& list = bgpcli::findOrCreateAsPathList(
-        ConfigSession::getInstance().getBgpConfig(), name);
+        ConfigSession::getInstance().config<BgpConfigDomain>(), name);
     list.boolean_operator() = op;
-    ConfigSession::getInstance().saveBgpConfig();
+    ConfigSession::getInstance().save<BgpConfigDomain>();
     return list;
   }
 
   // `from prefix-list` likewise refuses a name that does not exist.
   void addPrefixList(const std::string& name) {
     bgpcli::findOrCreatePrefixList(
-        ConfigSession::getInstance().getBgpConfig(), name);
-    ConfigSession::getInstance().saveBgpConfig();
+        ConfigSession::getInstance().config<BgpConfigDomain>(), name);
+    ConfigSession::getInstance().save<BgpConfigDomain>();
   }
 
   bool sessionFileExists() {
     return std::filesystem::exists(
-        ConfigSession::getInstance().getBgpSessionConfigPath());
+        ConfigSession::getInstance().stagedPath(cli::ServiceType::BGP));
   }
 };
 
