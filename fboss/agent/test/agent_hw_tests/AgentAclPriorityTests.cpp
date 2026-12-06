@@ -27,11 +27,13 @@ using namespace facebook::fboss::utility;
 
 const std::string kMplsDestNoMatchAcl{"mpls-dest-nomatch"};
 
-void addAclEntry(cfg::SwitchConfig& cfg, cfg::AclEntry* acl) {
+void addAclEntry(
+    cfg::SwitchConfig& cfg,
+    cfg::AclEntry* acl,
+    const std::string& tableName) {
   if (FLAGS_enable_acl_table_group) {
     auto aclTableGroup = utility::getAclTableGroup(cfg);
-    int tableNumber =
-        getAclTableIndex(aclTableGroup, utility::kDefaultAclTable());
+    int tableNumber = getAclTableIndex(aclTableGroup, tableName);
     if (aclTableGroup) {
       aclTableGroup->aclTables()[tableNumber].aclEntries()->push_back(*acl);
     }
@@ -65,6 +67,17 @@ class AgentAclPriorityTest : public AgentHwTest {
     return cfg;
   }
 
+  // Every ACL these tests reorder is IPv6.
+  std::string ipv6AclTable() {
+    return utility::getIpv6AclTableName(
+        *checkSameAndGetAsicForTesting(this->getAgentEnsemble()->getL3Asics()));
+  }
+
+  std::shared_ptr<AclEntry> getAcl(const std::string& aclName) {
+    return utility::getAclEntry(
+        this->getProgrammedState(), aclName, FLAGS_enable_acl_table_group);
+  }
+
   void addDenyPortAcl(cfg::SwitchConfig& cfg, const std::string& aclName) {
     auto acl = cfg::AclEntry();
     auto asic =
@@ -73,7 +86,7 @@ class AgentAclPriorityTest : public AgentHwTest {
     *acl.actionType() = cfg::AclActionType::DENY;
     acl.dscp() = 0x24;
     utility::addEtherTypeToAcl(asic, &acl, cfg::EtherType::IPv6);
-    addAclEntry(cfg, &acl);
+    addAclEntry(cfg, &acl, ipv6AclTable());
   }
 
   void addPermitIpAcl(
@@ -88,7 +101,7 @@ class AgentAclPriorityTest : public AgentHwTest {
     acl.dstIp() = ip.str();
     acl.dscp() = 0x24;
     utility::addEtherTypeToAcl(asic, &acl, cfg::EtherType::IPv6);
-    addAclEntry(cfg, &acl);
+    addAclEntry(cfg, &acl, ipv6AclTable());
   }
 
   // Add an ACL whose only matcher is PACKET_LOOKUP_RESULT_MPLS_NO_MATCH, a
@@ -99,7 +112,7 @@ class AgentAclPriorityTest : public AgentHwTest {
     *acl.actionType() = cfg::AclActionType::PERMIT;
     acl.packetLookupResult() =
         cfg::PacketLookupResultType::PACKET_LOOKUP_RESULT_MPLS_NO_MATCH;
-    addAclEntry(cfg, &acl);
+    addAclEntry(cfg, &acl, utility::kDefaultAclTable());
   }
 
   int numConfiguredAcls(cfg::SwitchConfig& cfg) const {
@@ -137,7 +150,7 @@ TEST_F(AgentAclPriorityTest, CheckAclPriorityOrder) {
     newCfg.trafficCounters()->resize(4);
     // create traffic policy in reverse order
     for (int i = 3; i >= 0; i--) {
-      auto& acls = utility::getAcls(&newCfg, std::nullopt);
+      auto& acls = utility::getAcls(&newCfg, this->ipv6AclTable());
       trafficConfig.matchToAction()[i].matcher() = *acls[i].name();
       trafficConfig.matchToAction()[i].action()->counter() = *acls[i].name();
       *newCfg.trafficCounters()[i].name() = *acls[i].name();
@@ -149,10 +162,8 @@ TEST_F(AgentAclPriorityTest, CheckAclPriorityOrder) {
   };
 
   auto verify = [=, this]() {
-    auto getPrio = [this](std::string aclName) {
-      auto acl =
-          utility::getAclEntryByName(this->getProgrammedState(), aclName);
-      return acl->getPriority();
+    auto getPrio = [this](const std::string& aclName) {
+      return this->getAcl(aclName)->getPriority();
     };
     EXPECT_EQ(getPrio("A") + 1, getPrio("B"));
     EXPECT_EQ(getPrio("B") + 1, getPrio("C"));
@@ -167,19 +178,16 @@ TEST_F(AgentAclPriorityTest, CheckAclPriortyOrderInsertMiddle) {
     this->addDenyPortAcl(newCfg, "A");
     this->addDenyPortAcl(newCfg, "B");
     this->applyNewConfig(newCfg);
-    utility::delLastAddedAcl(&newCfg);
+    utility::getAcls(&newCfg, this->ipv6AclTable()).pop_back();
     this->addDenyPortAcl(newCfg, "C");
     this->addDenyPortAcl(newCfg, "B");
     this->applyNewConfig(newCfg);
   };
 
   auto verify = [=, this]() {
-    auto aAcl = utility::getAclEntryByName(this->getProgrammedState(), "A");
-    auto bAcl = utility::getAclEntryByName(this->getProgrammedState(), "B");
-    auto cAcl = utility::getAclEntryByName(this->getProgrammedState(), "C");
-    int aPrio = aAcl->getPriority();
-    int bPrio = bAcl->getPriority();
-    int cPrio = cAcl->getPriority();
+    int aPrio = this->getAcl("A")->getPriority();
+    int bPrio = this->getAcl("B")->getPriority();
+    int cPrio = this->getAcl("C")->getPriority();
     // Order should be A, C, B now
     EXPECT_EQ(aPrio + 1, cPrio);
     EXPECT_EQ(aPrio + 2, bPrio);
@@ -200,7 +208,7 @@ TEST_F(AgentAclPriorityTest, AclNameChange) {
       auto* aclTableGroup = utility::getAclTableGroup(newCfg);
       *aclTableGroup
            ->aclTables()[utility::getAclTableIndex(
-               aclTableGroup, utility::kDefaultAclTable())]
+               aclTableGroup, this->ipv6AclTable())]
            .aclEntries()
            ->back()
            .name() = "AA";
@@ -212,10 +220,8 @@ TEST_F(AgentAclPriorityTest, AclNameChange) {
 
   auto verify = [&]() {
     // check s/w acl matches h/w
-    ASSERT_EQ(
-        nullptr, utility::getAclEntryByName(this->getProgrammedState(), "A"));
-    ASSERT_NE(
-        nullptr, utility::getAclEntryByName(this->getProgrammedState(), "AA"));
+    ASSERT_EQ(nullptr, this->getAcl("A"));
+    ASSERT_NE(nullptr, this->getAcl("AA"));
   };
   this->verifyAcrossWarmBoots(setup, verify);
 }
@@ -257,7 +263,7 @@ TEST_F(AgentAclPriorityTest, Reprioritize) {
     cfg::MatchAction matchAction = utility::getToQueueAction(
         &asic, 1, this->getAgentEnsemble()->isSai(), cfg::ToCpuAction::TRAP);
     for (int i = 0; i < 2; i++) {
-      auto& acls = utility::getAcls(&config, std::nullopt);
+      auto& acls = utility::getAcls(&config, this->ipv6AclTable());
       trafficConfig.matchToAction()[i].matcher() = *acls[i].name();
       trafficConfig.matchToAction()[i].action() = matchAction;
     }
@@ -278,7 +284,7 @@ TEST_F(AgentAclPriorityTest, Reprioritize) {
     cfg::MatchAction matchAction = utility::getToQueueAction(
         &asic, 1, this->getAgentEnsemble()->isSai(), cfg::ToCpuAction::TRAP);
     for (int i = 0; i < 2; i++) {
-      auto& acls = utility::getAcls(&config, std::nullopt);
+      auto& acls = utility::getAcls(&config, this->ipv6AclTable());
       trafficConfig.matchToAction()[i].matcher() = *acls[i].name();
       trafficConfig.matchToAction()[i].action() = matchAction;
     }
