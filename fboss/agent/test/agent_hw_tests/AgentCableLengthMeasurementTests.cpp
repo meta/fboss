@@ -37,9 +37,9 @@ void addClmEnableYamlConfig(std::string& yamlCfg) {
 
 class AgentCableLengthMeasurementTest : public AgentHwTest {
  protected:
-  // TH5 enables CLM via the `clm_enable` soc property (injected into the ASIC
-  // YAML config below); TH6 uses the switch-level SAI attribute. Everything
-  // else (per-port config, ACL) is common.
+  // On TH5 with XGS SDKs before the switch-level SAI attribute exists, CLM is
+  // enabled via the `clm_enable` soc property (injected into the ASIC YAML
+  // config below). Everything else (per-port config, ACL) is common.
   void applyPlatformConfigOverrides(
       const cfg::SwitchConfig& sw,
       cfg::PlatformConfig& config) const override {
@@ -60,13 +60,13 @@ class AgentCableLengthMeasurementTest : public AgentHwTest {
         ensemble.masterLogicalPortIds(),
         true /*interfaceHasSubnet*/);
 
-    // Switch-level CLM enable. TH6 uses the switch-level SAI attribute
-    // (SAI_SWITCH_ATTR_CABLE_PROPAGATION_DELAY_MEASUREMENT). TH5 uses the
-    // `clm_enable` soc property instead (see applyPlatformConfigOverrides), so
-    // don't set the switch attribute there.
-    if (checkSameAndGetAsicType(cfg) != cfg::AsicType::ASIC_TYPE_TOMAHAWK5) {
-      cfg.switchSettings()->measureCableLengths() = true;
-    }
+    // Switch-level CLM enable
+    // (SAI_SWITCH_ATTR_CABLE_PROPAGATION_DELAY_MEASUREMENT). SaiPlatform only
+    // programs it on SDKs that define the attribute (XGS >= 14.2), where TH5
+    // needs it as well: brcm-sai 16.0 does not apply the `clm_enable` soc
+    // property on cold boot. Older XGS SDKs ignore this setting and rely on
+    // the soc property (see applyPlatformConfigOverrides).
+    cfg.switchSettings()->measureCableLengths() = true;
 
     // Enable CLM on the port under test (per-port SAI_PORT_ATTR_* wiring).
     auto testPort = getTestPortId(ensemble);
