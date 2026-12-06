@@ -31,6 +31,28 @@ sai_tunnel_type_t getSaiTunnelType(TunnelType type) {
   throw FbossError("Failed to convert tunnel type to SAI type: ", type);
 }
 
+SaiIpInIpTunnelTraits::CreateAttributes getIpInIpDecapCreateAttributes(
+    const IpTunnel& tunnel,
+    RouterInterfaceSaiId rifId) {
+  return SaiIpInIpTunnelTraits::CreateAttributes{
+      getSaiTunnelType(tunnel.getType()),
+      rifId,
+      rifId,
+      getSaiTtlMode(tunnel.getTTLMode()),
+      getSaiDscpMode(tunnel.getDscpMode()),
+      getSaiDecapEcnMode(tunnel.getEcnMode()),
+#if defined(CHENAB_SAI_SDK)
+      std::nullopt,
+      std::nullopt,
+      std::nullopt,
+#else
+      folly::IPAddress("0.0.0.0"),
+      SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL,
+      SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL,
+#endif
+  };
+}
+
 sai_tunnel_term_table_entry_type_t getSaiTunnelTermType(
     cfg::TunnelTerminationType type) {
   switch (type) {
@@ -132,17 +154,8 @@ TunnelSaiId SaiTunnelManager::addTunnel(
     tunnelHandle->tunnel = tunnelStore.setObject(k1, k1);
     handles_[swTunnel->getID()] = std::move(tunnelHandle);
   } else {
-    SaiIpInIpTunnelTraits::CreateAttributes k1{
-        getSaiTunnelType(swTunnel->getType()),
-        saiIntfId,
-        saiIntfId,
-        getSaiTtlMode(swTunnel->getTTLMode()),
-        getSaiDscpMode(swTunnel->getDscpMode()),
-        getSaiDecapEcnMode(swTunnel->getEcnMode()),
-        folly::IPAddress("0.0.0.0"),
-        SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL,
-        SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
-    tunnelHandle->tunnel = tunnelStore.setObject(k1, k1);
+    const auto attrs = getIpInIpDecapCreateAttributes(*swTunnel, saiIntfId);
+    tunnelHandle->tunnel = tunnelStore.setObject(attrs, attrs);
     if (swTunnel->getTunnelTermType() == cfg::TunnelTerminationType::P2MP) {
       tunnelHandle->tunnelTerm =
           addP2MPTunnelTerm(swTunnel, tunnelHandle->tunnel->adapterKey());

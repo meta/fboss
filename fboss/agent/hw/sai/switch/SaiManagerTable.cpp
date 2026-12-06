@@ -199,6 +199,8 @@ void SaiManagerTable::reset(bool skipSwitchManager) {
   aclTableManager_.reset();
   nextHopGroupManager_.reset();
   nextHopManager_.reset();
+  // Tunnels reference router interfaces and virtual routers.
+  tunnelManager_.reset();
   routerInterfaceManager_.reset();
   virtualRouterManager_.reset();
   lagManager_.reset();
@@ -293,7 +295,6 @@ void SaiManagerTable::reset(bool skipSwitchManager) {
   qosMapManager_.reset();
   bufferManager_.reset();
 
-  tunnelManager_.reset();
   queueManager_.reset();
   routeManager_.reset();
   srv6MySidManager_.reset();

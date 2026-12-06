@@ -1283,6 +1283,13 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
   processRemovedNeighborDeltaForIntfs(delta.getIntfsDelta());
   processRemovedNeighborDeltaForIntfs(delta.getRemoteIntfsDelta());
 
+  // Remove tunnels before their underlay/overlay router interfaces.
+  processRemovedDelta(
+      delta.getIpTunnelsDelta(),
+      managerTable_->tunnelManager(),
+      lockPolicy,
+      &SaiTunnelManager::removeTunnel);
+
   // Port RIFs are created based on system port - therefore during removal, both
   // local and remote RIFs should be removed before system port removal.
   processRemovedDelta(
@@ -1859,13 +1866,17 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       lockPolicy,
       &SaiTamManager::addMirrorOnDropReport);
 
-  processDelta(
+  processChangedDelta(
       delta.getIpTunnelsDelta(),
       managerTable_->tunnelManager(),
       lockPolicy,
-      &SaiTunnelManager::changeTunnel,
-      &SaiTunnelManager::addTunnel,
-      &SaiTunnelManager::removeTunnel);
+      &SaiTunnelManager::changeTunnel);
+
+  processAddedDelta(
+      delta.getIpTunnelsDelta(),
+      managerTable_->tunnelManager(),
+      lockPolicy,
+      &SaiTunnelManager::addTunnel);
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
   processDelta(
