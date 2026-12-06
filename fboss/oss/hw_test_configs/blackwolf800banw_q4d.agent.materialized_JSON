@@ -3,6 +3,7 @@
     "check_wb_handles": "true",
     "classid_for_unresolved_routes": "true",
     "counter_refresh_interval": "0",
+    "enable_1to1_intf_route_table_mapping": "true",
     "enable_acl_table_group": "true",
     "enable_nexthop_id_manager": "true",
     "intf_nbr_tables": "true",
