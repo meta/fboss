@@ -16,6 +16,7 @@
 #include "fboss/agent/test/ResourceLibUtil.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/TrunkUtils.h"
+#include "fboss/agent/test/utils/AclTestUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
 #include "fboss/agent/test/utils/CoppTestUtils.h"
 #include "fboss/agent/test/utils/LoadBalancerTestRunner.h"
@@ -23,7 +24,11 @@
 #include "fboss/agent/test/utils/PacketSnooper.h"
 #include "fboss/agent/test/utils/Srv6TestUtils.h"
 #include "fboss/agent/test/utils/TrapPacketUtils.h"
+#include "fboss/agent/test/utils/UdfTestUtils.h"
+#include "fboss/agent/test/utils/VxlanTestUtils.h"
 #include "fboss/lib/CommonUtils.h"
+
+DECLARE_bool(enable_acl_table_group);
 
 namespace facebook::fboss {
 
@@ -363,6 +368,178 @@ class AgentLoadBalancerTestV6EcmpSpray
     : public AgentLoadBalancerTestSpray<
           utility::HwIpV6RoCEEcmpDataPlaneTestUtil,
           false> {};
+
+// VXLAN-encapsulated RoCE transit load balancing, with no VXLAN config:
+// encapsulated packets are forwarded on the outer header through an
+// ARS group. A UDF ACL parses into the inner header to classify
+// encapsulated ARS-eligible flows, ahead of the plain RoCE flowlet
+// ACL. Split horizon stays off; verification is counters only.
+class AgentLoadBalancerTestV6VxlanArsSpray
+    : public AgentLoadBalancerTestSpray<
+          utility::HwIpV6RoCEEcmpDataPlaneTestUtil,
+          true> {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    auto features = AgentLoadBalancerTestSpray<
+        utility::HwIpV6RoCEEcmpDataPlaneTestUtil,
+        true>::getProductionFeaturesVerified();
+    features.push_back(ProductionFeature::VXLAN_ENCAP);
+    return features;
+  }
+
+ private:
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = utility::onePortPerInterfaceConfig(
+        ensemble.getSw(), ensemble.masterLogicalPortIds());
+    cfg.udfConfig() = utility::addUdfAclConfig(
+        utility::kUdfOffsetBthReserved | utility::kUdfOffsetVxlanBthOpcode |
+        utility::kUdfOffsetVxlanInnerUdpDstPort |
+        utility::kUdfOffsetVxlanBthReserved);
+    utility::addFlowletConfigs(
+        cfg,
+        ensemble.masterLogicalPortIds(),
+        ensemble.isSai(),
+        cfg::SwitchingMode::PER_PACKET_QUALITY);
+    return cfg;
+  }
+
+  void setCmdLineFlagOverrides() const override {
+    AgentHwTest::setCmdLineFlagOverrides();
+    FLAGS_flowletSwitchingEnable = true;
+  }
+
+ protected:
+  static constexpr int kEcmpWidth = 6;
+  static constexpr int kPacketCount = 16384;
+  static constexpr int kMaxDeviationPct = 25;
+  static inline const std::string kVxlanFlowletAclName{
+      "test-flowlet-vxlan-acl"};
+  static inline const std::string kVxlanFlowletCounterName{
+      "test-flowlet-vxlan-acl-stats"};
+
+  void generateVxlanArsConfig() {
+    auto newCfg = initialConfig(*getAgentEnsemble());
+    if (FLAGS_enable_acl_table_group) {
+      utility::addAclTableGroup(
+          &newCfg,
+          cfg::AclStage::INGRESS,
+          utility::kDefaultAclTableGroupName());
+      utility::addDefaultAclTable(
+          newCfg,
+          {utility::kUdfAclVxlanRoceOpcodeGroupName,
+           utility::kUdfAclVxlanInnerUdpDstPortGroupName,
+           utility::kUdfAclVxlanBthReservedGroupName});
+    }
+    // UDF ACL first: higher priority for encapsulated packets.
+    utility::addFlowletAcl(
+        newCfg,
+        getAgentEnsemble()->isSai(),
+        kVxlanFlowletAclName,
+        kVxlanFlowletCounterName,
+        false,
+        utility::vxlanRoceUdfTableEntries());
+    utility::addFlowletAcl(
+        newCfg,
+        getAgentEnsemble()->isSai(),
+        utility::kFlowletAclName,
+        utility::kFlowletAclCounterName,
+        false);
+    applyNewConfig(newCfg);
+  }
+
+  void setupVxlanTransitArs() {
+    generateVxlanArsConfig();
+    auto asic = checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+    getEcmpSetupHelper()->programRoutesAndLoadBalancer(
+        kEcmpWidth,
+        utility::kHwTestEcmpWeights(),
+        utility::getEcmpFullHashConfig({asic}));
+  }
+
+  std::vector<PortID> memberPorts() const {
+    std::vector<PortID> ports;
+    for (const auto& desc :
+         getEcmpSetupHelper()->ecmpSetupHelper()->ecmpPortDescs(kEcmpWidth)) {
+      ports.push_back(desc.phyPortID());
+    }
+    return ports;
+  }
+
+  PortDescriptor ingressPort() const {
+    return getEcmpSetupHelper()->ecmpSetupHelper()->ecmpPortDescriptorAt(
+        kEcmpWidth);
+  }
+
+  void sendVxlanStreamAndVerify(int destPort) {
+    auto members = memberPorts();
+    auto statsBefore = getNextUpdatedPortStats(members);
+    auto vxlanAclBefore =
+        utility::getAclInOutPackets(getSw(), kVxlanFlowletCounterName);
+    auto flowletAclBefore =
+        utility::getAclInOutPackets(getSw(), utility::kFlowletAclCounterName);
+    auto vlanId = getVlanIDForTx();
+    auto intfMac =
+        getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
+    std::vector<uint8_t> rethHdr(16);
+    rethHdr[15] = 0xFF;
+    auto txSize = utility::pumpVxlanRoCETraffic(
+        utility::getAllocatePktFn(getAgentEnsemble()),
+        utility::getSendPktFunc(getAgentEnsemble()),
+        intfMac,
+        vlanId,
+        ingressPort().phyPortID(),
+        destPort,
+        255,
+        std::nullopt,
+        kPacketCount,
+        utility::kUdfRoceOpcodeAck,
+        utility::kRoceReserved,
+        rethHdr,
+        true /* sameDstQueue */);
+    WITH_RETRIES({
+      auto statsAfter = getNextUpdatedPortStats(members);
+      int64_t egressed = 0;
+      int membersWithTraffic = 0;
+      int64_t lowestDelta = kPacketCount;
+      int64_t highestDelta = 0;
+      for (auto port : members) {
+        auto deltaPkts = *statsAfter.at(port).outUnicastPkts_() -
+            *statsBefore.at(port).outUnicastPkts_();
+        auto deltaBytes = *statsAfter.at(port).outBytes_() -
+            *statsBefore.at(port).outBytes_();
+        if (deltaPkts > 0) {
+          membersWithTraffic++;
+          lowestDelta = std::min(lowestDelta, deltaPkts);
+          highestDelta = std::max(highestDelta, deltaPkts);
+          EXPECT_EVENTUALLY_EQ(
+              deltaBytes, deltaPkts * static_cast<int64_t>(txSize));
+        }
+        egressed += deltaPkts;
+      }
+      EXPECT_EVENTUALLY_EQ(egressed, kPacketCount);
+      auto vxlanAclAfter =
+          utility::getAclInOutPackets(getSw(), kVxlanFlowletCounterName);
+      auto flowletAclAfter =
+          utility::getAclInOutPackets(getSw(), utility::kFlowletAclCounterName);
+      EXPECT_EVENTUALLY_GE(vxlanAclAfter, vxlanAclBefore + kPacketCount);
+      EXPECT_EVENTUALLY_EQ(flowletAclAfter, flowletAclBefore);
+      EXPECT_EVENTUALLY_EQ(membersWithTraffic, kEcmpWidth);
+      EXPECT_EVENTUALLY_TRUE(
+          utility::isDeviationWithinThreshold(
+              lowestDelta, highestDelta, kMaxDeviationPct));
+    });
+  }
+};
+
+TEST_F(
+    AgentLoadBalancerTestV6VxlanArsSpray,
+    VerifyVxlanTransitArsLoadBalancing) {
+  auto setup = [this]() { setupVxlanTransitArs(); };
+  auto verify = [this]() { sendVxlanStreamAndVerify(utility::kUdfL4DstPort); };
+  verifyAcrossWarmBoots(setup, verify);
+}
 
 // SRv6 ECMP load balancing
 class AgentSrv6EcmpLoadBalancerTest : public AgentLoadBalancerTest<

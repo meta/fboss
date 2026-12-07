@@ -31,6 +31,7 @@ enum class AclType {
   UDF_FLOWLET_WITH_UDF_NAK,
   ECMP_HASH_CANCEL,
   ROCE_SPRAY_MISS,
+  UDF_FLOWLET_VXLAN,
 };
 
 class AgentArsBase : public AgentHwTest {
@@ -66,6 +67,16 @@ class AgentArsBase : public AgentHwTest {
       int destPort = utility::kUdfL4DstPort,
       uint8_t reserved = utility::kRoceReserved,
       const std::optional<folly::IPAddressV6>& srcIp = std::nullopt);
+  // Same RoCE payload as sendRoceTraffic, wrapped in a VXLAN header
+  // whose outer UDP destination port is 4789.
+  size_t sendVxlanRoceTraffic(
+      const PortID& frontPanelEgrPort,
+      int roceOpcode = utility::kUdfRoceOpcodeAck,
+      const std::optional<std::vector<uint8_t>>& nxtHdr =
+          std::optional<std::vector<uint8_t>>(),
+      int packetCount = 1,
+      int innerDestPort = utility::kUdfL4DstPort,
+      uint8_t reserved = utility::kRoceReserved);
   auto verifyAclType(bool bumpOnHit, AclType aclType);
   void verifyAcl(AclType aclType);
   std::vector<cfg::AclUdfEntry> addUdfTable(

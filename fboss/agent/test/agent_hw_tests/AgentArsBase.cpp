@@ -23,6 +23,7 @@
 #include "fboss/agent/test/utils/NetworkAITestUtils.h"
 #include "fboss/agent/test/utils/ScaleTestUtils.h"
 #include "fboss/agent/test/utils/UdfTestUtils.h"
+#include "fboss/agent/test/utils/VxlanTestUtils.h"
 #include "fboss/lib/CommonUtils.h"
 
 const std::string kSflowMirrorName = "sflow_mirror";
@@ -90,6 +91,9 @@ std::string AgentArsBase::getAclName(AclType aclType) const {
       break;
     case AclType::ROCE_SPRAY_MISS:
       aclName = "test-roce-spray-miss";
+      break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      aclName = "test-udf-vxlan-acl";
       break;
     default:
       break;
@@ -271,6 +275,38 @@ size_t AgentArsBase::sendRoceTraffic(
       nxtHdr);
 }
 
+size_t AgentArsBase::sendVxlanRoceTraffic(
+    const PortID& frontPanelEgrPort,
+    int roceOpcode,
+    const std::optional<std::vector<uint8_t>>& nxtHdr,
+    int packetCount,
+    int innerDestPort,
+    uint8_t reserved) {
+  auto vlanId = getVlanIDForTx();
+  auto intfMac =
+      getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
+  constexpr uint32_t kVni = 10001;
+  return utility::pumpVxlanRoCETraffic(
+      utility::getAllocatePktFn(getAgentEnsemble()),
+      utility::getSendPktFunc(getAgentEnsemble()),
+      intfMac,
+      vlanId,
+      frontPanelEgrPort,
+      folly::IPAddressV6(kRoceSrcIp),
+      folly::IPAddressV6(kRoceDstIp),
+      folly::IPAddressV6(kRoceSrcIp),
+      folly::IPAddressV6(kRoceDstIp),
+      kVni,
+      innerDestPort,
+      255,
+      std::nullopt,
+      packetCount,
+      static_cast<uint8_t>(roceOpcode),
+      reserved,
+      nxtHdr,
+      true /* sameDstQueue */);
+}
+
 auto AgentArsBase::verifyAclType(bool bumpOnHit, AclType aclType) {
   auto egressPort =
       helper_->ecmpPortDescriptorAt(kFrontPanelPortForTest).phyPortID();
@@ -289,6 +325,10 @@ auto AgentArsBase::verifyAclType(bool bumpOnHit, AclType aclType) {
     case AclType::UDF_ACK:
       sizeOfPacketSent =
           sendRoceTraffic(egressPort, utility::kUdfRoceOpcodeAck, aethHdr);
+      break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      sizeOfPacketSent =
+          sendVxlanRoceTraffic(egressPort, utility::kUdfRoceOpcodeAck, aethHdr);
       break;
     case AclType::UDF_NAK:
       aethHdr[0] = 0x6a; // MSB bits 2 and 3 indicate NAK
@@ -360,6 +400,9 @@ void AgentArsBase::verifyAcl(AclType aclType) {
   switch (aclType) {
     case AclType::UDF_ACK:
       verifyAclType(true, AclType::UDF_ACK);
+      break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      verifyAclType(true, AclType::UDF_FLOWLET_VXLAN);
       break;
     case AclType::UDF_NAK:
       verifyAclType(true, AclType::UDF_NAK);
@@ -514,6 +557,11 @@ std::vector<std::string> AgentArsBase::getUdfGroupsForAcl(
     case AclType::UDF_ACK:
       retUdfGroups.push_back(utility::kUdfAclRoceOpcodeGroupName);
       break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      retUdfGroups.push_back(utility::kUdfAclVxlanRoceOpcodeGroupName);
+      retUdfGroups.push_back(utility::kUdfAclVxlanInnerUdpDstPortGroupName);
+      retUdfGroups.push_back(utility::kUdfAclVxlanBthReservedGroupName);
+      break;
     case AclType::UDF_NAK: {
       retUdfGroups.push_back(utility::kUdfAclRoceOpcodeGroupName);
       retUdfGroups.push_back(utility::kUdfAclAethNakGroupName);
@@ -574,6 +622,23 @@ void AgentArsBase::addAclAndStat(
           std::nullopt,
           std::nullopt);
       break;
+    case AclType::UDF_FLOWLET_VXLAN: {
+      config->udfConfig() = utility::addUdfAclConfig(
+          utility::kUdfOffsetVxlanBthOpcode |
+          utility::kUdfOffsetVxlanInnerUdpDstPort |
+          utility::kUdfOffsetVxlanBthReserved);
+      auto udfTable = utility::vxlanRoceUdfTableEntries();
+      addRoceAcl(
+          config,
+          aclName,
+          counterName,
+          isSai,
+          std::nullopt,
+          std::nullopt,
+          std::nullopt,
+          std::nullopt,
+          std::move(udfTable));
+    } break;
     case AclType::UDF_NAK: {
       config->udfConfig() = utility::addUdfAclConfig(
           utility::kUdfOffsetBthOpcode | utility::kUdfOffsetAethSyndrome);

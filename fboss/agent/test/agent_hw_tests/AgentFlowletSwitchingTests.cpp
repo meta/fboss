@@ -1110,6 +1110,24 @@ TEST_F(AgentFlowletSwitchingTest, VerifyUdfFlowletWithUdfAckToFlowlet) {
       AclType::UDF_FLOWLET_WITH_UDF_ACK, AclType::FLOWLET);
 }
 
+// VXLAN-encapsulated RoCE: the opcode UDF counts from the outer UDP
+// header, so the ACK opcode is matched at the shifted offset.
+// Dedicated fixture so only this test declares VXLAN_ENCAP.
+class AgentFlowletSwitchingVxlanTest : public AgentFlowletSwitchingTest {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    auto features = AgentFlowletSwitchingTest::getProductionFeaturesVerified();
+    features.push_back(ProductionFeature::VXLAN_ENCAP);
+    return features;
+  }
+};
+
+TEST_F(AgentFlowletSwitchingVxlanTest, VerifyUdfAckVxlanEncapRoce) {
+  flowletSwitchingAclHitHelper(
+      AclType::UDF_FLOWLET_VXLAN, AclType::UDF_FLOWLET_VXLAN);
+}
+
 class AgentFlowletSprayTest : public AgentFlowletSwitchingTest {
  protected:
   void setCmdLineFlagOverrides() const override {
