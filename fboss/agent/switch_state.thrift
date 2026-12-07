@@ -607,6 +607,7 @@ struct SwitchSettingsFields {
   66: optional string vxlanRouterMac;
   67: bool staticFdbEvictDynamic = false;
   68: optional i32 maxNeighborsPerPort;
+  69: optional switch_config.CsigConfig csigConfig;
 }
 
 struct RoutePrefix {

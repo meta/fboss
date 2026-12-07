@@ -1186,3 +1186,96 @@ TEST(SwitchSettingsTest, ecmpWidthSerializesToThrift) {
   auto unset = make_shared<SwitchSettings>();
   EXPECT_FALSE(unset->toThrift().ecmpWidth().has_value());
 }
+
+TEST(SwitchSettingsTest, csigProfileChange) {
+  auto platform = createMockPlatform();
+  auto initial = std::make_shared<SwitchState>();
+  cfg::SwitchConfig config;
+  config.switchSettings()->l2LearningMode() = cfg::L2LearningMode::SOFTWARE;
+  auto baseline = publishAndApplyConfig(initial, &config, platform.get());
+  ASSERT_NE(baseline, nullptr);
+  auto& csig = config.csig().ensure();
+  csig.tagAction() = cfg::CsigTagAction::UPDATE;
+  cfg::CsigProfile profile;
+  profile.tag()->format() = cfg::CsigTagFormat::COMPACT;
+  profile.tag()->etherType() = 0x9900;
+  profile.measurement()->signal() = cfg::CsigSignal::AVAILABLE_BANDWIDTH;
+  profile.measurement()->bandwidthMeasurement().ensure().intervalUsec() = 256;
+  cfg::CsigBand band;
+  band.id() = 0;
+  band.range()->min() = 0;
+  band.range()->max() = 1000;
+  profile.measurement()->quantization()->set_bands(
+      std::vector<cfg::CsigBand>{band});
+  csig.profiles()->push_back(profile);
+  auto configured = publishAndApplyConfig(baseline, &config, platform.get());
+  ASSERT_NE(configured, nullptr);
+  const auto settings =
+      utility::getFirstNodeIf(configured->getSwitchSettings());
+  const auto stored = settings->getCsigConfig();
+  ASSERT_TRUE(stored.has_value());
+  ASSERT_EQ(stored->profiles()->size(), 1);
+  EXPECT_EQ(*stored->profiles()->front().tag()->etherType(), 0x9900);
+  EXPECT_EQ(
+      *stored->profiles()
+           ->front()
+           .measurement()
+           ->bandwidthMeasurement()
+           ->intervalUsec(),
+      256);
+  config.csig()
+      ->profiles()
+      ->front()
+      .measurement()
+      ->bandwidthMeasurement()
+      ->intervalUsec() = 512;
+  auto changed = publishAndApplyConfig(configured, &config, platform.get());
+  ASSERT_NE(changed, nullptr);
+  EXPECT_EQ(
+      *utility::getFirstNodeIf(changed->getSwitchSettings())
+           ->getCsigConfig()
+           ->profiles()
+           ->front()
+           .measurement()
+           ->bandwidthMeasurement()
+           ->intervalUsec(),
+      512);
+  auto restored = SwitchState::fromThrift(changed->toThrift());
+  const auto restoredCsig =
+      utility::getFirstNodeIf(restored->getSwitchSettings())->getCsigConfig();
+  ASSERT_TRUE(restoredCsig.has_value());
+  EXPECT_EQ(
+      *restoredCsig->profiles()
+           ->front()
+           .measurement()
+           ->bandwidthMeasurement()
+           ->intervalUsec(),
+      512);
+  config.csig().reset();
+  auto cleared = publishAndApplyConfig(changed, &config, platform.get());
+  ASSERT_NE(cleared, nullptr);
+  EXPECT_FALSE(
+      utility::getFirstNodeIf(cleared->getSwitchSettings())
+          ->getCsigConfig()
+          .has_value());
+}
+
+TEST(SwitchSettingsTest, csigRejectsInvalidUniformQuantization) {
+  auto platform = createMockPlatform();
+  auto initial = std::make_shared<SwitchState>();
+  cfg::SwitchConfig config;
+  auto& csig = config.csig().ensure();
+  csig.tagAction() = cfg::CsigTagAction::UPDATE;
+  cfg::CsigProfile profile;
+  profile.tag()->format() = cfg::CsigTagFormat::WIDE;
+  profile.tag()->etherType() = 0x9901;
+  profile.measurement()->signal() = cfg::CsigSignal::DELAY_NSEC;
+  cfg::CsigUniformQuantization quantization;
+  quantization.bandCount() = 1024;
+  quantization.base() = 0;
+  quantization.step() = 3;
+  profile.measurement()->quantization()->set_uniform(quantization);
+  csig.profiles()->push_back(profile);
+  EXPECT_THROW(
+      publishAndApplyConfig(initial, &config, platform.get()), FbossError);
+}

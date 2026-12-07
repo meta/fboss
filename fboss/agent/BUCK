@@ -793,6 +793,7 @@ cpp_library(
         ":buffer_utils",
         ":constants",
         ":core",
+        ":csig_config",
         ":fboss-error",
         ":loadbalancer_utils",
         ":pfc_utils",
@@ -1445,6 +1446,7 @@ cpp_library(
         "ndp/IPv6RouteAdvertiser.h",
     ],
     deps = [
+        ":csig_config",
         "//fboss/agent/if:mpls-cpp2-serialization",
         "//fboss/agent/lldp:lldp_structs-cpp2-serialization",
         "//fboss/fsdb/if:fsdb_oper-cpp2-serialization",
@@ -1788,6 +1790,14 @@ cpp_library(
         "fbsource//xplat/folly/logging:logging",
         "//fboss/agent/if:fboss-cpp2-serialization",
     ],
+)
+
+cpp_library(
+    name = "csig_config",
+    srcs = ["CsigConfig.cpp"],
+    headers = ["CsigConfig.h"],
+    deps = [":fboss-error"],
+    exported_deps = [":switch_config-cpp2-types"],
 )
 
 cpp_library(

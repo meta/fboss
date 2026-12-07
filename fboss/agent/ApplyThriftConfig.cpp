@@ -8,6 +8,7 @@
  *
  */
 #include "fboss/agent/ApplyThriftConfig.h"
+#include "fboss/agent/CsigConfig.h"
 
 #include <fboss/thrift_cow/nodes/ThriftMapNode-inl.h>
 #include <fmt/format.h>
@@ -6957,6 +6958,15 @@ shared_ptr<SwitchSettings> ThriftConfigApplier::updateSwitchSettings(
           std::move(newFlowletSwitchingConfig));
       switchSettingsChange = true;
     }
+  }
+
+  const auto newCsigConfig = cfg_->csig().to_optional();
+  if (newCsigConfig) {
+    validateCsigConfig(*newCsigConfig);
+  }
+  if (newCsigConfig != origSwitchSettings->getCsigConfig()) {
+    newSwitchSettings->setCsigConfig(newCsigConfig);
+    switchSettingsChange = true;
   }
 
   std::optional<std::string> newFirmwarePath;
