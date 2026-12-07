@@ -27,8 +27,30 @@ struct TunnelAttributesTypes<SAI_TUNNEL_TYPE_IPINIP> {
   using EnumType = sai_tunnel_attr_t;
   using OverlayInterface =
       SaiAttribute<EnumType, SAI_TUNNEL_ATTR_OVERLAY_INTERFACE, SaiObjectIdT>;
+#if defined(CHENAB_SAI_SDK)
+  using EncapSrcIp = SaiAttribute<
+      EnumType,
+      SAI_TUNNEL_ATTR_ENCAP_SRC_IP,
+      folly::IPAddress,
+      StdNullOptDefault<folly::IPAddress>>;
+  using EncapTtlMode = SaiAttribute<
+      EnumType,
+      SAI_TUNNEL_ATTR_ENCAP_TTL_MODE,
+      sai_int32_t,
+      StdNullOptDefault<sai_int32_t>>;
+  using EncapDscpMode = SaiAttribute<
+      EnumType,
+      SAI_TUNNEL_ATTR_ENCAP_DSCP_MODE,
+      sai_int32_t,
+      StdNullOptDefault<sai_int32_t>>;
+#else
   using EncapSrcIp =
       SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_SRC_IP, folly::IPAddress>;
+  using EncapTtlMode =
+      SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_TTL_MODE, sai_int32_t>;
+  using EncapDscpMode =
+      SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_DSCP_MODE, sai_int32_t>;
+#endif
   using DecapTtlMode =
       SaiAttribute<EnumType, SAI_TUNNEL_ATTR_DECAP_TTL_MODE, sai_int32_t>;
   using DecapDscpMode =
@@ -39,10 +61,6 @@ struct TunnelAttributesTypes<SAI_TUNNEL_TYPE_IPINIP> {
   // SAI_TUNNEL_ATTR_DECAP_QOS_DSCP_TO_TC_MAP does not exist in SAI specs older
   // than the SRv6 tunnel support below.
   using DecapQosDscpToTcMap = void;
-  using EncapTtlMode =
-      SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_TTL_MODE, sai_int32_t>;
-  using EncapDscpMode =
-      SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_DSCP_MODE, sai_int32_t>;
   using EncapEcnMode =
       SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_ECN_MODE, sai_int32_t>;
   // VXLAN-only attributes (tunnel maps).
@@ -313,8 +331,11 @@ SAI_ATTRIBUTE_NAME(IpInIpTunnel, EncapTtlMode);
 SAI_ATTRIBUTE_NAME(IpInIpTunnel, EncapDscpMode);
 SAI_ATTRIBUTE_NAME(IpInIpTunnel, EncapEcnMode);
 
-// Only the VXLAN-only attributes need names here; the rest are identical
-// types to their IP-in-IP counterparts, already named above.
+#if defined(CHENAB_SAI_SDK)
+SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapSrcIp);
+SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapTtlMode);
+SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapDscpMode);
+#endif
 SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapMappers);
 SAI_ATTRIBUTE_NAME(VxlanTunnel, DecapMappers);
 
