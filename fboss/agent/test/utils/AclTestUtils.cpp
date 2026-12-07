@@ -24,10 +24,6 @@ std::string kDefaultAclTable() {
   return cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE();
 }
 
-std::string kTtldAclTable() {
-  return "ttld-acl-table";
-}
-
 std::string kIpv6AclTable() {
   return "ipv6-acl-table";
 }
@@ -593,50 +589,6 @@ getAclTableGroup(cfg::SwitchConfig& config, cfg::AclStage aclStage) {
   return nullptr;
 }
 
-void setupDefaultPostLookupIngressAclTableGroup(cfg::SwitchConfig& config) {
-  if (config.switchSettings()->switchIdToSwitchInfo()->empty()) {
-    return;
-  }
-  auto switchId2SwitchInfo = *config.switchSettings()->switchIdToSwitchInfo();
-  std::optional<cfg::SdkVersion> version{};
-  if (config.sdkVersion()) {
-    version = *config.sdkVersion();
-  }
-
-  HwAsicTable asicTable(switchId2SwitchInfo, version, *config.dsfNodes());
-
-  if (!asicTable.isFeatureSupportedOnAnyAsic(
-          HwAsic::Feature::INGRESS_POST_LOOKUP_ACL_TABLE)) {
-    return;
-  }
-
-  if (getAclTableGroup(config, cfg::AclStage::INGRESS_POST_LOOKUP)) {
-    return;
-  }
-  utility::addAclTableGroup(
-      &config,
-      cfg::AclStage::INGRESS_POST_LOOKUP,
-      cfg::switch_config_constants::
-          DEFAULT_POST_LOOKUP_INGRESS_ACL_TABLE_GROUP());
-  utility::addAclTable(
-      &config,
-      cfg::AclStage::INGRESS_POST_LOOKUP,
-      cfg::switch_config_constants::DEFAULT_POST_LOOKUP_INGRESS_ACL_TABLE(),
-      0,
-      {
-          cfg::AclTableActionType::COUNTER,
-          cfg::AclTableActionType::PACKET_ACTION,
-          cfg::AclTableActionType::SET_USER_DEFINED_TRAP,
-          cfg::AclTableActionType::SET_DSCP,
-      },
-      {
-          cfg::AclTableQualifier::ETHER_TYPE,
-          cfg::AclTableQualifier::DSCP,
-          cfg::AclTableQualifier::LOOKUP_CLASS_ROUTE,
-      },
-      {});
-}
-
 void setupDefaultIngressAclTableGroup(cfg::SwitchConfig& config) {
   if (getAclTableGroup(config, cfg::AclStage::INGRESS)) {
     // default table group already exists
@@ -675,32 +627,6 @@ cfg::AclTable* getAclTable(
     }
   }
   return nullptr;
-}
-
-cfg::AclTable* addTtldAclTable(
-    cfg::SwitchConfig* cfg,
-    cfg::AclStage aclStage,
-    const int aclTablePriority) {
-  return addAclTable(
-      cfg,
-      aclStage,
-      kTtldAclTable(),
-      aclTablePriority,
-      {
-          // action types
-      },
-      {
-          cfg::AclTableQualifier::ETHER_TYPE,
-          cfg::AclTableQualifier::SRC_IPV4,
-          cfg::AclTableQualifier::SRC_IPV6,
-          cfg::AclTableQualifier::IP_PROTOCOL_NUMBER,
-          cfg::AclTableQualifier::IP_TYPE,
-          cfg::AclTableQualifier::IPV6_NEXT_HEADER,
-          cfg::AclTableQualifier::TTL,
-      },
-      {
-          // udf groups
-      });
 }
 
 std::set<cfg::AclTableQualifier> getRequiredQualifers(
