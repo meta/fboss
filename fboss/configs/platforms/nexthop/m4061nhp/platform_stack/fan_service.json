@@ -17,44 +17,121 @@
       "tempToPwmMaps": {
         "OPTIC_TYPE_1600_GENERIC": {
           "0": 60,
-          "58": 80,
-          "62": 90,
-          "65": 100
+          "67": 80
         },
         "OPTIC_TYPE_800_GENERIC": {
           "0": 60,
-          "58": 80,
-          "62": 90,
-          "65": 100
+          "67": 80
         },
         "OPTIC_TYPE_800_ZR": {
           "0": 60,
-          "58": 80,
-          "62": 90,
-          "65": 100
+          "67": 80
         },
         "OPTIC_TYPE_400_GENERIC": {
           "0": 60,
-          "58": 80,
-          "62": 90,
-          "65": 100
+          "67": 80
         },
         "OPTIC_TYPE_200_GENERIC": {
           "0": 60,
-          "58": 80,
-          "62": 90,
-          "65": 100
+          "67": 80
         },
         "OPTIC_TYPE_100_GENERIC": {
           "0": 60,
-          "58": 80,
-          "62": 90,
-          "65": 100
+          "67": 80
         }
       }
     }
   ],
-  "sensors": [],
+  "sensors": [
+    {
+      "sensorName": "ASIC_TEMP_MAX_C",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
+      "normalUpTable": {
+        "0": 60,
+        "95": 80
+      },
+      "normalDownTable": {
+        "0": 60,
+        "90": 80
+      },
+      "failUpTable": {
+        "0": 60,
+        "95": 80
+      },
+      "failDownTable": {
+        "0": 60,
+        "90": 80
+      }
+    },
+    {
+      "sensorName": "CPU_TCTL_TEMP",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
+      "normalUpTable": {
+        "0": 60,
+        "85": 80
+      },
+      "normalDownTable": {
+        "0": 60,
+        "80": 80
+      },
+      "failUpTable": {
+        "0": 60,
+        "85": 80
+      },
+      "failDownTable": {
+        "0": 60,
+        "80": 80
+      }
+    },
+    {
+      "sensorName": "NVME_COMPOSITE_TEMP",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
+      "normalUpTable": {
+        "0": 60,
+        "81": 80
+      },
+      "normalDownTable": {
+        "0": 60,
+        "76": 80
+      },
+      "failUpTable": {
+        "0": 60,
+        "81": 80
+      },
+      "failDownTable": {
+        "0": 60,
+        "76": 80
+      }
+    },
+    {
+      "sensorName": "CHASSIS_INTAKE",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
+      "normalUpTable": {
+        "0": 60,
+        "35": 70,
+        "40": 80,
+        "45": 100
+      },
+      "normalDownTable": {
+        "0": 60,
+        "32": 70,
+        "37": 80,
+        "42": 100
+      },
+      "failUpTable": {
+        "0": 60,
+        "35": 70,
+        "40": 80,
+        "45": 100
+      },
+      "failDownTable": {
+        "0": 60,
+        "32": 70,
+        "37": 80,
+        "42": 100
+      }
+    }
+  ],
   "shutdownCmd": "/usr/sbin/shutdown -h now",
   "shutdownCondition": {
     "numOvertempSensorForShutdown": 2,
@@ -131,6 +208,10 @@
       "zoneType": "ZONE_TYPE_MAX",
       "zoneName": "zone1",
       "sensorNames": [
+        "ASIC_TEMP_MAX_C",
+        "CPU_TCTL_TEMP",
+        "NVME_COMPOSITE_TEMP",
+        "CHASSIS_INTAKE",
         "osfp_group"
       ],
       "fanNames": [
