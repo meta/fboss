@@ -153,17 +153,17 @@ sai_status_t __wrap_sai_api_initialize(
     // Reset service table iterator
     services->profile_get_next_value(0, nullptr, nullptr);
 
-    std::array<const char*, 32> variables;
-    std::array<const char*, 32> values;
-    int size = 0;
-
-    while (services->profile_get_next_value(
-               0, &variables[size], &values[size]) != -1) {
-      size++;
+    vector<const char*> variables;
+    vector<const char*> values;
+    const char* variable = nullptr;
+    const char* value = nullptr;
+    while (services->profile_get_next_value(0, &variable, &value) != -1) {
+      variables.push_back(variable);
+      values.push_back(value);
     }
 
     SaiTracer::getInstance()->logApiInitialize(
-        variables.data(), values.data(), size);
+        variables.data(), values.data(), variables.size());
   }
 
   return rv;
