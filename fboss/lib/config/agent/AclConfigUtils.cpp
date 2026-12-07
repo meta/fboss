@@ -377,6 +377,25 @@ bool setupDefaultAclTableGroups(cfg::SwitchConfig& config, const HwAsic& asic) {
   return true;
 }
 
+bool setupEmptyDefaultAclTableGroup(
+    cfg::SwitchConfig& config,
+    const HwAsic& asic) {
+  if (!asic.isSupported(HwAsic::Feature::ACL_TABLE_GROUP)) {
+    return false;
+  }
+  if (getAclTableGroup(config, cfg::AclStage::INGRESS) ||
+      config.aclTableGroup()) {
+    return true;
+  }
+  auto& group = addAclTableGroup(
+      config, cfg::AclStage::INGRESS, kDefaultAclTableGroupName);
+  auto& table = addAclTable(
+      group, defaultIngressAclTableName(), 0 /* priority */, {}, {}, {});
+  table.aclEntries() = std::move(*config.acls());
+  config.acls() = {};
+  return true;
+}
+
 void addAclEntryToDefaultAclTable(
     cfg::SwitchConfig& config,
     cfg::AclEntry acl,

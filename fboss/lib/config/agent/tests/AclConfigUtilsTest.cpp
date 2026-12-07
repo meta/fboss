@@ -124,4 +124,33 @@ TEST(AclConfigUtilsTest, MigratesAclsForChenabMultipleTables) {
   expectAclMigrationWithAdditionalTable(asic, "ttld-acl-table");
 }
 
+TEST(AclConfigUtilsTest, SetsUpEmptyDefaultAclTableGroupForChenab) {
+  ChenabAsic asic(
+      0, makeSwitchInfo(cfg::AsicType::ASIC_TYPE_CHENAB, cfg::SwitchType::NPU));
+
+  cfg::AclEntry acl;
+  acl.name() = "existing-acl";
+  cfg::SwitchConfig config;
+  config.acls() = {acl};
+
+  EXPECT_TRUE(utility::setupEmptyDefaultAclTableGroup(config, asic));
+  EXPECT_TRUE(utility::setupEmptyDefaultAclTableGroup(config, asic));
+
+  cfg::AclTable table;
+  table.name() = cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE();
+  table.priority() = 0;
+  table.aclEntries() = {acl};
+  table.actionTypes() = {};
+  table.qualifiers() = {};
+  table.udfGroups() = {};
+  cfg::AclTableGroup group;
+  group.name() = "acl-table-group-ingress";
+  group.aclTables() = {table};
+  group.stage() = cfg::AclStage::INGRESS;
+  cfg::SwitchConfig expected;
+  expected.aclTableGroups() = {group};
+
+  EXPECT_EQ(config, expected);
+}
+
 } // namespace facebook::fboss

@@ -859,14 +859,14 @@ cfg::SwitchConfig generateSwitchConfig(
 
   cfg::SwitchConfig switchConfig;
   switchConfig.switchSettings() = std::move(switchSettings);
-  utility::setupDefaultAclTableGroups(switchConfig, *asic);
 
   // DEFAULT and LINK_TEST are standalone service configurations, so they need
-  // a usable port graph and control-plane policy. HW_TEST and BENCHMARK remain
-  // intentionally minimal because their test fixtures construct the required
-  // switch state.
+  // the ASIC's ACL tables, a usable port graph and control-plane policy.
+  // HW_TEST and BENCHMARK remain intentionally minimal because their test
+  // fixtures construct the required switch state, including their ACL tables.
   if (inputs.profile == ConfigProfileType::DEFAULT ||
       inputs.profile == ConfigProfileType::LINK_TEST) {
+    utility::setupDefaultAclTableGroups(switchConfig, *asic);
     utility::addDefaultCpuQueueConfig(switchConfig, *asic);
     utility::addDefaultCpuTrafficPolicyConfig(
         switchConfig,
@@ -883,6 +883,8 @@ cfg::SwitchConfig generateSwitchConfig(
     if (inputs.profile == ConfigProfileType::LINK_TEST) {
       assignLinkTestInterfaceIpAddresses(switchConfig);
     }
+  } else {
+    utility::setupEmptyDefaultAclTableGroup(switchConfig, *asic);
   }
   return switchConfig;
 }

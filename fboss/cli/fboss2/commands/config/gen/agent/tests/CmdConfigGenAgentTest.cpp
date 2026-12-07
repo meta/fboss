@@ -743,6 +743,39 @@ TEST(AgentConfigGenTest, RejectsUnsupportedMultiNpuSwitchSettings) {
   EXPECT_THROW(generateSwitchSettings(descriptor), FbossError);
 }
 
+TEST(AgentConfigGenTest, GeneratesEmptyDefaultAclTableGroupForChenabTests) {
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+  writePlatformDescriptor(
+      getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor") /
+          "platform_descriptor.json",
+      1,
+      kPlatform,
+      PlatformType::PLATFORM_MINIPACK3N,
+      cfg::AsicType::ASIC_TYPE_CHENAB);
+
+  cfg::AclTable table;
+  table.name() = cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE();
+  table.priority() = 0;
+  table.aclEntries() = {};
+  table.actionTypes() = {};
+  table.qualifiers() = {};
+  table.udfGroups() = {};
+  cfg::AclTableGroup group;
+  group.name() = "acl-table-group-ingress";
+  group.aclTables() = {table};
+  group.stage() = cfg::AclStage::INGRESS;
+  const std::vector<cfg::AclTableGroup> expected{group};
+
+  for (const auto profile : {kProfile, kBenchmarkProfile}) {
+    SCOPED_TRACE(std::string(profile));
+    const auto switchConfig = generateSwitchConfig(resolveAgentConfigInputs(
+        fbossRoot, kPlatform, profile, std::nullopt, std::nullopt, "hw_test"));
+    EXPECT_EQ(*switchConfig.aclTableGroups(), expected);
+  }
+}
+
 TEST(AgentConfigGenTest, GeneratesDefaultAclTableGroup) {
   folly::test::TemporaryDirectory temporaryDirectory;
   const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
