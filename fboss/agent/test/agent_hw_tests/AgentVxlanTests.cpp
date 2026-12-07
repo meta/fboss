@@ -386,36 +386,122 @@ class AgentVxlanTest : public AgentHwTest {
     return packets;
   }
 
-  // Send numFlows flows to dst and return the per-port egress
-  // packet deltas once every flow has egressed.
-  std::map<PortID, int64_t> countEgressPackets(
+  // Load balance verification for the ECMP tests, following the
+  // utility::pumpTrafficAndVerifyLoadBalanced shape: pump many
+  // distinct flows in one burst, wait once at the end for all of
+  // them to egress, then check the spread. Pumping 10000 flows
+  // (the ECMP default count) keeps a 25% deviation bound
+  // meaningful; 64 flows cannot distinguish a skewed hash from
+  // sampling noise. Flows vary over a 100 x 100 grid of inner
+  // source addresses and source ports so the two hash fields vary
+  // independently. Waiting after each packet, as
+  // ensureSendPacketOutOfPort does, costs 2s per packet and must
+  // not come back here.
+  static constexpr int kLoadBalanceGridSize = 100;
+  static constexpr int kLoadBalanceFlowCount =
+      kLoadBalanceGridSize * kLoadBalanceGridSize;
+  static constexpr int kLoadBalanceDeviationPct = 25;
+
+  // Per-port egress deltas for one burst: packet counts and
+  // outBytes, both measured from before/after snapshots so
+  // background traffic cannot keep a clear-wait from finishing.
+  struct EgressDeltas {
+    std::map<PortID, int64_t> packets;
+    std::map<PortID, int64_t> bytes;
+  };
+
+  // Send the load balance flows out of ingressPort in one burst,
+  // with no per-packet wait, and return per-port deltas once all
+  // flows have egressed.
+  EgressDeltas sendLoadBalanceFlowsAndCountEgress(
       const folly::IPAddressV6& dst,
-      int numFlows,
       const std::vector<PortID>& ports,
-      std::optional<size_t> ingressIdx = std::nullopt,
-      std::map<PortID, int64_t>* egressBytes = nullptr) {
+      PortID ingressPort) {
     auto before = portStatsSnapshot(ports);
-    for (int i = 0; i < numFlows; ++i) {
-      auto packet = makeInnerPacket(
-          folly::IPAddressV6("100::" + std::to_string(10 + i)),
-          dst,
-          static_cast<uint16_t>(8000 + i),
-          8001);
-      if (ingressIdx.has_value()) {
-        this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-            std::move(packet), logicalPort(*ingressIdx));
+    for (int srcIdx = 0; srcIdx < kLoadBalanceGridSize; ++srcIdx) {
+      for (int sportIdx = 0; sportIdx < kLoadBalanceGridSize; ++sportIdx) {
+        auto packet = makeInnerPacket(
+            folly::IPAddressV6("100::" + std::to_string(10 + srcIdx)),
+            dst,
+            static_cast<uint16_t>(8000 + sportIdx),
+            8001);
+        getAgentEnsemble()->sendPacketAsync(
+            std::move(packet), PortDescriptor(ingressPort), std::nullopt);
+      }
+    }
+    auto packets = egressPacketDeltas(ports, before, kLoadBalanceFlowCount);
+    auto after = portStatsSnapshot(ports);
+    std::map<PortID, int64_t> bytes;
+    for (const auto& port : ports) {
+      bytes[port] = *after[port].outBytes_() - *before[port].outBytes_();
+    }
+    return {packets, bytes};
+  }
+
+  EgressDeltas sendDecapLoadBalanceFlowsAndCountEgress(
+      const std::vector<PortID>& ports,
+      PortID ingressPort,
+      int64_t& outerLen) {
+    auto before = portStatsSnapshot(ports);
+    outerLen = 0;
+    for (int srcIdx = 0; srcIdx < kLoadBalanceGridSize; ++srcIdx) {
+      for (int sportIdx = 0; sportIdx < kLoadBalanceGridSize; ++sportIdx) {
+        auto txPacket = utility::makeVxlanTxPacket(
+            utility::makeAllocator(this->getSw()),
+            this->getVlanIDForTx(),
+            kRemoteMac,
+            intfMac(),
+            kDecapRemoteVtep,
+            kDecapLocalVtep,
+            kVni,
+            kHostMac,
+            stationMac(),
+            folly::IPAddressV6("100::" + std::to_string(10 + srcIdx)),
+            kDecapInnerDstIp,
+            static_cast<uint16_t>(8000 + sportIdx),
+            8001);
+        outerLen =
+            static_cast<int64_t>(txPacket->buf()->computeChainDataLength());
+        getAgentEnsemble()->sendPacketAsync(
+            std::move(txPacket), PortDescriptor(ingressPort), std::nullopt);
+      }
+    }
+    auto packets = egressPacketDeltas(ports, before, kLoadBalanceFlowCount);
+    auto after = portStatsSnapshot(ports);
+    std::map<PortID, int64_t> bytes;
+    for (const auto& port : ports) {
+      bytes[port] = *after[port].outBytes_() - *before[port].outBytes_();
+    }
+    return {packets, bytes};
+  }
+
+  // Every packet must land on a member, and member egress must sit
+  // within 25% deviation, as in the ECMP load balance tests.
+  // Balance is judged on the burst deltas, not the absolute
+  // counters, so no stats are cleared or waited on.
+  void expectBalancedEgress(
+      const std::vector<PortID>& ports,
+      const std::set<int>& memberIdx,
+      const EgressDeltas& deltas) {
+    std::vector<PortID> memberPorts;
+    for (size_t i = 0; i < ports.size(); ++i) {
+      if (memberIdx.count(static_cast<int>(i))) {
+        EXPECT_GT(deltas.packets.at(ports[i]), 0)
+            << "expected underlay egress on port " << ports[i];
+        memberPorts.push_back(ports[i]);
       } else {
-        this->sendPacketSwitchedAsync(std::move(packet));
+        EXPECT_EQ(deltas.packets.at(ports[i]), 0)
+            << "unexpected underlay egress on port " << ports[i];
       }
     }
-    auto packets = egressPacketDeltas(ports, before, numFlows);
-    if (egressBytes) {
-      for (const auto& port : ports) {
-        auto after = getLatestPortStats(port);
-        (*egressBytes)[port] = *after.outBytes_() - *before[port].outBytes_();
-      }
+    std::map<PortID, HwPortStats> memberStats;
+    for (const auto& port : memberPorts) {
+      HwPortStats stats;
+      stats.outBytes_() = deltas.bytes.at(port);
+      memberStats[port] = stats;
     }
-    return packets;
+    EXPECT_TRUE(utility::isLoadBalanced(memberStats, kLoadBalanceDeviationPct))
+        << "egress not balanced within 25% across members";
   }
 
   PortID mirrorPort() const {
@@ -563,14 +649,13 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
     auto ports = firstNLogicalPorts(4);
     // Inject on a port outside the ECMP member set, so the
     // member counters see only encapped egress.
-    std::map<PortID, int64_t> egressBytes;
-    auto packets =
-        countEgressPackets(kOverlayDstEcmp, 64, ports, 4, &egressBytes);
+    auto deltas = sendLoadBalanceFlowsAndCountEgress(
+        kOverlayDstEcmp, ports, logicalPort(4));
     int64_t encappedLen = innerPacketLength(kOverlayDstEcmp) + kVxlanOverhead;
     for (const auto& port : ports) {
-      EXPECT_GT(packets[port], 0);
-      EXPECT_EQ(egressBytes[port], packets[port] * encappedLen);
+      EXPECT_EQ(deltas.bytes[port], deltas.packets[port] * encappedLen);
     }
+    expectBalancedEgress(ports, {0, 1, 2, 3}, deltas);
   }
 
   void setupUnderlayEcmp() {
@@ -588,10 +673,9 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
 
   void verifyUnderlayEcmp() {
     auto ports = firstNLogicalPorts(4);
-    auto packets = countEgressPackets(kOverlayDst, 64, ports, 4);
-    for (const auto& port : ports) {
-      EXPECT_GT(packets[port], 0);
-    }
+    auto deltas =
+        sendLoadBalanceFlowsAndCountEgress(kOverlayDst, ports, logicalPort(4));
+    expectBalancedEgress(ports, {0, 1, 2, 3}, deltas);
   }
 
   void setupUnderlayReresolution() {
@@ -612,16 +696,9 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
 
   void verifyUnderlayLb(const std::set<int>& memberIdx) {
     auto ports = firstNLogicalPorts(4);
-    auto packets = countEgressPackets(kOverlayDst, 64, ports, 4);
-    for (int i = 0; i < 4; ++i) {
-      if (memberIdx.count(i)) {
-        EXPECT_GT(packets[ports[i]], 0)
-            << "expected underlay egress on port " << ports[i];
-      } else {
-        EXPECT_EQ(packets[ports[i]], 0)
-            << "unexpected underlay egress on port " << ports[i];
-      }
-    }
+    auto deltas =
+        sendLoadBalanceFlowsAndCountEgress(kOverlayDst, ports, logicalPort(4));
+    expectBalancedEgress(ports, memberIdx, deltas);
   }
 
   void verifyUnderlayReresolution() {
@@ -654,7 +731,7 @@ TEST_F(AgentVxlanEncapTest, encapOnCorrectEgressPortPerVtep) {
 
 // host [overlay vrf] - local-vtep - tunnel [default vrf] - remote-vteps - hosts
 // (ports 0-3)
-TEST_F(AgentVxlanEncapTest, egressOverlayEcmp) {
+TEST_F(AgentVxlanEncapTest, encapOverlayEcmp) {
   auto setup = [this]() {
     applyHashConfig();
     setupOverlayEcmp();
@@ -761,38 +838,14 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
 
   void verifyDecapEcmp() {
     auto ports = logicalPorts({1, 2, 3, 4});
-    auto before = portStatsSnapshot(ports);
     int64_t outerLen = 0;
-    constexpr int kNumFlows = 64;
-    for (int i = 0; i < kNumFlows; ++i) {
-      auto txPacket = utility::makeVxlanTxPacket(
-          utility::makeAllocator(this->getSw()),
-          this->getVlanIDForTx(),
-          kRemoteMac,
-          intfMac(),
-          kDecapRemoteVtep,
-          kDecapLocalVtep,
-          kVni,
-          kHostMac,
-          stationMac(),
-          kDecapInnerSrcIp,
-          kDecapInnerDstIp,
-          static_cast<uint16_t>(8000 + i),
-          8001);
-      outerLen =
-          static_cast<int64_t>(txPacket->buf()->computeChainDataLength());
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(txPacket), logicalPort(0));
-    }
-    auto packets = egressPacketDeltas(ports, before, kNumFlows);
+    auto deltas = sendDecapLoadBalanceFlowsAndCountEgress(
+        ports, logicalPort(0), outerLen);
     int64_t innerLen = outerLen - kVxlanOverhead;
     for (auto port : ports) {
-      auto after = getLatestPortStats(port);
-      EXPECT_GT(packets[port], 0);
-      EXPECT_EQ(
-          *after.outBytes_() - *before[port].outBytes_(),
-          packets[port] * innerLen);
+      EXPECT_EQ(deltas.bytes[port], deltas.packets[port] * innerLen);
     }
+    expectBalancedEgress(ports, {0, 1, 2, 3}, deltas);
   }
 };
 
