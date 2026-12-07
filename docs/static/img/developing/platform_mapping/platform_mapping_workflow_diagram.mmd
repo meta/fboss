@@ -1,0 +1,36 @@
+flowchart LR
+  subgraph SRC["platform_mapping/ inputs"]
+    direction TB
+    MAP["<b>Port and lane wiring</b><br/>PLATFORM_static_mapping.csv<br/>PLATFORM_port_profile_mapping.csv"]
+    SET["<b>Port settings</b><br/>PLATFORM_profile_settings.csv<br/>PLATFORM_si_settings.csv"]
+    PD["<b>Platform identity</b><br/>PLATFORM_platform_descriptor.csv<br/>(recommended from day 0)"]
+  end
+
+  GEN{{"<b>platform_mapping_v2</b><br/>run-helper.sh"}}
+  MAP --> GEN
+  SET --> GEN
+  PD --> GEN
+
+  subgraph OUT["platform_mapping/generated/"]
+    direction TB
+    PMJ["platform_mapping.json"]
+    PDJ["platform_descriptor.json"]
+    RAW["raw_platform_mapping.json<br/>port_id_to_port_assignment.json"]
+  end
+
+  GEN --> PMJ & PDJ & RAW
+
+  RT["<b>wedge_agent / qsfp_service</b><br/>config-driven platform detection,<br/>port programming"]
+  PMJ --> RT
+  PDJ --> RT
+  RAW --> RT
+
+  CFG["<b>fboss2 config gen agent</b><br/>Agent configurations"]
+  PDJ --> CFG
+  RAW --> CFG
+
+  V3["<b>asic_config_v3</b><br/>ASIC config for SDK/SAI init"]
+  MAP --> V3
+
+  classDef recommended fill:#d5e8d4,stroke:#2e7d32,stroke-width:2px;
+  class PD recommended;
