@@ -3,7 +3,7 @@
         "(c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.",
         "This file is generated. Do not modify it manually!",
         "@codegen-source : configerator\/raw_configs\/neteng\/fboss\/coop\/inputs\/platform_to_agent_sdk_version",
-        "@generated SignedSource<<18637e8df3a0b56c8ba7eb05d231cde4>>"
+        "@generated SignedSource<<fc5fb6140ff03f6e435a5c19d4754e77>>"
     ],
     "WEDGE400": [
         {
@@ -42,6 +42,18 @@
         }
     ],
     "MONTBLANC": [
+        {
+            "rolloutType": "PRODUCTION",
+            "asicSdk": "6.5.32",
+            "saiSdk": "13.3.0.0_odp",
+            "saiVersion": "1.16.1"
+        },
+        {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.36",
+            "saiSdk": "16.0_ea_odp",
+            "saiVersion": "1.18.1"
+        },
         {
             "rolloutType": "PRODUCTION",
             "asicSdk": "6.5.30",
