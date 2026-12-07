@@ -2094,7 +2094,7 @@ TEST_F(AgentCoppQosTest, HighVsLowerPriorityCpuQueueTrafficPrioritization) {
         this->switchIdForPort(this->portIdsForTest()[0]),
         utility::getCoppMidPriQueueId(this->getAgentEnsemble()->getL3Asics()),
         kReceiveRetries,
-        highPriorityCoppQueueStatsBefore + kHigherPriorityPacketCount);
+        midPriorityCoppQueueStatsBefore + kHigherPriorityPacketCount);
 
     EXPECT_EQ(
         kHigherPriorityPacketCount,
