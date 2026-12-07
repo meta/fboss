@@ -756,7 +756,7 @@
   "chassisEepromDevicePath": "/SMB_SLOT@0/[IDPROM]",
   "numXcvrs": 66,
   "bspKmodsRpmName": "nexthop_bsp_kmods",
-  "bspKmodsRpmVersion": "1.0.0-1",
+  "bspKmodsRpmVersion": "2026.12.2-1",
   "nonBspKmodsToLoad": [
     "i2c_i801",
     "i2c_piix4",
