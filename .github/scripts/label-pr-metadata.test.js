@@ -60,8 +60,8 @@ async function main() {
     ['nexthop', 'accton', 'project:misc', 'bug'],
   );
   assert.deepEqual(unknownProject.removed, ['accton', 'project:misc']);
-  assert.deepEqual(unknownProject.added, [['nexthop']]);
-  assert.deepEqual(unknownProject.created, []);
+  assert.deepEqual(unknownProject.added, [['nexthop', 'unknown-project']]);
+  assert.deepEqual(unknownProject.created, ['unknown-project']);
   assert.match(
     unknownProject.warnings[0],
     /not-a-supported-project.*not recognized/,
@@ -76,25 +76,52 @@ async function main() {
     '[Nexthop][not-a-supported-project] Add platform',
     [],
   );
-  assert.deepEqual(missingCompanyLabel.added, [['nexthop']]);
+  assert.deepEqual(missingCompanyLabel.added, [['nexthop', 'unknown-project']]);
 
   const invalidCompany = await runCase(
     '[Unknown][misc] Add platform',
     ['nexthop', 'project:misc'],
   );
   assert.deepEqual(invalidCompany.removed, ['nexthop', 'project:misc']);
-  assert.deepEqual(invalidCompany.added, []);
+  assert.deepEqual(invalidCompany.added, [['unknown-vendor']]);
+  assert.deepEqual(invalidCompany.created, ['unknown-vendor']);
   assert.equal(invalidCompany.createdComments.length, 1);
   assert.match(
     invalidCompany.createdComments[0].body,
     /company name.*not recognized/,
   );
 
+  const unknownBoth = await runCase(
+    '[Unknown][new-platform] Add platform',
+    ['nexthop', 'project:misc'],
+  );
+  assert.deepEqual(unknownBoth.removed, ['nexthop', 'project:misc']);
+  assert.deepEqual(unknownBoth.added, [['unknown-vendor', 'unknown-project']]);
+  assert.equal(unknownBoth.warnings.length, 2);
+  assert.match(
+    unknownBoth.createdComments[0].body,
+    /company and project names.*not recognized/,
+  );
+
+  const changedUnknown = await runCase(
+    '[Nexthop][new-platform] Add platform',
+    ['unknown-vendor'],
+  );
+  assert.deepEqual(changedUnknown.removed, ['unknown-vendor']);
+  assert.deepEqual(changedUnknown.added, [['nexthop', 'unknown-project']]);
+
   const malformedTitle = await runCase('Add platform', [
     'nexthop',
     'project:misc',
+    'unknown-vendor',
+    'unknown-project',
   ]);
-  assert.deepEqual(malformedTitle.removed, ['nexthop', 'project:misc']);
+  assert.deepEqual(malformedTitle.removed, [
+    'nexthop',
+    'project:misc',
+    'unknown-vendor',
+    'unknown-project',
+  ]);
   assert.deepEqual(malformedTitle.added, []);
   assert.equal(malformedTitle.createdComments.length, 1);
   const warning = malformedTitle.createdComments[0];
@@ -169,9 +196,10 @@ async function main() {
 
   const correctedTitle = await runCase(
     '[Nexthop][misc] Add platform',
-    [],
+    ['unknown-vendor', 'unknown-project', 'keep-open'],
     [userComment, existingWarning],
   );
+  assert.deepEqual(correctedTitle.removed, ['unknown-vendor', 'unknown-project']);
   assert.deepEqual(correctedTitle.added, [['nexthop', 'project:misc']]);
   assert.deepEqual(correctedTitle.createdComments, []);
   assert.deepEqual(correctedTitle.updatedComments, []);
