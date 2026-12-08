@@ -495,13 +495,13 @@ DEFINE_bool(
 
 DEFINE_uint32(
     max_punt_neighbor_probes,
-    0,
+    3,
     "Max probes for a neighbor entry created by a punted packet, "
     "0 to use maxNeighborProbes");
 
 DEFINE_uint32(
     max_punt_pending_neighbor_entries_per_port,
-    0,
+    400,
     "Max pending neighbor entries that punted packets from one ingress port "
     "can create on an interface, 0 for no limit");
 
