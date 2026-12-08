@@ -1,4 +1,4 @@
 "Test Case","Hardware","Vendor","SDK Version","ASIC","Switch Mode","Role","Status","Result Time"
-"warm_boot.ProdInvariantTest.verifyInvariants","wedge400","Broadcom","10.2.0.0_odp","tomahawk3","multi switch","","PASSED","2026-12-07T16:14:21Z"
-"cold_boot.ProdInvariantTest.verifyInvariants","wedge400","Broadcom","10.2.0.0_odp","tomahawk3","multi switch","","PASSED","2026-12-07T16:14:06Z"
-"cold_boot.ProdInvariantRtswTest.verifyInvariants","wedge400","Broadcom","10.2.0.0_odp","tomahawk3","multi switch","","FAILED","2026-12-06T07:55:36Z"
+"warm_boot.ProdInvariantTest.verifyInvariants","wedge400","Broadcom","10.2.0.0_odp","tomahawk3","multi switch","","PASSED","2026-12-08T16:14:38Z"
+"cold_boot.ProdInvariantTest.verifyInvariants","wedge400","Broadcom","10.2.0.0_odp","tomahawk3","multi switch","","PASSED","2026-12-08T16:14:30Z"
+"cold_boot.ProdInvariantRtswTest.verifyInvariants","wedge400","Broadcom","10.2.0.0_odp","tomahawk3","multi switch","","FAILED","2026-12-08T08:50:24Z"
