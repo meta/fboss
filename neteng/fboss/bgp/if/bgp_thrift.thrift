@@ -1939,6 +1939,18 @@ service TBgpService extends fb303.FacebookService {
   TBgpDrainState getDrainState();
 
   /**
+   * Update the drain metadata reported by getDrainState without restarting.
+   * Omitted fields are preserved; an empty drained_interfaces list clears it.
+   * At least one field must be supplied. This does not change routing policies
+   * or verify convergence. The caller must apply and verify the corresponding
+   * policies before reporting the completed drain or undrain here.
+   * CONFIG_APPLIED means metadata was persisted to the daemon's config file
+   * (when configured) and published in memory. Coop owns persistent intent
+   * across config generation and restarts.
+   */
+  BgpConfigChangeResult setDrainState(1: TBgpDrainState drainState);
+
+  /**
    * [Initialization]
    *
    * Check if BGP++ mark itself converged.
