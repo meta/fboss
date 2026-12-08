@@ -492,6 +492,13 @@ DEFINE_bool(
     "Mark a resolved desiredPeerAddressIPv6 neighbor pending once it exhausts "
     "its probes and enters slow retries, instead of keeping it programmed as "
     "reachable; requires ndp_static_neighbor");
+
+DEFINE_uint32(
+    max_punt_neighbor_probes,
+    0,
+    "Max probes for a neighbor entry created by a punted packet, "
+    "0 to use maxNeighborProbes");
+
 DEFINE_bool(
     dsf_single_stage_r128_f40_e16_8k_sys_ports,
     false,

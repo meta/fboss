@@ -43,7 +43,7 @@ void NdpCache::sentNeighborSolicitation(folly::IPAddressV6 ip) {
 void NdpCache::resolve(folly::IPAddressV6 ip) {
   auto intf = getSw()->getState()->getInterfaces()->getNode(getIntfID());
   // Returns true only if a new pending entry was created.
-  if (setPendingEntry(ip, PortDescriptor(PortID(0)))) {
+  if (setPuntPendingEntry(ip)) {
     IPv6Handler::sendMulticastNeighborSolicitation(getSw(), intf, ip);
   }
 }

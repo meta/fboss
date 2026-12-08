@@ -151,6 +151,11 @@ class NeighborCache {
     return impl_->setPendingEntry(ip, port);
   }
 
+  bool setPuntPendingEntry(AddressType ip) {
+    std::lock_guard<std::mutex> g(cacheLock_);
+    return impl_->setPuntPendingEntry(ip);
+  }
+
   void setExistingEntry(
       AddressType ip,
       folly::MacAddress mac,

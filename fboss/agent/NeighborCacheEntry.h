@@ -212,6 +212,10 @@ class NeighborCacheEntry : private folly::AsyncTimeout {
     enter(NeighborEntryState::STALE);
   }
 
+  void limitProbes(uint32_t maxProbes) {
+    probesLeft_ = std::min(probesLeft_, maxProbes - 1);
+  }
+
   bool isProbing() const {
     return state_ == NeighborEntryState::PROBE ||
         state_ == NeighborEntryState::INCOMPLETE;

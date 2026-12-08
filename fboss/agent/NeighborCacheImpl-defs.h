@@ -13,6 +13,7 @@
 #include <folly/logging/xlog.h>
 #include <list>
 #include <type_traits>
+#include <utility>
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/ArpHandler.h"
 #include "fboss/agent/EncapIndexAllocator.h"
@@ -700,12 +701,23 @@ bool NeighborCacheImpl<NTable>::setPendingEntry(
       NeighborEntryState::INCOMPLETE,
       state::NeighborEntryType::DYNAMIC_ENTRY);
 
-  if (entry && !programPendingEntry(entry, port, force)) {
+  if (entry && !programPendingEntry(entry, std::move(port), force)) {
     XLOG(ERR) << "Failed to program pending entry: " << ip.str();
     removeEntry(ip);
     return false;
   }
   return entry != nullptr;
+}
+
+template <typename NTable>
+bool NeighborCacheImpl<NTable>::setPuntPendingEntry(AddressType ip) {
+  if (!setPendingEntry(ip, PortDescriptor(PortID(0)))) {
+    return false;
+  }
+  if (FLAGS_max_punt_neighbor_probes > 0) {
+    getCacheEntry(ip)->limitProbes(FLAGS_max_punt_neighbor_probes);
+  }
+  return true;
 }
 
 template <typename NTable>

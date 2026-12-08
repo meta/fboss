@@ -45,7 +45,7 @@ void ArpCache::resolve(folly::IPAddressV4 ip) {
     throw FbossError("No address on interface ", getIntfID(), " reaches ", ip);
   }
   // Returns true only if a new pending entry was created.
-  if (setPendingEntry(ip, PortDescriptor(PortID(0)))) {
+  if (setPuntPendingEntry(ip)) {
     ArpHandler::sendArpRequest(getSw(), intf, source->first.asV4(), ip);
   }
 }
