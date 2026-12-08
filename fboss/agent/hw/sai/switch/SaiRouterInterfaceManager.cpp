@@ -248,6 +248,7 @@ RouterInterfaceSaiId SaiRouterInterfaceManager::addOrUpdatePortRouterInterface(
     portRouterInterfaceHandle->toMeRoutes = std::move(toMeRoutes);
   }
 
+  addSaiPortDescriptorToInterfaceID(*portDescriptorSaiId, swInterface->getID());
   handles_[swInterface->getID()] = std::move(portRouterInterfaceHandle);
 
   // Initialize stats if needed.
@@ -263,12 +264,47 @@ RouterInterfaceSaiId SaiRouterInterfaceManager::addOrUpdatePortRouterInterface(
   return portRouterInterface->adapterKey();
 }
 
+void SaiRouterInterfaceManager::addSaiPortDescriptorToInterfaceID(
+    const PortDescriptorSaiId& port,
+    InterfaceID id) {
+  auto [itr, inserted] = saiPortDescriptorToInterfaceID_.emplace(port, id);
+  if (!inserted) {
+    throw FbossError(
+        "SAI port descriptor ",
+        port.str(),
+        " already maps to interface ",
+        itr->second);
+  }
+}
+
+void SaiRouterInterfaceManager::removeSaiPortDescriptorToInterfaceID(
+    const PortDescriptorSaiId& port,
+    InterfaceID id) {
+  const auto itr = saiPortDescriptorToInterfaceID_.find(port);
+  if (itr != saiPortDescriptorToInterfaceID_.end() && itr->second == id) {
+    saiPortDescriptorToInterfaceID_.erase(itr);
+  }
+}
+
+std::optional<InterfaceID>
+SaiRouterInterfaceManager::getInterfaceIDForPortDescriptorIf(
+    const PortDescriptorSaiId& port) const {
+  const auto itr = saiPortDescriptorToInterfaceID_.find(port);
+  if (itr == saiPortDescriptorToInterfaceID_.end()) {
+    return std::nullopt;
+  }
+  return itr->second;
+}
+
 void SaiRouterInterfaceManager::removeRouterInterface(
     const std::shared_ptr<Interface>& swInterface) {
   auto swId = swInterface->getID();
   auto itr = handles_.find(swId);
   if (itr == handles_.end()) {
     throw FbossError("Failed to remove non-existent router interface: ", swId);
+  }
+  if (const auto port = getPortDescriptorSaiId(swInterface)) {
+    removeSaiPortDescriptorToInterfaceID(*port, swId);
   }
   handles_.erase(itr);
 }
@@ -345,6 +381,9 @@ void SaiRouterInterfaceManager::changeRouterInterface(
           addEx.what());
     }
     return;
+  }
+  if (const auto oldPort = getPortDescriptorSaiId(oldInterface)) {
+    removeSaiPortDescriptorToInterfaceID(*oldPort, swId);
   }
   addOrUpdateRouterInterface(newInterface, isLocal, newVrf);
 }

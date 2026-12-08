@@ -25,6 +25,7 @@
 #include "folly/Overload.h"
 #include "folly/container/F14Map.h"
 
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -149,6 +150,9 @@ class SaiRouterInterfaceManager {
   const SaiRouterInterfaceHandle* getRouterInterfaceHandle(
       const InterfaceID& swId) const;
 
+  std::optional<InterfaceID> getInterfaceIDForPortDescriptorIf(
+      const PortDescriptorSaiId& port) const;
+
   void updateStats();
 
   void clearStats();
@@ -159,6 +163,12 @@ class SaiRouterInterfaceManager {
       const InterfaceID& intfID) const;
 
  private:
+  void addSaiPortDescriptorToInterfaceID(
+      const PortDescriptorSaiId& port,
+      InterfaceID id);
+  void removeSaiPortDescriptorToInterfaceID(
+      const PortDescriptorSaiId& port,
+      InterfaceID id);
   RouterInterfaceSaiId addRouterInterface(
       const std::shared_ptr<Interface>& swInterface,
       bool isLocal,
@@ -199,6 +209,7 @@ class SaiRouterInterfaceManager {
   const SaiPlatform* platform_;
   folly::F14FastMap<InterfaceID, std::unique_ptr<SaiRouterInterfaceHandle>>
       handles_;
+  std::map<PortDescriptorSaiId, InterfaceID> saiPortDescriptorToInterfaceID_;
   folly::F14FastMap<InterfaceID, std::unique_ptr<HwRouterInterfaceFb303Stats>>
       rifStats_;
 };
