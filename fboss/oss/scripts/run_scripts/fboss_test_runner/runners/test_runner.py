@@ -632,17 +632,24 @@ class TestRunner(abc.ABC):
             for result in results:
                 result.filter_name = test_to_run
                 result.test_name = test_prefix + result.test_name
-            if not results:
-                # No gtest result line found (e.g. --setup-for-warmboot causes
-                # an early exit); synthesize an OK so the test still appears in
-                # the summary.
+            if not results or any(
+                result.test_name != test_prefix + test_to_run for result in results
+            ):
                 synthesized = GtestResult(
                     test_name=test_prefix + test_to_run,
-                    status=GtestStatus.OK,
+                    status=GtestStatus.FAILED,
                     duration_ms=elapsed_ms,
                     filter_name=test_to_run,
                 )
-                return RunOutcome(synthesized.as_log_line(), [synthesized])
+                details = (
+                    f"No matching GTest completion for {test_to_run}; "
+                    "the binary exited successfully without reporting this test."
+                )
+                output = run_test_output.decode("utf-8")
+                return RunOutcome(
+                    "\n".join([output, details, synthesized.as_log_line()]),
+                    [synthesized],
+                )
             return RunOutcome(run_test_output.decode("utf-8"), results)
         except subprocess.TimeoutExpired as e:
             # Test timed out, mark it as TIMEOUT
@@ -849,7 +856,7 @@ class TestRunner(abc.ABC):
         elif simulator in DNX_SIMULATOR_ASICS:
             self.env_var.update(DNX_SIMULATOR_ENV)
 
-    def _run_tests(  # noqa: PLR0912, PLR0915
+    def _run_tests(  # noqa: C901, PLR0912, PLR0915
         self, tests_to_run: list[str], conf_file: str, args: Namespace
     ) -> list[GtestResult]:
         sai_replayer_logging = getattr(args, "sai_replayer_logging", None)
@@ -925,6 +932,9 @@ class TestRunner(abc.ABC):
                     flush=True,
                 )
                 all_results.extend(run_outcome.results)
+
+                if any(r.status != GtestStatus.OK for r in run_outcome.results):
+                    continue
 
                 # Run the test again for warmboot verification if the test supports it.
                 # With --num-warmboot-iterations N, soak the test across N consecutive
