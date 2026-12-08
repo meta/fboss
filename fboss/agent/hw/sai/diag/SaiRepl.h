@@ -28,6 +28,7 @@ class SaiRepl : public Repl {
       : saiSwitchId_(switchId), exited_(std::atomic<bool>(false)) {}
   ~SaiRepl() noexcept override;
   std::string getPrompt() const override;
+  std::string getStartupPrompt() const override;
   // Get the list of streams the repl expects the shell to dup2 with
   // the pty slave fd passed into the repl constructor
   std::vector<folly::File> getStreams() const override;

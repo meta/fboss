@@ -10,7 +10,9 @@
 
 #pragma once
 
+#include <atomic>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -19,6 +21,7 @@
 #include <thrift/lib/cpp2/async/ServerStream.h>
 #include "fboss/agent/hw/sai/diag/Repl.h"
 #include "fboss/agent/hw/sai/switch/gen-cpp2/SaiCtrl.h"
+#include "fboss/agent/hw/switch_asics/HwAsic.h"
 
 namespace facebook::fboss {
 
@@ -90,11 +93,15 @@ class DiagShell {
 
   std::string readOutput(int timeoutMs);
   bool tryConnect();
+  bool hasSeenStartupPrompt() const {
+    return startupPromptSeen_.load();
+  }
   void disconnect();
   std::string getPrompt() const;
 
  protected:
   void initTerminal();
+  virtual std::unique_ptr<Repl> makeRepl() const;
 
   std::mutex diagShellMutex_;
   std::unique_lock<std::mutex> diagShellLock_;
@@ -103,7 +110,6 @@ class DiagShell {
   std::array<char, 5120> producerBuffer_;
 
  private:
-  std::unique_ptr<Repl> makeRepl() const;
   std::string getClientInformationStr(
       std::unique_ptr<ClientInformation> clientInfo) const;
   void logToScuba(
@@ -116,6 +122,9 @@ class DiagShell {
   std::unique_ptr<detail::PtySlave> ptys_;
   std::unique_ptr<Repl> repl_;
   std::unique_ptr<detail::TerminalSession> ts_;
+  // Streaming and programmatic readers share one process-lifetime REPL.
+  std::atomic<bool> startupPromptSeen_{false};
+  std::string startupPromptTail_;
 };
 
 class StreamingDiagShellServer : public DiagShell {
@@ -146,6 +155,7 @@ class StreamingDiagShellServer : public DiagShell {
 class DiagCmdServer {
  public:
   explicit DiagCmdServer(const SaiSwitch* hw, DiagShell* diagShell);
+  DiagCmdServer(HwAsic::AsicVendor vendor, DiagShell* diagShell);
   ~DiagCmdServer() noexcept;
   DiagCmdServer(const DiagCmdServer&) = delete;
   DiagCmdServer& operator=(const DiagCmdServer&) = delete;
@@ -158,12 +168,15 @@ class DiagCmdServer {
       std::unique_ptr<ClientInformation> client);
 
  private:
+  HwAsic::AsicVendor getAsicVendor() const;
+  void waitForStartup();
   std::string produceOutput(int timeoutMs = 0);
   std::string getDelimiterDiagCmd(const std::string& UUID) const;
   std::string& cleanUpOutput(std::string& output, const std::string& input);
   const SaiSwitch* hw_;
   DiagShell* diagShell_;
   const std::string uuid_; // UUID used for I/O
+  std::optional<HwAsic::AsicVendor> vendor_;
 };
 
 } // namespace facebook::fboss

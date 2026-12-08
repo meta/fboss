@@ -1907,6 +1907,7 @@ add_dependencies(fboss_fake_agent_test_targets
   sai_agent_scale_test-fake
   sai_invariant_agent_test-fake
   switch_test
+  diag_shell_test
 )
 
 if(BUILD_SAI_FAKE_BENCHMARKS)

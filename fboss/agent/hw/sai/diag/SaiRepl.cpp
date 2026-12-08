@@ -70,6 +70,10 @@ std::string SaiRepl::getPrompt() const {
   return ">>> ";
 }
 
+std::string SaiRepl::getStartupPrompt() const {
+  return "drivshell>";
+}
+
 std::vector<folly::File> SaiRepl::getStreams() const {
   std::vector<folly::File> ret;
   ret.reserve(2);

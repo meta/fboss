@@ -1,0 +1,21 @@
+load("@fbcode_macros//build_defs:cpp_unittest.bzl", "cpp_unittest")
+load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
+
+oncall("fboss_agent_push")
+
+cpp_unittest(
+    name = "diag_shell_test",
+    srcs = ["DiagShellTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/googletest:gtest",
+        "fbsource//xplat/folly:exception",
+        "fbsource//xplat/folly:file",
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:scope_guard",
+        "//fboss/agent:fboss-error",
+        "//fboss/agent/hw/sai/diag:diag_shell-fake",
+        "//fboss/agent/hw/sai/diag:sai_repl-fake",
+    ],
+    external_deps = ["gflags"],
+)

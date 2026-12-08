@@ -26,6 +26,10 @@ class Repl {
     return running_;
   }
   virtual std::string getPrompt() const = 0;
+  // Empty when this REPL does not require an output-based startup barrier.
+  virtual std::string getStartupPrompt() const {
+    return {};
+  }
   virtual std::vector<folly::File> getStreams() const = 0;
 
  private:

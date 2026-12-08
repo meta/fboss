@@ -19,12 +19,14 @@
 #include <boost/uuid/uuid_io.hpp>
 #include <folly/Exception.h>
 #include <folly/FileUtil.h>
+#include <folly/ScopeGuard.h>
 #include <folly/logging/xlog.h>
 
 #include <stdlib.h>
 #include <termios.h>
 #include <unistd.h>
 
+#include <chrono>
 #include <thread>
 
 // The python_repl library is not built against Leaba SDKs >= 24.8.3001, whose
@@ -45,6 +47,9 @@ DEFINE_int32(
     "Timeout for reading output of diag shell");
 
 namespace facebook::fboss {
+namespace {
+constexpr char kBcmDiagPrompt[] = "drivshell>";
+}
 
 namespace detail {
 
@@ -241,7 +246,7 @@ void DiagShell::consumeInput(
     return;
   }
   std::size_t ret =
-      folly::writeFull(getPtymFd(), input->c_str(), input->size() + 1);
+      folly::writeFull(getPtymFd(), input->c_str(), input->size());
   folly::checkUnixError(ret, "Failed to write diag shell input to PTY master");
   if (*input == "quit") {
     // TODO: block until repl loop is completed
@@ -290,6 +295,17 @@ std::string DiagShell::readOutput(int timeoutMs) {
       throw FbossError(msg);
     }
     output += std::string(producerBuffer_.data(), nread);
+    const auto prompt = repl_ ? repl_->getStartupPrompt() : std::string{};
+    if (!prompt.empty() && !startupPromptSeen_.load()) {
+      startupPromptTail_ += output;
+      if (startupPromptTail_.find(prompt) != std::string::npos) {
+        startupPromptSeen_ = true;
+      }
+      const auto suffixSize = prompt.size() - 1;
+      if (startupPromptTail_.size() > suffixSize) {
+        startupPromptTail_.erase(0, startupPromptTail_.size() - suffixSize);
+      }
+    }
   }
   return output;
 }
@@ -374,13 +390,25 @@ DiagCmdServer::DiagCmdServer(const SaiSwitch* hw, DiagShell* diagShell)
       diagShell_(diagShell),
       uuid_(boost::uuids::to_string(boost::uuids::random_generator()())) {}
 
+DiagCmdServer::DiagCmdServer(HwAsic::AsicVendor vendor, DiagShell* diagShell)
+    : DiagCmdServer(nullptr, diagShell) {
+  vendor_ = vendor;
+}
+
+HwAsic::AsicVendor DiagCmdServer::getAsicVendor() const {
+  if (vendor_) {
+    return *vendor_;
+  }
+  return hw_->getPlatform()->getAsic()->getAsicVendor();
+}
+
 DiagCmdServer::~DiagCmdServer() noexcept {}
 
 std::string DiagCmdServer::getDelimiterDiagCmd(const std::string& UUID) const {
   /* Returns the command used for separating each diagCmd,
    * which varies between platform.
    */
-  switch (hw_->getPlatform()->getAsic()->getAsicVendor()) {
+  switch (getAsicVendor()) {
     case HwAsic::AsicVendor::ASIC_VENDOR_BCM:
       return UUID + "\n";
     case HwAsic::AsicVendor::ASIC_VENDOR_TAJO:
@@ -395,11 +423,11 @@ std::string DiagCmdServer::getDelimiterDiagCmd(const std::string& UUID) const {
 std::string& DiagCmdServer::cleanUpOutput(
     std::string& output,
     const std::string& input) {
-  switch (hw_->getPlatform()->getAsic()->getAsicVendor()) {
+  switch (getAsicVendor()) {
     case HwAsic::AsicVendor::ASIC_VENDOR_BCM:
       // Clean up the back of the string
       if (!output.empty() && !input.empty()) {
-        std::string shell = "drivshell>";
+        std::string shell = kBcmDiagPrompt;
         int pos = output.rfind(shell + uuid_);
         if (pos != std::string::npos) {
           // Remove uuid if the output is for an actual command.
@@ -431,6 +459,9 @@ std::string DiagCmdServer::diagCmd(
     // TODO: Look into how we can add timeout in future diffs
     throw FbossError("Another client connected");
   }
+  SCOPE_EXIT {
+    diagShell_->disconnect();
+  };
   std::string inputStr = input.get()->c_str();
   XLOG(DBG1) << "Connected and running diagCmd: " << inputStr;
   // Flush out old output
@@ -438,7 +469,12 @@ std::string DiagCmdServer::diagCmd(
   // or the input gets mixed up.
   diagShell_->consumeInput(
       std::make_unique<std::string>("\n"), std::move(client));
-  produceOutput();
+  if (getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_BCM &&
+      !diagShell_->hasSeenStartupPrompt()) {
+    waitForStartup();
+  } else {
+    produceOutput();
+  }
   diagShell_->consumeInput(
       std::make_unique<std::string>(inputStr), std::move(client));
   if (FLAGS_enable_replayer) {
@@ -450,8 +486,24 @@ std::string DiagCmdServer::diagCmd(
   // TODO: Look into requesting results that take a long time
   std::string output = produceOutput(FLAGS_diag_shell_read_timeout_ms);
   cleanUpOutput(output, inputStr);
-  diagShell_->disconnect();
   return output;
+}
+
+void DiagCmdServer::waitForStartup() {
+  // The SDK emits this prompt after its buffered first-line discard. Until
+  // then, queued commands can be read ahead and hidden from raw editline reads.
+  const auto deadline = std::chrono::steady_clock::now() +
+      std::chrono::milliseconds(FLAGS_diag_shell_read_timeout_ms);
+  while (!diagShell_->hasSeenStartupPrompt()) {
+    const auto remaining =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            deadline - std::chrono::steady_clock::now())
+            .count();
+    if (remaining <= 0) {
+      throw FbossError("Timed out waiting for Broadcom diag shell startup");
+    }
+    (void)diagShell_->readOutput(static_cast<int>(remaining));
+  }
 }
 
 std::string DiagCmdServer::produceOutput(int timeoutMs) {
