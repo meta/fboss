@@ -2470,6 +2470,9 @@
         },
         {
           "test_name_regex": "AgentFlowletArsAlternateMemberTest.VerifyEcmp$"
+        },
+        {
+          "test_name_regex": "AgentCsigTest.*$"
         }
     ],
     "brcm/15.4.0.0_odp/15.4.0.0_odp/tomahawk/multi_switch": [
