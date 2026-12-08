@@ -3,6 +3,7 @@
 #include "fboss/agent/test/AgentHwTest.h"
 
 #include "fboss/agent/TxPacket.h"
+#include "fboss/agent/packet/EthHdr.h"
 #include "fboss/agent/packet/PktFactory.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/ResourceLibUtil.h"
@@ -31,7 +32,21 @@ class AgentVrfTest : public AgentHwTest {
   }
 
  protected:
-  void runMultipleVrfTest(bool deleteAndRecreateVrf);
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto config = AgentHwTest::initialConfig(ensemble);
+    const auto mac = ensemble.getLocalMac(getSwitchIdUnderTest(ensemble));
+    for (auto& intf : *config.interfaces()) {
+      intf.mac() = mac.toString();
+    }
+    return config;
+  }
+
+  enum class PacketSource { FrontPanel, Nos };
+
+  void runMultipleVrfTest(
+      bool deleteAndRecreateVrf,
+      PacketSource packetSource = PacketSource::FrontPanel);
 
   static std::vector<PortID> vrfPorts(const std::vector<PortID>& ports) {
     std::vector<PortID> vrfPorts{ports[0], ports[1]};
@@ -129,6 +144,16 @@ class AgentVrfTest : public AgentHwTest {
         dstIp,
         kTestSrcPort,
         kTestDstPort);
+  }
+
+  std::unique_ptr<TxPacket> makeL3Packet(
+      PortID port,
+      const folly::IPAddressV6& dstIp) const {
+    auto pkt = makePacket(port, dstIp);
+    folly::io::Cursor cursor(pkt->buf());
+    const EthHdr ethHeader(cursor);
+    pkt->buf()->trimStart(ethHeader.size());
+    return pkt;
   }
 };
 
@@ -256,7 +281,9 @@ TEST_F(AgentVrfTest, MoveInterfaceAtRuntime) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
-void AgentVrfTest::runMultipleVrfTest(bool deleteAndRecreateVrf) {
+void AgentVrfTest::runMultipleVrfTest(
+    bool deleteAndRecreateVrf,
+    PacketSource packetSource) {
   const auto ports = masterLogicalInterfacePortIds();
   if (ports.size() < 6) {
     GTEST_SKIP() << "Needs 6 interface ports";
@@ -311,19 +338,33 @@ void AgentVrfTest::runMultipleVrfTest(bool deleteAndRecreateVrf) {
       SCOPED_TRACE(ingress);
       SCOPED_TRACE(destination);
       const auto ingressPort = ingressPorts[ingress];
-      learnL2EntryIfPending(packetSrcMac(), ingressPort);
+      if (packetSource == PacketSource::FrontPanel) {
+        learnL2EntryIfPending(packetSrcMac(), ingressPort);
+      }
       const auto sentBefore =
           utility::getPortOutPkts(getLatestPortStats(ingressPort));
       auto expectedOnEgressPorts = outPkts();
       if (forward) {
         ++expectedOnEgressPorts[destination];
       }
-      getSw()->sendPacketOutOfPortAsync(
-          makePacket(ingressPort, destinations[destination]), ingressPort);
+      if (packetSource == PacketSource::Nos) {
+        getSw()->sendL3Packet(
+            makeL3Packet(ingressPort, destinations[destination]),
+            interfaceOf(ingressPort));
+        getSw()->sendL3Packet(
+            makeL3Packet(ingressPorts[1], destinations[1]),
+            interfaceOf(ingressPorts[1]));
+        ++expectedOnEgressPorts[1];
+      } else {
+        getSw()->sendPacketOutOfPortAsync(
+            makePacket(ingressPort, destinations[destination]), ingressPort);
+      }
       WITH_RETRIES({
-        EXPECT_EVENTUALLY_GT(
-            utility::getPortOutPkts(getLatestPortStats(ingressPort)),
-            sentBefore);
+        if (packetSource == PacketSource::FrontPanel) {
+          EXPECT_EVENTUALLY_GT(
+              utility::getPortOutPkts(getLatestPortStats(ingressPort)),
+              sentBefore);
+        }
         EXPECT_EVENTUALLY_EQ(outPkts(), expectedOnEgressPorts);
       });
     };
@@ -332,7 +373,6 @@ void AgentVrfTest::runMultipleVrfTest(bool deleteAndRecreateVrf) {
         verifyTraffic(i, j, i == j);
       }
     }
-
     auto helper = ecmpHelper(vrfs[0]);
     {
       auto wrapper = getSw()->getRouteUpdater();
@@ -393,6 +433,10 @@ TEST_F(AgentVrfTest, MultipleNonDefaultVrfs) {
 
 TEST_F(AgentVrfTest, DeleteAndRecreateVrf) {
   runMultipleVrfTest(true);
+}
+
+TEST_F(AgentVrfTest, FromNosPackets) {
+  runMultipleVrfTest(false, PacketSource::Nos);
 }
 
 } // namespace facebook::fboss
