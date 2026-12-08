@@ -60,8 +60,7 @@ class NeighborCacheImpl {
         vlanID_(vlanID),
         vlanName_(vlanName),
         intfID_(intfID),
-        evb_(sw->getNeighborCacheEvb()),
-        needL2EntryForNeighbor_(sw->needL2EntryForNeighbor_DEPRECATED()) {}
+        evb_(sw->getNeighborCacheEvb()) {}
 
   // Methods useful for subclasses
   bool setPendingEntry(AddressType ip, PortDescriptor port, bool force = false);
@@ -183,7 +182,6 @@ class NeighborCacheImpl {
   std::string vlanName_;
   InterfaceID intfID_;
   FbossEventBase* evb_;
-  bool needL2EntryForNeighbor_;
 
   // Map of all entries
   std::unordered_map<AddressType, std::shared_ptr<Entry>> entries_;

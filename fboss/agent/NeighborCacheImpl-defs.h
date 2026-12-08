@@ -257,8 +257,7 @@ SwSwitch::StateUpdateFn NeighborCacheImpl<NTable>::getUpdateFnToProgramEntry(
         intfNew, sw_->getScopeResolver()->scope(intfNew, newState));
 
     auto newNode = intfNew->getTable<NTable>()->getEntryIf(fields.ip);
-    if (needL2EntryForNeighbor_ &&
-        intfNew->getType() == cfg::InterfaceType::VLAN) {
+    if (intfNew->needL2EntryForNeighbor()) {
       auto vlanID = intfNew->getVlanID();
       if (ncachehelpers::isReachable(newNode) &&
           exceedsMacLimit(state, fields.port, vlanID, fields.mac)) {
@@ -411,8 +410,7 @@ NeighborCacheImpl<NTable>::getUpdateFnToProgramPendingEntry(
         intfNew, sw_->getScopeResolver()->scope(intfNew, newState));
 
     // Remove MAC for existing entry
-    if (needL2EntryForNeighbor_ &&
-        intfNew->getType() == cfg::InterfaceType::VLAN && node &&
+    if (intfNew->needL2EntryForNeighbor() && node &&
         ncachehelpers::isReachable(node)) {
       newState = StaticL2ForNeighborSwSwitchUpdater::pruneMacEntry(
           newState, intfNew->getVlanID(), node);
@@ -804,11 +802,8 @@ void NeighborCacheImpl<NTable>::flushEntry(AddressType ip, bool* flushed) {
     return;
   }
 
-  auto needL2EntryForNeighbor = needL2EntryForNeighbor_;
-
   // flush from SwitchState
-  auto updateFn = [this, ip, flushed, needL2EntryForNeighbor](
-                      const std::shared_ptr<SwitchState>& state)
+  auto updateFn = [this, ip, flushed](const std::shared_ptr<SwitchState>& state)
       -> std::shared_ptr<SwitchState> {
     std::shared_ptr<SwitchState> newState{state};
 
@@ -816,8 +811,7 @@ void NeighborCacheImpl<NTable>::flushEntry(AddressType ip, bool* flushed) {
     bool flushedEntry = flushEntryFromSwitchState(&newState, ip, intf);
 
     auto oldEntry = intf->getNeighborTable<NTable>()->getNodeIf(ip.str());
-    if (needL2EntryForNeighbor && oldEntry &&
-        intf->getType() == cfg::InterfaceType::VLAN &&
+    if (intf->needL2EntryForNeighbor() && oldEntry &&
         ncachehelpers::isReachable(oldEntry)) {
       newState = StaticL2ForNeighborSwSwitchUpdater::pruneMacEntry(
           newState, intf->getVlanID(), oldEntry);
