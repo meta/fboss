@@ -949,6 +949,7 @@ def _find_corresponding_xphy_line_and_terminal(
 ) -> tuple[Optional[ConnectionEnd], Optional[ConnectionEnd]]:
     """Find corresponding XPHY line and terminal connections for a XPHY system connection."""
     if not (xphy_sys_connection.chip and xphy_sys_connection.lane):
+        # pyrefly: ignore [unreachable]
         return None, None
 
     # Convert SYSTEM to LINE core type using utility function
@@ -1028,6 +1029,7 @@ def get_mapping_pins(connection_pairs: List[ConnectionPair]) -> List[PinConnecti
 
     for connection in connection_pairs:
         if not connection.a:
+            # pyrefly: ignore [unreachable]
             continue
         if not (
             is_npu(connection.a.chip.chip_type)
