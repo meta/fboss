@@ -3,7 +3,7 @@
         "(c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.",
         "This file is generated. Do not modify it manually!",
         "@codegen-source : configerator\/raw_configs\/neteng\/fboss\/coop\/inputs\/platform_to_agent_sdk_version",
-        "@generated SignedSource<<fc5fb6140ff03f6e435a5c19d4754e77>>"
+        "@generated SignedSource<<350e44a86b2a0a6af0f86178561c58ec>>"
     ],
     "WEDGE400": [
         {
@@ -190,9 +190,9 @@
     "MINIPACK3N": [
         {
             "rolloutType": "PRODUCTION",
-            "asicSdk": "4.8.4062",
-            "saiSdk": "2511.36",
-            "saiVersion": "1.17.4"
+            "asicSdk": "4.10.2046",
+            "saiSdk": "2605.38",
+            "saiVersion": "1.18.1"
         }
     ],
     "MERU400BIU": [
