@@ -862,6 +862,25 @@ void validateAndDefaultSrv6NextHops(
   }
 }
 
+void validateAndDefaultVxlanNextHops(
+    std::vector<NextHopThrift>& nextHops,
+    const std::optional<std::string>& defaultVxlanTunnelId) {
+  for (auto& nhop : nextHops) {
+    if (!nhop.tunnelType().has_value() ||
+        *nhop.tunnelType() != facebook::fboss::TunnelType::VXLAN) {
+      continue;
+    }
+    const auto* tunnelId = apache::thrift::get_pointer(nhop.tunnelId());
+    if (!tunnelId || tunnelId->empty()) {
+      if (!defaultVxlanTunnelId.has_value()) {
+        throw facebook::fboss::FbossError(
+            "Next hop with tunnelType VXLAN requires a tunnelId, but no single VXLAN tunnel found in config");
+      }
+      nhop.tunnelId() = defaultVxlanTunnelId.value();
+    }
+  }
+}
+
 // Only the agent resolves next hops in the next level
 void validateNextHops(const std::vector<NextHopThrift>& nextHops) {
   for (const auto& nhop : nextHops) {
@@ -951,6 +970,24 @@ std::optional<std::string> getDefaultSrv6TunnelId(
     }
   }
   return std::nullopt;
+}
+
+std::optional<std::string> getDefaultVxlanTunnelId(
+    const facebook::fboss::cfg::SwitchConfig& config) {
+  std::optional<std::string> vxlanTunnelId;
+  if (config.vxlanTunnels().has_value()) {
+    for (const auto& tunnel : config.vxlanTunnels().value()) {
+      if (*tunnel.tunnelType() == facebook::fboss::TunnelType::VXLAN) {
+        if (vxlanTunnelId.has_value()) {
+          // Multiple VXLAN tunnels: no unambiguous default, the
+          // client must set tunnelId explicitly.
+          return std::nullopt;
+        }
+        vxlanTunnelId = *tunnel.vxlanTunnelId();
+      }
+    }
+  }
+  return vxlanTunnelId;
 }
 
 // Adjacency FRR is implemented only for uA MySIDs. Every other arm of the
@@ -1964,6 +2001,7 @@ void ThriftHandler::updateUnicastRoutesImpl(
   auto routerID = RouterID(vrf);
   auto clientID = ClientID(client);
   auto defaultSrv6TunnelId = getDefaultSrv6TunnelId(sw_->getConfig());
+  auto defaultVxlanTunnelId = getDefaultVxlanTunnelId(sw_->getConfig());
   auto state = sw_->getState();
   for (auto& route : *routes) {
     if (route.overrideEcmpSwitchingMode().has_value() ||
@@ -1973,6 +2011,7 @@ void ThriftHandler::updateUnicastRoutesImpl(
     }
     validateNextHops(*route.nextHops());
     validateAndDefaultSrv6NextHops(*route.nextHops(), defaultSrv6TunnelId);
+    validateAndDefaultVxlanNextHops(*route.nextHops(), defaultVxlanTunnelId);
     validateLinkLocalNextHopInterfaces(*route.nextHops(), state);
     validateNextHopVrfs(*route.nextHops(), state, routerID);
     if (FLAGS_enable_route_counters_for_named_nhg &&
@@ -2868,12 +2907,14 @@ void ThriftHandler::addAdjacencyFrr(
     throw FbossError("RIB not initialized");
   }
   auto defaultSrv6TunnelId = getDefaultSrv6TunnelId(sw_->getConfig());
+  auto defaultVxlanTunnelId = getDefaultVxlanTunnelId(sw_->getConfig());
   auto state = sw_->getState();
   for (auto& nextHop : *backupNextHops) {
     nextHop.role() = NextHopRole::BACKUP;
   }
   validateNextHops(*backupNextHops);
   validateAndDefaultSrv6NextHops(*backupNextHops, defaultSrv6TunnelId);
+  validateAndDefaultVxlanNextHops(*backupNextHops, defaultVxlanTunnelId);
   validateLinkLocalNextHopInterfaces(*backupNextHops, state);
   std::vector<MySidFrrProtectionUpdate> toAddOrUpdate{MySidFrrProtectionUpdate{
       .mySidPrefix =
@@ -4574,6 +4615,7 @@ void ThriftHandler::addNamedNextHopGroupsImpl(
   auto maxGroupNameLen =
       FLAGS_srv6 ? kMaxExtendedGroupNameLen : kMaxGroupNameLen;
   auto defaultSrv6TunnelId = getDefaultSrv6TunnelId(sw_->getConfig());
+  auto defaultVxlanTunnelId = getDefaultVxlanTunnelId(sw_->getConfig());
   auto state = sw_->getState();
   std::vector<std::pair<std::string, RouteNextHopSet>> groups;
   for (auto& group : *nextHopGroups) {
@@ -4589,6 +4631,7 @@ void ThriftHandler::addNamedNextHopGroupsImpl(
     }
     validateNextHops(*group.nexthops());
     validateAndDefaultSrv6NextHops(*group.nexthops(), defaultSrv6TunnelId);
+    validateAndDefaultVxlanNextHops(*group.nexthops(), defaultVxlanTunnelId);
     validateLinkLocalNextHopInterfaces(*group.nexthops(), state);
     auto nextHops = util::toRouteNextHopSet(
         *group.nexthops(),

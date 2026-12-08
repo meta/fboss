@@ -2631,6 +2631,125 @@ TEST_F(ThriftTest, addUnicastRoutesRejectsSrv6WithInvalidTunnelType) {
   }
 }
 
+TEST_F(ThriftTest, addUnicastRoutesDefaultsVxlanTunnelIdFromConfig) {
+  ThriftHandler handler(sw_);
+
+  auto bgpClient = static_cast<int16_t>(ClientID::BGPD);
+  auto bgpAdmin = sw_->clientIdToAdminDistance(bgpClient);
+  auto nhopAddr = "10.0.0.11";
+
+  // Next hop with VXLAN tunnelType and explicit tunnelId should be
+  // accepted without any VXLAN tunnel in config
+  {
+    auto route = makeEcmpUnicastRoute("9.5.0.0/16", {nhopAddr}, bgpAdmin);
+    NextHopThrift nh;
+    nh.address() = toBinaryAddress(IPAddress(nhopAddr));
+    nh.tunnelType() = TunnelType::VXLAN;
+    nh.tunnelId() = "vxlantunnel0";
+    route->nextHops() = {nh};
+    EXPECT_NO_THROW(handler.addUnicastRoute(bgpClient, std::move(route)));
+  }
+
+  // Next hop with VXLAN tunnelType, no tunnelId, and no VXLAN tunnel in
+  // config should be rejected
+  {
+    auto route = makeEcmpUnicastRoute("9.6.0.0/16", {nhopAddr}, bgpAdmin);
+    NextHopThrift nh;
+    nh.address() = toBinaryAddress(IPAddress(nhopAddr));
+    nh.tunnelType() = TunnelType::VXLAN;
+    // tunnelId not set and no VXLAN tunnel in config
+    route->nextHops() = {nh};
+    EXPECT_THROW(
+        handler.addUnicastRoute(bgpClient, std::move(route)), FbossError);
+  }
+
+  // Next hop with VXLAN tunnelType, empty tunnelId, and no VXLAN tunnel
+  // in config should be rejected the same way
+  {
+    auto route = makeEcmpUnicastRoute("9.7.0.0/16", {nhopAddr}, bgpAdmin);
+    NextHopThrift nh;
+    nh.address() = toBinaryAddress(IPAddress(nhopAddr));
+    nh.tunnelType() = TunnelType::VXLAN;
+    nh.tunnelId() = "";
+    route->nextHops() = {nh};
+    EXPECT_THROW(
+        handler.addUnicastRoute(bgpClient, std::move(route)), FbossError);
+  }
+
+  // Next hop with VXLAN tunnelType and no tunnelId should default to the
+  // single VXLAN tunnel from config
+  {
+    // Add a VXLAN tunnel to the config so the defaulting logic can find it
+    auto config = sw_->getConfig();
+    cfg::VxLanTunnel vxlanTunnel;
+    vxlanTunnel.vxlanTunnelId() = "vxlantunnel0";
+    vxlanTunnel.underlayIntfID() = 1;
+    vxlanTunnel.tunnelType() = TunnelType::VXLAN;
+    vxlanTunnel.srcIp() = "10::1";
+    vxlanTunnel.dstIp() = "10::2";
+    config.vxlanTunnels() = {vxlanTunnel};
+    sw_->applyConfig("Add VXLAN tunnel", config);
+
+    auto route = makeEcmpUnicastRoute("9.8.0.0/16", {nhopAddr}, bgpAdmin);
+    NextHopThrift nh;
+    nh.address() = toBinaryAddress(IPAddress(nhopAddr));
+    nh.tunnelType() = TunnelType::VXLAN;
+    // tunnelId not set — should default to "vxlantunnel0" from config
+    route->nextHops() = {nh};
+    EXPECT_NO_THROW(handler.addUnicastRoute(bgpClient, std::move(route)));
+
+    std::vector<RouteDetails> details;
+    handler.getRouteTableDetails(details);
+    auto it = std::find_if(
+        details.begin(), details.end(), [](const auto& routeDetail) {
+          return facebook::network::toIPAddress(*routeDetail.dest()->ip()) ==
+              folly::IPAddress("9.8.0.0");
+        });
+    ASSERT_NE(it, details.end());
+    // nextHopMulti keeps the per-client unresolved next hops; the
+    // forward info drops tunnel fields on same-level resolution.
+    const ClientAndNextHops* bgpNhops = nullptr;
+    for (const auto& cn : *it->nextHopMulti()) {
+      if (*cn.clientId() == bgpClient) {
+        bgpNhops = &cn;
+      }
+    }
+    ASSERT_NE(bgpNhops, nullptr);
+    ASSERT_EQ(bgpNhops->nextHops()->size(), 1);
+    EXPECT_EQ(*bgpNhops->nextHops()->at(0).tunnelId(), "vxlantunnel0");
+  }
+
+  // Next hop with VXLAN tunnelType and empty tunnelId should default to
+  // the single VXLAN tunnel from config, like an unset tunnelId
+  {
+    auto route = makeEcmpUnicastRoute("9.9.0.0/16", {nhopAddr}, bgpAdmin);
+    NextHopThrift nh;
+    nh.address() = toBinaryAddress(IPAddress(nhopAddr));
+    nh.tunnelType() = TunnelType::VXLAN;
+    nh.tunnelId() = "";
+    route->nextHops() = {nh};
+    EXPECT_NO_THROW(handler.addUnicastRoute(bgpClient, std::move(route)));
+
+    std::vector<RouteDetails> details;
+    handler.getRouteTableDetails(details);
+    auto it = std::find_if(
+        details.begin(), details.end(), [](const auto& routeDetail) {
+          return facebook::network::toIPAddress(*routeDetail.dest()->ip()) ==
+              folly::IPAddress("9.9.0.0");
+        });
+    ASSERT_NE(it, details.end());
+    const ClientAndNextHops* bgpNhops = nullptr;
+    for (const auto& cn : *it->nextHopMulti()) {
+      if (*cn.clientId() == bgpClient) {
+        bgpNhops = &cn;
+      }
+    }
+    ASSERT_NE(bgpNhops, nullptr);
+    ASSERT_EQ(bgpNhops->nextHops()->size(), 1);
+    EXPECT_EQ(*bgpNhops->nextHops()->at(0).tunnelId(), "vxlantunnel0");
+  }
+}
+
 TEST_F(ThriftTest, delUnicastRoutes) {
   RouterID rid = RouterID(0);
 
