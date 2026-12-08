@@ -3036,6 +3036,11 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
     const shared_ptr<Port>& orig,
     const cfg::Port* portConf,
     const shared_ptr<TransceiverSpec>& transceiver) {
+  auto csigTagAction = portConf->csigTagAction().to_optional();
+  if (auto csig = cfg_->csig()) {
+    csigTagAction = *csig->tagAction();
+  }
+
   CHECK_EQ(orig->getID(), PortID(*portConf->logicalID()));
 
   if (portConf->linkTraining().value_or(false) &&
@@ -3740,7 +3745,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
       portConf->rxPrecoding().has_value() ==
           orig->getRxPrecoding().has_value() &&
       portConf->linkScanMode().to_optional() == orig->getLinkScanMode() &&
-      portConf->csigTagAction().to_optional() == orig->getCsigTagAction() &&
+      csigTagAction == orig->getCsigTagAction() &&
       portConf->csigLinkLocator().to_optional() == orig->getCsigLinkLocator() &&
       portConf->ingressAclTableName().to_optional() ==
           orig->getIngressAclTableName() &&
@@ -3877,7 +3882,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
     newPort->setRxPrecoding(std::nullopt);
   }
   newPort->setLinkScanMode(portConf->linkScanMode().to_optional());
-  newPort->setCsigTagAction(portConf->csigTagAction().to_optional());
+  newPort->setCsigTagAction(csigTagAction);
   if (auto lm = portConf->csigLinkLocator().to_optional();
       lm.has_value() && (*lm < 0 || *lm > 0x7f)) {
     throw FbossError(
