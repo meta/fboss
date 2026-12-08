@@ -20,7 +20,6 @@ class StaticL2ForNeighborHwSwitchUpdater : public StaticL2ForNeighborUpdater {
  public:
   explicit StaticL2ForNeighborHwSwitchUpdater(
       HwSwitchEnsemble* hwSwitchEnsemble);
-  void stateUpdated(const StateDelta& stateDelta) override;
 
  private:
   template <typename NeighborEntryT>
