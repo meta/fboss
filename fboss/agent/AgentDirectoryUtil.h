@@ -168,6 +168,10 @@ class AgentDirectoryUtil {
 
   std::string getUndrainedFlag() const;
 
+  // Written by netos.service.fboss_wedge_agent_init once it has installed the
+  // kmods. Under /dev/shm, so a reboot clears it.
+  std::string getKmodsInstalledByInitFile() const;
+
   std::string getStartupConfig() const;
 
   std::string getMultiSwitchPreStartScript() const;

@@ -2605,6 +2605,8 @@ cpp_library(
         "facebook/AgentPreStartConfig.h",
     ],
     deps = [
+        "fbsource//xplat/folly:conv",
+        "fbsource//xplat/folly:file_util",
         "fbsource//xplat/folly/logging:logging",
         ":agent_command_executor",
         ":agent_netwhoami",
