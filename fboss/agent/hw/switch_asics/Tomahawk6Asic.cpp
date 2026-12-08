@@ -7,7 +7,6 @@ namespace facebook::fboss {
 bool Tomahawk6Asic::isSupported(Feature feature) const {
   switch (feature) {
     case HwAsic::Feature::SPAN:
-    case HwAsic::Feature::CSIG:
     case HwAsic::Feature::ERSPANv4:
     case HwAsic::Feature::SFLOWv4:
     case HwAsic::Feature::MPLS:
@@ -140,6 +139,8 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
+    case HwAsic::Feature::CSIG:
+      return saiSdkAtLeast("15.4.0.0_odp");
     case HwAsic::Feature::SAI_MPLS_TTL_1_TRAP:
       // The hostif trap is only implemented from 15.4 GA onwards; the 15.4
       // early access drop predates it.

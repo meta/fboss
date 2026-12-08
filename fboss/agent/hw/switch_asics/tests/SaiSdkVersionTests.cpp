@@ -125,6 +125,16 @@ TEST(SaiSdkVersionTest, mplsTtl1TrapFollowsGaBoundary) {
       asicWithSaiSdk("sai").isSupported(HwAsic::Feature::SAI_MPLS_TTL_1_TRAP));
 }
 
+TEST(SaiSdkVersionTest, csigRequiresSaiTamIntSdk) {
+  EXPECT_FALSE(
+      asicWithSaiSdk("14.2.0.0_odp").isSupported(HwAsic::Feature::CSIG));
+  EXPECT_FALSE(
+      asicWithSaiSdk("15.4_ea_odp").isSupported(HwAsic::Feature::CSIG));
+  EXPECT_TRUE(
+      asicWithSaiSdk("15.4.0.0_odp").isSupported(HwAsic::Feature::CSIG));
+  EXPECT_TRUE(asicWithSaiSdk("16.0_ea_odp").isSupported(HwAsic::Feature::CSIG));
+}
+
 TEST(SaiSdkVersionTest, yubaUsesPortTtlDecrementDisableOnMorganSdk) {
   YubaAsic yuba{0, npuSwitchInfo(), saiSdk("26.2.4210")};
   EXPECT_FALSE(
