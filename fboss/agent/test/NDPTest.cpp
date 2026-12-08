@@ -42,6 +42,7 @@
 #include <folly/IPAddressV6.h>
 #include <folly/MacAddress.h>
 #include <folly/io/Cursor.h>
+#include <folly/synchronization/Baton.h>
 #include <netinet/icmp6.h>
 #include <future>
 #include <thread>
@@ -1952,6 +1953,53 @@ TEST_F(NdpTest, ExpiredEntriesFreePendingLimit) {
   counters.update();
   counters.checkDelta(
       SwitchStats::kCounterPrefix + "pending_neighbor_limit_drop.sum", 0);
+}
+
+TEST_F(NdpTest, PuntFloodToUnresolvedTargetsIsBounded) {
+  constexpr auto kProbes = 3;
+  constexpr auto kMaxPending = 10;
+  constexpr auto kTargets = 100;
+  constexpr auto kPacketsPerTarget = 5;
+  gflags::FlagSaver flagSaver;
+  FLAGS_max_punt_neighbor_probes = kProbes;
+  FLAGS_max_punt_pending_neighbor_entries_per_port = kMaxPending;
+  auto config = createSwitchConfigPortRif(seconds(0), seconds(0));
+  *config.maxNeighborProbes() = 300;
+  auto handle = createTestHandle(&config);
+  auto sw = handle->getSw();
+  sw->initialConfigApplied(std::chrono::steady_clock::now());
+  CounterCache counters(sw);
+  EXPECT_HW_CALL(sw, sendPacketOutOfPortAsync_(_, _, _))
+      .Times(kMaxPending * kProbes);
+
+  // Hold the cache thread so every punt is processed before the first entry
+  // expires.
+  folly::Baton<> releaseNeighborCache;
+  sw->getNeighborCacheEvb()->runInFbossEventBaseThread(
+      [&] { releaseNeighborCache.wait(); });
+  for (int round = 0; round < kPacketsPerTarget; ++round) {
+    for (int i = 0; i < kTargets; ++i) {
+      handle->rxPacket(
+          make_unique<IOBuf>(makeUdpPacketTo(
+              IPAddressV6(fmt::format("2401:db00:2110:3004::2:{:x}", i)))),
+          PortDescriptor(PortID(1)),
+          std::nullopt);
+    }
+  }
+  releaseNeighborCache.post();
+  waitForNeighborCacheThread(sw);
+
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "trapped.pkts.sum",
+      kTargets * kPacketsPerTarget);
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "pending_neighbor_limit_drop.sum",
+      (kTargets - kMaxPending) * kPacketsPerTarget);
+  WITH_RETRIES_N(10, {
+    EXPECT_EVENTUALLY_TRUE(
+        sw->getNeighborUpdater()->getNdpCacheDataForIntf().get().empty());
+  });
 }
 
 // Note: With interface-based neighbor tables, pending entries are not in
