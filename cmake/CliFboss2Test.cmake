@@ -76,6 +76,7 @@ add_executable(fboss2_cmd_test
   fboss/cli/fboss2/test/CmdShowHostTest.cpp
   fboss/cli/fboss2/test/CmdShowHwAgentStatusTest.cpp
   fboss/cli/fboss2/test/CmdShowHwObjectTest.cpp
+  fboss/cli/fboss2/test/CmdShowInterfaceCapabilitiesTest.cpp
   fboss/cli/fboss2/test/CmdShowInterfaceCountersFecBerTest.cpp
   fboss/cli/fboss2/test/CmdShowInterfaceCountersFecHistogramTest.cpp
   fboss/cli/fboss2/test/CmdShowInterfaceCountersFecUncorrectableTest.cpp

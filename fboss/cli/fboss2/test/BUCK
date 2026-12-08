@@ -195,6 +195,7 @@ cpp_unittest(
         "CmdShowHostTest.cpp",
         "CmdShowHwAgentStatusTest.cpp",
         "CmdShowHwObjectTest.cpp",
+        "CmdShowInterfaceCapabilitiesTest.cpp",
         "CmdShowInterfaceCountersFecBerTest.cpp",
         "CmdShowInterfaceCountersFecHistogramTest.cpp",
         "CmdShowInterfaceCountersFecUncorrectableTest.cpp",
