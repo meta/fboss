@@ -38,6 +38,9 @@ class G202xAsic : public TajoAsic {
   cfg::PortSpeed getMaxPortSpeed() const override {
     return cfg::PortSpeed::EIGHTHUNDREDG;
   }
+  cfg::L2LearningMode getDefaultL2LearningMode() const override {
+    return cfg::L2LearningMode::SOFTWARE;
+  }
   std::set<cfg::StreamType> getQueueStreamTypes(
       cfg::PortType portType) const override;
   int getDefaultNumPortQueues(

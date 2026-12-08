@@ -64,6 +64,21 @@
               "ASIC_TYPE_TOMAHAWKULTRA1"
             ]
           }
+        },
+        {
+          "configProfiles": {
+            "included": [
+              "default",
+              "link_test"
+            ]
+          },
+          "platforms": {
+            "included": [
+              "PLATFORM_WEDGE800CACT",
+              "PLATFORM_WEDGE800CNHP"
+            ]
+          },
+          "comment": "(D125748323) G200 100G-per-lane optical SI needs TX FIR pre2; without it some 2x400G-FR4 optics keep Tx disabled."
         }
       ]
     },
@@ -463,10 +478,26 @@
           },
           "platforms": {
             "included": [
-              "PLATFORM_WEDGE800BACT"
+              "PLATFORM_WEDGE800BACT",
+              "PLATFORM_WEDGE800BNHP"
             ]
           },
-          "comment": "Wedge800BACT link tests can enable more than 64 ports, exceeding the default ECMP width of 64."
+          "comment": "Wedge800B link tests can enable more than 64 ports, exceeding the default ECMP width of 64."
+        },
+        {
+          "configProfiles": {
+            "included": [
+              "default",
+              "link_test"
+            ]
+          },
+          "platforms": {
+            "included": [
+              "PLATFORM_WEDGE800CACT",
+              "PLATFORM_WEDGE800CNHP"
+            ]
+          },
+          "comment": "Wedge800C can enable more than 64 ports, exceeding the default ECMP width of 64."
         }
       ]
     },
