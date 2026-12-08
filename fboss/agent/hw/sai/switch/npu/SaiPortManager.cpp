@@ -18,6 +18,10 @@
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/platforms/sai/SaiPlatform.h"
 
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1) && !defined(CHENAB_SAI_SDK)
+#include "fboss/agent/hw/sai/api/SaiObjectApi.h"
+#endif
+
 #if defined(BRCM_SAI_SDK_DNX) || defined(BRCM_SAI_SDK_XGS)
 #include <experimental/saiportextensions.h>
 #endif
@@ -525,6 +529,24 @@ void SaiPortManager::changePortImpl(
   }
   SaiPortTraits::CreateAttributes oldAttributes = attributesFromSwPort(oldPort);
   SaiPortTraits::CreateAttributes newAttributes = attributesFromSwPort(newPort);
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+  auto& deletion =
+      std::get<std::optional<SaiPortTraits::Attributes::IntDelete>>(
+          newAttributes);
+  if (!deletion &&
+      std::get<std::optional<SaiPortTraits::Attributes::IntDelete>>(
+          oldAttributes)) {
+    deletion = false;
+  }
+  auto& metadata =
+      std::get<std::optional<SaiPortTraits::Attributes::IntMetadata>>(
+          newAttributes);
+  if (!metadata &&
+      std::get<std::optional<SaiPortTraits::Attributes::IntMetadata>>(
+          oldAttributes)) {
+    metadata = 0;
+  }
+#endif
 
   if (createOnlyAttributeChanged(oldAttributes, newAttributes)) {
     XLOG(DBG2) << "Create only attribute (e.g. lane, speed etc.) changed for "
@@ -1174,21 +1196,65 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
     linkScanMode = linkScanModeAttribute(*mode);
   }
 
-  if ((swPort->getCsigTagAction() || swPort->getCsigLinkLocator()) &&
+  const auto csigAction = swPort->getCsigTagAction();
+  const auto csigLocator = swPort->getCsigLinkLocator();
+  const bool csigConfigured = csigAction || csigLocator;
+  if (csigConfigured &&
       !platform_->getAsic()->isSupported(HwAsic::Feature::CSIG)) {
     throw FbossError(
-        "CSIG is not supported on this ASIC/SDK; cannot apply to port ",
-        swPort->getID());
+        "CSIG is not supported on this ASIC/SDK; port ", swPort->getID());
   }
-  // cfg::CsigTagAction values match sai_port_csig_tag_action_t.
+  if (csigAction && *csigAction != cfg::CsigTagAction::PASSTHROUGH &&
+      *csigAction != cfg::CsigTagAction::STRIP &&
+      *csigAction != cfg::CsigTagAction::UPDATE) {
+    throw FbossError("Invalid CSIG tag action; port ", swPort->getID());
+  }
+  if (csigLocator && (*csigLocator < 0 || *csigLocator > 0x7f)) {
+    throw FbossError("CSIG link locator must be 0-127; port ", swPort->getID());
+  }
   std::optional<SaiPortTraits::Attributes::CsigTagAction> csigTagAction;
-  if (const auto action = swPort->getCsigTagAction()) {
-    csigTagAction = static_cast<sai_int32_t>(*action);
-  }
   std::optional<SaiPortTraits::Attributes::CsigLinkLocator> csigLinkLocator;
-  if (const auto linkLocator = swPort->getCsigLinkLocator()) {
-    csigLinkLocator = static_cast<sai_uint8_t>(*linkLocator);
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+  std::optional<SaiPortTraits::Attributes::IntDelete> intDelete;
+  std::optional<SaiPortTraits::Attributes::IntMetadata> intMetadata;
+#endif
+  const bool legacyCsig = csigConfigured &&
+      SaiPortTraits::Attributes::AttributeCsigTagActionWrapper{}().has_value();
+  if (legacyCsig && csigAction) {
+    csigTagAction = static_cast<sai_int32_t>(*csigAction);
   }
+  if (legacyCsig && csigLocator) {
+    csigLinkLocator = static_cast<sai_uint8_t>(*csigLocator);
+  }
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1) && !defined(CHENAB_SAI_SDK)
+  if (!legacyCsig && csigAction) {
+    const bool strip = *csigAction == cfg::CsigTagAction::STRIP;
+    const auto capability = getAttributeCapability(
+        managerTable_->switchManager().getSwitchSaiId(),
+        SAI_OBJECT_TYPE_PORT,
+        SAI_PORT_ATTR_INT_DELETE);
+    if (capability.set_implemented) {
+      intDelete = strip;
+    } else if (strip) {
+      throw FbossError("CSIG strip is unsupported; port ", swPort->getID());
+    }
+  }
+  if (!legacyCsig && csigLocator) {
+    const auto capability = getAttributeCapability(
+        managerTable_->switchManager().getSwitchSaiId(),
+        SAI_OBJECT_TYPE_PORT,
+        SAI_PORT_ATTR_INT_METADATA);
+    if (!capability.set_implemented) {
+      throw FbossError("CSIG metadata is unsupported; port ", swPort->getID());
+    }
+    intMetadata = static_cast<sai_uint16_t>(*csigLocator);
+  }
+#else
+  if (!legacyCsig && csigConfigured) {
+    throw FbossError(
+        "Standard CSIG port attributes are unsupported by this SDK");
+  }
+#endif
 
   if (basicAttributeOnly) {
     return SaiPortTraits::CreateAttributes{
@@ -1513,8 +1579,8 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
       csigTagAction,
       csigLinkLocator,
 #if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
-      std::nullopt, // IntDelete
-      std::nullopt, // IntMetadata
+      intDelete,
+      intMetadata,
 #endif
   };
 }

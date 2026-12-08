@@ -1667,3 +1667,77 @@ TEST_F(PortManagerTest, ignoresUnsetAuxiliarySerdesAttributesOnWarmBoot) {
 }
 #endif
 } // namespace facebook::fboss
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+TEST_F(PortManagerTest, CsigUnsupportedIntDelete) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  FakeSai::getInstance()->csigCapabilities.intDelete = false;
+  EXPECT_THROW(saiManagerTable->portManager().addPort(port), FbossError);
+  EXPECT_EQ(
+      saiManagerTable->portManager().getPortHandle(port->getID()), nullptr);
+}
+
+TEST_F(PortManagerTest, CsigUnsupportedIntMetadata) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::UPDATE);
+  port->setCsigLinkLocator(127);
+  FakeSai::getInstance()->csigCapabilities.intMetadata = false;
+  EXPECT_THROW(saiManagerTable->portManager().addPort(port), FbossError);
+  EXPECT_EQ(
+      saiManagerTable->portManager().getPortHandle(port->getID()), nullptr);
+}
+
+TEST_F(PortManagerTest, CsigStandardIntSettings) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  port->setCsigLinkLocator(127);
+  saiManagerTable->portManager().addPort(port);
+  const auto* handle =
+      saiManagerTable->portManager().getPortHandle(port->getID());
+  ASSERT_NE(handle, nullptr);
+  const auto id = handle->port->adapterKey();
+  EXPECT_TRUE(saiApiTable->portApi().getAttribute(
+      id, SaiPortTraits::Attributes::IntDelete{}));
+  EXPECT_EQ(
+      saiApiTable->portApi().getAttribute(
+          id, SaiPortTraits::Attributes::IntMetadata{}),
+      127);
+}
+
+TEST_F(PortManagerTest, CsigStripToPassthrough) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  saiManagerTable->portManager().addPort(port);
+  const auto* handle =
+      saiManagerTable->portManager().getPortHandle(port->getID());
+  ASSERT_NE(handle, nullptr);
+  const auto id = handle->port->adapterKey();
+  auto passthrough = port->clone();
+  passthrough->setCsigTagAction(cfg::CsigTagAction::PASSTHROUGH);
+  saiManagerTable->portManager().changePort(port, passthrough);
+  EXPECT_FALSE(saiApiTable->portApi().getAttribute(
+      id, SaiPortTraits::Attributes::IntDelete{}));
+}
+
+TEST_F(PortManagerTest, CsigClearsIntSettings) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  port->setCsigLinkLocator(127);
+  saiManagerTable->portManager().addPort(port);
+  const auto* handle =
+      saiManagerTable->portManager().getPortHandle(port->getID());
+  ASSERT_NE(handle, nullptr);
+  const auto id = handle->port->adapterKey();
+  auto cleared = port->clone();
+  cleared->setCsigTagAction(std::nullopt);
+  cleared->setCsigLinkLocator(std::nullopt);
+  saiManagerTable->portManager().changePort(port, cleared);
+  EXPECT_FALSE(saiApiTable->portApi().getAttribute(
+      id, SaiPortTraits::Attributes::IntDelete{}));
+  EXPECT_EQ(
+      saiApiTable->portApi().getAttribute(
+          id, SaiPortTraits::Attributes::IntMetadata{}),
+      0);
+}
+#endif
