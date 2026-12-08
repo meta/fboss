@@ -31,8 +31,10 @@ constexpr uint8_t kProbeSignal = 0x17;
 constexpr uint8_t kProbeLinkLocator = 0x5;
 // Link locator programmed on the egress port, stamped by UPDATE.
 constexpr uint8_t kEgressLinkLocator = 0x42;
-// UPDATE on an idle egress link rewrites the signal to ABWC bucket 0.
+// The legacy Leaba path writes ABWC bucket 0 for an idle egress link.
 constexpr uint8_t kIdleUpdateSignal = 0x10;
+// ABWC band for 76-100% available bandwidth (0-24% utilization).
+constexpr uint8_t kHighAvailableBandwidthBandId = 3;
 constexpr uint8_t kProbeHopLimit = 64;
 constexpr size_t kProbePayloadSize = 50;
 
@@ -72,6 +74,13 @@ class AgentCsigTest : public AgentHwTest {
             ->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_TAJO;
   }
 
+  // Broadcom uses switch-bound TAM INT profiles for standard SAI CSIG.
+  bool supportsCommonSaiCsig() const {
+    return isSupportedOnAllAsics(HwAsic::Feature::CSIG) &&
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
+            ->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_BCM;
+  }
+
   PortID egressPort() const {
     return masterLogicalInterfacePortIds()[0];
   }
@@ -86,19 +95,50 @@ class AgentCsigTest : public AgentHwTest {
     return makeEcmpHelper().ip(PortDescriptor(egressPort()));
   }
 
-  void setupCsig(
+  cfg::SwitchConfig legacyLeabaCsigConfig(
       cfg::CsigTagAction tagAction,
       std::optional<uint8_t> linkLocator = std::nullopt) {
-    auto config = initialConfig(*getAgentEnsemble());
+    auto config = probeConfig();
     auto portCfg = utility::findCfgPort(config, egressPort());
     portCfg->csigTagAction() = tagAction;
     if (linkLocator.has_value()) {
       portCfg->csigLinkLocator() = *linkLocator;
     }
+    return config;
+  }
+
+  cfg::SwitchConfig commonSaiCsigConfig(cfg::CsigTagAction tagAction) {
+    auto config = probeConfig();
+    auto& csig = config.csig().ensure();
+    csig.tagAction() = tagAction;
+    cfg::CsigProfile profile;
+    profile.tag()->format() = cfg::CsigTagFormat::COMPACT;
+    profile.tag()->etherType() =
+        static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_CSIG);
+    profile.measurement()->signal() =
+        cfg::CsigSignal::AVAILABLE_BANDWIDTH_CAPACITY_PERCENTAGE;
+    profile.measurement()->bandwidthMeasurement().ensure().intervalUsec() = 100;
+    std::vector<cfg::CsigBand> bands(4);
+    for (size_t i = 0; i < bands.size(); ++i) {
+      bands[i].id() = i;
+      bands[i].range()->min() = i == 0 ? 0 : i * 25 + 1;
+      bands[i].range()->max() = (i + 1) * 25;
+    }
+    profile.measurement()->quantization()->set_bands(bands);
+    csig.profiles()->push_back(profile);
+    return config;
+  }
+
+  cfg::SwitchConfig probeConfig() {
+    auto config = initialConfig(*getAgentEnsemble());
     utility::addTrapPacketAcl(
         checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics()),
         &config,
         egressPort());
+    return config;
+  }
+
+  void configureProbe(const cfg::SwitchConfig& config) {
     applyNewConfig(config);
 
     auto ecmpHelper = makeEcmpHelper();
@@ -157,13 +197,17 @@ class AgentCsigTest : public AgentHwTest {
     return copies;
   }
 
-  void verifyEgressCsigTag(uint8_t expectedSignal, uint8_t expectedLocator) {
+  void verifyEgressCsigTag(
+      uint8_t expectedSignal,
+      std::optional<uint8_t> expectedLocator) {
     for (const auto& copy : sendProbeAndCollectRoutedCopies()) {
       const auto csigTag = copy.header().getCsigTag();
       ASSERT_TRUE(csigTag.has_value()) << copy;
       EXPECT_EQ(csigTag->signalType(), kAbwcSignalType) << copy;
       EXPECT_EQ(csigTag->signal(), expectedSignal) << copy;
-      EXPECT_EQ(csigTag->linkLocator(), expectedLocator) << copy;
+      if (expectedLocator) {
+        EXPECT_EQ(csigTag->linkLocator(), *expectedLocator) << copy;
+      }
     }
   }
 
@@ -179,22 +223,28 @@ TEST_F(AgentCsigTest, strip) {
   if (!supportsLegacyLeabaCsig()) {
     GTEST_SKIP() << "Legacy leaba port CSIG is unsupported";
   }
-  auto setup = [this]() { setupCsig(cfg::CsigTagAction::STRIP); };
+  auto setup = [this]() {
+    configureProbe(legacyLeabaCsigConfig(cfg::CsigTagAction::STRIP));
+  };
   auto verify = [this]() { verifyEgressCsigTagStripped(); };
   verifyAcrossWarmBoots(setup, verify);
 }
 
-// UPDATE egress rewrites the signal with the egress link's available bandwidth
-// and stamps the egress port's link locator.
 TEST_F(AgentCsigTest, update) {
-  if (!supportsLegacyLeabaCsig()) {
-    GTEST_SKIP() << "Legacy leaba port CSIG is unsupported";
+  const bool legacy = supportsLegacyLeabaCsig();
+  if (!legacy && !supportsCommonSaiCsig()) {
+    GTEST_SKIP() << "CSIG UPDATE is unsupported";
   }
-  auto setup = [this]() {
-    setupCsig(cfg::CsigTagAction::UPDATE, kEgressLinkLocator);
+  auto setup = [this, legacy]() {
+    configureProbe(
+        legacy ? legacyLeabaCsigConfig(
+                     cfg::CsigTagAction::UPDATE, kEgressLinkLocator)
+               : commonSaiCsigConfig(cfg::CsigTagAction::UPDATE));
   };
-  auto verify = [this]() {
-    verifyEgressCsigTag(kIdleUpdateSignal, kEgressLinkLocator);
+  auto verify = [this, legacy]() {
+    verifyEgressCsigTag(
+        legacy ? kIdleUpdateSignal : kHighAvailableBandwidthBandId,
+        legacy ? std::optional<uint8_t>{kEgressLinkLocator} : std::nullopt);
   };
   verifyAcrossWarmBoots(setup, verify);
 }
