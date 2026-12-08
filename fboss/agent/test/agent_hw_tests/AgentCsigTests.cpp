@@ -220,11 +220,14 @@ class AgentCsigTest : public AgentHwTest {
 
 // STRIP egress removes the tag. The SDK default is PASSTHROUGH.
 TEST_F(AgentCsigTest, strip) {
-  if (!supportsLegacyLeabaCsig()) {
-    GTEST_SKIP() << "Legacy leaba port CSIG is unsupported";
+  const bool legacy = supportsLegacyLeabaCsig();
+  if (!legacy && !supportsCommonSaiCsig()) {
+    GTEST_SKIP() << "CSIG STRIP is unsupported";
   }
-  auto setup = [this]() {
-    configureProbe(legacyLeabaCsigConfig(cfg::CsigTagAction::STRIP));
+  auto setup = [this, legacy]() {
+    configureProbe(
+        legacy ? legacyLeabaCsigConfig(cfg::CsigTagAction::STRIP)
+               : commonSaiCsigConfig(cfg::CsigTagAction::STRIP));
   };
   auto verify = [this]() { verifyEgressCsigTagStripped(); };
   verifyAcrossWarmBoots(setup, verify);
@@ -261,6 +264,22 @@ TEST_F(AgentCsigTest, passthrough) {
   };
   auto verify = [this]() {
     verifyEgressCsigTag(kProbeSignal, kProbeLinkLocator);
+  };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentCsigTest, portMetadata) {
+  if (!supportsCommonSaiCsig()) {
+    GTEST_SKIP() << "Common SAI CSIG is unsupported";
+  }
+  auto setup = [this]() {
+    auto config = commonSaiCsigConfig(cfg::CsigTagAction::UPDATE);
+    utility::findCfgPort(config, egressPort())->csigLinkLocator() =
+        kEgressLinkLocator;
+    configureProbe(config);
+  };
+  auto verify = [this]() {
+    verifyEgressCsigTag(kHighAvailableBandwidthBandId, kEgressLinkLocator);
   };
   verifyAcrossWarmBoots(setup, verify);
 }
