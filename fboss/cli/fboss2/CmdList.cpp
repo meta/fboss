@@ -118,6 +118,7 @@
 #include "fboss/cli/fboss2/commands/show/interface/errors/CmdShowInterfaceErrors.h"
 #include "fboss/cli/fboss2/commands/show/interface/flaps/CmdShowInterfaceFlaps.h"
 #include "fboss/cli/fboss2/commands/show/interface/phy/CmdShowInterfacePhy.h"
+#include "fboss/cli/fboss2/commands/show/interface/phy/rx_status/CmdShowInterfacePhyRxStatus.h"
 #include "fboss/cli/fboss2/commands/show/interface/phymap/CmdShowInterfacePhymap.h"
 #include "fboss/cli/fboss2/commands/show/interface/prbs/CmdShowInterfacePrbs.h"
 #include "fboss/cli/fboss2/commands/show/interface/prbs/capabilities/CmdShowInterfacePrbsCapabilities.h"
@@ -673,7 +674,13 @@ const CommandTree& kCommandTree() {
            {"phy",
             "Show Phy info for asic and/or xphy",
             commandHandler<CmdShowInterfacePhy>,
-            argTypeHandler<CmdShowInterfacePhyTraits>},
+            argTypeHandler<CmdShowInterfacePhyTraits>,
+            {
+                {"rx-status",
+                 "Read xphy RX signal detect, CDR lock and SNR per lane",
+                 commandHandler<CmdShowInterfacePhyRxStatus>,
+                 argTypeHandler<CmdShowInterfacePhyRxStatusTraits>},
+            }},
            {"phymap",
             "Show External Phy Port Map",
             commandHandler<CmdShowInterfacePhymap>,

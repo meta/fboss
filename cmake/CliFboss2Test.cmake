@@ -82,6 +82,7 @@ add_executable(fboss2_cmd_test
   fboss/cli/fboss2/test/CmdShowInterfaceCountersTest.cpp
   fboss/cli/fboss2/test/CmdShowInterfaceErrorsTest.cpp
   # fboss/cli/fboss2/test/CmdShowInterfaceFlapsTest.cpp - excluded (depends on hardware model not built in CMake)
+  fboss/cli/fboss2/test/CmdShowInterfacePhyRxStatusTest.cpp
   fboss/cli/fboss2/test/CmdShowInterfacePhyTest.cpp
   fboss/cli/fboss2/test/CmdShowInterfacePhymapTest.cpp
   fboss/cli/fboss2/test/CmdShowInterfacePrbsTest.cpp

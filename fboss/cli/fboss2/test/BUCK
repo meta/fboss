@@ -201,6 +201,7 @@ cpp_unittest(
         "CmdShowInterfaceCountersTest.cpp",
         "CmdShowInterfaceErrorsTest.cpp",
         "CmdShowInterfaceFlapsTest.cpp",
+        "CmdShowInterfacePhyRxStatusTest.cpp",
         "CmdShowInterfacePhyTest.cpp",
         "CmdShowInterfacePhymapTest.cpp",
         "CmdShowInterfacePrbsTest.cpp",
