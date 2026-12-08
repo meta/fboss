@@ -223,4 +223,21 @@ TEST_F(
   EXPECT_THAT(rows, Not(Contains(ElementsAre("Line PCS BER Count", _))));
 }
 
+TEST_F(CmdShowInterfacePhyTestFixture, wikiDocHooks) {
+  EXPECT_FALSE(CmdShowInterfacePhyTraits::description().empty());
+  auto model = CmdShowInterfacePhy::sampleModel();
+  EXPECT_FALSE(model.phyInfo()->empty());
+  std::stringstream ss;
+  CmdShowInterfacePhy().printOutput(model, ss);
+  const std::string output = ss.str();
+
+  EXPECT_THAT(output, HasSubstr("eth1/1/1"));
+  EXPECT_THAT(output, HasSubstr("FOURHUNDREDG"));
+  EXPECT_THAT(output, HasSubstr("180827939"));
+  EXPECT_THAT(output, HasSubstr("3718768377796"));
+  EXPECT_THAT(output, HasSubstr("IPHY-Line Interface Type: SR4"));
+  EXPECT_THAT(output, HasSubstr("IPHY-Line TX PMD"));
+  EXPECT_THAT(output, HasSubstr("IPHY-Line Serdes Parameters"));
+}
+
 } // namespace facebook::fboss
