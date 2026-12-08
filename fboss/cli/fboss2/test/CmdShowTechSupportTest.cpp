@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "fboss/agent/AddressUtil.h"
 #include "fboss/cli/fboss2/commands/show/facebook/techsupport/CmdShowTechSupport.h"
 #include "fboss/cli/fboss2/commands/show/facebook/techsupport/gen-cpp2/model_types.h"
 
@@ -91,6 +92,12 @@ std::vector<std::string> getLinesContaining(
     }
   }
   return lines;
+}
+
+MySidEntry makeMySidEntry(const std::string& prefix) {
+  MySidEntry entry;
+  entry.mySid() = network::toIPPrefix(folly::IPAddress::createNetwork(prefix));
+  return entry;
 }
 
 std::string getLineContaining(
@@ -188,6 +195,111 @@ TEST(CmdShowTechSupportTest, printOutputKeepsLegacyWarningWhenNotNetosNative) {
   EXPECT_EQ(
       getLinesContaining(captureTechSupportOutput(std::move(model)), "Warning"),
       expected);
+}
+
+TEST(CmdShowTechSupportTest, createRbbPlaneLocatorCheckGroupsMySidsByBlock) {
+  CmdShowTechSupport cmd;
+  const std::vector<MySidEntry> dualLocatorEntries{
+      makeMySidEntry("fdad:200:10d3::/48"),
+      makeMySidEntry("fdad:200:7fff::/48"),
+      makeMySidEntry("fdad:ffff:10d3::/48"),
+      makeMySidEntry("fdad:ffff:7fff::/48"),
+  };
+
+  const auto check = cmd.createRbbPlaneLocatorCheck(
+      "rbb-plane-0003-001",
+      "rb001-01.mca1",
+      {{"rb001-01.mca1", dualLocatorEntries}, {"rb001-01.nha6", std::nullopt}});
+
+  const std::map<std::string, std::vector<std::string>> expectedLocators{
+      {"rb001-01.mca1", {"fdad:200::/32", "fdad:ffff::/32"}}};
+  EXPECT_EQ(*check.deviceToLocators(), expectedLocators);
+  EXPECT_EQ(
+      *check.unreachableDevices(), std::vector<std::string>{"rb001-01.nha6"});
+}
+
+TEST(
+    CmdShowTechSupportTest,
+    printRbbPlaneLocatorCheckConsistentDualPlaneSortedBySite) {
+  CmdShowTechSupport cmd;
+  const std::vector<MySidEntry> dualLocatorEntries{
+      makeMySidEntry("fdad:200:10d3::/48"),
+      makeMySidEntry("fdad:ffff:10d3::/48"),
+  };
+  auto model = createTechSupportModel("WARM_BOOT", {});
+  model.rbbPlaneLocatorCheck() = cmd.createRbbPlaneLocatorCheck(
+      "rbb-plane-0003-001",
+      "rb001-01.mca1",
+      {{"rb001-01.mca1", dualLocatorEntries},
+       {"rb001-01.nha6", dualLocatorEntries},
+       {"rb001-02.mca1", dualLocatorEntries}});
+
+  const auto output = captureTechSupportOutput(std::move(model));
+
+  const auto rows = getLinesContaining(output, "MATCH");
+  ASSERT_EQ(rows.size(), 3);
+  EXPECT_THAT(rows[0], HasSubstr("rb001-01.mca1"));
+  EXPECT_THAT(rows[1], HasSubstr("rb001-02.mca1"));
+  EXPECT_THAT(rows[2], HasSubstr("rb001-01.nha6"));
+  EXPECT_THAT(output, Not(HasSubstr("MISMATCH")));
+  EXPECT_THAT(output, Not(HasSubstr("LEGACY")));
+  EXPECT_THAT(
+      output,
+      HasSubstr(
+          "SRv6 locators consistent across rbb-plane-0003-001 (3 devices)"));
+}
+
+TEST(CmdShowTechSupportTest, printRbbPlaneLocatorCheckFlagsLaggingDevices) {
+  CmdShowTechSupport cmd;
+  auto model = createTechSupportModel("WARM_BOOT", {});
+  model.rbbPlaneLocatorCheck() = cmd.createRbbPlaneLocatorCheck(
+      "rbb-plane-0003-002",
+      "rb002-01.mca1",
+      {{"rb002-01.mca1",
+        std::vector<MySidEntry>{makeMySidEntry("fdad:201:10d3::/48")}},
+       {"rb002-02.mca1",
+        std::vector<MySidEntry>{makeMySidEntry("fdad:201:10d5::/48")}},
+       {"rb002-03.mca1",
+        std::vector<MySidEntry>{makeMySidEntry("fdad:ffff:10d3::/48")}},
+       {"rb002-04.mca1",
+        std::vector<MySidEntry>{makeMySidEntry("fdad:202:10d3::/48")}},
+       {"rb002-01.nha6", std::nullopt}});
+
+  const auto output = captureTechSupportOutput(std::move(model));
+
+  EXPECT_THAT(
+      getLineContaining(output, "rb002-02.mca1"),
+      AllOf(HasSubstr("MATCH"), Not(HasSubstr("MISMATCH"))));
+  EXPECT_THAT(getLineContaining(output, "rb002-03.mca1"), HasSubstr("LEGACY"));
+  EXPECT_THAT(
+      getLineContaining(output, "rb002-04.mca1"), HasSubstr("MISMATCH"));
+  EXPECT_THAT(
+      getLineContaining(output, "rb002-01.nha6"), HasSubstr("UNREACHABLE"));
+  EXPECT_THAT(
+      output,
+      HasSubstr(
+          "Warning: SRv6 locator check failed for rbb-plane-0003-002: 3 of 5 devices"));
+}
+
+TEST(
+    CmdShowTechSupportTest,
+    printRbbPlaneLocatorCheckReportsMissingLocalLocators) {
+  CmdShowTechSupport cmd;
+  auto model = createTechSupportModel("WARM_BOOT", {});
+  model.rbbPlaneLocatorCheck() = cmd.createRbbPlaneLocatorCheck(
+      "rbb-plane-0003-002",
+      "rb002-01.mca1",
+      {{"rb002-01.mca1", std::nullopt},
+       {"rb002-02.mca1",
+        std::vector<MySidEntry>{makeMySidEntry("fdad:201:10d5::/48")}}});
+
+  const auto output = captureTechSupportOutput(std::move(model));
+
+  EXPECT_THAT(
+      output,
+      HasSubstr(
+          "RB plane SRv6 locator check failed: no SRv6 locators from local device rb002-01.mca1"));
+  EXPECT_THAT(output, Not(HasSubstr("MISMATCH")));
 }
 
 } // namespace facebook::fboss
