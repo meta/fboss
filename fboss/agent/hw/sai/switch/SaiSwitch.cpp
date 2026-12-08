@@ -1436,15 +1436,30 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
 
   // VOQ/Fabric switches require that the packets are not tagged with any
   // VLAN. Thus, no VLAN delta processing is needed for these switches
-  if (!(getSwitchType() == cfg::SwitchType::FABRIC ||
-        getSwitchType() == cfg::SwitchType::VOQ)) {
-    processDelta(
+  if (getSwitchType() != cfg::SwitchType::FABRIC &&
+      getSwitchType() != cfg::SwitchType::VOQ) {
+    // All member removals before any addition: brcm-sai on TH5 drops untagged
+    // ingress after an untagged member removal, even if a membership remains.
+    processChangedDelta(
         delta.getVlansDelta(),
         managerTable_->vlanManager(),
         lockPolicy,
-        &SaiVlanManager::changeVlan,
-        &SaiVlanManager::addVlan,
+        &SaiVlanManager::removeChangedVlanMembers);
+    processRemovedDelta(
+        delta.getVlansDelta(),
+        managerTable_->vlanManager(),
+        lockPolicy,
         &SaiVlanManager::removeVlan);
+    processChangedDelta(
+        delta.getVlansDelta(),
+        managerTable_->vlanManager(),
+        lockPolicy,
+        &SaiVlanManager::changeVlan);
+    processAddedDelta(
+        delta.getVlansDelta(),
+        managerTable_->vlanManager(),
+        lockPolicy,
+        &SaiVlanManager::addVlan);
   } else {
     // Only DNX asics support switch reachability function
     processPortStateChangedForSwitchReachability(delta, lockPolicy);

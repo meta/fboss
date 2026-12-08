@@ -124,7 +124,15 @@ void SaiVlanManager::removeVlan(const std::shared_ptr<Vlan>& swVlan) {
   handles_.erase(citr);
 }
 
-void SaiVlanManager::changeVlan(
+namespace {
+bool compareVlanMemberIds(
+    const std::pair<int16_t, state::VlanInfo>& p1,
+    const std::pair<int16_t, state::VlanInfo>& p2) {
+  return p1.first < p2.first;
+}
+} // namespace
+
+void SaiVlanManager::removeChangedVlanMembers(
     const std::shared_ptr<Vlan>& swVlanOld,
     const std::shared_ptr<Vlan>& swVlanNew) {
   VlanID swVlanId = swVlanNew->getID();
@@ -134,10 +142,6 @@ void SaiVlanManager::changeVlan(
         "attempted to change a vlan which does not exist: ", swVlanId);
   }
   auto oldPorts = swVlanOld->getPortsInfo();
-  auto compareIds = [](const std::pair<int16_t, state::VlanInfo>& p1,
-                       const std::pair<int16_t, state::VlanInfo>& p2) {
-    return p1.first < p2.first;
-  };
   auto newPorts = swVlanNew->getPortsInfo();
   Vlan::MemberPorts removed;
   std::set_difference(
@@ -146,10 +150,19 @@ void SaiVlanManager::changeVlan(
       newPorts.begin(),
       newPorts.end(),
       std::inserter(removed, removed.begin()),
-      compareIds);
+      compareVlanMemberIds);
   for (const auto& swPortId : removed) {
     handle->vlanMembers.erase(SaiPortDescriptor(PortID(swPortId.first)));
   }
+}
+
+void SaiVlanManager::changeVlan(
+    const std::shared_ptr<Vlan>& swVlanOld,
+    const std::shared_ptr<Vlan>& swVlanNew) {
+  VlanID swVlanId = swVlanNew->getID();
+  removeChangedVlanMembers(swVlanOld, swVlanNew);
+  auto oldPorts = swVlanOld->getPortsInfo();
+  auto newPorts = swVlanNew->getPortsInfo();
   Vlan::MemberPorts added;
   std::set_difference(
       newPorts.begin(),
@@ -157,7 +170,7 @@ void SaiVlanManager::changeVlan(
       oldPorts.begin(),
       oldPorts.end(),
       std::inserter(added, added.begin()),
-      compareIds);
+      compareVlanMemberIds);
   for (const auto& swPortId : added) {
     auto portId = PortID(swPortId.first);
     createVlanMember(
