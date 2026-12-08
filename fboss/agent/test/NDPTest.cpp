@@ -11,6 +11,7 @@
 #include <algorithm>
 
 #include "fboss/agent/AddressUtil.h"
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/HwAsicTable.h"
 #include "fboss/agent/LinkAggregationManager.h"
@@ -500,6 +501,21 @@ void sendNeighborAdvertisement(
   // Send the packet to the switch
   PktUtil::padToLength(buf.get(), totalLen);
   handle->rxPacket(std::move(buf), port, vlan);
+}
+
+IOBuf makeUdpPacketTo(const IPAddressV6& dst) {
+  std::string dstHex;
+  for (auto byte : dst.toByteArray()) {
+    dstHex += fmt::format("{:02x} ", byte);
+  }
+  return PktUtil::parseHexData(
+      // dst mac, src mac, IPv6, flow label, payload length, UDP, hop limit
+      "00 02 00 00 00 55  02 05 73 f9 46 fc 86 dd 6e 00 00 00 00 08 11 ff"
+      // src addr (2401:db00:2110:1234::1:0)
+      "24 01 db 00 21 10 12 34 00 00 00 00 00 01 00 00" +
+      dstHex +
+      // source port, destination port, length, checksum
+      "00 35 00 35 00 00 2a 7e");
 }
 
 } // unnamed namespace
@@ -1805,6 +1821,28 @@ TEST_F(NdpTest, DuplicatePuntsToPendingTargetSendOneSolicitation) {
 
   counters.update();
   counters.checkDelta(SwitchStats::kCounterPrefix + "trapped.pkts.sum", 3);
+}
+
+TEST_F(NdpTest, PuntCreatedEntryUsesPuntProbeBudget) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_max_punt_neighbor_probes = 3;
+  auto config = createSwitchConfigPortRif(seconds(0), seconds(0));
+  *config.maxNeighborProbes() = 300;
+  auto handle = createTestHandle(&config);
+  auto sw = handle->getSw();
+  sw->initialConfigApplied(std::chrono::steady_clock::now());
+  EXPECT_HW_CALL(sw, sendPacketOutOfPortAsync_(_, _, _)).Times(3);
+
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:0"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+
+  WITH_RETRIES_N(10, {
+    EXPECT_EVENTUALLY_TRUE(
+        sw->getNeighborUpdater()->getNdpCacheDataForIntf().get().empty());
+  });
 }
 
 // Note: With interface-based neighbor tables, pending entries are not in
