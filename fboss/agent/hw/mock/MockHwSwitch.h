@@ -124,13 +124,6 @@ class MockHwSwitch : public HwSwitch {
     return platform_;
   }
   MOCK_CONST_METHOD1(dumpDebugState, void(const std::string& path));
-  /*
-   * Return true to allow testing for static l2 entry creation
-   * code paths in unit tests
-   */
-  bool needL2EntryForNeighbor_DEPRECATED() const override {
-    return true;
-  }
 
   uint64_t getDeviceWatermarkBytes() const override {
     return 0;
