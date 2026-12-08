@@ -26,10 +26,6 @@ bool isReachable(const std::shared_ptr<NeighborEntryT>& entry) {
 }
 } // namespace
 void StaticL2ForNeighborUpdater::stateUpdated(const StateDelta& stateDelta) {
-  if (!this->needL2EntryForNeighbor()) {
-    return;
-  }
-
   NeighborTableDeltaCallbackGenerator::genMacEntryCallbacks(stateDelta, *this);
 }
 

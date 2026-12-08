@@ -191,6 +191,14 @@ void StaticL2ForNeighborSwSwitchUpdater::ensureMacEntryIfNeighborExists(
   auto ensureMac =
       [sw = sw_, mac, vlan](const std::shared_ptr<SwitchState>& state)
       -> std::shared_ptr<SwitchState> {
+    const auto vlanNode = state->getVlans()->getNodeIf(vlan);
+    const auto intf = vlanNode
+        ? state->getInterfaces()->getNodeIf(vlanNode->getInterfaceID())
+        : nullptr;
+    if (!intf || !intf->needL2EntryForNeighbor() || intf->getVlanID() != vlan) {
+      return nullptr;
+    }
+
     auto newState =
         MacTableUtils::updateOrAddStaticEntryIfNbrExists(state, vlan, mac);
     if (newState == state) {
@@ -206,17 +214,13 @@ void StaticL2ForNeighborSwSwitchUpdater::ensureMacEntryIfNeighborExists(
     for (const auto& ip : reachableNeighborsWithMac(state, vlan, mac)) {
       // Not waited on: the flush runs on the neighbor cache thread and may
       // block on this (the update) thread.
-      std::ignore = sw->getNeighborUpdater()->flushEntryForIntf(
-          static_cast<InterfaceID>(vlan), ip);
+      std::ignore =
+          sw->getNeighborUpdater()->flushEntryForIntf(intf->getID(), ip);
     }
     return nullptr;
   };
   sw_->updateState(
       "ensure static MAC for nbr: " + macEntry->str(), std::move(ensureMac));
-}
-
-bool StaticL2ForNeighborSwSwitchUpdater::needL2EntryForNeighbor() const {
-  return sw_->needL2EntryForNeighbor_DEPRECATED();
 }
 
 template std::shared_ptr<SwitchState>

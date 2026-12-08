@@ -85,7 +85,10 @@ void StaticL2ForNeighborHwSwitchUpdater::ensureMacEntryIfNeighborExists(
   hwSwitchEnsemble_->applyNewState(newState);
 }
 
-bool StaticL2ForNeighborHwSwitchUpdater::needL2EntryForNeighbor() const {
-  return hwSwitchEnsemble_->getHwSwitch()->needL2EntryForNeighbor_DEPRECATED();
+void StaticL2ForNeighborHwSwitchUpdater::stateUpdated(
+    const StateDelta& stateDelta) {
+  if (hwSwitchEnsemble_->getHwSwitch()->needL2EntryForNeighbor_DEPRECATED()) {
+    StaticL2ForNeighborUpdater::stateUpdated(stateDelta);
+  }
 }
 } // namespace facebook::fboss

@@ -20,6 +20,7 @@ class StaticL2ForNeighborHwSwitchUpdater : public StaticL2ForNeighborUpdater {
  public:
   explicit StaticL2ForNeighborHwSwitchUpdater(
       HwSwitchEnsemble* hwSwitchEnsemble);
+  void stateUpdated(const StateDelta& stateDelta) override;
 
  private:
   template <typename NeighborEntryT>
@@ -49,8 +50,6 @@ class StaticL2ForNeighborHwSwitchUpdater : public StaticL2ForNeighborUpdater {
   void ensureMacEntryIfNeighborExists(
       VlanID vlan,
       const std::shared_ptr<MacEntry>& macEntry) override;
-
-  bool needL2EntryForNeighbor() const override;
 
   HwSwitchEnsemble* hwSwitchEnsemble_;
 };

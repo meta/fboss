@@ -27,7 +27,7 @@ class StaticL2ForNeighborUpdater {
   explicit StaticL2ForNeighborUpdater() {}
   virtual ~StaticL2ForNeighborUpdater() = default;
 
-  void stateUpdated(const StateDelta& stateDelta);
+  virtual void stateUpdated(const StateDelta& stateDelta);
 
   void processAdded(
       const std::shared_ptr<SwitchState>& switchState,
@@ -77,7 +77,5 @@ class StaticL2ForNeighborUpdater {
   virtual void ensureMacEntryIfNeighborExists(
       VlanID vlan,
       const std::shared_ptr<MacEntry>& macEntry) = 0;
-
-  virtual bool needL2EntryForNeighbor() const = 0;
 };
 } // namespace facebook::fboss
