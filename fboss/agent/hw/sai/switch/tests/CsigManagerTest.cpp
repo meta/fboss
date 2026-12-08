@@ -64,9 +64,10 @@ class CsigManagerTest : public ManagerTestBase {
   }
 
   void reloadWithRecoveredBindings() {
+    const auto hostKeys = saiStore->adapterKeys2AdapterHostKeysFollyDynamic();
     saiStore->exitForWarmBoot();
     saiManagerTable->tamManager().gracefulExit();
-    saiStore->reload();
+    saiStore->reload(nullptr, &hostKeys);
   }
 };
 
@@ -397,9 +398,7 @@ TEST_F(CsigManagerTest, WarmbootReload) {
   manager.programCsigProfiles({attrs}, true);
   const auto id = manager.getCsigHandle()->profiles[0]->adapterKey();
   const auto tam = manager.getCsigHandle()->tam->adapterKey();
-  saiStore->exitForWarmBoot();
-  manager.gracefulExit();
-  saiStore->reload();
+  reloadWithRecoveredBindings();
   manager.programCsigProfiles({attrs}, true);
   EXPECT_EQ(manager.getCsigHandle()->profiles[0]->adapterKey(), id);
   EXPECT_EQ(manager.getCsigHandle()->tam->adapterKey(), tam);

@@ -153,4 +153,24 @@ TEST_F(CsigConfigTest, WideProfileChangesAndPassthrough) {
   EXPECT_TRUE(FakeSai::getInstance()->tamManager.map().empty());
 }
 
+TEST_F(CsigConfigTest, PassthroughProfileSurvivesWarmBoot) {
+  using A = SaiTamIntTraits::Attributes;
+  auto csigConfig = config(cfg::CsigTagFormat::COMPACT);
+  csigConfig.tagAction() = cfg::CsigTagAction::PASSTHROUGH;
+  auto& manager = saiManagerTable->tamManager();
+  manager.programCsig(csigConfig);
+  const auto id = manager.getCsigHandle()->profiles[0]->adapterKey();
+  const auto tamId = manager.getCsigHandle()->tam->adapterKey();
+  const auto hostKeys = saiStore->adapterKeys2AdapterHostKeysFollyDynamic();
+  saiStore->exitForWarmBoot();
+  manager.gracefulExit();
+  saiStore->reload(nullptr, &hostKeys);
+  manager.programCsig(csigConfig);
+  EXPECT_EQ(manager.getCsigHandle()->profiles[0]->adapterKey(), id);
+  EXPECT_EQ(manager.getCsigHandle()->tam->adapterKey(), tamId);
+  EXPECT_FALSE(
+      std::get<std::optional<A::CsigSignalType>>(
+          manager.getCsigHandle()->profiles[0]->attributes()));
+}
+
 #endif

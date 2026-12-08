@@ -596,5 +596,37 @@ SaiObject<SaiSrv6TunnelTraits>::follyDynamicToAdapterHostKey(
 }
 #endif
 
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+template <>
+folly::dynamic SaiObject<SaiTamIntTraits>::adapterHostKeyToFollyDynamic() {
+  const auto& [type, deviceId, presenceType, inlineMode, etherType, signal] =
+      adapterHostKey_;
+  return folly::dynamic::array(
+      type.value(),
+      deviceId.value(),
+      presenceType.value(),
+      inlineMode.value(),
+      etherType.value(),
+      signal ? folly::dynamic(signal->value()) : nullptr);
+}
+
+template <>
+SaiTamIntTraits::AdapterHostKey
+SaiObject<SaiTamIntTraits>::follyDynamicToAdapterHostKey(
+    const folly::dynamic& json) {
+  std::optional<SaiTamIntTraits::Attributes::CsigSignalType> signal;
+  if (!json[5].isNull()) {
+    signal = static_cast<sai_int32_t>(json[5].asInt());
+  }
+  return {
+      static_cast<sai_int32_t>(json[0].asInt()),
+      static_cast<sai_uint32_t>(json[1].asInt()),
+      static_cast<sai_int32_t>(json[2].asInt()),
+      json[3].asBool(),
+      static_cast<sai_uint16_t>(json[4].asInt()),
+      signal};
+}
+#endif
+
 } // namespace fboss
 } // namespace facebook
