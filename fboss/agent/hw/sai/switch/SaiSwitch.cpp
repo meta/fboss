@@ -3526,12 +3526,18 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
           // will point to drop and next hop group will shrink.
           managerTable_->fdbManager().handleLinkDown(
               SaiPortDescriptor(swAggPort.value()));
-          if (!needL2EntryForNeighbor_DEPRECATED()) {
+          auto lagHandle =
+              managerTable_->lagManager().getLagHandle(swAggPort.value());
+          const PortDescriptorSaiId portDescriptor(
+              lagHandle->lag->adapterKey());
+          if (managerTable_->routerInterfaceManager()
+                  .getInterfaceIDForPortDescriptorIf(portDescriptor)) {
             // A neighbor on a port rif over an aggregate is keyed on the lag,
             // not on the member whose link went down, so the per member
             // notification below never matches it. With no fdb entries to fall
             // back on, this is the only thing that points its next hop at drop
             // and shrinks the next hop group.
+            XLOG(INFO) << "handleLinkDown: " << swAggPort.value();
             managerTable_->neighborManager().handleLinkDown(
                 SaiPortDescriptor(swAggPort.value()));
           }
@@ -3546,13 +3552,12 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
         }
       }
       managerTable_->fdbManager().handleLinkDown(SaiPortDescriptor(swPortId));
-      if (!needL2EntryForNeighbor_DEPRECATED()) {
+      const PortDescriptorSaiId portDescriptor{
+          PortSaiId(operStatus[i].port_id)};
+      if (getSwitchType() == cfg::SwitchType::VOQ ||
+          managerTable_->routerInterfaceManager()
+              .getInterfaceIDForPortDescriptorIf(portDescriptor)) {
         XLOG(INFO) << "handleLinkDown: " << swPortId;
-        // On VOQ switches or for neighbors on port rif, there are not FDB
-        // entries. Rather we only have L3 ports which in turn are associated
-        // with RIFs or type (system) port. Neighbors then tied to these RIFs.
-        // So we need to directly signal Port RIF neighbors of a corresponding
-        // link going down.
         managerTable_->neighborManager().handleLinkDown(
             SaiPortDescriptor(swPortId));
       }
