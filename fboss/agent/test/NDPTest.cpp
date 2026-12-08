@@ -1883,6 +1883,31 @@ TEST_F(NdpTest, PuntBeyondPendingNeighborLimitIsDropped) {
       SwitchStats::kCounterPrefix + "pending_neighbor_limit_drop.sum", 1);
 }
 
+TEST_F(NdpTest, PendingNeighborLimitIsPerIngressPort) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_max_punt_pending_neighbor_entries_per_port = 1;
+  auto handle = this->setupTestHandleWithPortRif();
+  auto sw = handle->getSw();
+  CounterCache counters(sw);
+  EXPECT_HW_CALL(sw, sendPacketOutOfPortAsync_(_, _, _)).Times(2);
+
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:0"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:1"))),
+      PortDescriptor(PortID(2)),
+      std::nullopt);
+  waitForNeighborCacheThread(sw);
+
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "pending_neighbor_limit_drop.sum", 0);
+}
+
 TEST_F(NdpTest, ResolvedEntriesDoNotCountTowardPendingLimit) {
   gflags::FlagSaver flagSaver;
   FLAGS_max_punt_pending_neighbor_entries_per_port = 1;
