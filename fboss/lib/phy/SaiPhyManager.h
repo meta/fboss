@@ -154,6 +154,9 @@ class SaiPhyManager : public PhyManager {
     return getSaiPortInfo(swPort);
   }
 
+  std::map<phy::Side, phy::RxSideStatus> getXphyRxLaneStatus(
+      PortID swPort) override;
+
   void xphyPortStateToggle(PortID swPort, phy::Side side);
 
   void gracefulExit() override;

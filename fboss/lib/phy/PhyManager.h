@@ -274,6 +274,11 @@ class PhyManager {
     return "getPortInfoStr Not implemented on this platform";
   }
 
+  virtual std::map<phy::Side, phy::RxSideStatus> getXphyRxLaneStatus(
+      PortID /* swPort */) {
+    throw FbossError("getXphyRxLaneStatus is not supported on this platform");
+  }
+
   const std::string& getPortName(PortID portID) const;
 
   virtual void setPortLoopbackState(

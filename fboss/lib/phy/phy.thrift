@@ -611,6 +611,20 @@ struct LaneStats {
   5: optional i32 cdrLockChangedCount;
 }
 
+struct RxLaneStatus {
+  1: i16 lane;
+  2: optional bool signalDetectLive;
+  3: optional bool signalDetectChanged;
+  4: optional bool cdrLockLive;
+  5: optional bool cdrLockChanged;
+  6: optional float snr;
+}
+
+struct RxSideStatus {
+  1: optional bool linkUp;
+  2: map<i16, RxLaneStatus> lanes;
+}
+
 struct LinkFaultStatus {
   1: bool localFault;
   2: bool remoteFault;

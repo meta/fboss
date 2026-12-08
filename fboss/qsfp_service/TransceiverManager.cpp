@@ -3825,6 +3825,19 @@ std::string TransceiverManager::getPortInfo(std::string portName) {
   return getPhyManager()->getPortInfoStr(PortID(swPort.value()));
 }
 
+std::map<phy::Side, phy::RxSideStatus> TransceiverManager::getXphyRxLaneStatus(
+    const std::string& portName) {
+  if (!phyManager_) {
+    throw FbossError("getXphyRxLaneStatus: no external PHY on this platform");
+  }
+  auto swPort = getPortIDByPortName(portName);
+  if (!swPort.has_value()) {
+    throw FbossError(
+        fmt::format("getXphyRxLaneStatus: Invalid port {}", portName));
+  }
+  return phyManager_->getXphyRxLaneStatus(*swPort);
+}
+
 bool TransceiverManager::validateTransceiverConfiguration(
     TransceiverValidationInfo& tcvrInfo,
     std::string& notValidatedReason) const {

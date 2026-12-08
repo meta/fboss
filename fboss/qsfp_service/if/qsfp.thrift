@@ -185,6 +185,10 @@ service QsfpService extends phy.FbossCommonPhyCtrl {
 
   string getPortInfo(1: string portName) throws (1: fboss.FbossBaseError error);
 
+  map<phy.Side, phy.RxSideStatus> getXphyRxLaneStatus(
+    1: string portName,
+  ) throws (1: fboss.FbossBaseError error);
+
   // OUTPUT is only supported for TRANSCEIVER_SYSTEM and TRANSCEIVER_LINE.
   void setPortLoopbackState(
     1: string portName,

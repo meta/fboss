@@ -12,6 +12,7 @@
 
 #include "fboss/agent/SwitchStats.h"
 #include "fboss/agent/Utils.h"
+#include "fboss/agent/hw/sai/api/SaiApiError.h"
 #include "fboss/agent/hw/sai/switch/SaiPortManager.h"
 #include "fboss/agent/platforms/sai/SaiPlatform.h"
 #include "fboss/agent/state/StateUpdate.h"
@@ -23,7 +24,106 @@
 
 #include <fmt/core.h>
 
+#include <map>
+#include <optional>
+#include <string_view>
+#include <type_traits>
+
 namespace facebook::fboss {
+
+namespace {
+
+template <typename ReadFn>
+std::optional<std::invoke_result_t<ReadFn>> readXphyPortAttr(
+    std::string_view attrName,
+    ReadFn&& readFn) {
+  try {
+    return readFn();
+  } catch (const SaiApiError& e) {
+    XLOG(WARN) << "Failed to read xphy port " << attrName << ": " << e.what();
+    return std::nullopt;
+  }
+}
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 10, 3)
+phy::RxLaneStatus& getRxLaneStatus(
+    std::map<int16_t, phy::RxLaneStatus>& lanes,
+    uint32_t lane) {
+  auto& laneStatus = lanes[static_cast<int16_t>(lane)];
+  laneStatus.lane() = static_cast<int16_t>(lane);
+  return laneStatus;
+}
+
+std::map<int16_t, phy::RxLaneStatus>
+readRxLanes(const PortApi& portApi, PortSaiId portKey, size_t numLanes) {
+  std::map<int16_t, phy::RxLaneStatus> lanes;
+
+  if (const auto cdrLock = readXphyPortAttr("RxLockStatus", [&] {
+        return portApi.getAttribute(
+            portKey,
+            SaiPortTraits::Attributes::RxLockStatus{
+                std::vector<sai_port_lane_latch_status_t>(numLanes)});
+      })) {
+    for (const auto& lane : *cdrLock) {
+      auto& laneStatus = getRxLaneStatus(lanes, lane.lane);
+      laneStatus.cdrLockLive() = lane.value.current_status;
+      laneStatus.cdrLockChanged() = lane.value.changed;
+    }
+  }
+
+  if (const auto signalDetect = readXphyPortAttr("RxSignalDetect", [&] {
+        return portApi.getAttribute(
+            portKey,
+            SaiPortTraits::Attributes::RxSignalDetect{
+                std::vector<sai_port_lane_latch_status_t>(numLanes)});
+      })) {
+    for (const auto& lane : *signalDetect) {
+      auto& laneStatus = getRxLaneStatus(lanes, lane.lane);
+      laneStatus.signalDetectLive() = lane.value.current_status;
+      laneStatus.signalDetectChanged() = lane.value.changed;
+    }
+  }
+
+#if defined(BRCM_PAI_SDK) && SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+  constexpr auto kSaiSnrScalingFactor = 256.0;
+  if (const auto snr = readXphyPortAttr("RxSNR", [&] {
+        return portApi.getAttribute(
+            portKey,
+            SaiPortTraits::Attributes::RxSNR{
+                std::vector<sai_port_snr_values_t>(numLanes)});
+      })) {
+    for (const auto& lane : *snr) {
+      getRxLaneStatus(lanes, lane.lane).snr() = lane.snr / kSaiSnrScalingFactor;
+    }
+  }
+#endif
+
+  return lanes;
+}
+#endif
+
+phy::RxSideStatus readRxSideStatus(const SaiPort& port) {
+  const auto& portApi = SaiApiTable::getInstance()->portApi();
+  phy::RxSideStatus sideStatus;
+
+  if (const auto operStatus = readXphyPortAttr("OperStatus", [&] {
+        return portApi.getAttribute(
+            port.adapterKey(), SaiPortTraits::Attributes::OperStatus{});
+      })) {
+    sideStatus.linkUp() = *operStatus == SAI_PORT_OPER_STATUS_UP;
+  }
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 10, 3)
+  sideStatus.lanes() = readRxLanes(
+      portApi,
+      port.adapterKey(),
+      GET_ATTR(Port, HwLaneList, port.attributes()).size());
+#endif
+
+  return sideStatus;
+}
+
+} // namespace
 
 SaiPhyManager::SaiPhyManager(const PlatformMapping* platformMapping)
     : PhyManager(platformMapping), localMac_(getLocalMacAddress()) {}
@@ -697,6 +797,21 @@ std::string SaiPhyManager::getSaiPortInfo(PortID swPort) {
 
   output.append(fmt::format("  Port Connector Obj = {}\n", connectorAdapter.t));
   return output;
+}
+
+std::map<phy::Side, phy::RxSideStatus> SaiPhyManager::getXphyRxLaneStatus(
+    PortID swPort) {
+  const auto* portHandle =
+      getSaiSwitch(swPort)->managerTable()->portManager().getPortHandle(swPort);
+  if (!portHandle) {
+    throw FbossError(
+        "getXphyRxLaneStatus: no xphy port handle for port ",
+        static_cast<int>(swPort));
+  }
+  return {
+      {phy::Side::LINE, readRxSideStatus(*portHandle->port)},
+      {phy::Side::SYSTEM, readRxSideStatus(*portHandle->sysPort)},
+  };
 }
 
 void SaiPhyManager::setSaiPortLoopbackState(
