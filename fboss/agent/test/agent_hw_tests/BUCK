@@ -502,7 +502,7 @@ cpp_library(
 
 cpp_library(
     name = "agent_mirror_on_drop_stateful_test_src",
-    srcs = ["AgentMirrorOnDropStatefulTests.cpp"],
+    srcs = ["facebook/AgentMirrorOnDropStatefulTests.cpp"],
     # @lint-ignore BUCKLINT: retain gtest registrations from this library
     link_whole = True,
     deps = [
