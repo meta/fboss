@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "fboss/agent/gen-cpp2/agent_config_types.h"
+#include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/platforms/common/PlatformMapping.h"
 #include "fboss/cli/fboss2/commands/config/gen/ConfigGenerationUtils.h"
 #include "fboss/configs/platforms/generic/forwarding_stack/utils/LinkTopologyUtils.h"
@@ -110,6 +111,12 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
     std::optional<std::string_view> linkTopologyVariant = std::nullopt,
     std::optional<std::string_view> platformMappingVariant = std::nullopt,
     std::optional<PlatformCPUType> platformCPUType = std::nullopt);
+
+// Constructs an HwAsic from the first switch in switchSettings, for querying
+// HwAsic::isSupported() and ASIC type/vendor. Throws if switchSettings has no
+// switch information.
+std::unique_ptr<HwAsic> generateHwAsic(
+    const cfg::SwitchSettings& switchSettings);
 
 // Generates static NPU SwitchSettings for the descriptor's platform and ASIC.
 cfg::SwitchSettings generateSwitchSettings(
