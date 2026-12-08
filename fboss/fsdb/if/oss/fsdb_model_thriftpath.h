@@ -12987,6 +12987,8 @@ class ChildThriftPath<::facebook::fboss::HwPortStats, ::facebook::fboss::fsdb::F
     STRUCT_CHILD_GETTERS(fabricLinkMonitoringDroppedPackets_, 123);
     STRUCT_CHILD_GETTERS(fabricLinkMonitoringInvalidPayloadPackets_, 124);
     STRUCT_CHILD_GETTERS(fabricLinkMonitoringNoPendingSeqNumPackets_, 125);
+    STRUCT_CHILD_GETTERS(pgSharedWatermarkBytes_, 126);
+    STRUCT_CHILD_GETTERS(pgHeadroomWatermarkBytes_, 127);
 };
 
 

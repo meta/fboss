@@ -128,7 +128,7 @@ class SaiBufferManager {
   void updateIngressPriorityGroupWatermarkStats(
       const std::shared_ptr<SaiIngressPriorityGroup>& ingressPriorityGroup,
       const IngressPriorityGroupID& pgId,
-      const HwPortStats& hwPortStats);
+      HwPortStats& hwPortStats);
   void updateIngressPriorityGroupNonWatermarkStats(
       const std::shared_ptr<SaiIngressPriorityGroup>& ingressPriorityGroup,
       const IngressPriorityGroupID& pgId,

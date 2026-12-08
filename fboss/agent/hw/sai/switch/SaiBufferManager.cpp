@@ -580,7 +580,7 @@ SaiBufferManager::supportedIngressPriorityGroupNonWatermarkStats() const {
 void SaiBufferManager::updateIngressPriorityGroupWatermarkStats(
     const std::shared_ptr<SaiIngressPriorityGroup>& ingressPriorityGroup,
     const IngressPriorityGroupID& pgId,
-    const HwPortStats& hwPortStats) {
+    HwPortStats& hwPortStats) {
   const auto& ingressPriorityGroupWatermarkStats =
       supportedIngressPriorityGroupWatermarkStats();
   if (ingressPriorityGroupWatermarkStats.empty()) {
@@ -592,10 +592,18 @@ void SaiBufferManager::updateIngressPriorityGroupWatermarkStats(
   auto counters = ingressPriorityGroup->getStats();
   auto iter =
       counters.find(SAI_INGRESS_PRIORITY_GROUP_STAT_SHARED_WATERMARK_BYTES);
-  auto maxPgSharedBytes = iter != counters.end() ? iter->second : 0;
+  uint64_t maxPgSharedBytes{0};
+  if (iter != counters.end()) {
+    maxPgSharedBytes = iter->second;
+    hwPortStats.pgSharedWatermarkBytes_()[pgId] = maxPgSharedBytes;
+  }
   iter =
       counters.find(SAI_INGRESS_PRIORITY_GROUP_STAT_XOFF_ROOM_WATERMARK_BYTES);
-  auto maxPgHeadroomBytes = iter != counters.end() ? iter->second : 0;
+  uint64_t maxPgHeadroomBytes{0};
+  if (iter != counters.end()) {
+    maxPgHeadroomBytes = iter->second;
+    hwPortStats.pgHeadroomWatermarkBytes_()[pgId] = maxPgHeadroomBytes;
+  }
   publishPgWatermarks(portName, pgId, maxPgHeadroomBytes, maxPgSharedBytes);
 }
 
@@ -620,6 +628,10 @@ void SaiBufferManager::updateIngressPriorityGroupStats(
     bool updateWatermarks) {
   SaiPortHandle* portHandle =
       managerTable_->portManager().getPortHandle(portId);
+  if (updateWatermarks) {
+    hwPortStats.pgSharedWatermarkBytes_()->clear();
+    hwPortStats.pgHeadroomWatermarkBytes_()->clear();
+  }
   uint64_t inCongestionDiscards{0};
   for (const auto& ipgInfo : portHandle->configuredIngressPriorityGroups) {
     const auto& ingressPriorityGroup =
