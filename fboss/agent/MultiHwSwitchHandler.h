@@ -102,8 +102,6 @@ class MultiHwSwitchHandler {
 
   std::vector<PortID> getSwitchReachability(SwitchID switchId);
 
-  bool needL2EntryForNeighbor_DEPRECATED(const cfg::SwitchConfig* config) const;
-
   // For test purpose
   std::map<SwitchID, HwSwitchHandler*> getHwSwitchHandlers() const;
 

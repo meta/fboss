@@ -103,9 +103,6 @@ class HwSwitchHandler {
   virtual std::vector<PortID> getSwitchReachability(
       SwitchID switchId) const = 0;
 
-  virtual bool needL2EntryForNeighbor_DEPRECATED(
-      const cfg::SwitchConfig* config) const = 0;
-
   virtual multiswitch::StateOperDelta getNextStateOperDelta(
       std::unique_ptr<multiswitch::StateOperDelta> prevOperResult,
       int64_t lastUpdateSeqNum) = 0;

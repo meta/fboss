@@ -1063,8 +1063,6 @@ class SwSwitch : public HwSwitchCallback {
   // used by tests to avoid having to reload config from disk
   void setConfig(std::unique_ptr<AgentConfig> config);
 
-  bool needL2EntryForNeighbor_DEPRECATED() const;
-
   SwSwitchWarmBootHelper* getWarmBootHelper() {
     return swSwitchWarmbootHelper_.get();
   }
