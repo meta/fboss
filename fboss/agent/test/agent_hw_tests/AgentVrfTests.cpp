@@ -70,17 +70,21 @@ class AgentVrfTest : public AgentHwTest {
     return utility::EcmpSetupTargetedPorts6(getProgrammedState(), vrf);
   }
 
-  void programRoute(RouterID vrf, PortID egressPort) {
-    programRoute(vrf, {PortDescriptor(egressPort)});
+  void programRoute(
+      RouterID vrf,
+      PortID egressPort,
+      const RoutePrefixV6& prefix = kTestPrefix) {
+    programRoute(vrf, {PortDescriptor(egressPort)}, prefix);
   }
 
   void programRoute(
       RouterID vrf,
-      const boost::container::flat_set<PortDescriptor>& nhops) {
+      const boost::container::flat_set<PortDescriptor>& nhops,
+      const RoutePrefixV6& prefix = kTestPrefix) {
     resolveNeighbors(vrf, nhops);
     auto helper = ecmpHelper(vrf);
     auto wrapper = getSw()->getRouteUpdater();
-    helper.programRoutes(&wrapper, nhops, {kTestPrefix});
+    helper.programRoutes(&wrapper, nhops, {prefix});
   }
 
   void resolveNeighbors(
@@ -103,7 +107,10 @@ class AgentVrfTest : public AgentHwTest {
   }
 
   // Sent out of port and looped back, so routed in port's VRF
-  std::unique_ptr<TxPacket> makePacket(PortID port) const {
+  std::unique_ptr<TxPacket> makePacket(
+      PortID port,
+      const folly::IPAddressV6& dstIp =
+          folly::IPAddressV6("2001:db8:100::1")) const {
     auto intfMac =
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
     std::optional<VlanID> vlan;
@@ -117,7 +124,7 @@ class AgentVrfTest : public AgentHwTest {
         packetSrcMac(),
         intfMac,
         folly::IPAddressV6(kTestSrcIpV6),
-        folly::IPAddressV6("2001:db8:100::1"),
+        dstIp,
         kTestSrcPort,
         kTestDstPort);
   }
@@ -242,6 +249,97 @@ TEST_F(AgentVrfTest, MoveInterfaceAtRuntime) {
     resolveNeighbors(kTestVrf, {PortDescriptor(vrfSecondEgressPort())});
     EXPECT_EQ(
         getProgrammedState()->getInterfaceVrfs()->getVrf(movingIntf), kTestVrf);
+  };
+
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentVrfTest, MultipleNonDefaultVrfs) {
+  const auto ports = masterLogicalInterfacePortIds();
+  if (ports.size() < 6) {
+    GTEST_SKIP() << "Needs 6 interface ports";
+  }
+  const std::vector<RouterID> vrfs{kTestVrf, RouterID(1002), RouterID(0)};
+  const std::vector<PortID> ingressPorts{ports[0], ports[2], ports[4]};
+  const std::vector<PortID> egressPorts{ports[1], ports[3], ports[5]};
+  const std::vector<RoutePrefixV6> prefixes{
+      kTestPrefix,
+      {folly::IPAddressV6("2001:db8:200::"), 64},
+      {folly::IPAddressV6("2001:db8:300::"), 64}};
+  const std::vector<folly::IPAddressV6> destinations{
+      folly::IPAddressV6("2001:db8:100::1"),
+      folly::IPAddressV6("2001:db8:200::1"),
+      folly::IPAddressV6("2001:db8:300::1")};
+
+  auto setup = [&]() {
+    std::vector<VrfEntry> entries;
+    std::map<InterfaceID, RouterID> interfaceVrfs;
+    for (size_t i = 0; i < 2; ++i) {
+      VrfEntry vrf;
+      vrf.vrfId() = vrfs[i];
+      entries.push_back(vrf);
+      interfaceVrfs.emplace(interfaceOf(ingressPorts[i]), vrfs[i]);
+      interfaceVrfs.emplace(interfaceOf(egressPorts[i]), vrfs[i]);
+    }
+    getSw()->addVrfs(entries);
+    getSw()->updateInterfaceVrfs(interfaceVrfs);
+    for (size_t i = 0; i < vrfs.size(); ++i) {
+      programRoute(vrfs[i], egressPorts[i], prefixes[i]);
+    }
+  };
+
+  auto verify = [&]() {
+    for (size_t i = 0; i < vrfs.size(); ++i) {
+      EXPECT_TRUE(
+          utility::isRouteToNexthop(
+              prefixes[i].network(),
+              prefixes[i].mask(),
+              ecmpHelper(vrfs[i]).ip(PortDescriptor(egressPorts[i])),
+              *getAgentEnsemble(),
+              vrfs[i]));
+    }
+    auto outPkts = [&]() {
+      std::vector<uint64_t> counts;
+      for (const auto& port : egressPorts) {
+        counts.push_back(utility::getPortOutPkts(getLatestPortStats(port)));
+      }
+      return counts;
+    };
+    auto verifyTraffic = [&](size_t ingress, size_t destination, bool forward) {
+      SCOPED_TRACE(ingress);
+      SCOPED_TRACE(destination);
+      const auto ingressPort = ingressPorts[ingress];
+      learnL2EntryIfPending(packetSrcMac(), ingressPort);
+      const auto sentBefore =
+          utility::getPortOutPkts(getLatestPortStats(ingressPort));
+      auto expectedOnEgressPorts = outPkts();
+      if (forward) {
+        ++expectedOnEgressPorts[destination];
+      }
+      getSw()->sendPacketOutOfPortAsync(
+          makePacket(ingressPort, destinations[destination]), ingressPort);
+      WITH_RETRIES({
+        EXPECT_EVENTUALLY_GT(
+            utility::getPortOutPkts(getLatestPortStats(ingressPort)),
+            sentBefore);
+        EXPECT_EVENTUALLY_EQ(outPkts(), expectedOnEgressPorts);
+      });
+    };
+    for (size_t i = 0; i < vrfs.size(); ++i) {
+      for (size_t j = 0; j < vrfs.size(); ++j) {
+        verifyTraffic(i, j, i == j);
+      }
+    }
+
+    auto helper = ecmpHelper(vrfs[0]);
+    {
+      auto wrapper = getSw()->getRouteUpdater();
+      helper.unprogramRoutes(&wrapper, {prefixes[0]});
+    }
+    verifyTraffic(0, 0, false);
+    verifyTraffic(1, 1, true);
+    verifyTraffic(2, 2, true);
+    programRoute(vrfs[0], egressPorts[0], prefixes[0]);
   };
 
   verifyAcrossWarmBoots(setup, verify);
