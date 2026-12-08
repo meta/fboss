@@ -65,8 +65,11 @@ class AgentCsigTest : public AgentHwTest {
     return {ProductionFeature::L3_FORWARDING};
   }
 
-  bool isCsigSupported() const {
-    return isSupportedOnAllAsics(HwAsic::Feature::CSIG);
+  // Legacy leaba CSIG uses per-port SAI extensions on Tajo.
+  bool supportsLegacyLeabaCsig() const {
+    return isSupportedOnAllAsics(HwAsic::Feature::CSIG) &&
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
+            ->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_TAJO;
   }
 
   PortID egressPort() const {
@@ -173,8 +176,8 @@ class AgentCsigTest : public AgentHwTest {
 
 // STRIP egress removes the tag. The SDK default is PASSTHROUGH.
 TEST_F(AgentCsigTest, strip) {
-  if (!isCsigSupported()) {
-    GTEST_SKIP() << "CSIG not supported";
+  if (!supportsLegacyLeabaCsig()) {
+    GTEST_SKIP() << "Legacy leaba port CSIG is unsupported";
   }
   auto setup = [this]() { setupCsig(cfg::CsigTagAction::STRIP); };
   auto verify = [this]() { verifyEgressCsigTagStripped(); };
@@ -184,8 +187,8 @@ TEST_F(AgentCsigTest, strip) {
 // UPDATE egress rewrites the signal with the egress link's available bandwidth
 // and stamps the egress port's link locator.
 TEST_F(AgentCsigTest, update) {
-  if (!isCsigSupported()) {
-    GTEST_SKIP() << "CSIG not supported";
+  if (!supportsLegacyLeabaCsig()) {
+    GTEST_SKIP() << "Legacy leaba port CSIG is unsupported";
   }
   auto setup = [this]() {
     setupCsig(cfg::CsigTagAction::UPDATE, kEgressLinkLocator);
