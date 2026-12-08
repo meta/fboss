@@ -249,4 +249,20 @@ TEST_F(AgentCsigTest, update) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
+TEST_F(AgentCsigTest, passthrough) {
+  if (!supportsCommonSaiCsig()) {
+    GTEST_SKIP() << "Broadcom SAI CSIG is unsupported";
+  }
+  auto setup = [this]() {
+    auto config = commonSaiCsigConfig(cfg::CsigTagAction::UPDATE);
+    configureProbe(config);
+    config.csig()->tagAction() = cfg::CsigTagAction::PASSTHROUGH;
+    applyNewConfig(config);
+  };
+  auto verify = [this]() {
+    verifyEgressCsigTag(kProbeSignal, kProbeLinkLocator);
+  };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
 } // namespace facebook::fboss
