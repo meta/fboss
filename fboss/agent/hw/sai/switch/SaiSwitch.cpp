@@ -2179,6 +2179,11 @@ void SaiSwitch::processSwitchSettingsChangeSansDrainedEntryLocked(
     const std::lock_guard<std::mutex>& /*lock*/,
     const std::shared_ptr<SwitchSettings>& oldSwitchSettings,
     const std::shared_ptr<SwitchSettings>& newSwitchSettings) {
+  const auto oldCsig = oldSwitchSettings->getCsigConfig();
+  const auto newCsig = newSwitchSettings->getCsigConfig();
+  if (oldCsig != newCsig) {
+    managerTable_->tamManager().programCsig(newCsig);
+  }
   if (oldSwitchSettings->getL2LearningMode() !=
       newSwitchSettings->getL2LearningMode()) {
     XLOG(DBG3) << "Configuring L2LearningMode old: "
