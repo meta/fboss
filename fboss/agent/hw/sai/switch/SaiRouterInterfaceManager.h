@@ -148,10 +148,6 @@ class SaiRouterInterfaceManager {
   const SaiRouterInterfaceHandle* getRouterInterfaceHandle(
       const InterfaceID& swId) const;
 
-  std::optional<InterfaceID> getRouterPortInterfaceIDIf(PortID port) const;
-
-  std::optional<InterfaceID> getRouterPortInterfaceIDIf(PortSaiId port) const;
-
   void updateStats();
 
   void clearStats();
