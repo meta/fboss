@@ -145,6 +145,7 @@ DECLARE_bool(cleanup_probed_kernel_data);
 DECLARE_bool(ndp_static_neighbor);
 DECLARE_bool(ndp_demote_unresponsive_desired_peer);
 DECLARE_uint32(max_punt_neighbor_probes);
+DECLARE_uint32(max_punt_pending_neighbor_entries_per_port);
 DECLARE_bool(dsf_single_stage_r128_f40_e16_8k_sys_ports);
 DECLARE_bool(dsf_single_stage_r128_f40_e16_uniform_local_offset);
 DECLARE_bool(hyper_port);

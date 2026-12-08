@@ -14,6 +14,7 @@
 #include "fboss/agent/state/PortDescriptor.h"
 #include "fboss/agent/types.h"
 
+#include <folly/container/F14Map.h>
 #include <list>
 #include <optional>
 #include <string>
@@ -166,6 +167,8 @@ class NeighborCacheImpl {
 
   Entry* getCacheEntry(AddressType ip) const;
   void setCacheEntry(std::shared_ptr<Entry> entry);
+  void updateEntryFields(Entry* entry, const EntryFields& fields);
+  void releasePuntPendingEntry(AddressType ip);
   bool removeEntry(AddressType ip);
 
   Entry* addOrUpdateEntryInternal(
@@ -186,6 +189,8 @@ class NeighborCacheImpl {
 
   // Map of all entries
   std::unordered_map<AddressType, std::shared_ptr<Entry>> entries_;
+  folly::F14FastMap<AddressType, PortID> puntPendingIpToIngressPort_;
+  folly::F14FastMap<PortID, uint32_t> ingressPortToNumPuntPendingEntries_;
 };
 
 } // namespace facebook::fboss

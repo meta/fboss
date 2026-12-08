@@ -562,6 +562,10 @@ class SwitchStats : public boost::noncopyable, public ThriftCallDurationLogger {
     return getCumulativeValue(neighborTableUpdateFailure_);
   }
 
+  void pendingNeighborLimitDrop() {
+    pendingNeighborLimitDrop_.addValue(1);
+  }
+
   void hiPriPktsReceived() {
     hiPriPktsReceived_.addValue(1);
   }
@@ -1267,6 +1271,7 @@ class SwitchStats : public boost::noncopyable, public ThriftCallDurationLogger {
   // TODO: delete this once multi_switch becomes default
   TLTimeseries multiSwitchStatus_;
   TLTimeseries neighborTableUpdateFailure_;
+  TLTimeseries pendingNeighborLimitDrop_;
 
   TLTimeseries macTableUpdateFailure_;
 

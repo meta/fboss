@@ -450,6 +450,11 @@ SwitchStats::SwitchStats(ThreadLocalStatsMap* map, int numSwitches)
           kCounterPrefix + "neighbor_table_update_failure",
           SUM,
           RATE),
+      pendingNeighborLimitDrop_(
+          map,
+          kCounterPrefix + "pending_neighbor_limit_drop",
+          SUM,
+          RATE),
       macTableUpdateFailure_(
           map,
           kCounterPrefix + "mac_table_update_failure",

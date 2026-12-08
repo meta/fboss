@@ -507,7 +507,7 @@ void NeighborCacheImpl<NTable>::setExistingEntry(
 
     if (programEntry(entryCopy.get())) {
       // update the cache entry with the new fields if hw update succeeds
-      entry->updateFields(EntryFields(ip, mac, port, intfID_));
+      updateEntryFields(entry, EntryFields(ip, mac, port, intfID_));
       entry->updateState(state);
     } else {
       XLOG(ERR) << "Failed to set Existing entry: " << ip.str();
@@ -582,7 +582,7 @@ NeighborCacheEntry<NTable>* NeighborCacheImpl<NTable>::addOrUpdateEntryInternal(
   if (entry) {
     auto changed = !entry->fieldsMatch(fields);
     if (changed) {
-      entry->updateFields(fields);
+      updateEntryFields(entry, fields);
     }
     entry->updateState(state);
     return changed ? entry : nullptr;
@@ -712,10 +712,21 @@ bool NeighborCacheImpl<NTable>::setPendingEntry(
 template <typename NTable>
 bool NeighborCacheImpl<NTable>::setPuntPendingEntry(
     AddressType ip,
-    PortID /* ingressPort */) {
+    PortID ingressPort) {
+  if (getCacheEntry(ip)) {
+    return false;
+  }
+  if (FLAGS_max_punt_pending_neighbor_entries_per_port > 0 &&
+      ingressPortToNumPuntPendingEntries_[ingressPort] >=
+          FLAGS_max_punt_pending_neighbor_entries_per_port) {
+    sw_->stats()->pendingNeighborLimitDrop();
+    return false;
+  }
   if (!setPendingEntry(ip, PortDescriptor(PortID(0)))) {
     return false;
   }
+  ++ingressPortToNumPuntPendingEntries_[ingressPort];
+  puntPendingIpToIngressPort_[ip] = ingressPort;
   if (FLAGS_max_punt_neighbor_probes > 0) {
     getCacheEntry(ip)->limitProbes(FLAGS_max_punt_neighbor_probes);
   }
@@ -771,11 +782,32 @@ void NeighborCacheImpl<NTable>::setCacheEntry(std::shared_ptr<Entry> entry) {
 }
 
 template <typename NTable>
+void NeighborCacheImpl<NTable>::updateEntryFields(
+    Entry* entry,
+    const EntryFields& fields) {
+  entry->updateFields(fields);
+  if (!entry->isPending()) {
+    releasePuntPendingEntry(entry->getIP());
+  }
+}
+
+template <typename NTable>
+void NeighborCacheImpl<NTable>::releasePuntPendingEntry(AddressType ip) {
+  auto it = puntPendingIpToIngressPort_.find(ip);
+  if (it == puntPendingIpToIngressPort_.end()) {
+    return;
+  }
+  --ingressPortToNumPuntPendingEntries_[it->second];
+  puntPendingIpToIngressPort_.erase(it);
+}
+
+template <typename NTable>
 bool NeighborCacheImpl<NTable>::removeEntry(AddressType ip) {
   auto it = entries_.find(ip);
   if (it == entries_.end()) {
     return false;
   }
+  releasePuntPendingEntry(ip);
 
   entries_.erase(it);
 
@@ -908,6 +940,8 @@ void NeighborCacheImpl<NTable>::portFlushEntries(PortDescriptor port) {
 template <typename NTable>
 void NeighborCacheImpl<NTable>::clearEntries() {
   entries_.clear();
+  puntPendingIpToIngressPort_.clear();
+  ingressPortToNumPuntPendingEntries_.clear();
 }
 
 template <typename NTable>
