@@ -16,11 +16,24 @@
 
 #include <folly/logging/xlog.h>
 
+#include <signal.h>
+#include <unistd.h>
+
 namespace facebook::fboss {
+HwSwitchConnectionStatusTable::HwSwitchConnectionStatusTable(
+    SwSwitch* sw,
+    ExitForWarmBootFn exitForWarmBoot)
+    : sw_(sw), exitForWarmBoot_(std::move(exitForWarmBoot)) {
+  if (!exitForWarmBoot_) {
+    exitForWarmBoot_ = [this] { return exitForWarmBootOnSigTerm(); };
+  }
+}
+
 void HwSwitchConnectionStatusTable::connected(SwitchID switchId) {
   {
     std::unique_lock<std::mutex> lk(hwSwitchConnectedMutex_);
     connectedSwitches_.insert(switchId);
+    ungracefullyDisconnectedSwitches_.erase(switchId);
   }
   // Waiters block on different thresholds and more than one can be blocked at
   // a time, so every connection is potentially the one that releases a waiter
@@ -31,7 +44,9 @@ void HwSwitchConnectionStatusTable::connected(SwitchID switchId) {
   sw_->stats()->hwAgentConnectionStatus(switchIndex, true /*connected*/);
 }
 
-bool HwSwitchConnectionStatusTable::disconnected(SwitchID switchId) {
+bool HwSwitchConnectionStatusTable::disconnected(
+    SwitchID switchId,
+    bool gracefulExit) {
   std::unique_lock<std::mutex> lk(hwSwitchConnectedMutex_);
   // Switch was not connected. This can happen if switch sends a
   // graceful restart notification and later thrift stream detects
@@ -39,34 +54,29 @@ bool HwSwitchConnectionStatusTable::disconnected(SwitchID switchId) {
   if (!connectedSwitches_.erase(switchId)) {
     return false;
   }
+  if (!gracefulExit) {
+    ungracefullyDisconnectedSwitches_.insert(switchId);
+  }
   // If there are no more active connections to HwSwitch, we cannot
   // apply any new state updates. Hence exit the SwSwitch.
-  // In normal shutdown sequence, we exit SwSwitch first before shutting
-  // down HwSwitch. Hence this condition can happen only if all HwSwitches crash
   if (connectedSwitches_.empty()) {
-    XLOG(ERR)
-        << "No active HwSwitch connections. Initiating shutdown and preventing warm boot on restart."
-        << " Please investigate the cause of the hw agent restart";
-
-    // Create cold boot marker files to prevent warm boot on next restart
-    auto dirUtil = sw_->getDirUtil();
-
-    // Create SW cold boot marker using touchFile
-    touchFile(dirUtil->getSwColdBootOnceFile());
-    XLOG(INFO) << "Created SW cold boot marker: "
-               << dirUtil->getSwColdBootOnceFile();
-
-    // Create HW cold boot markers for all switches
-    auto switchIdToSwitchInfo =
-        sw_->getSwitchInfoTable().getSwitchIdToSwitchInfo();
-    for (const auto& [switchId_, switchInfo] : switchIdToSwitchInfo) {
-      auto switchIndex = *switchInfo.switchIndex();
-      touchFile(dirUtil->getHwColdBootOnceFile(switchIndex));
-      XLOG(INFO) << "Created HW cold boot marker for switch " << switchIndex
-                 << ": " << dirUtil->getHwColdBootOnceFile(switchIndex);
+    // Every HwSwitch announced a graceful exit: the hw agents were stopped
+    // for warm boot without the sw agent (e.g. only the hw agent units were
+    // restarted). Exit the same way as on a regular stop so that SwSwitch
+    // saves its warm boot state and every agent warm boots.
+    if (FLAGS_warm_boot_on_all_hw_agents_graceful_exit &&
+        ungracefullyDisconnectedSwitches_.empty()) {
+      // Set before exitForWarmBoot_ starts the exit, which reads it
+      exitingForWarmBootAfterGracefulHwExits_ = true;
+      if (exitForWarmBoot_()) {
+        return true;
+      }
+      exitingForWarmBootAfterGracefulHwExits_ = false;
     }
-
-    std::exit(EXIT_SUCCESS);
+    // In normal shutdown sequence, we exit SwSwitch first before shutting
+    // down HwSwitch. Hence this condition can happen only if HwSwitches
+    // crash
+    exitForColdBoot();
   }
   if (FLAGS_exit_for_any_hw_disconnect) {
     XLOG(FATAL)
@@ -76,6 +86,47 @@ bool HwSwitchConnectionStatusTable::disconnected(SwitchID switchId) {
   auto switchIndex =
       sw_->getSwitchInfoTable().getSwitchIndexFromSwitchId(switchId);
   sw_->stats()->hwAgentConnectionStatus(switchIndex, false /*connected*/);
+  return true;
+}
+
+void HwSwitchConnectionStatusTable::exitForColdBoot() {
+  XLOG(ERR)
+      << "No active HwSwitch connections. Initiating shutdown and preventing warm boot on restart."
+      << " Please investigate the cause of the hw agent restart";
+
+  // Create cold boot marker files to prevent warm boot on next restart
+  auto dirUtil = sw_->getDirUtil();
+
+  // Create SW cold boot marker using touchFile
+  touchFile(dirUtil->getSwColdBootOnceFile());
+  XLOG(INFO) << "Created SW cold boot marker: "
+             << dirUtil->getSwColdBootOnceFile();
+
+  // Create HW cold boot markers for all switches
+  auto switchIdToSwitchInfo =
+      sw_->getSwitchInfoTable().getSwitchIdToSwitchInfo();
+  for (const auto& [switchId_, switchInfo] : switchIdToSwitchInfo) {
+    auto switchIndex = *switchInfo.switchIndex();
+    touchFile(dirUtil->getHwColdBootOnceFile(switchIndex));
+    XLOG(INFO) << "Created HW cold boot marker for switch " << switchIndex
+               << ": " << dirUtil->getHwColdBootOnceFile(switchIndex);
+  }
+
+  std::exit(EXIT_SUCCESS);
+}
+
+bool HwSwitchConnectionStatusTable::exitForWarmBootOnSigTerm() {
+  // Only from steady state: SwSwitch saves warm boot state only once it is
+  // initialized, and its graceful exit waits for initialization to finish.
+  if (!sw_->isFullyConfigured()) {
+    return false;
+  }
+  XLOG(WARNING)
+      << "No active HwSwitch connections and every HwSwitch exited gracefully."
+      << " Exiting SwSwitch for warm boot";
+  // Process-directed, so that whichever thread has SIGTERM unblocked runs the
+  // agent's signal handler.
+  ::kill(::getpid(), SIGTERM);
   return true;
 }
 

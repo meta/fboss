@@ -174,6 +174,13 @@ DEFINE_bool(
     false,
     "Flag to indicate whether SwSwitch will crash if any hw switch connection is lost. This will be used in tests to ensure all hw agent running.");
 
+DEFINE_bool(
+    warm_boot_on_all_hw_agents_graceful_exit,
+    false,
+    "When every hw agent sends a graceful exit notification and then "
+    "disconnects, exit SwSwitch for warm boot (as on SIGTERM) instead of "
+    "writing cold boot markers.");
+
 // TODO: Need fix for the feature on single link configuration (CS00012375262)
 DEFINE_bool(
     enable_balanced_input_mode,

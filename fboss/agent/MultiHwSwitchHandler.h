@@ -133,6 +133,9 @@ class MultiHwSwitchHandler {
   }
 
   bool isHwSwitchConnected(const SwitchID& switchId);
+  bool exitingForWarmBootAfterGracefulHwExits() const {
+    return connectionStatusTable_.exitingForWarmBootAfterGracefulHwExits();
+  }
   void fillHwAgentConnectionStatus(AgentStats& agentStats);
 
   state::SwitchState reconstructSwitchState(SwitchID id);

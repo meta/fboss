@@ -8,6 +8,7 @@
 #include "fboss/agent/mnpu/MultiSwitchHwSwitchHandler.h"
 #include "fboss/lib/CommonFileUtils.h"
 
+#include <sysexits.h>
 #include <thread>
 
 #ifndef IS_OSS
@@ -80,6 +81,13 @@ void SplitSwAgentInitializer::handleExitSignal(bool gracefulExit) {
   initializer_->waitForInitDone();
   initializer_->stopFunctionScheduler();
   multiSwitchThriftHandler_->cancelEventSyncers();
+  // Every hw agent exited gracefully without the sw agent being stopped. Exit
+  // non-zero (after saving warm boot state as usual) so that the service
+  // manager restarts the sw agent through its restart policy: on NetOS Native
+  // an exit 0 is restarted by the helper's Upholds= instead, without
+  // restarting the helper, whose watchdog then kills the new process.
+  const bool exitForRestart =
+      sw_->getHwSwitchHandler()->exitingForWarmBootAfterGracefulHwExits();
   steady_clock::time_point switchGracefulExitBegin = steady_clock::now();
   sw_->gracefulExit();
   steady_clock::time_point switchGracefulExitEnd = steady_clock::now();
@@ -108,6 +116,11 @@ void SplitSwAgentInitializer::handleExitSignal(bool gracefulExit) {
   initializer_.reset();
   this->waitForServerStopped();
   stopCoverageCollection();
+  if (exitForRestart) {
+    XLOG(INFO) << "[Exit] Exiting with " << EX_TEMPFAIL
+               << " to be restarted: every hw agent exited gracefully";
+    exit(EX_TEMPFAIL);
+  }
   if (gracefulExit) {
     exit(0);
   } else {
