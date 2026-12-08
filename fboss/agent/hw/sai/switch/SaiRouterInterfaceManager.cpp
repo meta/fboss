@@ -199,11 +199,13 @@ RouterInterfaceSaiId SaiRouterInterfaceManager::addOrUpdatePortRouterInterface(
 
   // SAI has no LAG specific router interface type: a router interface over an
   // aggregate port is a port router interface whose PortId is a LAG object id.
-  SaiPortRouterInterfaceTraits::Attributes::PortId portIdAttribute =
+  using SaiRifPortId = SaiPortRouterInterfaceTraits::Attributes::PortId;
+  const auto portIdAttribute =
       swInterface->getType() == cfg::InterfaceType::SYSTEM_PORT
-      ? getSystemPortId(swInterface)
-      : (swInterface->getAggregatePortIDf() ? getAggregatePortId(swInterface)
-                                            : getPortId(swInterface));
+      ? SaiRifPortId{getSystemPortId(swInterface)}
+      : (swInterface->getAggregatePortIDf()
+             ? SaiRifPortId{getAggregatePortId(swInterface)}
+             : SaiRifPortId{getPortId(swInterface)});
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 9, 0)
   // SAI_ROUTER_INTERFACE_ATTR_ADMIN_MPLS_STATE defaults to false, so MPLS must
@@ -389,8 +391,7 @@ SaiRouterInterfaceManager::getRouterInterfaceHandleImpl(
   return itr->second.get();
 }
 
-SaiPortRouterInterfaceTraits::Attributes::PortId
-SaiRouterInterfaceManager::getSystemPortId(
+SystemPortSaiId SaiRouterInterfaceManager::getSystemPortId(
     const std::shared_ptr<Interface>& swInterface) {
   CHECK(swInterface->getType() == cfg::InterfaceType::SYSTEM_PORT);
   // compute the system port sai id for this router interface
@@ -402,12 +403,10 @@ SaiRouterInterfaceManager::getSystemPortId(
         "Failed to add router interface: no sai system port for ID ",
         swSystemPortId);
   }
-  return SaiPortRouterInterfaceTraits::Attributes::PortId{
-      saiSystemPortHandle->systemPort->adapterKey()};
+  return saiSystemPortHandle->systemPort->adapterKey();
 }
 
-SaiPortRouterInterfaceTraits::Attributes::PortId
-SaiRouterInterfaceManager::getPortId(
+PortSaiId SaiRouterInterfaceManager::getPortId(
     const std::shared_ptr<Interface>& swInterface) {
   CHECK(swInterface->getType() == cfg::InterfaceType::PORT);
   PortID portID(swInterface->getPortID());
@@ -415,12 +414,10 @@ SaiRouterInterfaceManager::getPortId(
   if (!portHandle) {
     throw FbossError("Failed to add router interface: no sai port ID ", portID);
   }
-  return SaiPortRouterInterfaceTraits::Attributes::PortId{
-      portHandle->port->adapterKey()};
+  return portHandle->port->adapterKey();
 }
 
-SaiPortRouterInterfaceTraits::Attributes::PortId
-SaiRouterInterfaceManager::getAggregatePortId(
+LagSaiId SaiRouterInterfaceManager::getAggregatePortId(
     const std::shared_ptr<Interface>& swInterface) {
   CHECK(swInterface->getType() == cfg::InterfaceType::PORT);
   AggregatePortID aggregatePortID(swInterface->getAggregatePortID());
@@ -430,8 +427,7 @@ SaiRouterInterfaceManager::getAggregatePortId(
         "Failed to add router interface: no sai lag for aggregate port ",
         aggregatePortID);
   }
-  return SaiPortRouterInterfaceTraits::Attributes::PortId{
-      lagHandle->lag->adapterKey()};
+  return lagHandle->lag->adapterKey();
 }
 
 void SaiRouterInterfaceManager::updateStats() {

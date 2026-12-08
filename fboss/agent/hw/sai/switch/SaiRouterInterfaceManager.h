@@ -186,11 +186,9 @@ class SaiRouterInterfaceManager {
       RouterID vrf);
   SaiRouterInterfaceHandle* getRouterInterfaceHandleImpl(
       const InterfaceID& swId) const;
-  SaiPortRouterInterfaceTraits::Attributes::PortId getPortId(
-      const std::shared_ptr<Interface>& swInterface);
-  SaiPortRouterInterfaceTraits::Attributes::PortId getAggregatePortId(
-      const std::shared_ptr<Interface>& swInterface);
-  SaiPortRouterInterfaceTraits::Attributes::PortId getSystemPortId(
+  PortSaiId getPortId(const std::shared_ptr<Interface>& swInterface);
+  LagSaiId getAggregatePortId(const std::shared_ptr<Interface>& swInterface);
+  SystemPortSaiId getSystemPortId(
       const std::shared_ptr<Interface>& swInterface);
 
   SaiStore* saiStore_;
