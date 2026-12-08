@@ -27,6 +27,7 @@
 
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -186,6 +187,8 @@ class SaiRouterInterfaceManager {
       RouterID vrf);
   SaiRouterInterfaceHandle* getRouterInterfaceHandleImpl(
       const InterfaceID& swId) const;
+  std::optional<PortDescriptorSaiId> getPortDescriptorSaiId(
+      const std::shared_ptr<Interface>& swInterface);
   PortSaiId getPortId(const std::shared_ptr<Interface>& swInterface);
   LagSaiId getAggregatePortId(const std::shared_ptr<Interface>& swInterface);
   SystemPortSaiId getSystemPortId(

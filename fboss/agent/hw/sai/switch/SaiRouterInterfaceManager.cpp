@@ -197,15 +197,11 @@ RouterInterfaceSaiId SaiRouterInterfaceManager::addOrUpdatePortRouterInterface(
         static_cast<uint32_t>(swInterface->getMtu()));
   }
 
-  // SAI has no LAG specific router interface type: a router interface over an
-  // aggregate port is a port router interface whose PortId is a LAG object id.
-  using SaiRifPortId = SaiPortRouterInterfaceTraits::Attributes::PortId;
-  const auto portIdAttribute =
-      swInterface->getType() == cfg::InterfaceType::SYSTEM_PORT
-      ? SaiRifPortId{getSystemPortId(swInterface)}
-      : (swInterface->getAggregatePortIDf()
-             ? SaiRifPortId{getAggregatePortId(swInterface)}
-             : SaiRifPortId{getPortId(swInterface)});
+  const auto portDescriptorSaiId = getPortDescriptorSaiId(swInterface);
+  CHECK(portDescriptorSaiId.has_value())
+      << "A port must exist for port router interface " << swInterface->getID();
+  SaiPortRouterInterfaceTraits::Attributes::PortId portIdAttribute{
+      portDescriptorSaiId->intID()};
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 9, 0)
   // SAI_ROUTER_INTERFACE_ATTR_ADMIN_MPLS_STATE defaults to false, so MPLS must
@@ -428,6 +424,24 @@ LagSaiId SaiRouterInterfaceManager::getAggregatePortId(
         aggregatePortID);
   }
   return lagHandle->lag->adapterKey();
+}
+
+std::optional<PortDescriptorSaiId>
+SaiRouterInterfaceManager::getPortDescriptorSaiId(
+    const std::shared_ptr<Interface>& swInterface) {
+  const auto type = swInterface->getType();
+  switch (type) {
+    case cfg::InterfaceType::VLAN:
+      return std::nullopt;
+    case cfg::InterfaceType::PORT:
+      if (swInterface->getAggregatePortIDf()) {
+        return PortDescriptorSaiId(getAggregatePortId(swInterface));
+      }
+      return PortDescriptorSaiId(getPortId(swInterface));
+    case cfg::InterfaceType::SYSTEM_PORT:
+      return PortDescriptorSaiId(getSystemPortId(swInterface));
+  }
+  throw FbossError("Unknown interface type: ", type);
 }
 
 void SaiRouterInterfaceManager::updateStats() {
