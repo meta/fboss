@@ -31,6 +31,8 @@ class AgentVrfTest : public AgentHwTest {
   }
 
  protected:
+  void runMultipleVrfTest(bool deleteAndRecreateVrf);
+
   static std::vector<PortID> vrfPorts(const std::vector<PortID>& ports) {
     std::vector<PortID> vrfPorts{ports[0], ports[1]};
     if (ports.size() > 3) {
@@ -254,7 +256,7 @@ TEST_F(AgentVrfTest, MoveInterfaceAtRuntime) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
-TEST_F(AgentVrfTest, MultipleNonDefaultVrfs) {
+void AgentVrfTest::runMultipleVrfTest(bool deleteAndRecreateVrf) {
   const auto ports = masterLogicalInterfacePortIds();
   if (ports.size() < 6) {
     GTEST_SKIP() << "Needs 6 interface ports";
@@ -336,13 +338,61 @@ TEST_F(AgentVrfTest, MultipleNonDefaultVrfs) {
       auto wrapper = getSw()->getRouteUpdater();
       helper.unprogramRoutes(&wrapper, {prefixes[0]});
     }
+    const auto ingressIntf = interfaceOf(ingressPorts[0]);
+    const auto egressIntf = interfaceOf(egressPorts[0]);
+    if (deleteAndRecreateVrf) {
+      getSw()->updateInterfaceVrfs(
+          {{ingressIntf, RouterID(0)}, {egressIntf, RouterID(0)}});
+      getSw()->deleteVrfs({vrfs[0]});
+      EXPECT_EQ(getProgrammedState()->getVrfs()->getNodeIf(vrfs[0]), nullptr);
+      EXPECT_EQ(
+          getProgrammedState()->getFibsInfoMap()->getFibContainerIf(vrfs[0]),
+          nullptr);
+      EXPECT_EQ(
+          getProgrammedState()->getInterfaceVrfs()->getVrf(ingressIntf),
+          RouterID(0));
+      EXPECT_EQ(
+          getProgrammedState()->getInterfaceVrfs()->getVrf(egressIntf),
+          RouterID(0));
+    }
     verifyTraffic(0, 0, false);
     verifyTraffic(1, 1, true);
     verifyTraffic(2, 2, true);
+    if (deleteAndRecreateVrf) {
+      VrfEntry vrf;
+      vrf.vrfId() = vrfs[0];
+      getSw()->addVrfs({vrf});
+      EXPECT_NE(getProgrammedState()->getVrfs()->getNodeIf(vrfs[0]), nullptr);
+      EXPECT_NE(
+          getProgrammedState()->getFibsInfoMap()->getFibContainerIf(vrfs[0]),
+          nullptr);
+      getSw()->updateInterfaceVrfs(
+          {{ingressIntf, vrfs[0]}, {egressIntf, vrfs[0]}});
+      EXPECT_EQ(
+          getProgrammedState()->getInterfaceVrfs()->getVrf(ingressIntf),
+          vrfs[0]);
+      EXPECT_EQ(
+          getProgrammedState()->getInterfaceVrfs()->getVrf(egressIntf),
+          vrfs[0]);
+      verifyTraffic(0, 0, false);
+      verifyTraffic(1, 1, true);
+      verifyTraffic(2, 2, true);
+    }
     programRoute(vrfs[0], egressPorts[0], prefixes[0]);
+    verifyTraffic(0, 0, true);
+    verifyTraffic(1, 1, true);
+    verifyTraffic(2, 2, true);
   };
 
   verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentVrfTest, MultipleNonDefaultVrfs) {
+  runMultipleVrfTest(false);
+}
+
+TEST_F(AgentVrfTest, DeleteAndRecreateVrf) {
+  runMultipleVrfTest(true);
 }
 
 } // namespace facebook::fboss
