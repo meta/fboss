@@ -1115,6 +1115,7 @@ cpp_library(
         "//neteng/fboss/drain/local_drainer/server:thrift-cpp2-clients",
         "//neteng/netwhoami/lib/cpp:client",
         "//neteng/netwhoami/lib/cpp:recover",
+        "//neteng/netwhoami/lib/cpp:scope",
         "//nettools/ebb/platform/if:TeSrv6Agent-cpp2-services",
         "//nettools/skynet/if:query-cpp2-types",
         "//nettools/skynet/if:skynet_structs-cpp2-types",
