@@ -30,11 +30,11 @@ void FwUtilImpl::doGpiosetOperation(
   XLOG(INFO) << "setting gpio register for " << fpd
              << " as preUpgrade operation";
   std::string gpioChip = getGpioChip(*config.gpioChip());
-  // Execute the gpioset command
-  std::vector<std::string> gpiosetCmd = {
-      "/usr/bin/gpioset",
+  std::vector<std::string> gpiosetCmd = buildGpiosetCmd(
+      getLibgpiodMajorVersion("/usr/bin/gpioset"),
       gpioChip,
-      *config.gpioChipPin() + "=" + *config.gpioChipValue()};
+      *config.gpioChipPin(),
+      *config.gpioChipValue());
   auto [exitStatus, standardOut] = PlatformUtils().runCommand(gpiosetCmd);
   checkCmdStatus(gpiosetCmd, exitStatus);
 }
@@ -80,8 +80,10 @@ void FwUtilImpl::doGpiogetOperation(
     const std::string& fpd) {
   XLOG(INFO) << "Getting GPIO value for " << fpd;
   std::string gpioChip = getGpioChip(*config.gpioChip());
-  std::vector<std::string> gpiogetCmd = {
-      "/usr/bin/gpioget", gpioChip, *config.gpioChipPin()};
+  std::vector<std::string> gpiogetCmd = buildGpiogetCmd(
+      getLibgpiodMajorVersion("/usr/bin/gpioget"),
+      gpioChip,
+      *config.gpioChipPin());
   auto [exitStatus, standardOut] = PlatformUtils().runCommand(gpiogetCmd);
   checkCmdStatus(gpiogetCmd, exitStatus);
 }
