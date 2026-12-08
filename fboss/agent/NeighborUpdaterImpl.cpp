@@ -206,9 +206,10 @@ void NeighborUpdaterImpl::sentNeighborSolicitationForIntf(
 
 void NeighborUpdaterImpl::resolveNdpForIntf(
     InterfaceID intfID,
-    IPAddressV6 ip) {
+    IPAddressV6 ip,
+    PortID ingressPort) {
   auto cache = getNdpCacheForIntf(intfID);
-  cache->resolve(ip);
+  cache->resolve(ip, ingressPort);
 }
 
 void NeighborUpdaterImpl::receivedNdpMineForIntf(
@@ -267,9 +268,10 @@ void NeighborUpdaterImpl::sentArpRequestForIntf(
 
 void NeighborUpdaterImpl::resolveArpForIntf(
     InterfaceID intfID,
-    IPAddressV4 ip) {
+    IPAddressV4 ip,
+    PortID ingressPort) {
   auto cache = getArpCacheForIntf(intfID);
-  cache->resolve(ip);
+  cache->resolve(ip, ingressPort);
 }
 
 void NeighborUpdaterImpl::receivedArpMineForIntf(

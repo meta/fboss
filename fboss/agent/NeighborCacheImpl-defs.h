@@ -710,7 +710,9 @@ bool NeighborCacheImpl<NTable>::setPendingEntry(
 }
 
 template <typename NTable>
-bool NeighborCacheImpl<NTable>::setPuntPendingEntry(AddressType ip) {
+bool NeighborCacheImpl<NTable>::setPuntPendingEntry(
+    AddressType ip,
+    PortID /* ingressPort */) {
   if (!setPendingEntry(ip, PortDescriptor(PortID(0)))) {
     return false;
   }

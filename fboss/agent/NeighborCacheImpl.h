@@ -64,7 +64,7 @@ class NeighborCacheImpl {
 
   // Methods useful for subclasses
   bool setPendingEntry(AddressType ip, PortDescriptor port, bool force = false);
-  bool setPuntPendingEntry(AddressType ip);
+  bool setPuntPendingEntry(AddressType ip, PortID ingressPort);
 
   void setExistingEntry(
       AddressType ip,

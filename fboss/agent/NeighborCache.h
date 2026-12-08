@@ -151,9 +151,9 @@ class NeighborCache {
     return impl_->setPendingEntry(ip, port);
   }
 
-  bool setPuntPendingEntry(AddressType ip) {
+  bool setPuntPendingEntry(AddressType ip, PortID ingressPort) {
     std::lock_guard<std::mutex> g(cacheLock_);
-    return impl_->setPuntPendingEntry(ip);
+    return impl_->setPuntPendingEntry(ip, ingressPort);
   }
 
   void setExistingEntry(

@@ -38,14 +38,14 @@ void ArpCache::sentArpRequest(folly::IPAddressV4 ip) {
   setPendingEntry(ip, PortDescriptor(PortID(0)));
 }
 
-void ArpCache::resolve(folly::IPAddressV4 ip) {
+void ArpCache::resolve(folly::IPAddressV4 ip, PortID ingressPort) {
   auto intf = getSw()->getState()->getInterfaces()->getNode(getIntfID());
   auto source = intf->getAddressToReach(ip);
   if (!source) {
     throw FbossError("No address on interface ", getIntfID(), " reaches ", ip);
   }
   // Returns true only if a new pending entry was created.
-  if (setPuntPendingEntry(ip)) {
+  if (setPuntPendingEntry(ip, ingressPort)) {
     ArpHandler::sendArpRequest(getSw(), intf, source->first.asV4(), ip);
   }
 }

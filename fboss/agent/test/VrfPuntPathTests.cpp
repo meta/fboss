@@ -564,10 +564,12 @@ TEST_F(VrfPuntPathTest, HostPacketResolvesInVrf) {
 // for link-local neighbors that every interface reaches
 TEST_F(VrfPuntPathTest, NeighborProbesOnInterfaceInVrf) {
   auto* updater = sw_->getNeighborUpdater();
-  updater->resolveArpForIntf(kVrfIntf, folly::IPAddressV4("10.0.55.10"));
+  updater->resolveArpForIntf(
+      kVrfIntf, folly::IPAddressV4("10.0.55.10"), vrfPort_);
   updater->resolveNdpForIntf(
-      kVrfIntf, folly::IPAddressV6("2401:db00:2110:3055::10"));
-  updater->resolveNdpForIntf(kVrfIntf, folly::IPAddressV6("fe80::10"));
+      kVrfIntf, folly::IPAddressV6("2401:db00:2110:3055::10"), vrfPort_);
+  updater->resolveNdpForIntf(
+      kVrfIntf, folly::IPAddressV6("fe80::10"), vrfPort_);
   expectRequests("10.0.55.10", kVrfVlan, 2);
   expectRequests("2401:db00:2110:3055::10", kVrfVlan, 2);
   expectRequests("fe80::10", kVrfVlan, 2);
@@ -613,10 +615,14 @@ TEST_F(VrfPuntPathPortIntfTest, NeighborRequestsOutOfPort) {
       folly::IPAddress("2601:db00:2110:3002::10"),
       folly::IPAddress("2601:db00:2110:3002::20"));
   auto* updater = sw_->getNeighborUpdater();
-  updater->resolveArpForIntf(kPortVrfIntf, folly::IPAddressV4("100.0.2.30"));
+  updater->resolveArpForIntf(
+      kPortVrfIntf, folly::IPAddressV4("100.0.2.30"), kPortVrfPort);
   updater->resolveNdpForIntf(
-      kPortVrfIntf, folly::IPAddressV6("2601:db00:2110:3002::30"));
-  updater->resolveNdpForIntf(kPortVrfIntf, folly::IPAddressV6("fe80::30"));
+      kPortVrfIntf,
+      folly::IPAddressV6("2601:db00:2110:3002::30"),
+      kPortVrfPort);
+  updater->resolveNdpForIntf(
+      kPortVrfIntf, folly::IPAddressV6("fe80::30"), kPortVrfPort);
   for (auto target :
        {"100.0.2.20",
         "2601:db00:2110:3002::20",

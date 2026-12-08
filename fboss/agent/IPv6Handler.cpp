@@ -1237,7 +1237,7 @@ void IPv6Handler::resolveDestAndHandlePacket(
         sw_->portStats(ingressPort)->pktDropped();
         return;
       } else {
-        sw_->resolveNdpHelper(intf, target);
+        sw_->resolveNdpHelper(intf, target, ingressPort);
       }
     }
   }
@@ -1287,7 +1287,7 @@ void IPv6Handler::sendMulticastNeighborSolicitations(
           continue;
         }
 
-        sw_->resolveNdpHelper(intf, target);
+        sw_->resolveNdpHelper(intf, target, ingressPort);
 
       } else if (nh.addr().isV4() && !route->isConnected()) {
         auto source = intf->getAddressToReach(nh.addr())->first.asV4();
@@ -1297,7 +1297,7 @@ void IPv6Handler::sendMulticastNeighborSolicitations(
           continue;
         }
 
-        sw_->resolveArpHelper(intf, target);
+        sw_->resolveArpHelper(intf, target, ingressPort);
       }
     }
   }

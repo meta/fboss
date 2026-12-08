@@ -502,7 +502,7 @@ bool IPv4Handler::resolveMac(
           continue;
         }
 
-        sent = sw_->resolveArpHelper(intf, target);
+        sent = sw_->resolveArpHelper(intf, target, ingressPort);
 
       } else if (nh.addr().isV6() && !route->isConnected()) {
         auto source = intf->getAddressToReach(nh.addr())->first.asV6();
@@ -512,7 +512,7 @@ bool IPv4Handler::resolveMac(
           continue;
         }
 
-        sent = sw_->resolveNdpHelper(intf, target);
+        sent = sw_->resolveNdpHelper(intf, target, ingressPort);
       }
     }
   }

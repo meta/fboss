@@ -4421,11 +4421,12 @@ void SwSwitch::l2LearningUpdateReceived(
 
 bool SwSwitch::resolveArpHelper(
     const std::shared_ptr<Interface>& intf,
-    const folly::IPAddressV4& target) {
+    const folly::IPAddressV4& target,
+    PortID ingressPort) {
   if (getNeighborEntryForIPAndIntf<ArpEntry>(intf, target)) {
     return false;
   }
-  getNeighborUpdater()->resolveArpForIntf(intf->getID(), target);
+  getNeighborUpdater()->resolveArpForIntf(intf->getID(), target, ingressPort);
   return true;
 }
 
@@ -4453,11 +4454,12 @@ bool SwSwitch::sendNdpSolicitationHelper(
 
 bool SwSwitch::resolveNdpHelper(
     const std::shared_ptr<Interface>& intf,
-    const folly::IPAddressV6& target) {
+    const folly::IPAddressV6& target,
+    PortID ingressPort) {
   if (getNeighborEntryForIPAndIntf<NdpEntry>(intf, target)) {
     return false;
   }
-  getNeighborUpdater()->resolveNdpForIntf(intf->getID(), target);
+  getNeighborUpdater()->resolveNdpForIntf(intf->getID(), target, ingressPort);
   return true;
 }
 

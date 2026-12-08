@@ -93,7 +93,8 @@ void NeighborUpdaterNoopImpl::sentNeighborSolicitationForIntf(
 
 void NeighborUpdaterNoopImpl::resolveNdpForIntf(
     InterfaceID /*intfID*/,
-    IPAddressV6 /*ip*/) {}
+    IPAddressV6 /*ip*/,
+    PortID /*ingressPort*/) {}
 
 void NeighborUpdaterNoopImpl::receivedNdpMineForIntf(
     InterfaceID /*intfID*/,
@@ -135,7 +136,8 @@ void NeighborUpdaterNoopImpl::sentArpRequestForIntf(
 
 void NeighborUpdaterNoopImpl::resolveArpForIntf(
     InterfaceID /*intfID*/,
-    IPAddressV4 /*ip*/) {}
+    IPAddressV4 /*ip*/,
+    PortID /*ingressPort*/) {}
 
 void NeighborUpdaterNoopImpl::receivedArpMineForIntf(
     InterfaceID /*intfID*/,
