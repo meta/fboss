@@ -2002,6 +2002,40 @@ TEST(AgentConfigGenTest, RemovesPortsSubsumedByLinkTopologyProfile) {
   EXPECT_EQ(*switchConfig.interfaces()->front().intfID(), 2001);
 }
 
+TEST(AgentConfigGenTest, NarrowsControllingPortForSubportOnlyLinkTopology) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+  writeTwoPortGroupMapping(
+      getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor"));
+  const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
+
+  cfg::SwitchConfig switchConfig;
+  utility::addInterfacePortToConfig(
+      switchConfig,
+      inputs.platformMapping.get(),
+      PortID(1),
+      kWidePortProfile,
+      VlanID(2001));
+  const LinkTopology topology{
+      {.portA = "eth1/1/2",
+       .portB = std::nullopt,
+       .profile = kPortProfile,
+       .hasTransceiver = true}};
+
+  applyLinkTopology(switchConfig, *inputs.platformMapping, topology);
+
+  std::map<std::string, std::pair<cfg::PortProfileID, cfg::PortState>> ports;
+  for (const auto& port : *switchConfig.ports()) {
+    ports.emplace(*port.name(), std::pair{*port.profileID(), *port.state()});
+  }
+  const std::map<std::string, std::pair<cfg::PortProfileID, cfg::PortState>>
+      expectedPorts{
+          {std::string(kPortName), {kPortProfile, cfg::PortState::DISABLED}},
+          {"eth1/1/2", {kPortProfile, cfg::PortState::ENABLED}}};
+  EXPECT_EQ(ports, expectedPorts);
+}
+
 TEST(AgentConfigGenTest, GeneratesOnlySelectedPlatformDeclaration) {
   folly::test::TemporaryDirectory sourceDirectory;
   const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";

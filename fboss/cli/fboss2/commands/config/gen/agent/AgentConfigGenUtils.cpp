@@ -588,6 +588,77 @@ std::string generateAgentConfigContents(
 
 } // namespace
 
+bool subsumes(
+    const PlatformMapping& platformMapping,
+    PortID controllingPort,
+    cfg::PortProfileID profile,
+    PortID portID) {
+  const auto subsumedPorts =
+      platformMapping.getSubsumedPorts(controllingPort, profile);
+  return std::find(subsumedPorts.begin(), subsumedPorts.end(), portID) !=
+      subsumedPorts.end();
+}
+
+// A topology endpoint can be a subport whose controlling port is not in the
+// topology, for example when a lab topology drops one link of a breakout pair.
+// If the controlling port's configured profile subsumes that endpoint, move
+// the controlling port to the endpoint's profile so the endpoint gets its
+// lanes. The controlling port remains disabled with the other non-topology
+// ports.
+void addControllingPortRequests(
+    const cfg::SwitchConfig& switchConfig,
+    const PlatformMapping& platformMapping,
+    const std::map<PortID, LinkTopologyEndpoint>& endpoints,
+    std::vector<utility::PortProfileRequest>& requests) {
+  std::set<PortID> narrowedControllingPorts;
+  for (const auto& [portID, endpoint] : endpoints) {
+    const auto controllingPort = PortID(
+        *platformMapping.getPlatformPort(portID).mapping()->controllingPort());
+    if (controllingPort == portID || endpoints.contains(controllingPort) ||
+        narrowedControllingPorts.contains(controllingPort)) {
+      continue;
+    }
+    const auto configuredControllingPort = std::find_if(
+        switchConfig.ports()->begin(),
+        switchConfig.ports()->end(),
+        [controllingPort](const auto& port) {
+          return *port.logicalID() == static_cast<int32_t>(controllingPort);
+        });
+    if (configuredControllingPort == switchConfig.ports()->end() ||
+        !subsumes(
+            platformMapping,
+            controllingPort,
+            *configuredControllingPort->profileID(),
+            portID)) {
+      continue;
+    }
+
+    const auto controllingName =
+        platformMapping.getPortNameByPortId(controllingPort)
+            .value_or(std::to_string(static_cast<uint32_t>(controllingPort)));
+    const auto& supportedProfiles =
+        *platformMapping.getPlatformPort(controllingPort).supportedProfiles();
+    if (!supportedProfiles.contains(endpoint.profile) ||
+        subsumes(platformMapping, controllingPort, endpoint.profile, portID)) {
+      throw FbossError(
+          "Link topology endpoint ",
+          endpoint.portName,
+          " requires its controlling port ",
+          controllingName,
+          " to leave it unsubsumed, but ",
+          controllingName,
+          " cannot use profile ",
+          apache::thrift::util::enumNameSafe(endpoint.profile),
+          " without subsuming it. Add ",
+          controllingName,
+          " to the link topology.");
+    }
+    requests.push_back(
+        {.portName = controllingName, .profileID = endpoint.profile});
+    narrowedControllingPorts.insert(controllingPort);
+  }
+}
+
 void applyLinkTopology(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
@@ -602,6 +673,8 @@ void applyLinkTopology(
     requests.push_back(
         {.portName = endpoint.portName, .profileID = endpoint.profile});
   }
+  addControllingPortRequests(
+      switchConfig, platformMapping, endpoints, requests);
   const auto result =
       utility::applyPortProfileChanges(switchConfig, platformMapping, requests);
   // Profile changes can collapse a breakout group. Remove the subsumed ports
