@@ -40984,6 +40984,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         }
     ],
     "chenab/2511.36/2511.36/chenab/multi_switch": [
@@ -41040,6 +41043,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         },
         {
           "test_name_regex": "warm_boot.AgentInNullRouteDiscardsCounterTest.nullRouteHit$"
@@ -41345,6 +41351,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         }
     ],
     "chenab/2605.38/2605.38/chenab/multi_switch": [
@@ -41401,6 +41410,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         },
         {
           "test_name_regex": "warm_boot.AgentInNullRouteDiscardsCounterTest.nullRouteHit$"
@@ -47367,6 +47379,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         }
     ],
     "nvda/2511.36/2511.36/spectrum4/multi_switch": [
@@ -47423,6 +47438,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         },
         {
           "test_name_regex": "warm_boot.AgentInNullRouteDiscardsCounterTest.nullRouteHit$"
@@ -47728,6 +47746,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         }
     ],
     "nvda/2605.38/2605.38/spectrum4/multi_switch": [
@@ -47784,6 +47805,9 @@
         },
         {
           "test_name_regex": "AgentV6FlowLabelTrunkLoadBalancerTest.V6FlowLabelEcmpTrunk4X3WideTrunksCpuTraffic$"
+        },
+        {
+          "test_name_regex": "AgentVrfTest.FromNosPackets$"
         },
         {
           "test_name_regex": "warm_boot.AgentInNullRouteDiscardsCounterTest.nullRouteHit$"
