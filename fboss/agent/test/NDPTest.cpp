@@ -1845,6 +1845,115 @@ TEST_F(NdpTest, PuntCreatedEntryUsesPuntProbeBudget) {
   });
 }
 
+TEST_F(NdpTest, PuntBeyondPendingNeighborLimitIsDropped) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_max_punt_pending_neighbor_entries_per_port = 1;
+  auto handle = this->setupTestHandleWithPortRif();
+  auto sw = handle->getSw();
+  CounterCache counters(sw);
+
+  EXPECT_OUT_OF_PORT_PKT(
+      sw,
+      "neighbor solicitation",
+      checkNeighborSolicitation(
+          MacAddress("00:02:00:00:00:55"),
+          MockPlatform::getLinkLocalIp6(MacAddress("00:02:00:00:00:55")),
+          MacAddress("33:33:ff:01:00:00"),
+          IPAddressV6("ff02::1:ff01:0"),
+          IPAddressV6("2401:db00:2110:3004::1:0"),
+          VlanID(1)),
+      PortID(1),
+      std::optional<uint8_t>(kNCStrictPriorityQueue));
+
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:0"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:1"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  waitForNeighborCacheThread(sw);
+
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "pending_neighbor_limit_drop.sum", 1);
+}
+
+TEST_F(NdpTest, ResolvedEntriesDoNotCountTowardPendingLimit) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_max_punt_pending_neighbor_entries_per_port = 1;
+  auto handle = this->setupTestHandleWithPortRif();
+  auto sw = handle->getSw();
+  auto intfID =
+      sw->getState()->getInterfaceIDForPort(PortDescriptor(PortID(1)));
+  EXPECT_HW_CALL(sw, sendPacketOutOfPortAsync_(_, _, _))
+      .Times(testing::AnyNumber());
+
+  WaitForNdpEntryReachable reachable(
+      sw, IPAddressV6("2401:db00:2110:3004::1:0"), intfID);
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:0"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  sendNeighborAdvertisement(
+      handle.get(),
+      "2401:db00:2110:3004::1:0",
+      "02:10:20:30:40:22",
+      PortDescriptor(PortID(1)),
+      1);
+  EXPECT_TRUE(reachable.wait());
+
+  CounterCache counters(sw);
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:1"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:2"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  waitForNeighborCacheThread(sw);
+
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "pending_neighbor_limit_drop.sum", 1);
+}
+
+TEST_F(NdpTest, ExpiredEntriesFreePendingLimit) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_max_punt_pending_neighbor_entries_per_port = 1;
+  auto handle = this->setupTestHandleWithPortRif();
+  auto sw = handle->getSw();
+  CounterCache counters(sw);
+  EXPECT_HW_CALL(sw, sendPacketOutOfPortAsync_(_, _, _)).Times(2);
+
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:0"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  WITH_RETRIES_N(10, {
+    EXPECT_EVENTUALLY_TRUE(
+        sw->getNeighborUpdater()->getNdpCacheDataForIntf().get().empty());
+  });
+  handle->rxPacket(
+      make_unique<IOBuf>(
+          makeUdpPacketTo(IPAddressV6("2401:db00:2110:3004::1:1"))),
+      PortDescriptor(PortID(1)),
+      std::nullopt);
+  waitForNeighborCacheThread(sw);
+
+  counters.update();
+  counters.checkDelta(
+      SwitchStats::kCounterPrefix + "pending_neighbor_limit_drop.sum", 0);
+}
+
 // Note: With interface-based neighbor tables, pending entries are not in
 // SwitchState (they exist only in the internal neighbor cache). Therefore,
 // this test creates pending entries but must resolve them to REACHABLE state
