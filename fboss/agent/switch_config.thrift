@@ -2406,7 +2406,10 @@ struct SwitchSettings {
   // MAC OUIs used by meta for VM purpose.
   // When queue-per-host is enabled, MACs matching any OUI from this list could get any queue.
   17: list<string> metaMacOuis = [];
-  18: optional bool needL2EntryForNeighbor;
+  // Deprecated: the agent does not use this switch-wide setting.
+  // Resolved neighbors on VLAN interfaces need a companion L2 entry;
+  // those on PORT and SYSTEM_PORT interfaces do not.
+  18: optional bool needL2EntryForNeighbor_DEPRECATED;
   // Once the SRAM free buffers fall below this threshold,
   // specified as a percent of total SRAM buffers, send XOFF.
   19: optional byte sramGlobalFreePercentXoffThreshold;

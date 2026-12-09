@@ -11195,7 +11195,7 @@ class ChildThriftPath<::facebook::fboss::cfg::SwitchSettings, ::facebook::fboss:
     STRUCT_CHILD_GETTERS(minLinksToJoinVOQDomain, 15);
     STRUCT_CHILD_GETTERS(vendorMacOuis, 16);
     STRUCT_CHILD_GETTERS(metaMacOuis, 17);
-    STRUCT_CHILD_GETTERS(needL2EntryForNeighbor, 18);
+    STRUCT_CHILD_GETTERS(needL2EntryForNeighbor_DEPRECATED, 18);
     STRUCT_CHILD_GETTERS(sramGlobalFreePercentXoffThreshold, 19);
     STRUCT_CHILD_GETTERS(sramGlobalFreePercentXonThreshold, 20);
     STRUCT_CHILD_GETTERS(linkFlowControlCreditThreshold, 21);
