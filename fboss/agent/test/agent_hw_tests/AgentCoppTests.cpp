@@ -127,6 +127,13 @@ class AgentCoppTest : public AgentHwTest {
     }
     auto cfg = utility::oneAggregatePortPerInterfaceConfig(
         ensemble.getSw(), members, {{AggregatePortID(1), members}});
+    std::map<long, cfg::SwitchInfo> switchIdToSwitchInfo;
+    for (const auto& [id, info] :
+         ensemble.getSw()->getSwitchInfoTable().getSwitchIdToSwitchInfo()) {
+      switchIdToSwitchInfo.emplace(static_cast<long>(id), info);
+    }
+    cfg.switchSettings()->switchIdToSwitchInfo() =
+        std::move(switchIdToSwitchInfo);
     utility::setDefaultCpuTrafficPolicyConfig(
         cfg, ensemble.getL3Asics(), ensemble.isSai());
     utility::addCpuQueueConfig(cfg, ensemble.getL3Asics(), ensemble.isSai());
