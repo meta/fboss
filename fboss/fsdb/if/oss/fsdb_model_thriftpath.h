@@ -7458,6 +7458,8 @@ class ChildThriftPath<::facebook::fboss::cfg::AclEntry, ::facebook::fboss::fsdb:
     STRUCT_CHILD_GETTERS(dstIpWithMask, 42);
     STRUCT_CHILD_GETTERS(dstIpV6Word1WithMask, 43);
     STRUCT_CHILD_GETTERS(dstIpV6Word0WithMask, 44);
+    STRUCT_CHILD_GETTERS(dstIpV6Word3WithMask, 47);
+    STRUCT_CHILD_GETTERS(dstIpV6Word2WithMask, 48);
 };
 
 

@@ -783,6 +783,15 @@ struct AclEntry {
    */
   43: optional AclIpV6WordMatch dstIpV6Word1WithMask;
   44: optional AclIpV6WordMatch dstIpV6Word0WithMask;
+
+  /*
+   * dstIpV6Word3WithMask matches destination IPv6 bits 127:96, and
+   * dstIpV6Word2WithMask matches bits 95:64, with the same word layout as
+   * dstIpV6Word3 and dstIpV6Word2. Cannot be combined with dstIp,
+   * dstIpWithMask, dstIpV6Word3 or dstIpV6Word2.
+   */
+  47: optional AclIpV6WordMatch dstIpV6Word3WithMask;
+  48: optional AclIpV6WordMatch dstIpV6Word2WithMask;
 }
 
 enum AclTableActionType {
