@@ -286,7 +286,8 @@ class SffModule : public QsfpModule {
       const std::set<uint8_t>& tcvrLanes,
       phy::Side side,
       std::optional<uint8_t> userChannelMask,
-      bool enable) override;
+      bool enable,
+      std::optional<uint8_t> targetBank = std::nullopt) override;
 
   /*
    * Set the Transceiver loopback system/line side

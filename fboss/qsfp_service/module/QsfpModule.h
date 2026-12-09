@@ -727,6 +727,18 @@ class QsfpModule : public Transceiver {
     return {};
   }
 
+  std::optional<uint8_t> getPortBankId(const std::string& portName) const {
+    auto it = portNameToBankId_.find(portName);
+    if (it != portNameToBankId_.end()) {
+      return it->second;
+    }
+    return std::nullopt;
+  }
+
+  void setPortBankId(const std::string& portName, uint8_t bankId) {
+    portNameToBankId_[portName] = bankId;
+  }
+
   virtual bool setTransceiverTxLocked(
       const std::string& /* portName */,
       phy::Side /* side */,
@@ -739,7 +751,8 @@ class QsfpModule : public Transceiver {
       const std::set<uint8_t>& /* tcvrLanes */,
       phy::Side /* side */,
       std::optional<uint8_t> /* userChannelMask */,
-      bool /* enable */) {
+      bool /* enable */,
+      std::optional<uint8_t> /* targetBank */ = std::nullopt) {
     return false;
   }
 

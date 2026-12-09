@@ -3209,7 +3209,7 @@ uint8_t CmisModule::setExplicitControl(
   }
   // lanes above are intra-bank; INPUT_EQ_TX_* is on banked page 10h, so target
   // the port's bank.
-  const uint8_t bank = laneToBank(state.startHostLane);
+  const uint8_t bank = state.bankId.value_or(laneToBank(state.startHostLane));
   for (const auto& lane : lanes) {
     auto itr = driverPeaking->find(lane);
     if (itr == driverPeaking->end()) {
@@ -3239,7 +3239,7 @@ void CmisModule::setApplicationSelectCode(
   // A port's lanes are confined to one bank; program that bank using
   // intra-bank lane offsets. dataPathId is the intra-bank lane index and is
   // also the on-wire DATA_PATH_ID field value (which is bank-relative).
-  const uint8_t bank = laneToBank(state.startHostLane);
+  const uint8_t bank = state.bankId.value_or(laneToBank(state.startHostLane));
   const uint8_t dataPathId = laneInBank(state.startHostLane);
 
   // We can't use numHostLanes() to get the hostLaneCount here since
@@ -3435,7 +3435,7 @@ std::pair<uint8_t, uint8_t> CmisModule::getAllPortsResetLaneMasks(
   // Programming all lanes changes the application on lanes outside this port,
   // so deinit every lane in the current and new configs and init every lane the
   // new config puts in an application
-  const uint8_t bank = laneToBank(state.startHostLane);
+  const uint8_t bank = state.bankId.value_or(laneToBank(state.startHostLane));
   const uint8_t portLaneMask =
       laneMask(laneInBank(state.startHostLane), numHostLanes);
   uint8_t allPortsInitLaneMask = 0;
@@ -3470,7 +3470,7 @@ void CmisModule::setApplicationSelectCodeAllPorts(
     std::optional<uint8_t> requestedAppSel) {
   // This programs the whole 8-lane bank that the port lives in. Stage-0 config
   // is bank-relative (intra-bank lane indices).
-  const uint8_t bank = laneToBank(state.startHostLane);
+  const uint8_t bank = state.bankId.value_or(laneToBank(state.startHostLane));
   auto stageSet0Config =
       getAllPortsStageSet0Config(state, numHostLanes, requestedAppSel);
   if (!stageSet0Config) {
@@ -3537,7 +3537,7 @@ void CmisModule::programApplicationSelectCode(
     std::optional<uint8_t> initLaneMask) {
   // A port's lanes live in one bank; program with an intra-bank lane mask and
   // select that bank for the datapath reset.
-  const uint8_t bank = laneToBank(state.startHostLane);
+  const uint8_t bank = state.bankId.value_or(laneToBank(state.startHostLane));
   uint8_t hostLaneMask =
       laneMask(laneInBank(state.startHostLane), numHostLanes);
   const uint8_t resetLaneMask = deinitLaneMask.value_or(hostLaneMask);
@@ -3626,10 +3626,13 @@ uint8_t CmisModule::getInterfaceCodeForAppSel(
  *
  * Helper function to read the current application select code for a given lane.
  */
-uint8_t CmisModule::getCurrentAppSelCode(uint8_t startHostLane) const {
+uint8_t CmisModule::getCurrentAppSelCode(
+    uint8_t startHostLane,
+    std::optional<uint8_t> targetBank) const {
   // ACTIVE_CTRL_LANE_n is one byte per intra-bank lane on banked page 11h; map
   // the global start lane to its bank and intra-bank position.
-  auto [bank, intraLane] = bankAndLane(startHostLane);
+  auto [defaultBank, intraLane] = bankAndLane(startHostLane);
+  const uint8_t bank = targetBank.value_or(defaultBank);
   int dataAddress, offset, length;
   getQsfpFieldAddress(
       laneToActiveCtrlField[intraLane], dataAddress, offset, length);
@@ -3652,7 +3655,8 @@ CmisModule::getAppSelCodeForSpeed(
     const std::string& portName,
     cfg::PortSpeed speed,
     uint8_t startHostLane,
-    uint8_t numHostLanesForPort) {
+    uint8_t numHostLanesForPort,
+    std::optional<uint8_t> targetBank) {
   std::vector<uint8_t> appCodes;
 
   if (isAecModule()) {
@@ -3690,7 +3694,11 @@ CmisModule::getAppSelCodeForSpeed(
 
   // Currently we will have the same application across all the lanes. So here
   // we only take one of them to look at.
-  uint8_t currentApplicationSel = getCurrentAppSelCode(startHostLane);
+  if (!targetBank.has_value()) {
+    targetBank = getPortBankId(portName);
+  }
+  uint8_t currentApplicationSel =
+      getCurrentAppSelCode(startHostLane, targetBank);
 
   QSFP_LOG(INFO, this) << fmt::format(
       "currentApplicationSel: {:#x} speed {:s} startHostLane {:d} numHostLanesForPort {:d}",
@@ -3727,11 +3735,12 @@ CmisModule::getAppSelCodeForSpeed(
       // Make sure the datapath is initialized, otherwise initialize it before
       // returning. The port's lanes live in one bank; use an intra-bank mask.
       const uint8_t bank = laneToBank(startHostLane);
+      const uint8_t txBank = getPortBankId(portName).value_or(bank);
       uint8_t hostLaneMask = laneMask(laneInBank(startHostLane), numHostLanes);
       // A CPO module that was reset is back to TX disabled; resetting the
       // datapath enables TX between deinit and init.
       if ((datapathResetPendingMask_[bank] & hostLaneMask) ||
-          isCpoTxDisabled(hostLaneMask, bank)) {
+          isCpoTxDisabled(hostLaneMask, txBank)) {
         resetDataPathWithFunc(portName, std::nullopt, hostLaneMask, bank);
         datapathResetPendingMask_[bank] &= ~hostLaneMask;
         QSFP_LOG(INFO, this) << fmt::format(
@@ -3805,7 +3814,11 @@ void CmisModule::setApplicationCodeLocked(
 
   // For non-tunable optics, discover the AppSel code based on capabilities
   auto capability = getAppSelCodeForSpeed(
-      state.portName, state.speed, state.startHostLane, state.numHostLanes);
+      state.portName,
+      state.speed,
+      state.startHostLane,
+      state.numHostLanes,
+      state.bankId);
 
   // If nullopt, means current config already matches, nothing to do
   if (!capability) {
@@ -4328,6 +4341,9 @@ bool CmisModule::tcvrPortStateSupported(TransceiverPortState& portState) const {
 
 void CmisModule::customizeTransceiverLocked(
     const TransceiverPortState& portState) {
+  if (portState.bankId.has_value()) {
+    setPortBankId(portState.portName, *portState.bankId);
+  }
   QSFP_LOG(INFO, this) << fmt::format(
       "customizeTransceiverLocked: PortName {}, Speed {}, StartHostLane {}, NumHostLanes{}",
       portState.portName,
@@ -6092,17 +6108,18 @@ void CmisModule::resetDataPathWithFunc(
     // CPO modules come up with TX disabled on every lane, so enable TX on the
     // lanes being initialized before activating their datapath.
     if (isCpo()) {
+      const uint8_t txBank = getPortBankId(portName).value_or(bank);
       QSFP_LOG(INFO, this) << fmt::format(
           "Port {} enabling TX on bank {:d} lane mask {:#x}",
           portName,
-          bank,
+          txBank,
           initMask);
       readModifyWriteCmisField(
           CmisField::TX_DISABLE,
           initMask,
           0,
           false /* skipBankAndPageChange */,
-          bank);
+          txBank);
     }
 
     // Release the lanes from DeInit.
@@ -6263,15 +6280,25 @@ bool CmisModule::setTransceiverTxLocked(
         "Empty lane list for port {:s}", portName);
     return false;
   }
+  auto targetBank = getPortBankId(portName);
+  QSFP_LOG(INFO, this) << fmt::format(
+      "setTransceiverTxLocked: Port {:s}, Side {:s}, Lanes {}, TargetBank {}, Enable {}",
+      portName,
+      (side == phy::Side::LINE ? "LINE" : "SYSTEM"),
+      folly::join(",", tcvrLanes),
+      (targetBank.has_value() ? std::to_string(*targetBank) : "nullopt"),
+      enable);
 
-  return setTransceiverTxImplLocked(tcvrLanes, side, userChannelMask, enable);
+  return setTransceiverTxImplLocked(
+      tcvrLanes, side, userChannelMask, enable, targetBank);
 }
 
 bool CmisModule::setTransceiverTxImplLocked(
     const std::set<uint8_t>& tcvrLanes,
     phy::Side side,
     std::optional<uint8_t> userChannelMask,
-    bool enable) {
+    bool enable,
+    std::optional<uint8_t> targetBank) {
   if (tcvrLanes.empty()) {
     QSFP_LOG(ERR, this) << "Empty lane list";
     return false;
@@ -6293,18 +6320,27 @@ bool CmisModule::setTransceiverTxImplLocked(
 
   // A port's lanes are confined to one bank; the TX/RX disable register is
   // per-bank, so reduce the lanes to intra-bank offsets and select that bank.
-  const uint8_t bank = laneToBank(*tcvrLanes.begin());
+  const uint8_t bank = (side == phy::Side::LINE && targetBank.has_value())
+      ? *targetBank
+      : laneToBank(*tcvrLanes.begin());
+  const uint8_t baseLaneBank = laneToBank(*tcvrLanes.begin());
+  QSFP_LOG(DBG2, this) << fmt::format(
+      "setTransceiverTxImplLocked: Side {:s}, Target Bank {}, BaseLaneBank {}, Lanes {}",
+      (side == phy::Side::LINE ? "LINE" : "SYSTEM"),
+      bank,
+      baseLaneBank,
+      folly::join(",", tcvrLanes));
   std::set<uint8_t> intraBankLanes;
   for (auto lane : tcvrLanes) {
     // Enforce the single-bank invariant: lanes from another bank would be
     // silently squashed into this bank's channel mask.
-    if (laneToBank(lane) != bank) {
+    if (laneToBank(lane) != baseLaneBank) {
       throw FbossError(
           fmt::format(
               "Port lanes span multiple banks (lane {} in bank {}, expected bank {})",
               lane,
               laneToBank(lane),
-              bank));
+              baseLaneBank));
     }
     intraBankLanes.insert(laneInBank(lane));
   }
@@ -6320,7 +6356,7 @@ bool CmisModule::setTransceiverTxImplLocked(
     uint8_t reduced = 0;
     uint8_t remaining = *userChannelMask;
     for (uint8_t globalLane = 0; remaining; remaining >>= 1, ++globalLane) {
-      if ((remaining & 0x1) && laneToBank(globalLane) == bank) {
+      if ((remaining & 0x1) && laneToBank(globalLane) == baseLaneBank) {
         reduced |= (1 << laneInBank(globalLane));
       }
     }

@@ -1899,7 +1899,8 @@ bool SffModule::setTransceiverTxImplLocked(
     const std::set<uint8_t>& tcvrLanes,
     phy::Side side,
     std::optional<uint8_t> userChannelMask,
-    bool enable) {
+    bool enable,
+    std::optional<uint8_t> /* targetBank */) {
   if (tcvrLanes.empty()) {
     QSFP_LOG(ERR, this) << "No lanes available";
     return false;
