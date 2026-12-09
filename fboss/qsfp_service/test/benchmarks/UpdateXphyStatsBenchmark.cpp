@@ -48,7 +48,7 @@ size_t updateXphyStats() {
   auto enabledPorts = getEnabledPorts(wedgeMgr.get());
   std::vector<PortID> enabledXphyPorts;
   for (auto port : xphyPorts) {
-    if (enabledPorts.find(port) != enabledPorts.end()) {
+    if (enabledPorts.contains(port)) {
       enabledXphyPorts.push_back(port);
     }
   }
