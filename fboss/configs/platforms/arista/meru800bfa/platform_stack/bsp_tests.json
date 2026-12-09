@@ -1,16 +1,6 @@
 {
   "testData": {
     "SCM.SCM_MPS_PMBUS": {
-      "i2cTestData": {
-        "i2cDumpData": [],
-        "i2cGetData": [
-          {
-            "reg": "0x19",
-            "expected": "0xd0"
-          }
-        ],
-        "i2cSetData": []
-      },
       "hwmonTestData": {
         "expectedFeatures": [
           "vin",
@@ -21,86 +11,311 @@
         ]
       }
     },
-    "SMB.IDPROM": {
-      "i2cTestData": {
-        "i2cDumpData": [
-          {
-            "start": "0x04",
-            "end": "0x13",
-            "expected": [
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff",
-              "ff"
-            ]
-          }
-        ],
-        "i2cGetData": [
-          {
-            "reg": "0x04",
-            "expected": "0xff"
-          },
-          {
-            "reg": "0xff",
-            "expected": "0xff"
-          }
-        ],
-        "i2cSetData": []
+    "SMB.SMB_RAA228926_R3R0_CORE": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "temp1",
+          "temp2",
+          "temp3",
+          "pin1",
+          "pin2",
+          "pout1",
+          "pout2",
+          "iin1",
+          "iin2",
+          "iout1",
+          "iout2"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_R3R0_ANLG0": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_R3R0_ANLG1": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_RAA228926_R3R1_CORE": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "temp1",
+          "temp2",
+          "temp3",
+          "pin1",
+          "pin2",
+          "pout1",
+          "pout2",
+          "iin1",
+          "iin2",
+          "iout1",
+          "iout2"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_R3R1_ANLG0": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_R3R1_ANLG1": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_OSFP_TL": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_OSFP_TR": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_OSFP_BL": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_OSFP_BR": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
       }
     },
     "SMB.FAN0_CPLD": {
-      "i2cTestData": {
-        "i2cDumpData": [],
-        "i2cGetData": [],
-        "i2cSetData": [
-          {
-            "reg": "0x02",
-            "value": "0x66"
-          }
-        ]
-      },
       "hwmonTestData": {
         "expectedFeatures": [
           "fan1",
           "fan2",
-          "fan3"
+          "fan3",
+          "fan4"
         ]
-      },
-      "watchdogTestData": {
-        "numWatchdogs": 1
       },
       "ledTestData": {
         "createsLeds": true
+      },
+      "watchdogTestData": {
+        "numWatchdogs": 1
       }
     },
     "SMB.FAN1_CPLD": {
-      "i2cTestData": {
-        "i2cDumpData": [],
-        "i2cGetData": [],
-        "i2cSetData": [
-          {
-            "reg": "0x02",
-            "value": "0x66"
-          }
-        ]
-      },
       "hwmonTestData": {
         "expectedFeatures": [
           "fan1",
           "fan2",
-          "fan3"
+          "fan3",
+          "fan4"
         ]
       },
       "ledTestData": {
@@ -111,21 +326,12 @@
       }
     },
     "SMB.FAN2_CPLD": {
-      "i2cTestData": {
-        "i2cDumpData": [],
-        "i2cGetData": [],
-        "i2cSetData": [
-          {
-            "reg": "0x02",
-            "value": "0x66"
-          }
-        ]
-      },
       "hwmonTestData": {
         "expectedFeatures": [
           "fan1",
           "fan2",
-          "fan3"
+          "fan3",
+          "fan4"
         ]
       },
       "ledTestData": {
@@ -133,6 +339,28 @@
       },
       "watchdogTestData": {
         "numWatchdogs": 1
+      }
+    },
+    "SMB.SMB_MP5990_L": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "pin",
+          "vout1",
+          "iout1",
+          "temp1"
+        ]
+      }
+    },
+    "SMB.SMB_MP5990_R": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "pin",
+          "vout1",
+          "iout1",
+          "temp1"
+        ]
       }
     }
   }
