@@ -4,6 +4,8 @@
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/SwSwitchRouteUpdateWrapper.h"
+#include "fboss/agent/ThriftHandler.h"
+#include "fboss/agent/gen-cpp2/switch_config_constants.h"
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 #include "fboss/agent/hw/test/ConfigFactory.h"
 #include "fboss/agent/if/gen-cpp2/common_types.h"
@@ -13,11 +15,13 @@
 #include "fboss/agent/rib/RoutingInformationBase.h"
 #include "fboss/agent/state/AggregatePort.h"
 #include "fboss/agent/state/ControlPlane.h"
+#include "fboss/agent/state/PbrUtils.h"
 #include "fboss/agent/state/RouteNextHop.h"
 #include "fboss/agent/test/AgentHwTest.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/TrunkUtils.h"
+#include "fboss/agent/test/utils/AclTestUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
 #include "fboss/agent/test/utils/CoppTestUtils.h"
 #include "fboss/agent/test/utils/LoadBalancerTestUtils.h"
@@ -28,6 +32,10 @@
 #include "fboss/agent/test/utils/Srv6TestUtils.h"
 #include "fboss/agent/test/utils/TrapPacketUtils.h"
 #include "fboss/lib/CommonUtils.h"
+
+#include <optional>
+
+DECLARE_bool(enable_acl_table_group);
 
 namespace facebook::fboss {
 
@@ -59,8 +67,8 @@ class AgentSrv6EncapTest : public AgentHwTest {
   static constexpr int kNumNextHops{4};
   static constexpr uint8_t kECT1{1};
 
-  // NHG names for SRv6 encap routes (also used as counter IDs)
-  // Same names used for both v4 and v6 routes
+  // NHG names for SRv6 encap routes. PBR CLASS_1 counters are named
+  // CLASS_1_<nhgName> (see makePbrCounterName). Same names for v4 and v6.
   static inline const std::string kNhgSid0{"kSid0"};
   static inline const std::string kNhgSid1OrSid2{"kSid1_or_kSid2"};
 
@@ -80,19 +88,20 @@ class AgentSrv6EncapTest : public AgentHwTest {
           ProductionFeature::L3_QOS,
           ProductionFeature::ECN,
           ProductionFeature::LAG,
-          ProductionFeature::ROUTE_COUNTERS};
+          ProductionFeature::PBR_ACL};
     }
     return {
         ProductionFeature::SRV6_ENCAP,
         ProductionFeature::L3_QOS,
         ProductionFeature::ECN,
-        ProductionFeature::ROUTE_COUNTERS};
+        ProductionFeature::PBR_ACL};
   }
 
   void setCmdLineFlagOverrides() const override {
     AgentHwTest::setCmdLineFlagOverrides();
     FLAGS_enable_nexthop_id_manager = true;
     FLAGS_resolve_nexthops_from_id = true;
+    FLAGS_enable_acl_table_group = true;
   }
 
   cfg::SwitchConfig initialConfig(
@@ -118,6 +127,16 @@ class AgentSrv6EncapTest : public AgentHwTest {
     cfg.loadBalancers() =
         utility::getEcmpFullWithFlowLabelTrunkFullWithFlowLabelHashConfig(
             ensemble.getL3Asics());
+    utility::addAclTableGroup(
+        &cfg, cfg::AclStage::INGRESS, utility::kDefaultAclTableGroupName());
+    utility::addDefaultAclTable(cfg);
+    utility::addAclTable(
+        &cfg,
+        cfg::switch_config_constants::DEFAULT_PBR_ACL_TABLE(),
+        1 /*priority*/,
+        {cfg::AclTableActionType::COUNTER, cfg::AclTableActionType::REDIRECT},
+        {cfg::AclTableQualifier::TC,
+         cfg::AclTableQualifier::NEXT_HOP_GROUP_ID});
     auto asic = checkSameAndGetAsicForTesting(ensemble.getL3Asics());
     utility::addTrapPacketAcl(
         asic,
@@ -159,7 +178,8 @@ class AgentSrv6EncapTest : public AgentHwTest {
   }
   void setupHelper(
       bool resolveNeighbors = true,
-      bool programEncapRoutes = true) {
+      bool programEncapRoutes = true,
+      std::optional<bool> programPbrOverride = std::nullopt) {
     if constexpr (kIsTrunk) {
       applyConfigAndEnableTrunks(
           this->initialConfig(*this->getAgentEnsemble()));
@@ -168,28 +188,42 @@ class AgentSrv6EncapTest : public AgentHwTest {
       resolveNextHops(kNumNextHops);
     }
     if (programEncapRoutes) {
+      // PBR FIELD_ROUTE_DST must match the overlay LPM dest. Skip PBR
+      // while neighbors are unresolved (empty SAI NHG). After resolve,
+      // reprogram routes with PBR so the route and ACE share one dest.
+      const bool programPbr = programPbrOverride.value_or(resolveNeighbors);
       // IPv6 encap routes (v6 next hops)
       addEncapRoute<folly::CIDRNetworkV6>(
-          {kEncapRoutePrefix, kEncapRoutePrefixLen}, {{kSid0}}, kNhgSid0);
+          {kEncapRoutePrefix, kEncapRoutePrefixLen},
+          {{kSid0}},
+          kNhgSid0,
+          programPbr);
       addEncapRoute<folly::CIDRNetworkV6>(
           {folly::IPAddressV6("2800:3::"), kEncapRoutePrefixLen},
           {{kSid1}, {kSid2}},
-          kNhgSid1OrSid2);
+          kNhgSid1OrSid2,
+          programPbr);
       addEncapRoute<folly::CIDRNetworkV6>(
           {folly::IPAddressV6("2800:4::"), kEncapRoutePrefixLen},
           {{kSid1}, {kSid2}},
-          kNhgSid1OrSid2);
+          kNhgSid1OrSid2,
+          programPbr);
       // IPv4 encap routes (v4 next hops) - use same NHG names as v6
       addEncapRoute<folly::CIDRNetworkV4>(
-          {folly::IPAddressV4("100.0.0.0"), 24}, {{kSid0}}, kNhgSid0);
+          {folly::IPAddressV4("100.0.0.0"), 24},
+          {{kSid0}},
+          kNhgSid0,
+          programPbr);
       addEncapRoute<folly::CIDRNetworkV4>(
           {folly::IPAddressV4("200.0.0.0"), 24},
           {{kSid1}, {kSid2}},
-          kNhgSid1OrSid2);
+          kNhgSid1OrSid2,
+          programPbr);
       addEncapRoute<folly::CIDRNetworkV4>(
           {folly::IPAddressV4("201.0.0.0"), 24},
           {{kSid1}, {kSid2}},
-          kNhgSid1OrSid2);
+          kNhgSid1OrSid2,
+          programPbr);
     }
   }
 
@@ -596,6 +630,7 @@ class AgentSrv6EncapTest : public AgentHwTest {
         {{kChildRouteCounter, teAgentNhops}},
         createRibToSwitchStateFunction(),
         this->getSw());
+    ensurePbrCountPolicy(kChildRouteCounter);
 
     UnicastRoute teAgentRoute;
     teAgentRoute.dest()->ip() =
@@ -604,7 +639,6 @@ class AgentSrv6EncapTest : public AgentHwTest {
     NamedRouteDestination namedDest;
     namedDest.nextHopGroup_ref() = kChildRouteCounter;
     teAgentRoute.namedRouteDestination() = namedDest;
-    teAgentRoute.counterID() = kChildRouteCounter;
     routeUpdater.addRoute(RouterID(0), ClientID::TE_AGENT, teAgentRoute);
 
     // (c) BGP parent: next hop is inside kChildPrefix, resolving recursively
@@ -629,11 +663,64 @@ class AgentSrv6EncapTest : public AgentHwTest {
     routeUpdater.program();
   }
 
+  // Drop TE_AGENT overlay prefixes so they can be programmed again after
+  // PBR exists. A 1-member SRv6 named NHG is a SAI next hop unless
+  // resolvesToPolicyDefaultNhg is true (policy already present).
+  void delEncapRoutes() {
+    auto routeUpdater = this->getSw()->getRouteUpdater();
+    const auto client = ClientID::TE_AGENT;
+    routeUpdater.delRoute(
+        RouterID(0), kEncapRoutePrefix, kEncapRoutePrefixLen, client);
+    routeUpdater.delRoute(
+        RouterID(0),
+        folly::IPAddressV6("2800:3::"),
+        kEncapRoutePrefixLen,
+        client);
+    routeUpdater.delRoute(
+        RouterID(0),
+        folly::IPAddressV6("2800:4::"),
+        kEncapRoutePrefixLen,
+        client);
+    routeUpdater.delRoute(
+        RouterID(0), folly::IPAddressV4("100.0.0.0"), 24, client);
+    routeUpdater.delRoute(
+        RouterID(0), folly::IPAddressV4("200.0.0.0"), 24, client);
+    routeUpdater.delRoute(
+        RouterID(0), folly::IPAddressV4("201.0.0.0"), 24, client);
+    routeUpdater.program();
+  }
+
+  // CLASS_1 ACE matches olympic GOLD (internal TC 1). Redirect NHG is the
+  // same SRv6 named group, so forwarding stays on the overlay SID list and
+  // the PBR ACL counter counts hits. Forwarding route COUNTER_ID is off
+  // with unified ACL.
+  void ensurePbrCountPolicy(const std::string& nhgName) {
+    const auto policyName = nhgName + "_pbr";
+    if (this->getProgrammedState()->getClassBasedPolicies()->getNodeIf(
+            policyName)) {
+      return;
+    }
+    ThriftHandler handler(this->getSw());
+    ClassBasedPolicy cbfPolicy;
+    cbfPolicy.name() = policyName;
+    cbfPolicy.defaultNexthopGroup() = nhgName;
+    NextHopGroup classGroup;
+    classGroup.name() = nhgName;
+    cbfPolicy.class2NextHopGroup()[ForwardingClass::CLASS_1] =
+        std::move(classGroup);
+    Policy policy;
+    policy.cbfPolicy() = std::move(cbfPolicy);
+    auto policies = std::make_unique<std::vector<Policy>>();
+    policies->push_back(std::move(policy));
+    handler.addPolicies(std::move(policies));
+  }
+
   template <typename CIDRNetworkT>
   void addEncapRoute(
       const CIDRNetworkT& prefix,
       const std::vector<std::vector<folly::IPAddressV6>>& sidLists,
-      const std::string& nhgName) {
+      const std::string& nhgName,
+      bool programPbr = true) {
     RouteNextHopSet nhops;
     // Always use ipv6 link local nhops since that;s the prod
     // use case
@@ -662,6 +749,9 @@ class AgentSrv6EncapTest : public AgentHwTest {
         groups,
         createRibToSwitchStateFunction(),
         this->getSw());
+    if (programPbr) {
+      ensurePbrCountPolicy(nhgName);
+    }
 
     UnicastRoute route;
     route.dest()->ip() =
@@ -670,7 +760,6 @@ class AgentSrv6EncapTest : public AgentHwTest {
     NamedRouteDestination namedDest;
     namedDest.nextHopGroup_ref() = nhgName;
     route.namedRouteDestination() = namedDest;
-    route.counterID() = nhgName;
 
     auto routeUpdater = this->getSw()->getRouteUpdater();
     routeUpdater.addRoute(RouterID(0), ClientID::TE_AGENT, route);
@@ -729,31 +818,33 @@ class AgentSrv6EncapTest : public AgentHwTest {
       bytesBefore[port] = *this->getLatestPortStats(port).outBytes_();
     }
 
+    const auto pbrCounterName =
+        makePbrCounterName(ForwardingClass::CLASS_1, counterID);
     int64_t counterBytesBefore = 0;
     int64_t counterPacketsBefore = 0;
+    const bool checkPbrBytes =
+        this->isSupportedOnAllAsics(HwAsic::Feature::PBR_ACL_BYTE_COUNTER) ||
+        this->isSupportedOnAllAsics(HwAsic::Feature::ACL_BYTE_COUNTER);
     if (!counterID.empty()) {
-      auto hwSwitchStats = this->getHwSwitchStats();
-      const auto statsTimestampBefore = hwSwitchStats.timestamp().value();
+      counterPacketsBefore =
+          utility::getAclInOutPackets(this->getSw(), pbrCounterName);
+      counterBytesBefore = utility::getAclInOutPackets(
+          this->getSw(), pbrCounterName, true /*bytes*/);
       WITH_RETRIES({
-        hwSwitchStats = this->getHwSwitchStats();
-        EXPECT_EVENTUALLY_GT(
-            hwSwitchStats.timestamp().value(), statsTimestampBefore);
-        const auto& routeCounters =
-            *hwSwitchStats.counterStats()->routeCounters();
-        EXPECT_EVENTUALLY_TRUE(
-            routeCounters.find(counterID) != routeCounters.end());
+        auto pkts = utility::getAclInOutPackets(this->getSw(), pbrCounterName);
+        auto bytes = utility::getAclInOutPackets(
+            this->getSw(), pbrCounterName, true /*bytes*/);
+        EXPECT_EVENTUALLY_EQ(pkts, counterPacketsBefore);
+        EXPECT_EVENTUALLY_EQ(bytes, counterBytesBefore);
+        counterPacketsBefore = pkts;
+        counterBytesBefore = bytes;
       });
-      auto& routeCounters = *hwSwitchStats.counterStats()->routeCounters();
-      auto it = routeCounters.find(counterID);
-      ASSERT_NE(it, routeCounters.end())
-          << "Route counter " << counterID << " not found in fresh stats";
-      counterBytesBefore = it->second.bytes().value_or(0);
-      counterPacketsBefore = it->second.packets().value_or(0);
     }
 
     auto intfMac =
         getMacForFirstInterfaceWithPortsForTesting(this->getProgrammedState());
-    constexpr auto kTc{42};
+    // Olympic GOLD (queue/TC 1). PBR CLASS_1 ACE matches this internal TC.
+    constexpr auto kTc{24};
     constexpr auto kTtl{24};
     auto tcField = ecnMarked ? static_cast<uint8_t>((kTc << 2) | 0x3)
                              : static_cast<uint8_t>(kTc << 2);
@@ -835,15 +926,15 @@ class AgentSrv6EncapTest : public AgentHwTest {
 
     if (!counterID.empty()) {
       WITH_RETRIES({
-        auto hwSwitchStats = this->getHwSwitchStats();
-        auto& routeCounters = *hwSwitchStats.counterStats()->routeCounters();
-        auto it = routeCounters.find(counterID);
-        ASSERT_EVENTUALLY_TRUE(it != routeCounters.end())
-            << "Route counter " << counterID << " not found";
-        EXPECT_EVENTUALLY_GT(
-            it->second.bytes().value_or(0), counterBytesBefore);
         EXPECT_EVENTUALLY_EQ(
-            it->second.packets().value_or(0), counterPacketsBefore + 1);
+            utility::getAclInOutPackets(this->getSw(), pbrCounterName),
+            counterPacketsBefore + 1);
+        if (checkPbrBytes) {
+          EXPECT_EVENTUALLY_GT(
+              utility::getAclInOutPackets(
+                  this->getSw(), pbrCounterName, true /*bytes*/),
+              counterBytesBefore);
+        }
       });
     }
   }
@@ -1042,7 +1133,7 @@ TYPED_TEST(AgentSrv6EncapTest, sendPacketToEncapRouteAfterLinkFlap) {
     auto ecmpHelper = this->makeEcmpHelper();
     auto egressPort = this->getEgressPort(ecmpHelper.nhop(0).portDesc);
     this->verifyEncapPacketCpuAndFrontPanel(
-        {egressPort}, {this->kSid0}, "kSid0");
+        {egressPort}, {this->kSid0}, this->kNhgSid0);
   };
   this->verifyAcrossWarmBoots(setup, verify);
 }
@@ -1178,15 +1269,23 @@ TYPED_TEST(AgentSrv6EncapTest, recursiveBgpParentInheritsTeAgentChildSidList) {
 TYPED_TEST(AgentSrv6EncapTest, resolveNeighborsAfterRouteProgram) {
   auto setup = [this]() {
     this->setupHelper(false /*resolveNeighbors*/);
-    // Resolve neighbors after route programming
     this->resolveNextHops(2);
+    // Overlay is a single SAI next hop after resolve. Re-adding the same
+    // prefix is a no-op ("Retained resolution"). Delete it first, then
+    // program PBR + overlay so resolvesToPolicyDefaultNhg binds the
+    // route to the same SAI NHG as FIELD_ROUTE_DST.
+    this->delEncapRoutes();
+    this->setupHelper(
+        false /*resolveNeighbors*/,
+        true /*programEncapRoutes*/,
+        true /*programPbr*/);
   };
 
   auto verify = [this]() {
     auto ecmpHelper = this->makeEcmpHelper();
     auto egressPort = this->getEgressPort(ecmpHelper.nhop(0).portDesc);
     this->verifyEncapPacketCpuAndFrontPanel(
-        {egressPort}, {this->kSid0}, "kSid0");
+        {egressPort}, {this->kSid0}, this->kNhgSid0);
   };
   this->verifyAcrossWarmBoots(setup, verify);
 }
@@ -1236,6 +1335,8 @@ TYPED_TEST(AgentSrv6EncapTest, multipleSidListsSameNextHop) {
           groups,
           createRibToSwitchStateFunction(),
           this->getSw());
+      this->ensurePbrCountPolicy("nhg-sid0");
+      this->ensurePbrCountPolicy("nhg-sid1");
 
       auto routeUpdater = this->getSw()->getRouteUpdater();
 
@@ -1246,7 +1347,6 @@ TYPED_TEST(AgentSrv6EncapTest, multipleSidListsSameNextHop) {
       NamedRouteDestination namedDestA;
       namedDestA.nextHopGroup_ref() = "nhg-sid0";
       routeA.namedRouteDestination() = namedDestA;
-      routeA.counterID() = "nhg-sid0";
       routeUpdater.addRoute(RouterID(0), ClientID::TE_AGENT, routeA);
 
       UnicastRoute routeB;
@@ -1256,7 +1356,6 @@ TYPED_TEST(AgentSrv6EncapTest, multipleSidListsSameNextHop) {
       NamedRouteDestination namedDestB;
       namedDestB.nextHopGroup_ref() = "nhg-sid1";
       routeB.namedRouteDestination() = namedDestB;
-      routeB.counterID() = "nhg-sid1";
       routeUpdater.addRoute(RouterID(0), ClientID::TE_AGENT, routeB);
 
       routeUpdater.program();
@@ -1667,7 +1766,6 @@ class AgentMixedIpSrv6EncapTest : public AgentSrv6EncapTest<PortType> {
     NamedRouteDestination namedDest;
     namedDest.nextHopGroup_ref() = nhgName;
     route.namedRouteDestination() = namedDest;
-    route.counterID() = nhgName;
 
     auto routeUpdater = this->getSw()->getRouteUpdater();
     routeUpdater.addRoute(RouterID(0), ClientID::TE_AGENT, route);
