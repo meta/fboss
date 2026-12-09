@@ -3015,4 +3015,10 @@ TEST_F(AgentAclTable2PortBoundTest, AllSrcIpV4Prefixes) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
+TEST_F(AgentAclTable2ClassIdTest, AllSrcIpV6Prefixes) {
+  auto setup = [this]() { setupAllSrcIpV6Prefixes(); };
+  auto verify = [this]() { verifyAllSrcIpV6Prefixes(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
 } // namespace facebook::fboss
