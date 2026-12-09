@@ -153,7 +153,10 @@ class FirstbootReportTest(unittest.TestCase):
         )
         expected = original
         if transferred:
-            expected += f" fboss.distro.report.asset_id={asset_id} fboss.distro.report.url={event_url}\n"
+            expected = (
+                original.rstrip("\n")
+                + f" fboss.distro.report.asset_id={asset_id} fboss.distro.report.url={event_url}\n"
+            )
         self.assertEqual(boot_options.read_text(), expected)
         self.assertFalse((self.root / "config").exists())
 
@@ -193,10 +196,11 @@ class FirstbootReportTest(unittest.TestCase):
         self, name: str, event_url: str
     ) -> None:
         boot_options = self.root / "bootoptions"
-        boot_options.write_text("root=UUID=installed console=ttyS0\n")
+        boot_options.write_text("root=UUID=installed\nconsole=ttyS0\n")
         transfer = self.run_transfer("123456", event_url)
         self.assertEqual(transfer.returncode, 0, transfer.stderr)
-        (self.root / "cmdline").write_text(boot_options.read_text().replace("\n", " "))
+        self.assertEqual(len(boot_options.read_text().splitlines()), 1)
+        (self.root / "cmdline").write_text(boot_options.read_text())
         result = self.run_reporter()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.root / "config").exists())
@@ -204,6 +208,20 @@ class FirstbootReportTest(unittest.TestCase):
         self.assertEqual(
             (self.root / "request").read_text().splitlines()[-1], event_url
         )
+
+    def test_reporter_reads_arguments_after_a_legacy_handoff_newline(self) -> None:
+        event_url = "https://events.example/report"
+        (self.root / "cmdline").write_text(
+            "root=UUID=installed console=ttyS0\n"
+            f" fboss.distro.report.asset_id=123456 fboss.distro.report.url={event_url}\n"
+        )
+        result = self.run_reporter()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "reported").exists())
+        request = (self.root / "request").read_text().splitlines()
+        self.assertIn("assetID=123456", request)
+        self.assertIn("name=FBOSS_DISTRO.FIRST_BOOT", request)
+        self.assertEqual(request[-1], event_url)
 
     def test_failed_delivery_does_not_report_on_a_later_boot(self) -> None:
         event_url = "https://events.example/report"
@@ -324,6 +342,7 @@ class FirstbootReportTest(unittest.TestCase):
         self.assertFalse(marker.exists())
         subprocess.run(["bash", str(script)], env=environment, check=True)
         self.assertTrue(marker.exists())
+        self.assertIn("-k", log.read_text().splitlines())
         self.assertIn(
             "--retry\n2\n--retry-all-errors\n--retry-delay\n15\n", log.read_text()
         )

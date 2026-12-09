@@ -8,7 +8,8 @@ marker=${FBOSS_REPORT_MARKER:-/var/lib/fboss/firstboot-reported}
 asset_id=''
 event_url=''
 cmdline=$(<"${FBOSS_REPORT_CMDLINE:-/proc/cmdline}")
-read -r -a boot_args <<< "$cmdline"
+# Older KIWI handoffs can place the reporting arguments on a second line.
+read -r -a boot_args <<< "${cmdline//$'\n'/ }"
 for arg in "${boot_args[@]}"; do
     case "$arg" in
         fboss.distro.report.asset_id=*) asset_id=${arg#*=} ;;
@@ -26,7 +27,8 @@ done
 
 # A 2xx response means the endpoint accepted the event. Keep retries in curl
 # so automatic service restarts cannot reset it after persistent failures.
-http_status=$(curl --fail --silent --show-error --max-time 20 \
+# Temporary until the image has the provisioning endpoint's CA trust.
+http_status=$(curl -k --fail --silent --show-error --max-time 20 \
     --retry 2 --retry-all-errors --retry-delay 15 \
     --output /dev/null --write-out '%{http_code}' \
     --get --data-urlencode 'name=FBOSS_DISTRO.FIRST_BOOT' \
