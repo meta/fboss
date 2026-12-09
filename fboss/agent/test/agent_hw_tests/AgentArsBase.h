@@ -32,6 +32,7 @@ enum class AclType {
   ECMP_HASH_CANCEL,
   ROCE_SPRAY_MISS,
   UDF_FLOWLET_VXLAN,
+  UDF_ACK_VXLAN,
 };
 
 class AgentArsBase : public AgentHwTest {

@@ -494,7 +494,7 @@ class AgentLoadBalancerTestV6VxlanArsSpray
         255,
         std::nullopt,
         kPacketCount,
-        utility::kUdfRoceOpcodeAck,
+        utility::kUdfRoceOpcodeWriteImmediate,
         utility::kRoceReserved,
         rethHdr,
         true /* sameDstQueue */);

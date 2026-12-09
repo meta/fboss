@@ -1111,7 +1111,8 @@ TEST_F(AgentFlowletSwitchingTest, VerifyUdfFlowletWithUdfAckToFlowlet) {
 }
 
 // VXLAN-encapsulated RoCE: the opcode UDF counts from the outer UDP
-// header, so the ACK opcode is matched at the shifted offset.
+// header, so the write-immediate opcode is matched at the shifted
+// offset.
 // Dedicated fixture so only this test declares VXLAN_ENCAP.
 class AgentFlowletSwitchingVxlanTest : public AgentFlowletSwitchingTest {
  public:

@@ -113,25 +113,40 @@ cfg::UdfConfig addUdfAclConfig(int udfType) {
   return udfCfg;
 }
 
-std::vector<cfg::AclUdfEntry> vxlanRoceUdfTableEntries() {
-  std::vector<int8_t> dstPortBytes = {
-      static_cast<int8_t>((kUdfL4DstPort >> 8) & 0xFF),
-      static_cast<int8_t>(kUdfL4DstPort & 0xFF)};
-  std::vector<int8_t> dstPortMask = {
-      static_cast<int8_t>(0xFF), static_cast<int8_t>(0xFF)};
+static cfg::AclUdfEntry vxlanRoceOpcodeUdfEntry(int opcode) {
   cfg::AclUdfEntry opcodeEntry;
   opcodeEntry.udfGroup() = kUdfAclVxlanRoceOpcodeGroupName;
-  opcodeEntry.roceBytes() = {kUdfRoceOpcodeAck};
+  opcodeEntry.roceBytes() = {static_cast<int8_t>(opcode)};
   opcodeEntry.roceMask() = {kUdfRoceOpcodeMask};
+  return opcodeEntry;
+}
+
+static cfg::AclUdfEntry vxlanInnerUdpDstPortUdfEntry() {
   cfg::AclUdfEntry dstPortEntry;
   dstPortEntry.udfGroup() = kUdfAclVxlanInnerUdpDstPortGroupName;
-  dstPortEntry.roceBytes() = dstPortBytes;
-  dstPortEntry.roceMask() = dstPortMask;
+  dstPortEntry.roceBytes() = {
+      static_cast<int8_t>((kUdfL4DstPort >> 8) & 0xFF),
+      static_cast<int8_t>(kUdfL4DstPort & 0xFF)};
+  dstPortEntry.roceMask() = {
+      static_cast<int8_t>(0xFF), static_cast<int8_t>(0xFF)};
+  return dstPortEntry;
+}
+
+std::vector<cfg::AclUdfEntry> vxlanRoceUdfTableEntries() {
   cfg::AclUdfEntry reservedEntry;
   reservedEntry.udfGroup() = kUdfAclVxlanBthReservedGroupName;
   reservedEntry.roceBytes() = {kRoceReserved};
-  reservedEntry.roceMask() = {kUdfRoceOpcodeMask};
-  return {opcodeEntry, dstPortEntry, reservedEntry};
+  reservedEntry.roceMask() = {kRoceReserved};
+  return {
+      vxlanRoceOpcodeUdfEntry(kUdfRoceOpcodeWriteImmediate),
+      vxlanInnerUdpDstPortUdfEntry(),
+      reservedEntry};
+}
+
+std::vector<cfg::AclUdfEntry> vxlanRoceAckUdfTableEntries() {
+  return {
+      vxlanRoceOpcodeUdfEntry(kUdfRoceOpcodeAck),
+      vxlanInnerUdpDstPortUdfEntry()};
 }
 
 cfg::UdfConfig addUdfHashConfig(cfg::AsicType asicType) {
