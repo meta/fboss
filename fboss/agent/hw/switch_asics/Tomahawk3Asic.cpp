@@ -110,6 +110,7 @@ bool Tomahawk3Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::EMPTY_ACL_MATCHER:
     case HwAsic::Feature::ACL_ENTRY_OUT_PORT_QUALIFIER:
     case HwAsic::Feature::ACL_DST_IP_WITH_MASK:
+    case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
     case HwAsic::Feature::MY_MAC:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
@@ -271,7 +272,6 @@ bool Tomahawk3Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::PORT_LATCH_STATUS:
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
-    case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
       return false;
   }
   return false;

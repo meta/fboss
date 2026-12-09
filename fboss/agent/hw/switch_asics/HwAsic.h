@@ -134,7 +134,7 @@ class HwAsic {
     ACL_DST_IP_WITH_MASK,
 
     // Set to true if the SAI implementation supports every ACL destination
-    // IPv6 word matcher FBOSS exposes with an arbitrary mask (word1 and word0).
+    // IPv6 word matcher FBOSS exposes with an arbitrary mask (words 3..0).
     ACL_DST_IPV6_WORD_WITH_MASK,
 
     // Set to true if the SAI implementation supports ACL Byte counters
