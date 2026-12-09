@@ -8,7 +8,6 @@
  *
  */
 
-#include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/MacTableUtils.h"
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
@@ -52,8 +51,6 @@ class AgentQueuePerHostL2Test : public AgentHwTest {
     auto ttlAclName = utility::getQueuePerHostTtlAclName();
     auto ttlCounterName = utility::getQueuePerHostTtlCounterName();
 
-    auto statBefore = utility::getAclInOutPackets(getSw(), ttlCounterName);
-
     std::map<int, int64_t> beforeQueueOutPkts;
     for (const auto& queueId : utility::kQueuePerhostQueueIds()) {
       beforeQueueOutPkts[queueId] =
@@ -62,6 +59,9 @@ class AgentQueuePerHostL2Test : public AgentHwTest {
                           .value())
               .at(queueId);
     }
+    // Read after getLatestPortStats(), which waits for hardware stats to
+    // reach SwSwitch, so a warm boot baseline is not 0.
+    auto statBefore = utility::getAclInOutPackets(getSw(), ttlCounterName);
 
     auto txPacket = createL3Pkt(64 /* ttl < 128 */, useFrontPanel);
     auto txPacket2 = createL3Pkt(128 /* ttl >= 128 */, useFrontPanel);
@@ -114,25 +114,11 @@ class AgentQueuePerHostL2Test : public AgentHwTest {
         XLOG(DBG0) << "queueId: " << qid << " pktsOnQueue: " << pktsOnQueue;
 
         if (qid == kQueueID()) {
-          /*
-           * On some platforms, split horizon check is after ACL matching.
-           * Thus, the counter get increment one additional time for the looped
-           * back packet.
-           */
-          if (checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-                      ->getAsicType() == cfg::AsicType::ASIC_TYPE_EBRO ||
-              checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-                      ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200 ||
-              checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-                      ->getAsicType() == cfg::AsicType::ASIC_TYPE_YUBA ||
-              checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-                      ->getAsicType() == cfg::AsicType::ASIC_TYPE_G202X) {
-            /* 1 pkt each for ttl < 128 and ttl >= 128 */
-            EXPECT_EVENTUALLY_EQ(pktsOnQueue, 4);
-          } else {
-            /* 1 pkt each for ttl < 128 and ttl >= 128 */
-            EXPECT_EVENTUALLY_EQ(pktsOnQueue, 2);
-          }
+          /* 1 pkt each for ttl < 128 and ttl >= 128 */
+          EXPECT_EVENTUALLY_EQ(
+              pktsOnQueue,
+              utility::getQueuePerHostExpectedLoopbackPktCount(
+                  getAgentEnsemble()->getL3Asics(), 2));
         } else {
           EXPECT_EVENTUALLY_EQ(pktsOnQueue, 0);
         }
