@@ -4596,13 +4596,24 @@ void SaiSwitch::packetRxCallbackPort(
     // VOQ / FABRIC switch: no vlan needed
     if (!isCpuPort) {
       if (portItr == concurrentIndices_->portSaiId2PortInfo.cend()) {
-        XLOG(ERR) << "RX packet had port with unknown sai id: 0x" << std::hex
-                  << portSaiId;
-        return;
+        // P200 Mirror-on-Drop dest-IP TRAP fires on the SAI-internal recycle
+        // L3 AC (VLAN 4090). SAI reports that recycle OID as INGRESS_PORT
+        // (e.g. 0x80000000000003). Recycle is not a FBOSS front-panel port, so
+        // deliver with PortID(0) like CPU RX. DefaultRouteDrop, AclDrop and
+        // MmuDrop snoop with port=nullopt and will still match. G200 traps
+        // after collector L3 rewrite and still resolve via portSaiId2PortInfo.
+        if (asicType_ != cfg::AsicType::ASIC_TYPE_P200) {
+          XLOG(ERR) << "RX packet had port with unknown sai id: 0x" << std::hex
+                    << portSaiId;
+          return;
+        }
+        XLOG(DBG2) << "RX packet on unknown P200 sai port 0x" << std::hex
+                   << portSaiId << "; delivering with PortID(0)";
+      } else {
+        swPortId = portItr->second.portID;
+        XLOG(DBG6) << "RX packet with sai id: 0x" << std::hex << portSaiId
+                   << " portID: " << swPortId;
       }
-      swPortId = portItr->second.portID;
-      XLOG(DBG6) << "RX packet with sai id: 0x" << std::hex << portSaiId
-                 << " portID: " << swPortId;
     }
   }
 

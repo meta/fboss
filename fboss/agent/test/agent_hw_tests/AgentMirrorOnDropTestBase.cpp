@@ -10,6 +10,7 @@
 
 #include <fmt/format.h>
 
+#include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/test/agent_hw_tests/AgentMirrorOnDropTestBase.h"
 
 #include "fboss/agent/TxPacket.h"
@@ -198,7 +199,8 @@ std::unique_ptr<TxPacket> AgentMirrorOnDropTestBase::sendPackets(
   return refPacket;
 }
 
-SystemPortID AgentMirrorOnDropTestBase::systemPortId(const PortID& portId) {
+SystemPortID AgentMirrorOnDropTestBase::systemPortId(
+    const PortID& portId) const {
   return getSystemPortID(
       portId, getProgrammedState(), scopeResolver().scope(portId).switchId());
 }

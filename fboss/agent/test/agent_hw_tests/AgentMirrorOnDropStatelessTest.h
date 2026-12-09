@@ -13,6 +13,7 @@
 #include <folly/MacAddress.h>
 #include <folly/io/IOBuf.h>
 
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/test/agent_hw_tests/AgentMirrorOnDropTestBase.h"
 #include "fboss/agent/test/utils/PacketSnooper.h"
 
@@ -134,6 +135,15 @@ class AgentMirrorOnDropStatelessTest : public AgentMirrorOnDropTestBase {
   std::vector<ProductionFeature> getProductionFeaturesVerified() const override;
 
  protected:
+  void setCmdLineFlagOverrides() const override {
+    AgentHwTest::setCmdLineFlagOverrides();
+    // P200 MoD dest-IP TRAP ingress is the SAI-internal recycle L3 AC, which
+    // SaiSwitch delivers as PortID(0). SwSwitch has no interface for port 0
+    // and drops the frame unless observers still see packets without one.
+    // DefaultRouteDrop, AclDrop and MmuDrop snoop that path.
+    FLAGS_observe_rx_packets_without_interface = true;
+  }
+
   // Lazily instantiate the strategy implementation based on the hardware
   // ASIC type detected at runtime.
   MirrorOnDropImpl* impl();

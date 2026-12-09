@@ -72,15 +72,19 @@ bool isPtpEventPacket(folly::io::Cursor& cursor) {
 }
 
 bool isTajoMirrorOnDropPacket(folly::io::Cursor& cursor) {
-  // A Tajo Mirror-on-Drop export is outer Eth / IPv6 / UDP followed by the
-  // Tajo punt header. Identify it by successfully parsing that punt header off
-  // the wire, so detection needs no test-specific collector IP or port.
+  // G200 (26.5) export: outer Eth / IPv6 / UDP / Tajo punt. No VLAN.
+  // P200 (26.7) CPU frame: Eth / 0x7106 / 40B CPU punt / outer Eth / 4-byte
+  // 802.1Q / IPv6 / UDP / Tajo punt. skipTajoCpuPuntEnvelope removes the
+  // 0x7106 prefix when it is present (no-op on G200). EthHdr then consumes
+  // the 4-byte 0x8100 tag before the IPv6 check, and is a no-op when the
+  // G200 frame is untagged.
   //
   // The header parsers throw on a short/malformed frame, and the only caller
   // (PacketSnooper::expectedReceivedPacketType) is noexcept -- so treat any
   // parse failure as "not a MoD packet" rather than letting it escape and
   // std::terminate the process.
   try {
+    skipTajoCpuPuntEnvelope(cursor);
     EthHdr ethHdr(cursor);
     if (ethHdr.etherType != static_cast<uint16_t>(ETHERTYPE::ETHERTYPE_IPV6)) {
       return false;

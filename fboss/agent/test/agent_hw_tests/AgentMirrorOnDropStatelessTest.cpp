@@ -48,7 +48,8 @@ std::unique_ptr<MirrorOnDropImpl> createMirrorOnDropImpl(cfg::AsicType type) {
       return std::make_unique<XgsMirrorOnDropImpl>(type);
     case cfg::AsicType::ASIC_TYPE_YUBA: // gibraltar
     case cfg::AsicType::ASIC_TYPE_G202X: // graphene200
-      return std::make_unique<TajoMirrorOnDropImpl>();
+    case cfg::AsicType::ASIC_TYPE_P200: // palladium2
+      return std::make_unique<TajoMirrorOnDropImpl>(type);
     default:
       throw FbossError(
           "createMirrorOnDropImpl: no MirrorOnDropImpl for AsicType ",
@@ -152,10 +153,16 @@ void AgentMirrorOnDropStatelessTest::configureErspanMirror(
 
 uint32_t AgentMirrorOnDropStatelessTest::getExpectedModPacketIngressPortId(
     PortID port) const {
-  // Tajo exports FBOSS port IDs; XGS exports SDK logical port IDs.
+  // Tajo SAI programs SAI_PORT_ATTR_EXT_SYSTEM_PORT_ID as
+  // PortID + getSflowPortIDOffset(), and that value is what the punt
+  // source_sp carries. G200 offset is 0 (FBOSS PortID). P200 offset is
+  // 1000 (PortID 1 -> 1001). That is still the original drop port, not
+  // recycle (recycle sp_gid is 522). XGS exports SDK logical port IDs.
+  // Do not use getSystemPortID(): P200 has no localSystemPortOffset.
   if (hwAsicForPort(port)->getAsicVendor() ==
       cfg::AsicVendor::ASIC_VENDOR_TAJO) {
-    return static_cast<uint32_t>(port);
+    return static_cast<uint32_t>(port) +
+        static_cast<uint32_t>(hwAsicForPort(port)->getSflowPortIDOffset());
   }
   std::optional<uint32_t> hwLogicalPortId;
   WITH_RETRIES({
@@ -177,16 +184,26 @@ void AgentMirrorOnDropStatelessTest::validateMirrorOnDropPacket(
   verifyAsicSpecificInvariants(captured);
   auto fields = parseMirrorOnDropPacket(captured);
 
-  // Tajo routes the MoD export out a front-panel port, so its outer source MAC
-  // is the egress router-interface MAC (my_mac), not the CPU/local MAC that
-  // XGS's tunnel uses.
+  // Tajo G200 routes the MoD export out a front-panel port, so its outer
+  // source MAC is the egress router-interface MAC (my_mac), not the CPU/local
+  // MAC that XGS's tunnel uses. P200 traps on the SAI-internal recycle L3 AC
+  // before collector L3 rewrite, so CPU sees IBM wrap: SA=00:00:00:02:02:02,
+  // DA=recycle L3 AC MAC (SAI switch MAC / getLocalMacAddress), not the FBOSS
+  // interface MAC 02:00:00:00:00:01.
+  const bool isP200 =
+      checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
+          ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
   const bool isTajoImpl =
       dynamic_cast<TajoMirrorOnDropImpl*>(impl()) != nullptr;
-  const folly::MacAddress expectedOuterSrcMac = isTajoImpl
-      ? getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())
-      : getLocalMacAddress();
+  const folly::MacAddress expectedOuterSrcMac = isP200
+      ? kModOuterSourceMac_
+      : isTajoImpl
+          ? getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())
+          : getLocalMacAddress();
+  const folly::MacAddress expectedOuterDstMac =
+      isP200 ? getLocalMacAddress() : kCollectorNextHopMac_;
   EXPECT_EQ(fields.outerSrcMac, expectedOuterSrcMac);
-  EXPECT_EQ(fields.outerDstMac, kCollectorNextHopMac_);
+  EXPECT_EQ(fields.outerDstMac, expectedOuterDstMac);
   EXPECT_EQ(fields.outerSrcIp, kSwitchIp_);
   EXPECT_EQ(fields.outerDstIp, kCollectorIp_);
   EXPECT_EQ(fields.outerDstPort, static_cast<uint16_t>(kMirrorDstPort));
@@ -327,8 +344,16 @@ void AgentMirrorOnDropStatelessTest::testMmuDrop() {
   auto setup = [&]() {
     auto config = getAgentEnsemble()->getCurrentConfig();
     configureMmuDropBuffers(config, injectionPortId, kPriority);
-    applyMirrorOnDropConfig(
-        config, makeMirrorOnDropReport("mod-mmu-drop"), collectorPortId);
+    auto report = makeMirrorOnDropReport("mod-mmu-drop");
+    // G200 SDK programs ~2 kpps when TAM threshold is 0. P200 treats 0 as
+    // unlimited, so set the G200 default explicitly for this 10000-packet burst.
+    const bool isP200 =
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
+            ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
+    if (isP200) {
+      report.dropPacketRateThreshold() = 2000;
+    }
+    applyMirrorOnDropConfig(config, report, collectorPortId);
     setupEcmpTraffic(
         txOffPortId,
         kDropDestIp,

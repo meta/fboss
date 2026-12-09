@@ -105,7 +105,6 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::ENABLE_DELAY_DROP_CONGESTION_THRESHOLD:
     case HwAsic::Feature::L3_INTF_MTU:
     case HwAsic::Feature::CPU_QUEUE_WATERMARK_STATS:
-    case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
     case HwAsic::Feature::INGRESS_PRIORITY_GROUP_SHARED_WATERMARK:
     case HwAsic::Feature::SAI_SET_TC_WITH_USER_DEFINED_TRAP_CPU_ACTION:
     case HwAsic::Feature::SAI_MPLS_NEXTHOP_OUTSEG_TYPE:
@@ -117,6 +116,8 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::DEDICATED_CPU_BUFFER_POOL:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
+    case HwAsic::Feature::SAI_PORT_IN_CONGESTION_DISCARDS:
+      // P200 SAI implements SAI_PORT_STAT_IN_DROPPED_PKTS via RX CGM.
       return true;
     case HwAsic::Feature::ACL_BYTE_COUNTER:
     case HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE:
@@ -236,7 +237,6 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::VENDOR_SWITCH_CONGESTION_MANAGEMENT_ERRORS:
     case HwAsic::Feature::PFC_WATCHDOG_TIMER_GRANULARITY:
     case HwAsic::Feature::RX_SERDES_PARAMETERS:
-    case HwAsic::Feature::SAI_PORT_IN_CONGESTION_DISCARDS:
     case HwAsic::Feature::TEMPERATURE_MONITORING:
     case HwAsic::Feature::ROUTER_INTERFACE_STATISTICS:
     case HwAsic::Feature::CPU_PORT_EGRESS_BUFFER_POOL:
@@ -295,6 +295,9 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::PORT_LATCH_STATUS:
     case HwAsic::Feature::STATIC_FDB_EVICT_DYNAMIC:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
+      return false;
+    case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
+      // SAI_BUFFER_POOL_STAT_XOFF_ROOM_WATERMARK_BYTES is not supported on P200.
       return false;
     case HwAsic::Feature::SAI_ACL_MPLS_LABEL0_TTL:
       // Leaba does not implement the MPLS label0 TTL ACL qualifier yet.
