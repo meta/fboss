@@ -142,6 +142,7 @@ add_executable(tajo_punt_header_test
 
 target_link_libraries(tajo_punt_header_test
   tajo_punt_header
+  sampled_packet_decoder
   ${GTEST}
   ${LIBGMOCK_LIBRARIES}
 )

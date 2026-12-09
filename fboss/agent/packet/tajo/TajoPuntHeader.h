@@ -9,8 +9,10 @@
  */
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include <folly/io/Cursor.h>
 
@@ -74,6 +76,14 @@ struct ParsedTajoPuntHeader {
   // True if the punt header was recognized; false if parsing fell back to
   // skipping the fixed header size (e.g. an unknown next-header value).
   bool parsedByWire{false};
+  // Original input order, valid only when consumedBytes is the full prefix.
+  std::array<uint8_t, kTajoNplPuntHeaderBytes> rawHeader{};
+
+  // Return the raw code, including zero, only for a recognized punt prefix.
+  // An unrecognized prefix returns nullopt; this does not map code to reason.
+  std::optional<uint8_t> reportedCode() const {
+    return parsedByWire ? std::optional<uint8_t>{code} : std::nullopt;
+  }
 };
 
 inline bool tajoPuntInnerHasEthernetHdr(TajoPuntNextHeaderKind kind) {
@@ -85,7 +95,9 @@ inline bool tajoPuntInnerStartsAtL3(TajoPuntNextHeaderKind kind) {
       kind == TajoPuntNextHeaderKind::Ipv6;
 }
 
-// Parse the punt header at the cursor, advancing it past the header.
+// Decode the punt prefix in ASIC wire order, retaining its raw bytes.
+// A full unrecognized prefix is retained and skipped; a short capture
+// consumes nothing. The following sample remains for the caller to decode.
 ParsedTajoPuntHeader parseTajoPuntHeader(folly::io::Cursor& cursor);
 
 } // namespace facebook::fboss
