@@ -114,9 +114,7 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
       cfg::SwitchConfig& config,
       const PortID& collectorPortId) {
     applyMirrorOnDropConfig(
-        config,
-        makeMirrorOnDropReport("mod-srv6-test"),
-        collectorPortId);
+        config, makeMirrorOnDropReport("mod-srv6-test"), collectorPortId);
   }
 
   void captureAndValidateModDrop(

@@ -297,7 +297,8 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
       return false;
     case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
-      // SAI_BUFFER_POOL_STAT_XOFF_ROOM_WATERMARK_BYTES is not supported on P200.
+      // SAI_BUFFER_POOL_STAT_XOFF_ROOM_WATERMARK_BYTES is not supported on
+      // P200.
       return false;
     case HwAsic::Feature::SAI_ACL_MPLS_LABEL0_TTL:
       // Leaba does not implement the MPLS label0 TTL ACL qualifier yet.

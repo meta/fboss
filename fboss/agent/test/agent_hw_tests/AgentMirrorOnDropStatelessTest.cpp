@@ -195,11 +195,10 @@ void AgentMirrorOnDropStatelessTest::validateMirrorOnDropPacket(
           ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
   const bool isTajoImpl =
       dynamic_cast<TajoMirrorOnDropImpl*>(impl()) != nullptr;
-  const folly::MacAddress expectedOuterSrcMac = isP200
-      ? kModOuterSourceMac_
+  const folly::MacAddress expectedOuterSrcMac = isP200 ? kModOuterSourceMac_
       : isTajoImpl
-          ? getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())
-          : getLocalMacAddress();
+      ? getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())
+      : getLocalMacAddress();
   const folly::MacAddress expectedOuterDstMac =
       isP200 ? getLocalMacAddress() : kCollectorNextHopMac_;
   EXPECT_EQ(fields.outerSrcMac, expectedOuterSrcMac);
@@ -346,7 +345,8 @@ void AgentMirrorOnDropStatelessTest::testMmuDrop() {
     configureMmuDropBuffers(config, injectionPortId, kPriority);
     auto report = makeMirrorOnDropReport("mod-mmu-drop");
     // G200 SDK programs ~2 kpps when TAM threshold is 0. P200 treats 0 as
-    // unlimited, so set the G200 default explicitly for this 10000-packet burst.
+    // unlimited, so set the G200 default explicitly for this 10000-packet
+    // burst.
     const bool isP200 =
         checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
             ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
