@@ -62,6 +62,7 @@ struct DropReasonCase {
   std::optional<uint8_t> ingress;
   std::optional<uint8_t> mmu;
   std::optional<uint8_t> egress;
+  std::optional<uint8_t> unrecognized;
 };
 
 // The two drop reason bytes as they sit on the wire.
@@ -77,6 +78,7 @@ std::vector<std::pair<WireBytes, DropReasonCase>> dropReasonCases(
           {{0x00, 0x00}, {}},
           {{0x1A, 0x00}, {.ingress = 0x1A}},
           {{0x00, 0x03}, {.mmu = 3}},
+          {{0x10, 0x01}, {.ingress = 0x10, .mmu = 1}},
           {{0x91, 0x00}, {.ingress = 0x91}},
           {{0xFF, 0x00}, {.ingress = 0xFF}},
       };
@@ -93,7 +95,7 @@ std::vector<std::pair<WireBytes, DropReasonCase>> dropReasonCases(
           {{0x98, 0x00}, {.egress = 0}}, // egress base, code 0
           {{0x99, 0x00}, {.egress = 1}}, // first egress code
           {{0xFF, 0x00}, {.egress = 0x67}}, // last code the byte can carry
-          {{0x79, 0x00}, {}}, // between the ingress and MMU ranges
+          {{0x79, 0xA5}, {.unrecognized = 0x79}}, // unmapped range byte
       };
     default:
       throw HdrParseError(
@@ -436,6 +438,9 @@ TEST_P(XgsPsampAsicTest, ModPacketLengthMismatch) {
       XgsPsampModPacket::deserialize(cursor, GetParam()), HdrParseError);
 }
 
+// Parse the captured Tomahawk5/6 IPFIX report and retain its MOD metadata.
+// Its 20-byte sample contains Ethernet plus an incomplete IPv6 header;
+// all captured sample bytes must survive report extraction.
 TEST_P(XgsPsampAsicTest, DeserializeCapturedPacket) {
   const auto captured = capturedPacketForAsic(GetParam());
   auto buf = folly::IOBuf::wrapBuffer(
@@ -468,8 +473,15 @@ TEST_P(XgsPsampAsicTest, DeserializeCapturedPacket) {
   EXPECT_EQ(pkt.data.sampledPacketData[12], 0x86);
   EXPECT_EQ(pkt.data.sampledPacketData[13], 0xDD);
   EXPECT_EQ(pkt.size(), captured.ipfixBytes.size());
+
+  const std::vector<uint8_t> expectedSample(
+      captured.ipfixBytes.end() - 20, captured.ipfixBytes.end());
+  EXPECT_EQ(pkt.data.sampledPacketData, expectedSample);
 }
 
+// Check each ASIC's drop-reason encoding, including simultaneous TH5 reasons
+// and TH6 pipeline ranges. Preserve both original bytes and any unmapped code
+// without assigning an unmapped code to a drop-reason pipeline.
 TEST_P(XgsPsampAsicTest, DecodeDropReason) {
   for (const auto& [wire, expected] : dropReasonCases(GetParam())) {
     auto data = decodeDropReason(wire, GetParam());
@@ -478,12 +490,84 @@ TEST_P(XgsPsampAsicTest, DecodeDropReason) {
     EXPECT_EQ(data.dropReasonIngress, expected.ingress) << label;
     EXPECT_EQ(data.dropReasonMmu, expected.mmu) << label;
     EXPECT_EQ(data.dropReasonEgress, expected.egress) << label;
+    EXPECT_EQ(data.dropReasonWireBytes, wire) << label;
+    EXPECT_EQ(data.unrecognizedDropReason, expected.unrecognized) << label;
   }
 }
 
+namespace {
+// Check that a rejected report carries the expected diagnostic and leaves
+// every captured byte available to the caller.
+void expectPacketParseError(
+    const std::vector<uint8_t>& bytes,
+    cfg::AsicType asicType,
+    const std::string& expected) {
+  auto buf = folly::IOBuf::copyBuffer(bytes.data(), bytes.size());
+  folly::io::Cursor cursor{buf.get()};
+  try {
+    XgsPsampModPacket::deserialize(cursor, asicType);
+    ADD_FAILURE() << "expected HdrParseError: " << expected;
+  } catch (const HdrParseError& error) {
+    EXPECT_NE(std::string(error.what()).find(expected), std::string::npos)
+        << error.what();
+  }
+  EXPECT_EQ(cursor.totalLength(), bytes.size());
+}
+} // namespace
+
+// Short captures and declarations smaller than the fixed report headers must
+// fail without consuming input.
+TEST(XgsPsampModTest, ModPacketChecksEnvelopeBounds) {
+  constexpr auto kAsicType = cfg::AsicType::ASIC_TYPE_TOMAHAWK5;
+  const auto captured = capturedPacketForAsic(kAsicType).ipfixBytes;
+  for (const auto& [length, error] :
+       std::array<std::pair<size_t, const char*>, 2>{{
+           {15, "IPFIX header too small"},
+           {63, "Truncated IPFIX MOD report"},
+       }}) {
+    const std::vector<uint8_t> prefix(
+        captured.begin(), captured.begin() + length);
+    expectPacketParseError(prefix, kAsicType, error);
+  }
+  auto undersizedDeclaration = captured;
+  undersizedDeclaration[2] = 0;
+  undersizedDeclaration[3] = 43;
+  expectPacketParseError(
+      undersizedDeclaration,
+      kAsicType,
+      "IPFIX MOD length smaller than fixed report headers");
+}
+
+// Change the PSAMP set length while keeping the IPFIX report unchanged.
+// Reject the conflicting envelope lengths and leave the cursor untouched.
+TEST(XgsPsampModTest, ModPacketRejectsSetLengthMismatchWithoutConsuming) {
+  constexpr auto kAsicType = cfg::AsicType::ASIC_TYPE_TOMAHAWK5;
+  auto bytes = capturedPacketForAsic(kAsicType).ipfixBytes;
+  bytes[19] = 0x2F;
+  expectPacketParseError(bytes, kAsicType, "PSAMP set length differs");
+}
+
+// Claim more or fewer sample bytes than the report contains. Reject both
+// mismatches without consuming input.
+TEST(XgsPsampModTest, ModPacketRejectsSampleLengthClaimsWithoutConsuming) {
+  constexpr auto kAsicType = cfg::AsicType::ASIC_TYPE_TOMAHAWK5;
+  for (const auto& [sampleLength, error] :
+       std::array<std::pair<uint8_t, const char*>, 2>{{
+           {21, "sampled packet data too small"},
+           {19, "IPFIX length mismatch"},
+       }}) {
+    auto bytes = capturedPacketForAsic(kAsicType).ipfixBytes;
+    bytes[43] = sampleLength;
+    expectPacketParseError(bytes, kAsicType, error);
+  }
+}
+
+// TH6 encodes the drop pipeline in the first reason byte. Preserve the second
+// byte as raw evidence without interpreting it as another pipeline's reason.
 TEST(XgsPsampModTest, DecodeTh6IgnoresSecondDropReasonByte) {
   auto data =
       decodeDropReason({0x1A, 0x03}, cfg::AsicType::ASIC_TYPE_TOMAHAWK6);
+  EXPECT_EQ(data.dropReasonWireBytes, (WireBytes{0x1A, 0x03}));
   EXPECT_EQ(data.dropReasonIngress, 0x1A);
   EXPECT_FALSE(data.dropReasonMmu.has_value());
   EXPECT_FALSE(data.dropReasonEgress.has_value());

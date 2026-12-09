@@ -9,6 +9,7 @@
  */
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -33,6 +34,7 @@ namespace facebook::fboss::psamp {
 //   (switchId, egressModPortId) and ASIC-internal drop reason codes
 //   (dropReasonIngress, dropReasonMmu, dropReasonEgress) not defined in the
 //   IANA IPFIX Information Element registry.
+// - Uses one exact-length Set/record per export, without IPFIX Set padding.
 // - Additional vendor metadata: userMetaField (from EGR_MIRROR_USER_META_DATA
 //   register) and cosColorProb (packed COS queue, color, probability index).
 // - UDP checksum is always zero (RFC 5101 Section 10.3.2 requires a valid
@@ -66,6 +68,8 @@ struct XgsPsampData {
   std::optional<uint8_t> dropReasonIngress;
   std::optional<uint8_t> dropReasonMmu;
   std::optional<uint8_t> dropReasonEgress;
+  std::array<uint8_t, 2> dropReasonWireBytes{};
+  std::optional<uint8_t> unrecognizedDropReason;
   uint16_t userMetaField{};
   uint8_t cosColorProb{};
   uint8_t varLenIndicator{XGS_PSAMP_VAR_LEN_INDICATOR};
