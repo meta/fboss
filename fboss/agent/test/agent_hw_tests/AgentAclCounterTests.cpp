@@ -2667,10 +2667,18 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     return acl;
   }
 
+  // Source IPv6 3fff:0:<i>::/48, which no test packet uses.
+  static cfg::AclEntry srcIpV6Placeholder(int i) {
+    return srcIpAcl(folly::to<std::string>("3fff:0:", i, "::/48"));
+  }
+
   // Fills aclTable2 to 255 entries with placeholder entries. They go ahead of
   // the entries already added, so test packets are matched at the bottom of a
   // full table.
-  void fillAclTable2(cfg::SwitchConfig* cfg) const {
+  void fillAclTable2(
+      cfg::SwitchConfig* cfg,
+      const std::function<cfg::AclEntry(int)>& placeholder =
+          dstIpV6Placeholder) const {
     auto* table = getAclTable2(cfg);
     auto entries = std::move(*table->aclEntries());
     table->aclEntries()->clear();
@@ -2681,7 +2689,7 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
       addDenyAcl(
           cfg,
           folly::to<std::string>("table2-placeholder-", i),
-          dstIpV6Placeholder(i));
+          placeholder(i));
     }
     table->aclEntries()->insert(
         table->aclEntries()->end(), entries.begin(), entries.end());
@@ -2914,6 +2922,21 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     verifyMiss(kSrcDstIpV4Acl, srcDst("100.84.1.1", "200.48.5.9"));
     verifyMiss(kSrcDstIpV4Acl, srcDst("100.80.1.1", "200.49.5.9"));
   }
+
+  // All 255 entries are source IPv6 prefixes.
+  void setupAllSrcIpV6Prefixes() {
+    programV6AndV4Routes();
+    auto cfg{initialConfig(*getAgentEnsemble())};
+    bindAclTable2ToIngressPort(&cfg);
+    addDenyAcl(&cfg, kSrcIpV6PrefixAcl, srcIpAcl(kAclTable2SrcIpV6Prefix));
+    fillAclTable2(&cfg, srcIpV6Placeholder);
+    applyNewConfig(cfg);
+  }
+
+  void verifyAllSrcIpV6Prefixes() {
+    verifyAclTable2Programmed({kSrcIpV6PrefixAcl});
+    verifySrcIpV6Prefix();
+  }
 };
 
 class AgentAclTable2ClassIdTest : public AgentAclTable2Test {
@@ -2957,6 +2980,12 @@ TEST_F(AgentAclTable2ClassIdTest, AllMatchTypes) {
 TEST_F(AgentAclTable2PortBoundTest, AllMatchTypes) {
   auto setup = [this]() { setupAllMatchTypes(); };
   auto verify = [this]() { verifyAllMatchTypes(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentAclTable2PortBoundTest, AllSrcIpV6Prefixes) {
+  auto setup = [this]() { setupAllSrcIpV6Prefixes(); };
+  auto verify = [this]() { verifyAllSrcIpV6Prefixes(); };
   verifyAcrossWarmBoots(setup, verify);
 }
 
