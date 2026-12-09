@@ -40,7 +40,11 @@ SaiAclTableTraits::Attributes::AttributeFieldRouteDestination::operator()() {
 #if SAI_API_VERSION >= SAI_VERSION(1, 10, 2)
 std::optional<sai_attr_id_t>
 SaiAclCounterTraits::Attributes::AttributeLabelExtendedWrapper::operator()() {
-#if defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)
+#if defined(TAJO_SDK_P200) && SAI_API_VERSION >= SAI_VERSION(1, 19, 0)
+  // P200 carries ACL counter labels over 31 characters in the SAI 1.19 wide
+  // label attribute rather than the Leaba extended label.
+  return SAI_ACL_COUNTER_ATTR_LABEL_WIDE;
+#elif defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)
   return SAI_ACL_COUNTER_ATTR_EXT_LABEL_EXTENDED;
 #else
   return std::nullopt;
