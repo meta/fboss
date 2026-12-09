@@ -26,6 +26,7 @@ using namespace neteng::fboss::bgp::thrift;
 using facebook::fboss::utils::Table;
 
 struct CmdShowBgpStreamSummaryTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

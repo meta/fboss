@@ -16,6 +16,7 @@
 namespace facebook::fboss {
 
 struct CmdShowHwObjectUncachedTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::System>;
   using ParentCmd = CmdShowHwObject;
   using RetType = std::string;
 

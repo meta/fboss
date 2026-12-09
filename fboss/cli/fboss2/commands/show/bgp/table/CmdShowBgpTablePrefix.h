@@ -64,6 +64,7 @@ TFibOutTable queryFibOutPrefixInVrf(
 inline constexpr auto kBgpTablePrefixCmdName = "show_bgp_table_prefix";
 
 struct CmdShowBgpTablePrefixTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = CmdShowBgpTable;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_IP_LIST;

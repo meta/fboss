@@ -17,6 +17,7 @@ namespace facebook::fboss {
 
 struct BgpNeighborsByNameAdvertisedRejectedCrfTraits
     : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = BgpNeighborsByNameAdvertisedRejected;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

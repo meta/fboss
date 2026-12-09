@@ -26,6 +26,7 @@ using utils::Table;
  types
 */
 struct CmdShowHardwareTraits : public ReadCommandTraits, public CliDocsExempt {
+  using Tags = CliTags<CliTag::Platform>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

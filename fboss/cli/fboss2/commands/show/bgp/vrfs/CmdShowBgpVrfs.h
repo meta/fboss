@@ -27,6 +27,7 @@ neteng::fboss::bgp::thrift::TGetVrfsResponse queryBgpVrfs(
 neteng::fboss::bgp::thrift::TGetVrfsResponse sampleBgpVrfs();
 
 struct CmdShowBgpVrfsTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

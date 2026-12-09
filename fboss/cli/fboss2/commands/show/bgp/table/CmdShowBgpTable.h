@@ -24,6 +24,7 @@ using namespace neteng::fboss::bgp_attr;
 inline constexpr auto kBgpTableCmdName = "show_bgp_table";
 
 struct CmdShowBgpTableTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

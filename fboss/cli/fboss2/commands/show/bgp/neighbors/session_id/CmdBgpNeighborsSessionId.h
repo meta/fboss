@@ -21,6 +21,7 @@
 namespace facebook::fboss {
 
 struct CmdBgpNeighborsSessionIdTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = CmdShowBgpNeighbors;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_PEERID_LIST;

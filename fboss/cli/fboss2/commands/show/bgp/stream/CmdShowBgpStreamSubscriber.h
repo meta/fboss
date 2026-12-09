@@ -22,6 +22,7 @@ namespace facebook::fboss {
 using namespace neteng::fboss::bgp::thrift;
 
 struct CmdShowBgpStreamSubscriberTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_PEERID_LIST;

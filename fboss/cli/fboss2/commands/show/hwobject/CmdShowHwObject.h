@@ -17,6 +17,7 @@
 namespace facebook::fboss {
 
 struct CmdShowHwObjectTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::System>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_HW_OBJECT_LIST;
   using ObjectArgType = utils::HwObjectList;

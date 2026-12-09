@@ -43,6 +43,7 @@ queryFibNexthopDatabaseWithCompatibility(Client& client) {
 inline constexpr auto kBgpFibNexthopsCmdName = "show_bgp_fib-nexthops";
 
 struct CmdShowBgpFibNexthopsTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

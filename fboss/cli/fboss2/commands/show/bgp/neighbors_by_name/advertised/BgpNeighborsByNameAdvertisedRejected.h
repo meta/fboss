@@ -36,6 +36,7 @@ inline constexpr auto kCrfPolicyName = "Denied by CRF";
 // RetType key: "prefix | policy_name" -> list of "peer_addr (description)".
 // Using primitive containers so that CmdHandler's JSON serialization works.
 struct BgpNeighborsByNameAdvertisedRejectedTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = CmdShowBgpNeighborsByName;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_IP_LIST;

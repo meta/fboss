@@ -22,6 +22,7 @@ using neteng::fboss::bgp_attr::TBgpAfi;
 inline constexpr auto kBgpChangelistCmdName = "show_bgp_changelist";
 
 struct CmdShowBgpChangelistTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

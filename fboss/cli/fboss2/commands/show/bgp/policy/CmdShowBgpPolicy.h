@@ -20,6 +20,7 @@
 namespace facebook::fboss {
 
 struct CmdShowBgpPolicyTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_MESSAGE;
   using ObjectArgType = std::vector<std::string>;
