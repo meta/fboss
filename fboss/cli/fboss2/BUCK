@@ -1243,9 +1243,11 @@ cpp_library(
     name = "fboss2-docgen-lib",
     srcs = [
         "facebook/docgen/CliDocCollector.cpp",
+        "facebook/docgen/CliDocRender.cpp",
     ],
     headers = [
         "facebook/docgen/CliDocCollector.h",
+        "facebook/docgen/CliDocRender.h",
     ],
     # kBaseAdditionalCommandTree() is defined by whichever tree library the
     # final binary links (cmd-list-oss for the generator), so this library
