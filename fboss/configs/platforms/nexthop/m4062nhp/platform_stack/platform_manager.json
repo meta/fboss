@@ -1154,25 +1154,11 @@
                   "numAdapters": 4
                 },
                 {
-                  "pmUnitScopedNamePrefix": "SMB1_DCDC_I2C",
-                  "deviceName": "i2c_master",
-                  "csrOffsetCalc": "0x40800 + ({adapterIndex} - {startAdapterIndex}) * 0x200",
-                  "startAdapterIndex": 4,
-                  "numAdapters": 2
-                },
-                {
                   "pmUnitScopedNamePrefix": "SMB1_TEMP_I2C",
                   "deviceName": "i2c_master",
                   "csrOffsetCalc": "0x40C00 + ({adapterIndex} - {startAdapterIndex}) * 0x200",
                   "startAdapterIndex": 6,
                   "numAdapters": 1
-                },
-                {
-                  "pmUnitScopedNamePrefix": "SMB1_MEZZ_I2C",
-                  "deviceName": "i2c_master",
-                  "csrOffsetCalc": "0x40E00 + ({adapterIndex} - {startAdapterIndex}) * 0x200",
-                  "startAdapterIndex": 7,
-                  "numAdapters": 2
                 },
                 {
                   "pmUnitScopedNamePrefix": "SMB1_OSFP_I2C",
@@ -1279,94 +1265,6 @@
               "kernelDeviceName": "fpga-mux",
               "pmUnitScopedName": "SMB0_PSU_MUX",
               "numOutgoingChannels": 4
-            },
-            {
-              "busName": "SMB1_MEZZ_I2C_7",
-              "address": "0x71",
-              "kernelDeviceName": "fpga-mux",
-              "pmUnitScopedName": "MEZZ_BOTTOM_MUX",
-              "numOutgoingChannels": 4
-            },
-            {
-              "busName": "MEZZ_BOTTOM_MUX@0",
-              "address": "0x50",
-              "kernelDeviceName": "24c64",
-              "pmUnitScopedName": "MEZZ_BOTTOM_EEPROM",
-              "isEeprom": true
-            },
-            {
-              "busName": "SMB1_MEZZ_I2C_8",
-              "address": "0x71",
-              "kernelDeviceName": "fpga-mux",
-              "pmUnitScopedName": "MEZZ_TOP_MUX",
-              "numOutgoingChannels": 4
-            },
-            {
-              "busName": "MEZZ_TOP_MUX@0",
-              "address": "0x50",
-              "kernelDeviceName": "24c64",
-              "pmUnitScopedName": "MEZZ_TOP_EEPROM",
-              "isEeprom": true
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_4",
-              "address": "0x60",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC1"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_4",
-              "address": "0x61",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC3"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_4",
-              "address": "0x62",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC4"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_4",
-              "address": "0x63",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC7"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_4",
-              "address": "0x72",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC9"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_5",
-              "address": "0x60",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC2"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_5",
-              "address": "0x61",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC5"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_5",
-              "address": "0x62",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC6"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_5",
-              "address": "0x63",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC8"
-            },
-            {
-              "busName": "SMB1_DCDC_I2C_5",
-              "address": "0x72",
-              "kernelDeviceName": "raa228228",
-              "pmUnitScopedName": "DCDC10"
             }
           ],
           "outgoingSlotConfigs": {
