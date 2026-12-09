@@ -1125,6 +1125,15 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
         SaiAclEntryTraits::Attributes::FieldDstIpV6Word0{ipV6WordField(
             dstIpV6Word0->first, 0 /* wordIndex */, dstIpV6Word0->second)};
   }
+#if defined(BRCM_SAI_SDK_XGS)
+  if (fieldDstIpV6Word1 && !fieldDstIpV6Word0) {
+    fieldDstIpV6Word0 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word0{
+        ipV6WordField(0, 0 /* wordIndex */, 0 /* mask */)};
+  } else if (fieldDstIpV6Word0 && !fieldDstIpV6Word1) {
+    fieldDstIpV6Word1 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word1{
+        ipV6WordField(0, 1 /* wordIndex */, 0 /* mask */)};
+  }
+#endif
 
   std::optional<SaiAclEntryTraits::Attributes::FieldSrcPort> fieldSrcPort{
       std::nullopt};
