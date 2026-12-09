@@ -10,7 +10,7 @@
     "sensorReadInterval": 5,
     "pwmUpdateInterval": 5
   },
-  "shutdownCmd": "/usr/sbin/shutdown -h now",
+  "shutdownCmd": "echo 1 > /run/devmap/fpgas/SMB_IOB/asic_pwr_off",
   "shutdownCondition": {
     "numOvertempSensorForShutdown": 2,
     "conditions": [
@@ -150,11 +150,6 @@
         "slidingWindowSize": 10
       },
       {
-        "sensorName": "SWITCH_CARD_INTAKE",
-        "overtempThreshold": 122.0,
-        "slidingWindowSize": 10
-      },
-      {
         "sensorName": "DCDC0_POS0V78_D0_VDDC_TEMP",
         "overtempThreshold": 130.0,
         "slidingWindowSize": 10
@@ -162,41 +157,6 @@
       {
         "sensorName": "DCDC1_POS0V78_D1_VDDC_TEMP",
         "overtempThreshold": 130.0,
-        "slidingWindowSize": 10
-      },
-      {
-        "sensorName": "CHASSIS_INTAKE_TEMP",
-        "overtempThreshold": 65.0,
-        "slidingWindowSize": 10
-      },
-      {
-        "sensorName": "CPU_TCTL_TEMP",
-        "overtempThreshold": 120.0,
-        "slidingWindowSize": 10
-      },
-      {
-        "sensorName": "CPU_TCCD1_TEMP",
-        "overtempThreshold": 120.0,
-        "slidingWindowSize": 10
-      },
-      {
-        "sensorName": "CPU_TCCD2_TEMP",
-        "overtempThreshold": 120.0,
-        "slidingWindowSize": 10
-      },
-      {
-        "sensorName": "DIMM1_TEMP",
-        "overtempThreshold": 95.0,
-        "slidingWindowSize": 10
-      },
-      {
-        "sensorName": "DIMM2_TEMP",
-        "overtempThreshold": 95.0,
-        "slidingWindowSize": 10
-      },
-      {
-        "sensorName": "NVME_COMPOSITE_TEMP",
-        "overtempThreshold": 95.0,
         "slidingWindowSize": 10
       }
     ]
