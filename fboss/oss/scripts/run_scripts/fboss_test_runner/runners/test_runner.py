@@ -4,6 +4,7 @@
 
 import abc
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -618,6 +619,8 @@ class TestRunner(abc.ABC):
 
         start_time = time.time()
         try:
+            if setup_warmboot:
+                Path(self._get_warmboot_check_file()).unlink(missing_ok=True)
             test_run_cmd = self._get_test_run_cmd(conf_file, test_to_run, flags)
             print(f"Running command {test_run_cmd}", flush=True)
 
@@ -625,10 +628,22 @@ class TestRunner(abc.ABC):
                 test_run_cmd, timeout=args.test_run_timeout, env=self.env_var
             )
             elapsed_ms = int((time.time() - start_time) * 1000)
+            output = run_test_output.decode("utf-8")
 
             # Parse the real gtest output and tag each result with the
             # boot-phase prefix (cold_boot./warm_boot.).
             results = self._parse_gtest_run_output(run_test_output)
+            if (
+                not results
+                and setup_warmboot
+                and self._is_warmboot_preparation(output, test_to_run)
+            ):
+                return RunOutcome(
+                    f"{output}\nWarmboot prepared for {test_to_run} "
+                    f"({elapsed_ms} ms); awaiting verification.",
+                    [],
+                    warmboot_prepared=True,
+                )
             for result in results:
                 result.filter_name = test_to_run
                 result.test_name = test_prefix + result.test_name
@@ -645,12 +660,11 @@ class TestRunner(abc.ABC):
                     f"No matching GTest completion for {test_to_run}; "
                     "the binary exited successfully without reporting this test."
                 )
-                output = run_test_output.decode("utf-8")
                 return RunOutcome(
                     "\n".join([output, details, synthesized.as_log_line()]),
                     [synthesized],
                 )
-            return RunOutcome(run_test_output.decode("utf-8"), results)
+            return RunOutcome(output, results)
         except subprocess.TimeoutExpired as e:
             # Test timed out, mark it as TIMEOUT
             print("Test timeout!", flush=True)
@@ -680,6 +694,15 @@ class TestRunner(abc.ABC):
                 filter_name=test_to_run,
             )
             return RunOutcome(result.as_log_line(), [result])
+
+    def _is_warmboot_preparation(self, output: str, test_to_run: str) -> bool:
+        started = re.search(
+            rf"^\[\s*RUN\s*\]\s+{re.escape(test_to_run)}\s*$", output, re.MULTILINE
+        )
+        failed = re.search(r"^(?:.*: )?Failure\s*$", output, re.MULTILINE)
+        return bool(
+            started and not failed and os.path.isfile(self._get_warmboot_check_file())
+        )
 
     def _run_test_guarded(
         self,
@@ -769,6 +792,16 @@ class TestRunner(abc.ABC):
             f"{reason}{core_note} -- marking test FAILED"
         )
         print(banner, flush=True)
+        if run_outcome.warmboot_prepared:
+            run_outcome.warmboot_prepared = False
+            run_outcome.results.append(
+                GtestResult(
+                    test_name=test_prefix + test_to_run,
+                    status=GtestStatus.FAILED,
+                    duration_ms=0,
+                    filter_name=test_to_run,
+                )
+            )
         for result in run_outcome.results:
             if result.status in (GtestStatus.OK, GtestStatus.SKIPPED):
                 result.status = GtestStatus.FAILED
@@ -952,6 +985,7 @@ class TestRunner(abc.ABC):
                 except Exception:
                     num_wb_iterations = 1
                 num_wb_iterations = max(1, num_wb_iterations)
+                warmboot_runs = 0
                 for wb_iter in range(num_wb_iterations):
                     if not (
                         run_warmboot and os.path.isfile(self._get_warmboot_check_file())
@@ -981,6 +1015,7 @@ class TestRunner(abc.ABC):
                         setup_next_warmboot,  # setup_warmboot
                         sai_replayer_log_path,
                     )
+                    warmboot_runs += 1
                     print(
                         f"########## Warmboot test results ({idx + 1}/{num_tests}, "
                         f"iter {wb_iter + 1}/{num_wb_iterations}): {run_outcome.console_output}",
@@ -991,6 +1026,22 @@ class TestRunner(abc.ABC):
                     # GtestStatus.OK is the passing status (displayed as "PASSED").
                     if any(r.status != GtestStatus.OK for r in run_outcome.results):
                         break
+                if run_outcome.warmboot_prepared or (
+                    0 < warmboot_runs < num_wb_iterations
+                    and all(r.status == GtestStatus.OK for r in run_outcome.results)
+                ):
+                    print(
+                        f"Warmboot verification did not complete for {test_to_run}",
+                        flush=True,
+                    )
+                    all_results.append(
+                        GtestResult(
+                            test_name=test_prefix + test_to_run,
+                            status=GtestStatus.FAILED,
+                            duration_ms=0,
+                            filter_name=test_to_run,
+                        )
+                    )
         finally:
             if current_suite is not None:
                 self._on_suite_end(current_suite)

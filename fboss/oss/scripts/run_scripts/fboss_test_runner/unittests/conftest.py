@@ -31,9 +31,11 @@ class StubTestRunner(TestRunner):
 
 
 @pytest.fixture
-def runner():
+def runner(tmp_path):
     """StubTestRunner instance for testing concrete TestRunner methods."""
-    return StubTestRunner()
+    test_runner = StubTestRunner()
+    test_runner._get_warmboot_check_file = lambda: str(tmp_path / "can_warm_boot")
+    return test_runner
 
 
 @pytest.fixture

@@ -76,6 +76,8 @@ class RunOutcome:
 
     console_output: str
     results: list[GtestResult]
+    # A graceful warmboot exit can precede gtest's completion line.
+    warmboot_prepared: bool = False
 
 
 @dataclass
