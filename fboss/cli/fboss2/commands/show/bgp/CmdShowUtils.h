@@ -146,6 +146,10 @@ const std::map<int, std::string> getLocalPrefMnemonics(
     const HostInfo& hostInfo);
 // Reset static caches for testing
 void resetBgpMnemonicCaches();
+// Marks the community and local-pref mnemonic caches as loaded and empty, so
+// printing RIB entries never contacts bgpd. Used to render documentation
+// samples offline.
+void loadEmptyBgpMnemonicCaches();
 const std::vector<std::string> printRoutesInformation(
     const std::map<TIpPrefix, std::vector<TBgpPath>>& networks,
     const HostInfo& hostInfo,

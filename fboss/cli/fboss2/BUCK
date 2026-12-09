@@ -1239,6 +1239,30 @@ cpp_library(
     ],
 )
 
+cpp_library(
+    name = "fboss2-docgen-lib",
+    srcs = [
+        "facebook/docgen/CliDocCollector.cpp",
+    ],
+    headers = [
+        "facebook/docgen/CliDocCollector.h",
+    ],
+    # kBaseAdditionalCommandTree() is defined by whichever tree library the
+    # final binary links (cmd-list-oss for the generator), so this library
+    # links statically and leaves the symbol to the binary.
+    preferred_linkage = "static",
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:string",
+        ":cli-parser-utils",
+        ":cmd-subcommands",
+        ":fboss2-config-lib",  # @manual
+    ],
+    exported_deps = [
+        ":fboss2-lib-core",
+    ],
+)
+
 cpp_binary(
     name = "fboss2",
     srcs = [
