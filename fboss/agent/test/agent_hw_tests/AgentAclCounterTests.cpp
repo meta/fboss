@@ -1097,7 +1097,7 @@ class AgentDstIpWithMaskAclTest : public AgentAclCounterTest {
         {cfg::CounterType::PACKETS, cfg::CounterType::BYTES});
   }
 
-  void setupDstIpWithMaskAclTest() {
+  void programV6AndV4Routes() {
     applyNewState([&](const std::shared_ptr<SwitchState>& in) {
       return helper_->resolveNextHops(in, kDstIpV6WordEcmpWidth);
     });
@@ -1107,6 +1107,10 @@ class AgentDstIpWithMaskAclTest : public AgentAclCounterTest {
     auto wrapper = getSw()->getRouteUpdater();
     helper_->programRoutes(&wrapper, kDstIpV6WordEcmpWidth);
     helperV4_->programRoutes(&wrapper, kDstIpV6WordEcmpWidth);
+  }
+
+  void setupDstIpWithMaskAclTest() {
+    programV6AndV4Routes();
     auto newCfg{initialConfig(*getAgentEnsemble())};
     addDstIpWithMaskAclAndStat(
         &newCfg,
@@ -1132,13 +1136,16 @@ class AgentDstIpWithMaskAclTest : public AgentAclCounterTest {
     EXPECT_TRUE(client->sync_isAclEntrySame(acl->toThrift(), aclTableName()));
   }
 
-  void sendTcpPacket(const folly::IPAddress& dstIp) {
+  void sendTcpPacket(
+      const folly::IPAddress& dstIp,
+      const std::optional<folly::IPAddress>& srcIpOverride = std::nullopt) {
     auto vlanId = getVlanIDForTx();
     auto intfMac =
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
     auto srcMac = utility::MacAddressGenerator().get(intfMac.u64HBO() + 1);
-    auto srcIp = dstIp.isV4() ? folly::IPAddress(kSrcIPv4())
-                              : folly::IPAddress(kSrcIP());
+    auto srcIp = srcIpOverride.value_or(
+        dstIp.isV4() ? folly::IPAddress(kSrcIPv4())
+                     : folly::IPAddress(kSrcIP()));
     auto txPacket = utility::makeTCPTxPacket(
         getSw(),
         vlanId,
@@ -1159,7 +1166,8 @@ class AgentDstIpWithMaskAclTest : public AgentAclCounterTest {
       const std::string& name,
       const folly::IPAddress& dstIp,
       bool expectHit,
-      const std::optional<std::string>& aclCounterName = std::nullopt) {
+      const std::optional<std::string>& aclCounterName = std::nullopt,
+      const std::optional<folly::IPAddress>& srcIp = std::nullopt) {
     SCOPED_TRACE(name);
     const std::string counterName = aclCounterName.value_or(
         dstIp.isV4() ? kDstIpWithMaskV4AclCounterName
@@ -1169,7 +1177,7 @@ class AgentDstIpWithMaskAclTest : public AgentAclCounterTest {
         *getNextUpdatedPortStats(egressPort).outUnicastPkts_();
     auto aclPktCountBefore = utility::getAclInOutPackets(getSw(), counterName);
 
-    sendTcpPacket(dstIp);
+    sendTcpPacket(dstIp, srcIp);
 
     WITH_RETRIES({
       auto egressPktsAfter =
@@ -2409,6 +2417,430 @@ TEST_F(AgentDstIpV6WordWithMaskAclTest, VerifyDstIpV6WordWithMaskDeny) {
         false);
   };
 
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+namespace {
+constexpr auto kAclTable2Name = "aclTable2";
+constexpr int kAclTable2ClassIdPriority = 30;
+constexpr auto kAclTable2LookupClass =
+    cfg::AclLookupClassPort::CLASS_PORT_RESTRICTED;
+constexpr int kAclTable2NumEntries = 255;
+constexpr uint32_t kAclTable2PlaceholderDstIpV6Word3 = 0x3fff0001;
+constexpr auto kAclTable2SrcIpV6Prefix = "2401:db00:a:b8::/61";
+constexpr auto kAclTable2SrcIpV4Prefix = "100.64.0.0/14";
+constexpr auto kSrcIpV6PrefixAcl = "table2-src-v6";
+constexpr auto kSrcIpV6HostAcl = "table2-src-v6-host";
+constexpr auto kSrcIpV4PrefixAcl = "table2-src-v4";
+constexpr auto kSrcIpV4HostAcl = "table2-src-v4-host";
+constexpr auto kDstIpV4PrefixAcl = "table2-dst-v4";
+constexpr auto kDstIpV4HostAcl = "table2-dst-v4-host";
+constexpr auto kDstIpV6WordsAcl = "table2-dst-v6-words";
+constexpr auto kDstIpV6Prefix80Acl = "table2-dst-v6-80";
+constexpr auto kSrcDstIpV6Acl = "table2-src-dst-v6";
+constexpr auto kSrcDstIpV4Acl = "table2-src-dst-v4";
+} // namespace
+
+// Two ingress ACL tables. aclTable1, the default table, has its default
+// qualifiers plus every source and destination IP qualifier of aclTable2.
+// aclTable2 matches source and destination IPv4 and IPv6, with destination IPv6
+// through masked words 3..0. aclTable2 is filled to 255 entries and is bound
+// by port class ID.
+class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
+ protected:
+  // The source and destination IP of a test packet. An unset address is the
+  // test's default address of the other address's family.
+  struct Packet {
+    std::optional<std::string> srcIp;
+    std::optional<std::string> dstIp;
+  };
+
+  void setCmdLineFlagOverrides() const override {
+    AgentDstIpWithMaskAclTest::setCmdLineFlagOverrides();
+    FLAGS_enable_acl_table_group = true;
+  }
+
+  // aclTable1 and aclTable2 are created at cold boot.
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = AgentAclCounterTest::initialConfig(ensemble);
+    setAclTable1Qualifiers(&cfg);
+    addAclTable2(&cfg);
+    return cfg;
+  }
+
+  static std::vector<cfg::AclTableQualifier> ipQualifiers() {
+    return {
+        cfg::AclTableQualifier::SRC_IPV6,
+        cfg::AclTableQualifier::SRC_IPV4,
+        cfg::AclTableQualifier::DST_IPV4,
+        cfg::AclTableQualifier::DST_IPV6,
+        cfg::AclTableQualifier::DST_IPV6_WORD3,
+        cfg::AclTableQualifier::DST_IPV6_WORD2,
+        cfg::AclTableQualifier::DST_IPV6_WORD1,
+        cfg::AclTableQualifier::DST_IPV6_WORD0};
+  }
+
+  // The default table qualifiers SaiAclTableManager uses on Broadcom, without
+  // the IP qualifiers.
+  static std::vector<cfg::AclTableQualifier> broadcomDefaultTableQualifiers() {
+    return {
+        cfg::AclTableQualifier::L4_SRC_PORT,
+        cfg::AclTableQualifier::L4_DST_PORT,
+        cfg::AclTableQualifier::IP_PROTOCOL_NUMBER,
+        cfg::AclTableQualifier::TCP_FLAGS,
+        cfg::AclTableQualifier::SRC_PORT,
+        cfg::AclTableQualifier::OUT_PORT,
+        cfg::AclTableQualifier::IP_FRAG,
+        cfg::AclTableQualifier::ICMPV4_TYPE,
+        cfg::AclTableQualifier::ICMPV4_CODE,
+        cfg::AclTableQualifier::ICMPV6_TYPE,
+        cfg::AclTableQualifier::ICMPV6_CODE,
+        cfg::AclTableQualifier::DSCP,
+        cfg::AclTableQualifier::DST_MAC,
+        cfg::AclTableQualifier::IP_TYPE,
+        cfg::AclTableQualifier::TTL,
+        cfg::AclTableQualifier::LOOKUP_CLASS_L2,
+        cfg::AclTableQualifier::LOOKUP_CLASS_NEIGHBOR,
+        cfg::AclTableQualifier::LOOKUP_CLASS_ROUTE,
+    };
+  }
+
+  // aclTable1 is the default table: its default qualifiers plus
+  // ipQualifiers().
+  void setAclTable1Qualifiers(cfg::SwitchConfig* cfg) const {
+    auto qualifiers = broadcomDefaultTableQualifiers();
+    auto ip = ipQualifiers();
+    qualifiers.insert(qualifiers.end(), ip.begin(), ip.end());
+    auto* table = utility::getAclTable(
+        *cfg, cfg::AclStage::INGRESS, utility::kDefaultAclTable());
+    CHECK(table);
+    table->qualifiers() = qualifiers;
+  }
+
+  // aclTable2: the access policy table qualifiers, ipQualifiers() and the port
+  // class ID.
+  std::vector<cfg::AclTableQualifier> aclTable2Qualifiers() const {
+    std::vector<cfg::AclTableQualifier> qualifiers = {
+        cfg::AclTableQualifier::L4_SRC_PORT,
+        cfg::AclTableQualifier::L4_DST_PORT,
+        cfg::AclTableQualifier::IP_PROTOCOL_NUMBER,
+        cfg::AclTableQualifier::ICMPV4_TYPE,
+        cfg::AclTableQualifier::ICMPV4_CODE,
+        cfg::AclTableQualifier::ICMPV6_TYPE,
+        cfg::AclTableQualifier::ICMPV6_CODE,
+        cfg::AclTableQualifier::TCP_FLAGS,
+        cfg::AclTableQualifier::ETHER_TYPE,
+    };
+    auto ip = ipQualifiers();
+    qualifiers.insert(qualifiers.end(), ip.begin(), ip.end());
+    qualifiers.push_back(cfg::AclTableQualifier::LOOKUP_CLASS_PORT);
+    return qualifiers;
+  }
+
+  // aclTable2 sits in the default table group.
+  void addAclTable2(cfg::SwitchConfig* cfg) const {
+    utility::addAclTable(
+        cfg,
+        kAclTable2Name,
+        kAclTable2ClassIdPriority,
+        {cfg::AclTableActionType::PACKET_ACTION,
+         cfg::AclTableActionType::COUNTER},
+        aclTable2Qualifiers());
+  }
+
+  cfg::AclTable* getAclTable2(cfg::SwitchConfig* cfg) const {
+    for (auto& group : *cfg->aclTableGroups()) {
+      for (auto& table : *group.aclTables()) {
+        if (*table.name() == kAclTable2Name) {
+          return &table;
+        }
+      }
+    }
+    throw FbossError("No ACL table named ", kAclTable2Name);
+  }
+
+  // Test packets come in on one port; aclTable2 applies to it by class ID.
+  void bindAclTable2ToIngressPort(cfg::SwitchConfig* cfg) {
+    auto ingressPort =
+        helper_->ecmpPortDescriptorAt(kDstIpV6WordInjectionPortIndex)
+            .phyPortID();
+    auto port = utility::findCfgPort(*cfg, ingressPort);
+    port->userMetaData() = kAclTable2LookupClass;
+  }
+
+  static std::string counterName(const std::string& aclName) {
+    return aclName + "-stats";
+  }
+
+  // Adds a DENY entry for TCP packets, with a counter, to aclTable2.
+  void addDenyAcl(
+      cfg::SwitchConfig* cfg,
+      const std::string& name,
+      cfg::AclEntry acl) const {
+    acl.name() = name;
+    acl.actionType() = cfg::AclActionType::DENY;
+    acl.proto() = 6;
+    acl.lookupClassPort() = kAclTable2LookupClass;
+    auto* table = getAclTable2(cfg);
+    ASSERT_TRUE(utility::aclEntrySupported(table, acl)) << name;
+    table->aclEntries()->push_back(acl);
+    utility::addAclStat(
+        cfg,
+        name,
+        counterName(name),
+        {cfg::CounterType::PACKETS, cfg::CounterType::BYTES});
+  }
+
+  // Placeholder entries: destination IPv6 3fff:1:0:<i>::/64, which no test
+  // packet uses.
+  static cfg::AclEntry dstIpV6Placeholder(int i) {
+    cfg::AclEntry acl;
+    acl.dstIpV6Word3WithMask() =
+        wordMatch(kAclTable2PlaceholderDstIpV6Word3, 0xffffffff);
+    acl.dstIpV6Word2WithMask() =
+        wordMatch(static_cast<uint32_t>(i), 0xffffffff);
+    return acl;
+  }
+
+  // Fills aclTable2 to 255 entries with placeholder entries. They go ahead of
+  // the entries already added, so test packets are matched at the bottom of a
+  // full table.
+  void fillAclTable2(cfg::SwitchConfig* cfg) const {
+    auto* table = getAclTable2(cfg);
+    auto entries = std::move(*table->aclEntries());
+    table->aclEntries()->clear();
+    ASSERT_LE(entries.size(), static_cast<size_t>(kAclTable2NumEntries));
+    const int numPlaceholders =
+        kAclTable2NumEntries - static_cast<int>(entries.size());
+    for (int i = 0; i < numPlaceholders; ++i) {
+      addDenyAcl(
+          cfg,
+          folly::to<std::string>("table2-placeholder-", i),
+          dstIpV6Placeholder(i));
+    }
+    table->aclEntries()->insert(
+        table->aclEntries()->end(), entries.begin(), entries.end());
+  }
+
+  static cfg::AclEntry srcIpAcl(const std::string& srcIp) {
+    cfg::AclEntry acl;
+    acl.srcIp() = srcIp;
+    return acl;
+  }
+
+  static cfg::AclEntry dstIpAcl(const std::string& dstIp) {
+    cfg::AclEntry acl;
+    acl.dstIp() = dstIp;
+    return acl;
+  }
+
+  static cfg::AclIpV6WordMatch wordMatch(uint32_t value, uint32_t mask) {
+    cfg::AclIpV6WordMatch match;
+    match.value() = value;
+    match.mask() = mask;
+    return match;
+  }
+
+  // Each entry in hardware matches its switch state, and aclTable2 is full.
+  void verifyAclTable2Programmed(const std::vector<std::string>& aclNames) {
+    auto client = getAgentEnsemble()->getHwAgentTestClient(
+        getCurrentSwitchIdForTesting());
+    for (const auto& aclName : aclNames) {
+      auto acl = utility::getAclEntry(getProgrammedState(), aclName, true);
+      ASSERT_NE(acl, nullptr) << aclName;
+      EXPECT_TRUE(client->sync_isAclEntrySame(acl->toThrift(), kAclTable2Name))
+          << aclName;
+    }
+    EXPECT_EQ(
+        client->sync_getAclTableNumAclEntries(kAclTable2Name),
+        kAclTable2NumEntries);
+  }
+
+  static Packet src(std::string srcIp) {
+    return {std::move(srcIp), std::nullopt};
+  }
+
+  static Packet dst(std::string dstIp) {
+    return {std::nullopt, std::move(dstIp)};
+  }
+
+  static Packet srcDst(std::string srcIp, std::string dstIp) {
+    return {std::move(srcIp), std::move(dstIp)};
+  }
+
+  // Sends a TCP packet and checks that it hits aclName (dropped, aclName's
+  // counter bumps) or hits no entry (forwarded, aclName's counter unchanged).
+  void
+  verifyPacket(const std::string& aclName, const Packet& packet, bool hit) {
+    CHECK(packet.srcIp || packet.dstIp) << aclName;
+    std::optional<folly::IPAddress> srcIp;
+    if (packet.srcIp) {
+      srcIp = folly::IPAddress(*packet.srcIp);
+    }
+    const auto dstIp = packet.dstIp ? folly::IPAddress(*packet.dstIp)
+        : srcIp->isV4()             ? folly::IPAddress(kDstIPv4())
+                                    : folly::IPAddress(kDstIP());
+    verifyDstIpWithMaskAcl(
+        folly::to<std::string>(
+            aclName,
+            " src ",
+            srcIp ? srcIp->str() : "default",
+            " dst ",
+            dstIp.str()),
+        dstIp,
+        hit,
+        counterName(aclName),
+        srcIp);
+  }
+
+  void verifyHit(const std::string& aclName, const Packet& packet) {
+    verifyPacket(aclName, packet, true);
+  }
+
+  void verifyMiss(const std::string& aclName, const Packet& packet) {
+    verifyPacket(aclName, packet, false);
+  }
+
+  // A /61 compares bits 127:67, so the fourth group matches b8..bf.
+  void verifySrcIpV6Prefix() {
+    verifyHit(kSrcIpV6PrefixAcl, src("2401:db00:a:b8::5"));
+    // Only bits past the prefix differ.
+    verifyHit(kSrcIpV6PrefixAcl, src("2401:db00:a:bf:ffff:ffff:ffff:ffff"));
+    verifyMiss(kSrcIpV6PrefixAcl, src("2401:db00:a:b0::5")); // bit 67 differs
+    verifyMiss(kSrcIpV6PrefixAcl, src("a401:db00:a:b8::5")); // bit 127 differs
+  }
+
+  // A /14 compares bits 31:18, so the second octet matches 64..67.
+  void verifySrcIpV4Prefix() {
+    verifyHit(kSrcIpV4PrefixAcl, src("100.64.1.1"));
+    // Only bits past the prefix differ.
+    verifyHit(kSrcIpV4PrefixAcl, src("100.67.255.254"));
+    verifyMiss(kSrcIpV4PrefixAcl, src("100.68.1.1")); // bit 18 differs
+    verifyMiss(kSrcIpV4PrefixAcl, src("36.64.1.1")); // bit 30 differs
+  }
+
+  // One entry per supported match, each in an address range of its own, so a
+  // packet can hit only the entry it is meant for.
+  void setupAllMatchTypes() {
+    programV6AndV4Routes();
+    auto cfg{initialConfig(*getAgentEnsemble())};
+    bindAclTable2ToIngressPort(&cfg);
+
+    // Source IPv6: prefix match, any length up to /128. No arbitrary masks.
+    addDenyAcl(&cfg, kSrcIpV6PrefixAcl, srcIpAcl(kAclTable2SrcIpV6Prefix));
+    addDenyAcl(&cfg, kSrcIpV6HostAcl, srcIpAcl("2401:db00:a:c0::5/128"));
+
+    // Source IPv4: prefix match, up to /32. No arbitrary masks.
+    addDenyAcl(&cfg, kSrcIpV4PrefixAcl, srcIpAcl(kAclTable2SrcIpV4Prefix));
+    addDenyAcl(&cfg, kSrcIpV4HostAcl, srcIpAcl("100.72.1.1/32"));
+
+    // Destination IPv4: prefix match, up to /32. No arbitrary masks.
+    addDenyAcl(&cfg, kDstIpV4PrefixAcl, dstIpAcl("200.32.0.0/16"));
+    addDenyAcl(&cfg, kDstIpV4HostAcl, dstIpAcl("200.40.5.9/32"));
+
+    // Destination IPv6: arbitrary, non-contiguous masks in each 32-bit word
+    // (words 3..0); only masked bits decide a match.
+    cfg::AclEntry words;
+    words.dstIpV6Word3WithMask() = wordMatch(0x20010d00, 0xffff0f0f);
+    words.dstIpV6Word2WithMask() = wordMatch(0x00b80001, 0x00ff00ff);
+    words.dstIpV6Word1WithMask() = wordMatch(0x4a1c1230, 0xeffffffc);
+    words.dstIpV6Word0WithMask() = wordMatch(0x12003401, 0xff00ff0f);
+    addDenyAcl(&cfg, kDstIpV6WordsAcl, words);
+
+    // Destination IPv6 prefix through words 3..1, word0 unset:
+    // 2001:f00:d8:1:1234::/80.
+    cfg::AclEntry prefix80;
+    prefix80.dstIpV6Word3WithMask() = wordMatch(0x20010f00, 0xffffffff);
+    prefix80.dstIpV6Word2WithMask() = wordMatch(0x00d80001, 0xffffffff);
+    prefix80.dstIpV6Word1WithMask() = wordMatch(0x12340000, 0xffff0000);
+    addDenyAcl(&cfg, kDstIpV6Prefix80Acl, prefix80);
+
+    // Source and destination in one entry: a packet must match both.
+    auto srcDstV6 = srcIpAcl("2401:db00:c::/48");
+    srcDstV6.dstIpV6Word3WithMask() = wordMatch(0x20010e00, 0xffffffff);
+    srcDstV6.dstIpV6Word2WithMask() = wordMatch(0x00c80001, 0xffffffff);
+    addDenyAcl(&cfg, kSrcDstIpV6Acl, srcDstV6);
+    auto srcDstV4 = srcIpAcl("100.80.0.0/14");
+    srcDstV4.dstIp() = "200.48.0.0/16";
+    addDenyAcl(&cfg, kSrcDstIpV4Acl, srcDstV4);
+
+    fillAclTable2(&cfg);
+    applyNewConfig(cfg);
+  }
+
+  void verifyAllMatchTypes() {
+    verifyAclTable2Programmed(
+        {kSrcIpV6PrefixAcl,
+         kSrcIpV6HostAcl,
+         kSrcIpV4PrefixAcl,
+         kSrcIpV4HostAcl,
+         kDstIpV4PrefixAcl,
+         kDstIpV4HostAcl,
+         kDstIpV6WordsAcl,
+         kDstIpV6Prefix80Acl,
+         kSrcDstIpV6Acl,
+         kSrcDstIpV4Acl});
+
+    // Source IPv6: prefix match, any length up to /128. No arbitrary masks.
+    verifySrcIpV6Prefix(); // /61
+    verifyHit(kSrcIpV6HostAcl, src("2401:db00:a:c0::5")); // /128
+    verifyMiss(kSrcIpV6HostAcl, src("2401:db00:a:c0::4")); // bit 0 differs
+
+    // Source IPv4: prefix match, up to /32. No arbitrary masks.
+    verifySrcIpV4Prefix(); // /14
+    verifyHit(kSrcIpV4HostAcl, src("100.72.1.1")); // /32
+    verifyMiss(kSrcIpV4HostAcl, src("100.72.1.0")); // bit 0 differs
+
+    // Destination IPv4: prefix match, up to /32. No arbitrary masks.
+    verifyHit(kDstIpV4PrefixAcl, dst("200.32.5.9"));
+    verifyMiss(kDstIpV4PrefixAcl, dst("200.33.5.9")); // bit 16 differs
+    verifyHit(kDstIpV4HostAcl, dst("200.40.5.9"));
+    verifyMiss(kDstIpV4HostAcl, dst("200.40.5.8")); // bit 0 differs
+
+    // Destination IPv6: arbitrary, non-contiguous masks in each 32-bit word
+    // (words 3..0); only masked bits decide a match.
+    verifyHit(kDstIpV6WordsAcl, dst("2001:d00:b8:1:4a1c:1230:1200:3401"));
+    // Only unmasked bits differ, in all four words.
+    verifyHit(kDstIpV6WordsAcl, dst("2001:fdf0:ffb8:ff01:5a1c:1233:12ff:34f1"));
+    // A masked bit differs: word3 bit 96, word2 bit 80, word1 bit 34, word0
+    // bit 0.
+    verifyMiss(kDstIpV6WordsAcl, dst("2001:d01:b8:1:4a1c:1230:1200:3401"));
+    verifyMiss(kDstIpV6WordsAcl, dst("2001:d00:b9:1:4a1c:1230:1200:3401"));
+    verifyMiss(kDstIpV6WordsAcl, dst("2001:d00:b8:1:4a1c:1234:1200:3401"));
+    verifyMiss(kDstIpV6WordsAcl, dst("2001:d00:b8:1:4a1c:1230:1200:3400"));
+
+    // Destination IPv6 prefix through words 3..1, word0 unset (/80).
+    verifyHit(kDstIpV6Prefix80Acl, dst("2001:f00:d8:1:1234::1"));
+    // Only bits past the prefix differ.
+    verifyHit(kDstIpV6Prefix80Acl, dst("2001:f00:d8:1:1234:ffff:ffff:ffff"));
+    verifyMiss(kDstIpV6Prefix80Acl, dst("2001:f00:d8:1:1235::1")); // bit 48
+
+    // Source and destination in one entry: a packet must match both.
+    verifyHit(kSrcDstIpV6Acl, srcDst("2401:db00:c::5", "2001:e00:c8:1::1"));
+    // Only the destination matches, then only the source.
+    verifyMiss(kSrcDstIpV6Acl, srcDst("2401:db00:d::5", "2001:e00:c8:1::1"));
+    verifyMiss(kSrcDstIpV6Acl, srcDst("2401:db00:c::5", "2001:e00:c8:2::1"));
+    verifyHit(kSrcDstIpV4Acl, srcDst("100.80.1.1", "200.48.5.9"));
+    verifyMiss(kSrcDstIpV4Acl, srcDst("100.84.1.1", "200.48.5.9"));
+    verifyMiss(kSrcDstIpV4Acl, srcDst("100.80.1.1", "200.49.5.9"));
+  }
+};
+
+class AgentAclTable2ClassIdTest : public AgentAclTable2Test {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {
+        ProductionFeature::ACCESS_POLICY_CLASS_ID_ACL,
+        ProductionFeature::MODIFY_ACL_QUALIFIERS,
+        ProductionFeature::DST_IPV6_WORD_WITH_MASK_ACL};
+  }
+};
+
+TEST_F(AgentAclTable2ClassIdTest, AllMatchTypes) {
+  auto setup = [this]() { setupAllMatchTypes(); };
+  auto verify = [this]() { verifyAllMatchTypes(); };
   verifyAcrossWarmBoots(setup, verify);
 }
 
