@@ -38,7 +38,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -368,7 +368,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -568,7 +568,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -883,7 +883,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -1236,7 +1236,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -1563,7 +1563,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -1727,7 +1727,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -2060,7 +2060,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -2563,7 +2563,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -2890,7 +2890,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -3101,7 +3101,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -3431,7 +3431,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -3637,7 +3637,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -3973,7 +3973,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -4506,7 +4506,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -4836,7 +4836,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -5095,7 +5095,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -5425,7 +5425,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -5631,7 +5631,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -5961,7 +5961,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -6221,7 +6221,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -6557,7 +6557,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -7030,7 +7030,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -7366,7 +7366,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -7857,7 +7857,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -8184,7 +8184,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -8375,7 +8375,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -8705,7 +8705,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -8971,7 +8971,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -9301,7 +9301,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -9507,7 +9507,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -9837,7 +9837,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -10043,7 +10043,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -10373,7 +10373,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -10576,7 +10576,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -10894,7 +10894,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -11307,7 +11307,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -11634,7 +11634,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -11783,7 +11783,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -12107,7 +12107,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -12502,7 +12502,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -12838,7 +12838,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -13341,7 +13341,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -13677,7 +13677,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -14186,7 +14186,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -14522,7 +14522,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -15046,7 +15046,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -15376,7 +15376,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -15597,7 +15597,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -15927,7 +15927,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -16211,7 +16211,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -16541,7 +16541,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -16759,7 +16759,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -17089,7 +17089,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -17295,7 +17295,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -17625,7 +17625,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -17831,7 +17831,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -18161,7 +18161,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -18355,7 +18355,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -18685,7 +18685,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -18894,7 +18894,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -19221,7 +19221,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -19502,7 +19502,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -19829,7 +19829,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -19984,7 +19984,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -20314,7 +20314,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -20577,7 +20577,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -20907,7 +20907,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -21170,7 +21170,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -21506,7 +21506,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -22009,7 +22009,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -22345,7 +22345,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -22854,7 +22854,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -23190,7 +23190,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -23714,7 +23714,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -24044,7 +24044,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -24265,7 +24265,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -24595,7 +24595,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -24810,7 +24810,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -25146,7 +25146,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -25658,7 +25658,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -25988,7 +25988,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -26269,7 +26269,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -26599,7 +26599,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -26817,7 +26817,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -27147,7 +27147,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -27353,7 +27353,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -27683,7 +27683,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -27889,7 +27889,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -28219,7 +28219,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -28428,7 +28428,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -28755,7 +28755,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -29036,7 +29036,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -29363,7 +29363,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -29518,7 +29518,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -29848,7 +29848,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -30111,7 +30111,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -30441,7 +30441,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -30638,7 +30638,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -30968,7 +30968,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -31165,7 +31165,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -31495,7 +31495,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -31767,7 +31767,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -32103,7 +32103,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -32606,7 +32606,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -32942,7 +32942,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -33451,7 +33451,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -33787,7 +33787,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -34311,7 +34311,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -34641,7 +34641,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -34862,7 +34862,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -35192,7 +35192,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -35476,7 +35476,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -35806,7 +35806,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -36024,7 +36024,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -36354,7 +36354,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -36560,7 +36560,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -36890,7 +36890,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -37096,7 +37096,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -37426,7 +37426,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -37635,7 +37635,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -37962,7 +37962,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -38243,7 +38243,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -38570,7 +38570,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -38725,7 +38725,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -39055,7 +39055,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -39318,7 +39318,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -39648,7 +39648,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -39845,7 +39845,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -40175,7 +40175,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -40372,7 +40372,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -40702,7 +40702,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -41990,7 +41990,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -42562,7 +42562,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -43116,7 +43116,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -43583,7 +43583,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -44014,7 +44014,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -44490,7 +44490,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -44981,7 +44981,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -45475,7 +45475,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -45969,7 +45969,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -46304,7 +46304,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -46657,7 +46657,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
@@ -47013,7 +47013,7 @@
           "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|trunk_2_preprod_2_trunk).warm_boot.AgentAdjFrrRouteTest.routeWithPrimaryAndBackupNhops$"
         },
         {
-          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs)$"
+          "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.warm_boot.AgentVrf(ConfigBind)?Test.(RouteInVrf|MoveInterfaceToDefaultVrf|MoveInterfaceAtRuntime|MultipleNonDefaultVrfs|DeleteAndRecreateVrf|FromNosPackets)$"
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.AgentVrfTest.(RouteInVrf|MoveInterfaceAtRuntime)$"
