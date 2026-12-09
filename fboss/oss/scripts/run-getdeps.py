@@ -717,6 +717,11 @@ def _stage_npu_sdk(libsai_impl_dir, experiments_dir, scratch_path):
     os.symlink(abs_lib, os.path.join(staging_dir, "lib"))
     os.symlink(abs_exp, os.path.join(staging_dir, "include"))
     os.symlink(abs_exp, os.path.join(staging_dir, "experimental"))
+    for sdk_root in (abs_lib, os.path.dirname(abs_lib)):
+        resources = os.path.join(sdk_root, "res")
+        if os.path.isdir(resources):
+            os.symlink(resources, os.path.join(staging_dir, "res"))
+            break
     print_info(f"Symlinked {abs_lib} -> {os.path.join(staging_dir, 'lib')}")
     print_info(f"Symlinked {abs_exp} -> {os.path.join(staging_dir, 'include')}")
     print_info(f"Symlinked {abs_exp} -> {os.path.join(staging_dir, 'experimental')}")

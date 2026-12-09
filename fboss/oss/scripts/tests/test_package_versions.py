@@ -25,6 +25,47 @@ from fboss.oss.scripts import component_version, package, package_fboss
 
 
 class PackageVersionsTest(unittest.TestCase):
+    def test_ci_packager_copies_staged_sdk_resources(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            resources = root / "sdk/res"
+            resources.mkdir(parents=True)
+            (resources / "firmware.bin").write_bytes(b"firmware")
+            staged = root / "installed/sai_impl_staging-test"
+            staged.mkdir(parents=True)
+            (staged / "res").symlink_to(resources, target_is_directory=True)
+            packager = package_fboss.PackageFboss.__new__(package_fboss.PackageFboss)
+            packager.scratch_path = str(root)
+            destination = root / "package"
+
+            packager._copy_npu_sdk_resources(str(destination))
+
+            copied = destination / "share/npu_sdk/res"
+            self.assertFalse(copied.is_symlink())
+            self.assertEqual((copied / "firmware.bin").read_bytes(), b"firmware")
+
+    def test_ci_packager_accepts_sdk_without_resources(self) -> None:
+        packager = package_fboss.PackageFboss.__new__(package_fboss.PackageFboss)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            packager.scratch_path = temp_dir
+            destination = Path(temp_dir) / "package"
+            packager._copy_npu_sdk_resources(str(destination))
+            self.assertFalse((destination / "share/npu_sdk").exists())
+
+    def test_ci_packager_without_scratch_path_skips_sdk_lookup(self) -> None:
+        packager = package_fboss.PackageFboss.__new__(package_fboss.PackageFboss)
+        packager.scratch_path = None
+        destination = self.root / "package"
+        with mock.patch.object(
+            package_fboss.subprocess,
+            "check_output",
+            side_effect=AssertionError("SDK staging is not a getdeps project"),
+        ) as query:
+            packager._copy_npu_sdk_resources(str(destination))
+
+        query.assert_not_called()
+        self.assertFalse((destination / "share/npu_sdk").exists())
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -100,6 +141,7 @@ class PackageVersionsTest(unittest.TestCase):
             "_copy_npu_sdk_metadata",
             "_copy_run_scripts",
             "_copy_run_configs",
+            "_copy_npu_sdk_resources",
             "_copy_configs",
             "_copy_known_bad_tests",
             "_copy_unsupported_tests",
