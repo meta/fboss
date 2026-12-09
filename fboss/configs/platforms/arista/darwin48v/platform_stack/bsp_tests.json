@@ -1,1 +1,113 @@
-{}
+{
+  "testData": {
+    "SMB.CPU_BOARD_TEMP_MAX6658": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "temp1",
+          "temp2"
+        ]
+      }
+    },
+    "SMB.CPU_MPS1_PMBUS": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vout1",
+          "vout2",
+          "temp1",
+          "pin",
+          "pout1",
+          "pout2",
+          "iin",
+          "iout1",
+          "iout2"
+        ]
+      }
+    },
+    "SMB.CPU_MPS2_PMBUS": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vout1",
+          "vout2",
+          "temp1",
+          "pin",
+          "pout1",
+          "pout2",
+          "iin",
+          "iout1",
+          "iout2"
+        ]
+      }
+    },
+    "SMB.FAN_CPLD": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "fan1",
+          "fan2",
+          "fan3",
+          "fan4",
+          "fan5"
+        ]
+      },
+      "ledTestData": {
+        "createsLeds": true
+      }
+    },
+    "SMB.SC_TH3_CORE_IR35223": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vout1",
+          "vout2",
+          "temp1",
+          "pin",
+          "pout1",
+          "pout2",
+          "iin",
+          "iout1",
+          "iout2"
+        ]
+      }
+    },
+    "SMB.SC_TH3_ANLG_IR35223": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vout1",
+          "vout2",
+          "temp1",
+          "pin",
+          "pout1",
+          "pout2",
+          "iin",
+          "iout1",
+          "iout2"
+        ]
+      }
+    },
+    "SMB.SC_QSFPDD_IR35223": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vout1",
+          "vout2",
+          "temp1",
+          "pin",
+          "pout1",
+          "pout2",
+          "iin",
+          "iout1",
+          "iout2"
+        ]
+      }
+    },
+    "RACKMON.FS_FAN_SLG4F4527": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "fan1"
+        ]
+      }
+    }
+  }
+}
