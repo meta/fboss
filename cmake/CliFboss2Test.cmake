@@ -40,6 +40,7 @@ gtest_discover_tests(fboss2_framework_test)
 add_executable(fboss2_cmd_test
   fboss/util/oss/TestMain.cpp
   fboss/cli/fboss2/oss/config/CmdListImpl.cpp
+  fboss/cli/fboss2/test/CliDocAccessorsTest.cpp
   fboss/cli/fboss2/test/CmdCompletionTest.cpp
   fboss/cli/fboss2/test/CmdClearArpNdpTest.cpp
   fboss/cli/fboss2/test/CmdConfigSessionClearTest.cpp

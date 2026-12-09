@@ -17,6 +17,10 @@
 #include "fboss/cli/fboss2/utils/HostInfo.h"
 
 #include <CLI/App.hpp>
+#include <ostream>
+#include <span>
+#include <string_view>
+#include <utility>
 
 #include <folly/logging/xlog.h>
 #include <thrift/lib/thrift/gen-cpp2/metadata_types.h>
@@ -122,6 +126,42 @@ struct HasCliSampleModel : std::false_type {};
 template <typename T>
 struct HasCliSampleModel<T, std::void_t<decltype(T::sampleModel())>>
     : std::true_type {};
+
+template <typename T, typename = void>
+struct HasCliTags : std::false_type {};
+template <typename T>
+struct HasCliTags<T, std::void_t<decltype(T::Traits::Tags::values)>>
+    : std::true_type {};
+} // namespace detail
+
+template <typename Cmd>
+inline constexpr bool kHasCliTags = detail::HasCliTags<Cmd>::value;
+
+namespace detail {
+template <typename T>
+std::string_view cliDescription() {
+  if constexpr (HasTraitsCliDescription<T>::value) {
+    return T::Traits::description();
+  } else {
+    return T::description();
+  }
+}
+
+template <typename T>
+std::span<const CliTag> cliTags() {
+  return T::Traits::Tags::values;
+}
+
+template <typename T>
+concept CliSampleRenderable = requires(T cmd, std::ostream& out) {
+  cmd.printOutput(std::declval<decltype(T::sampleModel())&>(), out);
+};
+
+template <typename T>
+void renderCliSample(std::ostream& out) {
+  auto model = T::sampleModel();
+  T().printOutput(model, out);
+}
 } // namespace detail
 
 // A command is documented for the CLI reference wiki when it exposes both a
@@ -155,10 +195,26 @@ void runCommand() {
 }
 
 template <typename T>
+constexpr CliDocAccessors cliDocAccessors() {
+  CliDocAccessors docs;
+  if constexpr (kHasCliDocs<T>) {
+    docs.description = &detail::cliDescription<T>;
+    if constexpr (detail::CliSampleRenderable<T>) {
+      docs.renderSample = &detail::renderCliSample<T>;
+    }
+  }
+  if constexpr (kHasCliTags<T>) {
+    docs.tags = &detail::cliTags<T>;
+  }
+  return docs;
+}
+
+template <typename T>
 inline constexpr CommandRunner commandHandler{
     &runCommand<T>,
     T::Traits::CLI_READ_WRITE_MODE,
-    kHasCliDocs<T>};
+    kHasCliDocs<T>,
+    cliDocAccessors<T>()};
 
 template <typename CmdTypeT, typename CmdTypeTraits>
 class CmdHandler {
