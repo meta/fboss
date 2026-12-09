@@ -464,6 +464,49 @@ TEST_F(AclTableManagerTest, addAclEntryWithDstIpV6WordWithMask) {
       std::make_pair(folly::IPAddressV6("::1"), folly::IPAddressV6("::ffff")));
 }
 
+TEST_F(AclTableManagerTest, addAclEntryWithDstIpV6Word3And2WithMask) {
+  FLAGS_enable_acl_table_group = true;
+  SCOPE_EXIT {
+    FLAGS_enable_acl_table_group = false;
+  };
+
+  auto aclTable = std::make_shared<AclTable>(0, kAclTable2);
+  aclTable->setQualifiers(
+      {cfg::AclTableQualifier::DST_IPV6_WORD3,
+       cfg::AclTableQualifier::DST_IPV6_WORD2});
+  saiManagerTable->aclTableManager().addAclTable(
+      aclTable, cfg::AclStage::INGRESS, nullptr /*state*/);
+
+  auto aclEntry =
+      std::make_shared<AclEntry>(kPriority(), std::string("AclEntry1"));
+  cfg::AclIpV6WordMatch word3;
+  word3.value() = 0x20010d00;
+  word3.mask() = 0xffff0f00;
+  aclEntry->setDstIpV6Word3WithMask(word3);
+  cfg::AclIpV6WordMatch word2;
+  word2.value() = 0x1;
+  word2.mask() = 0xffff;
+  aclEntry->setDstIpV6Word2WithMask(word2);
+  aclEntry->setActionType(kActionType());
+  auto entryId = saiManagerTable->aclTableManager().addAclEntry(
+      aclEntry, kAclTable2, nullptr /*state*/);
+
+  EXPECT_EQ(
+      saiApiTable->aclApi()
+          .getAttribute(
+              entryId, SaiAclEntryTraits::Attributes::FieldDstIpV6Word3{})
+          .getDataAndMask(),
+      std::make_pair(
+          folly::IPAddressV6("2001:d00::"), folly::IPAddressV6("ffff:f00::")));
+  EXPECT_EQ(
+      saiApiTable->aclApi()
+          .getAttribute(
+              entryId, SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{})
+          .getDataAndMask(),
+      std::make_pair(
+          folly::IPAddressV6("0:0:0:1::"), folly::IPAddressV6("0:0:0:ffff::")));
+}
+
 TEST_F(AclTableManagerTest, defaultAclTableOmitsLookupClassPort) {
   auto* aclTableHandle = saiManagerTable->aclTableManager().getAclTableHandle(
       cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE());
