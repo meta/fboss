@@ -189,7 +189,12 @@ void writeTwoPortGroupMapping(const fs::path& mappingDirectory) {
       apache::thrift::SimpleJSONSerializer::serialize<std::string>(mapping));
 }
 
-void writeInterfaceAndManagementPortMapping(const fs::path& mappingDirectory) {
+// The interface port supports interfaceProfile at interfaceSpeed; management
+// ports support kPortProfile.
+void writeInterfaceAndManagementPortMapping(
+    const fs::path& mappingDirectory,
+    cfg::PortProfileID interfaceProfile = kPortProfile,
+    cfg::PortSpeed interfaceSpeed = cfg::PortSpeed::HUNDREDG) {
   writeTestFile(
       mappingDirectory / "port_id_to_port_assignment.json",
       "{\"portIdToPortAssignment\":{\"1\":{\"portName\":\"" +
@@ -211,7 +216,8 @@ void writeInterfaceAndManagementPortMapping(const fs::path& mappingDirectory) {
   interfacePort.mapping()->controllingPort() = 0;
   interfacePort.mapping()->pins() = {};
   interfacePort.mapping()->controllingPortName() = kPortName;
-  interfacePort.supportedProfiles()[kPortProfile] = cfg::PlatformPortConfig{};
+  interfacePort.supportedProfiles()[interfaceProfile] =
+      cfg::PlatformPortConfig{};
 
   cfg::PlatformPortEntry managementPort;
   managementPort.mapping()->id() = 0;
@@ -239,6 +245,13 @@ void writeInterfaceAndManagementPortMapping(const fs::path& mappingDirectory) {
   mapping.ports() = {};
   mapping.chips() = {};
   mapping.platformSupportedProfiles() = {std::move(profile)};
+  if (interfaceProfile != kPortProfile) {
+    cfg::PlatformPortProfileConfigEntry interfacePortProfile;
+    interfacePortProfile.factor()->profileID() = interfaceProfile;
+    interfacePortProfile.profile()->speed() = interfaceSpeed;
+    mapping.platformSupportedProfiles()->push_back(
+        std::move(interfacePortProfile));
+  }
   mapping.rawPlatformPorts() = {};
   (*mapping.rawPlatformPorts())[std::string(kPortName)] =
       std::move(interfacePort);
@@ -971,6 +984,120 @@ TEST(AgentConfigGenTest, AllocatesManagementPortsDownward) {
       utility::createVlanConfig(VlanID(kExpectedSecondManagementVlan)),
   };
   EXPECT_EQ(*switchConfig.vlans(), expectedVlans);
+}
+
+TEST(AgentConfigGenTest, GeneratesPortRouterInterfacesForChenab) {
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+  const auto mappingDirectory =
+      getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor");
+  // Chenab front-panel ports use the 400G optical production profile.
+  writeInterfaceAndManagementPortMapping(
+      mappingDirectory,
+      cfg::PortProfileID::PROFILE_400G_4_PAM4_RS544X2N_OPTICAL,
+      cfg::PortSpeed::FOURHUNDREDG);
+  writePlatformDescriptor(
+      mappingDirectory / "platform_descriptor.json",
+      1,
+      kPlatform,
+      PlatformType::PLATFORM_MINIPACK3N,
+      cfg::AsicType::ASIC_TYPE_CHENAB);
+  const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
+
+  auto switchConfig = generateSwitchConfig(inputs);
+  constexpr int32_t kExpectedFirstManagementInterface = 2252;
+  constexpr int32_t kExpectedSecondManagementInterface = 2251;
+
+  EXPECT_TRUE(switchConfig.vlanPorts()->empty());
+  for (const auto& port : *switchConfig.ports()) {
+    EXPECT_EQ(*port.ingressVlan(), 0) << *port.name();
+  }
+  ASSERT_EQ(switchConfig.vlans()->size(), 1);
+  EXPECT_EQ(*switchConfig.vlans()->front().id(), utility::kDefaultVlanId1);
+  EXPECT_EQ(*switchConfig.defaultVlan(), utility::kDefaultVlanId1);
+
+  auto expectedManagementInterface = utility::createPortInterfaceConfig(
+      InterfaceID(kExpectedFirstManagementInterface),
+      PortID(kManagementPortId));
+  expectedManagementInterface.isVirtual() = true;
+  expectedManagementInterface.isStateSyncDisabled() = true;
+  auto expectedSecondManagementInterface = utility::createPortInterfaceConfig(
+      InterfaceID(kExpectedSecondManagementInterface),
+      PortID(kSecondManagementPortId));
+  expectedSecondManagementInterface.isVirtual() = true;
+  expectedSecondManagementInterface.isStateSyncDisabled() = true;
+  auto expectedLoopbackInterface = utility::createVlanInterfaceConfig(
+      InterfaceID(utility::kFbossLoopbackVlanId),
+      VlanID(utility::kDefaultVlanId1));
+  expectedLoopbackInterface.name().reset();
+  expectedLoopbackInterface.isVirtual() = true;
+  expectedLoopbackInterface.isStateSyncDisabled() = true;
+  const std::vector<cfg::Interface> expectedInterfaces{
+      utility::createPortInterfaceConfig(
+          InterfaceID(utility::kInterfaceVlanIdMin), PortID(1)),
+      expectedManagementInterface,
+      expectedSecondManagementInterface,
+      expectedLoopbackInterface};
+  EXPECT_EQ(*switchConfig.interfaces(), expectedInterfaces);
+
+  // Enabling a management port must mark only its own interface virtual, even
+  // though every port-router interface has vlanID 0 like the port's
+  // ingressVlan.
+  const LinkTopology topology{
+      {.portA = std::string(kManagementPortName),
+       .portB = std::nullopt,
+       .profile = kPortProfile,
+       .hasTransceiver = true}};
+  applyLinkTopology(
+      switchConfig,
+      *inputs.platformMapping,
+      topology,
+      cfg::InterfaceType::PORT);
+  EXPECT_EQ(*switchConfig.interfaces(), expectedInterfaces);
+}
+
+TEST(AgentConfigGenTest, RemovesPortRouterInterfacesOfSubsumedPorts) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+  writeTwoPortGroupMapping(
+      getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor"));
+  const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
+
+  cfg::SwitchConfig switchConfig;
+  utility::addPortRouterInterfacePortToConfig(
+      switchConfig,
+      inputs.platformMapping.get(),
+      PortID(1),
+      kPortProfile,
+      InterfaceID(2001));
+  utility::addPortRouterInterfacePortToConfig(
+      switchConfig,
+      inputs.platformMapping.get(),
+      PortID(2),
+      kPortProfile,
+      InterfaceID(2002));
+  const LinkTopology topology{
+      {.portA = std::string(kPortName),
+       .portB = std::string(kPortName),
+       .profile = kWidePortProfile,
+       .hasTransceiver = true}};
+
+  applyLinkTopology(
+      switchConfig,
+      *inputs.platformMapping,
+      topology,
+      cfg::InterfaceType::PORT);
+
+  ASSERT_EQ(switchConfig.ports()->size(), 1);
+  EXPECT_EQ(*switchConfig.ports()->front().name(), kPortName);
+  EXPECT_TRUE(switchConfig.vlans()->empty());
+  EXPECT_TRUE(switchConfig.vlanPorts()->empty());
+  EXPECT_EQ(
+      *switchConfig.interfaces(),
+      std::vector<cfg::Interface>{
+          utility::createPortInterfaceConfig(InterfaceID(2001), PortID(1))});
 }
 
 TEST(AgentConfigGenTest, SkipsNonInterfacePortForDefaultProfile) {

@@ -701,10 +701,13 @@ cfg::SwitchConfig multiplePortsPerIntfConfig(
                           cfg::Scope scope,
                           std::optional<int32_t> port = std::nullopt) {
     auto i = config.interfaces()->size();
-    auto intf = type == cfg::InterfaceType::VLAN
-        ? createVlanInterfaceConfig(InterfaceID(intfId), VlanID(vlanId))
-        : cfg::Interface{};
-    if (type != cfg::InterfaceType::VLAN) {
+    cfg::Interface intf;
+    if (type == cfg::InterfaceType::VLAN) {
+      intf = createVlanInterfaceConfig(InterfaceID(intfId), VlanID(vlanId));
+    } else if (type == cfg::InterfaceType::PORT) {
+      CHECK(port.has_value());
+      intf = createPortInterfaceConfig(InterfaceID(intfId), PortID(*port));
+    } else {
       intf.name() = folly::to<std::string>(intfId);
       intf.intfID() = intfId;
       intf.vlanID() = vlanId;
@@ -715,10 +718,6 @@ cfg::SwitchConfig multiplePortsPerIntfConfig(
     }
     if (setMac) {
       intf.mac() = getLocalCpuMacStr();
-    }
-    if (type == cfg::InterfaceType::PORT) {
-      CHECK(port.has_value());
-      intf.portID() = *port;
     }
     if (hasSubnet) {
       if (subnets) {

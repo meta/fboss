@@ -429,6 +429,7 @@ void addDefaultProfilePortGraph(
   const auto portProfiles =
       utility::getSafeProfileIDs(platformMapping, supportedPortGroups, options);
 
+  const auto interfaceType = utility::getDefaultInterfaceType(asic);
   auto interfaceVlanID = utility::kInterfaceVlanIdMin;
   auto managementVlanID = utility::kManagementVlanIdMax;
   for (const auto& [portID, profileID] : portProfiles) {
@@ -446,8 +447,17 @@ void addDefaultProfilePortGraph(
       // Allocate regular interface VLANs upward from the low end.
       vlanID = interfaceVlanID++;
     }
-    utility::addRoutedPortToConfig(
-        switchConfig, &platformMapping, portID, profileID, VlanID(vlanID));
+    if (interfaceType == cfg::InterfaceType::PORT) {
+      utility::addPortRouterInterfacePortToConfig(
+          switchConfig,
+          &platformMapping,
+          portID,
+          profileID,
+          InterfaceID(vlanID));
+    } else {
+      utility::addRoutedPortToConfig(
+          switchConfig, &platformMapping, portID, profileID, VlanID(vlanID));
+    }
     if (portType == cfg::PortType::MANAGEMENT_PORT) {
       // Keep the management L3 interface logically up independently of the
       // physical port state, matching the established COOP configuration.
@@ -524,6 +534,9 @@ void enableTopologyPort(
         switchConfig.interfaces()->begin(),
         switchConfig.interfaces()->end(),
         [&](const auto& interface) {
+          if (interface.portID().has_value()) {
+            return *interface.portID() == static_cast<int32_t>(portID);
+          }
           return *interface.vlanID() == *portIt->ingressVlan();
         });
     if (managementInterface == switchConfig.interfaces()->end()) {
@@ -662,7 +675,8 @@ void addControllingPortRequests(
 void applyLinkTopology(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
-    const LinkTopology& topology) {
+    const LinkTopology& topology,
+    cfg::InterfaceType interfaceType) {
   // Resolve every named endpoint before mutating the config so invalid or
   // ambiguous platform mappings fail without partially applying the topology.
   const auto endpoints =
@@ -675,8 +689,8 @@ void applyLinkTopology(
   }
   addControllingPortRequests(
       switchConfig, platformMapping, endpoints, requests);
-  const auto result =
-      utility::applyPortProfileChanges(switchConfig, platformMapping, requests);
+  const auto result = utility::applyPortProfileChanges(
+      switchConfig, platformMapping, requests, {}, interfaceType);
   // Profile changes can collapse a breakout group. Remove the subsumed ports
   // and their dependent VLAN/interface state before enabling the final graph.
   if (!result.subsumedPorts.empty()) {
@@ -950,7 +964,10 @@ cfg::SwitchConfig generateSwitchConfig(
 
     if (inputs.linkTopology) {
       applyLinkTopology(
-          switchConfig, *inputs.platformMapping, *inputs.linkTopology);
+          switchConfig,
+          *inputs.platformMapping,
+          *inputs.linkTopology,
+          utility::getDefaultInterfaceType(*asic));
     }
     // Link tests derive ECMP next hops from non-link-local interface addresses.
     if (inputs.profile == ConfigProfileType::LINK_TEST) {

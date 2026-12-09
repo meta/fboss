@@ -123,11 +123,13 @@ cfg::SwitchConfig generateSwitchConfig(
     const std::map<std::string, std::string>& defaultCommandLineArgs = {});
 
 // Applies requested profiles and modeled LLDP peers, removes ports subsumed by
-// those profiles, and disables ports outside the topology.
+// those profiles, and disables ports outside the topology. Ports the topology
+// adds get router interfaces of interfaceType.
 void applyLinkTopology(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
-    const LinkTopology& topology);
+    const LinkTopology& topology,
+    cfg::InterfaceType interfaceType = cfg::InterfaceType::VLAN);
 
 // Assigns deterministic IPv4 and IPv6 subnets to link-test interfaces.
 void assignLinkTestInterfaceIpAddresses(cfg::SwitchConfig& switchConfig);
