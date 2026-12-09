@@ -86,8 +86,8 @@ class CmdShowInterfacePhy
     info.state()->phyChip()->type() = phy::DataPlanePhyChipType::IPHY;
     info.state()->speed() = cfg::PortSpeed::FOURHUNDREDG;
     info.state()->linkState() = true;
-    info.state()->timeCollected() =
-        static_cast<int32_t>(std::time(nullptr)) - 10;
+    info.state()->timeCollected() = static_cast<int32_t>(
+        std::chrono::system_clock::to_time_t(utils::cliNow()) - 10);
     info.state()->line() = line;
     info.stats()->linkFlapCount() = 15;
     info.stats()->line() = lineStats;

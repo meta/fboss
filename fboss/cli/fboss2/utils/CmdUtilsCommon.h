@@ -15,6 +15,7 @@
 #include <folly/stop_watch.h>
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -341,6 +342,12 @@ const std::string parseTimeToTimeStamp(const long& timeToParse);
 const std::string formatBandwidth(float bandwidthBytesPerSecond);
 long getEpochFromDuration(const int64_t& duration);
 const std::string getDurationStr(folly::stop_watch<>& watch);
+// The current time used when formatting elapsed times. Returns the override
+// when one is set, so documentation samples render the same on every run.
+std::chrono::system_clock::time_point cliNow();
+void setCliNowOverride(
+    std::optional<std::chrono::system_clock::time_point> now);
+
 const std::string getPrettyElapsedTime(const int64_t& start_time);
 
 std::string getUserInfo();

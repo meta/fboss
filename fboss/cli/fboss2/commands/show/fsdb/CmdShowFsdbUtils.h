@@ -11,6 +11,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
 
 namespace facebook::fboss {
 
@@ -48,7 +49,7 @@ inline std::string stalenessFromMillis(int64_t lastEventMillis) {
     return "--";
   }
   auto nowMillis = std::chrono::duration_cast<std::chrono::milliseconds>(
-                       std::chrono::system_clock::now().time_since_epoch())
+                       utils::cliNow().time_since_epoch())
                        .count();
   auto deltaSec = (nowMillis - lastEventMillis) / 1000LL;
   if (deltaSec < 0) {

@@ -75,3 +75,23 @@ TEST(CmdUtilsTest, InternalUserInfoKeepsEnvBehavior) {
 
 } // namespace
 } // namespace facebook::fboss
+
+TEST(CmdUtilsTest, PrettyElapsedTimeUsesPinnedClock) {
+  using namespace std::chrono;
+  const system_clock::time_point pinned{seconds(1'000'000)};
+  facebook::fboss::utils::setCliNowOverride(pinned);
+  EXPECT_EQ(facebook::fboss::utils::cliNow(), pinned);
+  EXPECT_EQ(
+      facebook::fboss::utils::getPrettyElapsedTime(1'000'000 - 90061),
+      "1d 1h 1m 1s");
+  facebook::fboss::utils::setCliNowOverride(std::nullopt);
+  EXPECT_NE(facebook::fboss::utils::cliNow(), pinned);
+}
+
+TEST(CmdUtilsTest, EpochFromDurationUsesPinnedClock) {
+  using namespace std::chrono;
+  facebook::fboss::utils::setCliNowOverride(
+      system_clock::time_point{seconds(1'000'000)});
+  EXPECT_EQ(facebook::fboss::utils::getEpochFromDuration(90'061'000), 909'939);
+  facebook::fboss::utils::setCliNowOverride(std::nullopt);
+}

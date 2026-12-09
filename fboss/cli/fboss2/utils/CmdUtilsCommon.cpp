@@ -145,7 +145,7 @@ long getEpochFromDuration(const int64_t& duration) {
 
   // Get the current epoch in seconds.
   const auto currentEpoch = std::chrono::duration_cast<std::chrono::seconds>(
-      std::chrono::system_clock::now().time_since_epoch());
+      cliNow().time_since_epoch());
 
   return currentEpoch.count() - elapsedSeconds.count();
 }
@@ -159,12 +159,28 @@ const std::string getDurationStr(folly::stop_watch<>& watch) {
   return fmt::format("{:.3f} sec", seconds);
 }
 
+namespace {
+std::optional<std::chrono::system_clock::time_point>& cliNowOverride() {
+  static std::optional<std::chrono::system_clock::time_point> override;
+  return override;
+}
+} // namespace
+
+std::chrono::system_clock::time_point cliNow() {
+  return cliNowOverride().value_or(std::chrono::system_clock::now());
+}
+
+void setCliNowOverride(
+    std::optional<std::chrono::system_clock::time_point> now) {
+  cliNowOverride() = now;
+}
+
 const std::string getPrettyElapsedTime(const int64_t& start_time) {
   /* borrowed from "pretty_timedelta function" in fb_toolkit
      takes an epoch time and returns a pretty string of elapsed time
   */
   auto startTime = std::chrono::seconds(start_time);
-  auto time_now = std::chrono::system_clock::now();
+  auto time_now = cliNow();
   auto elapsed_time = time_now - startTime;
 
   time_t elapsed_convert = std::chrono::system_clock::to_time_t(elapsed_time);

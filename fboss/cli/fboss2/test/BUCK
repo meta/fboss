@@ -118,6 +118,7 @@ cpp_unittest(
         "//fboss/cli/fboss2:cmd-local-options",
         "//fboss/cli/fboss2:cmd-subcommands",
         "//fboss/cli/fboss2:fboss2-lib",
+        "//fboss/cli/fboss2:fboss2-lib-core",
         "//fboss/cli/fboss2:ops-utils",
         "//thrift/lib/cpp2/reflection:testing",
     ],
