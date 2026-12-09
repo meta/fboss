@@ -2862,6 +2862,68 @@ TEST_F(AgentFlowletAclPriorityTest, VerifyUdfAclPriorityWB) {
   verifyAcrossWarmBoots(setup, []() {}, setupPostWarmboot, verifyPostWarmboot);
 }
 
+// One table with the default qualifiers and five UDF groups, the
+// per-table maximum: plain RoCE opcode and BTH reserved plus the
+// three VXLAN-encapsulated RoCE groups.
+class AgentFlowletVxlanAclPriorityTest : public AgentFlowletSwitchingTest {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    auto features = AgentFlowletSwitchingTest::getProductionFeaturesVerified();
+    features.push_back(ProductionFeature::VXLAN_ENCAP);
+    return features;
+  }
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = AgentFlowletSwitchingTest::initialConfig(ensemble);
+    std::vector<std::string> udfGroups = {
+        utility::kUdfAclRoceOpcodeGroupName,
+        utility::kRoceUdfFlowletGroupName,
+        utility::kUdfAclVxlanRoceOpcodeGroupName,
+        utility::kUdfAclVxlanInnerUdpDstPortGroupName,
+        utility::kUdfAclVxlanBthReservedGroupName,
+    };
+    addAclTableConfig(cfg, udfGroups);
+    cfg.udfConfig() = udfConfig();
+    return cfg;
+  }
+
+ protected:
+  static cfg::UdfConfig udfConfig() {
+    return utility::addUdfAclConfig(
+        utility::kUdfOffsetBthOpcode | utility::kUdfOffsetBthReserved |
+        utility::kUdfOffsetVxlanBthOpcode |
+        utility::kUdfOffsetVxlanInnerUdpDstPort |
+        utility::kUdfOffsetVxlanBthReserved);
+  }
+};
+
+TEST_F(AgentFlowletVxlanAclPriorityTest, VerifyUdfAclPriorityWithVxlan) {
+  auto setup = [this]() {
+    this->setup();
+    const auto& ensemble = *getAgentEnsemble();
+    auto newCfg{initialConfig(ensemble)};
+    addAclAndStat(&newCfg, AclType::UDF_ACK_VXLAN, ensemble.isSai());
+    addAclAndStat(&newCfg, AclType::UDF_ACK, ensemble.isSai());
+    addAclAndStat(&newCfg, AclType::UDF_FLOWLET_VXLAN, ensemble.isSai());
+    addAclAndStat(&newCfg, AclType::UDF_FLOWLET, ensemble.isSai());
+    // Keep this at the end since each of the above calls update udfConfig
+    // differently
+    newCfg.udfConfig() = udfConfig();
+    applyNewConfig(newCfg);
+  };
+
+  auto verify = [this]() {
+    verifyAcl(AclType::UDF_ACK_VXLAN);
+    verifyAcl(AclType::UDF_ACK);
+    verifyAcl(AclType::UDF_FLOWLET_VXLAN);
+    verifyAcl(AclType::UDF_FLOWLET);
+  };
+
+  verifyAcrossWarmBoots(setup, verify);
+}
+
 TEST_F(AgentFlowletSwitchingTest, CreateMaxDlbGroups) {
   auto verify = [this] {
     generatePrefixes();
