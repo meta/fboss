@@ -11,7 +11,7 @@
 #include "fboss/lib/link_snapshots/SnapshotManager.h"
 #include <folly/logging/LogConfigParser.h>
 #include <folly/logging/LoggerDB.h>
-#include <folly/logging/test/TestLogHandler.h>
+#include <folly/logging/testing/TestLogHandler.h>
 #include <gtest/gtest.h>
 #include "fboss/lib/link_snapshots/RingBuffer-defs.h"
 
