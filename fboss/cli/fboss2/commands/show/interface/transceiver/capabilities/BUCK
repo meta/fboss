@@ -30,7 +30,7 @@ cpp_library(
     ],
     exported_deps = [
         "//fboss/cli/fboss2:cmd-handler",
-        "//fboss/cli/fboss2:fboss2-lib",
+        "//fboss/cli/fboss2:fboss2-lib-core",
         "//fboss/qsfp_service/if:transceiver-cpp2-types",
     ],
 )

@@ -27,6 +27,6 @@ cpp_library(
     ],
     exported_deps = [
         "//fboss/cli/fboss2:cmd-handler",
-        "//fboss/cli/fboss2:fboss2-lib",
+        "//fboss/cli/fboss2:fboss2-lib-core",
     ],
 )

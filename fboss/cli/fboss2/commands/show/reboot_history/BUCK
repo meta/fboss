@@ -22,7 +22,7 @@ cpp_library(
     deps = [
         "fbsource//xplat/folly/json:dynamic",
         "//fboss/cli/fboss2:cmd-handler",
-        "//fboss/cli/fboss2:fboss2-lib",
+        "//fboss/cli/fboss2:fboss2-lib-core",
         "//fboss/cli/fboss2:table-utils",
         "//fboss/platform/reboot_cause_finder:reboot_history_lib",
         "//fboss/platform/reboot_cause_finder/if:reboot_cause_config-cpp2-types",

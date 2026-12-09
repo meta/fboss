@@ -133,6 +133,7 @@ cpp_library(
         ":cmd-list-header",  # @manual
         ":cmd-subcommands",
         ":fboss2-lib",
+        ":fboss2-lib-core",
         "//fastcli:utils-cpp",
     ],
     exported_external_deps = [
@@ -432,7 +433,7 @@ cpp_library(
     # @autodeps-skip: CanonicalRibResolver.cpp is intentionally also compiled
     # into fboss2-routing-protocol; inferring that binary as this library's
     # provider would create a dependency cycle.
-    name = "fboss2-lib",
+    name = "fboss2-lib-core",
     srcs = [
         "CmdHandlerImplBgp.cpp",
         "CmdList.cpp",
@@ -675,7 +676,6 @@ cpp_library(
         "commands/start/port/CmdStartPort.cpp",
         "commands/start/port/cable_length_measurement/CmdStartPortCableLengthMeasurement.cpp",
         "commands/stop/pcap/CmdStopPcap.cpp",
-        "facebook/CmdList.cpp",
         "facebook/CmdStreamHandler.cpp",
         "utils/CmdClientUtils.cpp",
         "utils/CmdUtils.cpp",
@@ -1207,6 +1207,37 @@ cpp_library(
     ],
 )
 
+cpp_library(
+    name = "cmd-list-facebook-base",
+    srcs = [
+        "facebook/CmdList.cpp",
+    ],
+    deps = [
+        ":commands-show-bgp",
+        ":fboss2-lib-core",
+    ],
+)
+
+cpp_library(
+    name = "fboss2-lib",
+    exported_deps = [
+        ":cmd-list-facebook-base",
+        ":fboss2-lib-core",
+    ],
+)
+
+cpp_library(
+    name = "cmd-list-oss",
+    srcs = [
+        "oss/CmdList.cpp",
+        "oss/CmdListImpl.cpp",
+    ],
+    deps = [
+        ":commands-show-bgp",
+        ":fboss2-lib-core",
+    ],
+)
+
 cpp_binary(
     name = "fboss2",
     srcs = [
@@ -1219,6 +1250,7 @@ cpp_binary(
         ":cmd-init-utils",
         ":cmd-list-header",
         ":fboss2-lib",  # @manual
+        ":fboss2-lib-core",
     ],
     external_deps = [
         "CLI11",
@@ -1243,6 +1275,7 @@ cpp_binary(
         ":cmd-init-utils",
         ":cmd-list-header",
         ":fboss2-lib",  # @manual
+        ":fboss2-lib-core",
     ],
     external_deps = [
         "CLI11",
@@ -1649,7 +1682,7 @@ cpp_library(
         ":cli_metadata-cpp2-types",
         ":cmd-common-utils",
         ":cmd-handler",
-        ":fboss2-lib",
+        ":fboss2-lib-core",
         "//common/network/if:if-cpp2-serialization",
         "//common/network/if:if-cpp2-types",
         "//configerator/structs/neteng/bgp_policy/thrift:bgp_policy-cpp2-serialization",
@@ -1698,6 +1731,7 @@ cpp_binary(
         ":cmd-list-header",
         ":fboss2-config-lib",  # @manual
         ":fboss2-lib",
+        ":fboss2-lib-core",
     ],
     external_deps = [
         "CLI11",
