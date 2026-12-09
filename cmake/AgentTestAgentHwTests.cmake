@@ -200,6 +200,7 @@ add_library(agent_hw_test_src
   fboss/agent/test/agent_hw_tests/AgentTrunkTests.cpp
   fboss/agent/test/agent_hw_tests/AgentTunnelMgrTests.cpp
   fboss/agent/test/agent_hw_tests/AgentVrfTests.cpp
+  fboss/agent/test/agent_hw_tests/AgentVxlanTests.cpp
   fboss/agent/test/agent_hw_tests/AgentVxlanScaleTests.cpp
   fboss/agent/test/agent_hw_tests/AgentRxReasonTests.cpp
   fboss/agent/test/agent_hw_tests/AgentRouteScaleTests.cpp
