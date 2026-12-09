@@ -2422,7 +2422,9 @@ TEST_F(AgentDstIpV6WordWithMaskAclTest, VerifyDstIpV6WordWithMaskDeny) {
 
 namespace {
 constexpr auto kAclTable2Name = "aclTable2";
+constexpr auto kAclTable2GroupName = "aclTable2Group";
 constexpr int kAclTable2ClassIdPriority = 30;
+constexpr int kAclTable2PortBoundPriority = 1;
 constexpr auto kAclTable2LookupClass =
     cfg::AclLookupClassPort::CLASS_PORT_RESTRICTED;
 constexpr int kAclTable2NumEntries = 255;
@@ -2445,7 +2447,7 @@ constexpr auto kSrcDstIpV4Acl = "table2-src-dst-v4";
 // qualifiers plus every source and destination IP qualifier of aclTable2.
 // aclTable2 matches source and destination IPv4 and IPv6, with destination IPv6
 // through masked words 3..0. aclTable2 is filled to 255 entries and is bound
-// by port class ID.
+// by port class ID or directly to the port.
 class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
  protected:
   // The source and destination IP of a test packet. An unset address is the
@@ -2454,6 +2456,8 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     std::optional<std::string> srcIp;
     std::optional<std::string> dstIp;
   };
+
+  virtual bool portBound() const = 0;
 
   void setCmdLineFlagOverrides() const override {
     AgentDstIpWithMaskAclTest::setCmdLineFlagOverrides();
@@ -2464,7 +2468,7 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
   cfg::SwitchConfig initialConfig(
       const AgentEnsemble& ensemble) const override {
     auto cfg = AgentAclCounterTest::initialConfig(ensemble);
-    setAclTable1Qualifiers(&cfg);
+    setAclTable1Qualifiers(ensemble, &cfg);
     addAclTable2(&cfg);
     return cfg;
   }
@@ -2506,10 +2510,41 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     };
   }
 
+  // The default table qualifiers SaiAclTableManager uses on Ebro, without the
+  // IP qualifiers.
+  static std::vector<cfg::AclTableQualifier> ebroDefaultTableQualifiers() {
+    return {
+        cfg::AclTableQualifier::IP_PROTOCOL_NUMBER,
+        cfg::AclTableQualifier::DSCP,
+        cfg::AclTableQualifier::IP_TYPE,
+        cfg::AclTableQualifier::TTL,
+        cfg::AclTableQualifier::LOOKUP_CLASS_L2,
+        cfg::AclTableQualifier::LOOKUP_CLASS_NEIGHBOR,
+        cfg::AclTableQualifier::LOOKUP_CLASS_ROUTE,
+        cfg::AclTableQualifier::ETHER_TYPE,
+        cfg::AclTableQualifier::BTH_OPCODE,
+        cfg::AclTableQualifier::SRC_PORT,
+        cfg::AclTableQualifier::L4_SRC_PORT,
+        cfg::AclTableQualifier::L4_DST_PORT,
+        cfg::AclTableQualifier::TCP_FLAGS,
+        cfg::AclTableQualifier::IP_FRAG,
+        cfg::AclTableQualifier::ICMPV4_TYPE,
+        cfg::AclTableQualifier::ICMPV4_CODE,
+        cfg::AclTableQualifier::ICMPV6_TYPE,
+        cfg::AclTableQualifier::ICMPV6_CODE,
+    };
+  }
+
   // aclTable1 is the default table: its default qualifiers plus
   // ipQualifiers().
-  void setAclTable1Qualifiers(cfg::SwitchConfig* cfg) const {
-    auto qualifiers = broadcomDefaultTableQualifiers();
+  void setAclTable1Qualifiers(
+      const AgentEnsemble& ensemble,
+      cfg::SwitchConfig* cfg) const {
+    auto qualifiers =
+        checkSameAndGetAsicForTesting(ensemble.getL3Asics())->getAsicType() ==
+            cfg::AsicType::ASIC_TYPE_EBRO
+        ? ebroDefaultTableQualifiers()
+        : broadcomDefaultTableQualifiers();
     auto ip = ipQualifiers();
     qualifiers.insert(qualifiers.end(), ip.begin(), ip.end());
     auto* table = utility::getAclTable(
@@ -2518,8 +2553,8 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     table->qualifiers() = qualifiers;
   }
 
-  // aclTable2: the access policy table qualifiers, ipQualifiers() and the port
-  // class ID.
+  // aclTable2: the access policy table qualifiers, ipQualifiers() and, unless
+  // bound to the port, the port class ID.
   std::vector<cfg::AclTableQualifier> aclTable2Qualifiers() const {
     std::vector<cfg::AclTableQualifier> qualifiers = {
         cfg::AclTableQualifier::L4_SRC_PORT,
@@ -2534,19 +2569,41 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     };
     auto ip = ipQualifiers();
     qualifiers.insert(qualifiers.end(), ip.begin(), ip.end());
-    qualifiers.push_back(cfg::AclTableQualifier::LOOKUP_CLASS_PORT);
+    if (!portBound()) {
+      qualifiers.push_back(cfg::AclTableQualifier::LOOKUP_CLASS_PORT);
+    }
     return qualifiers;
   }
 
-  // aclTable2 sits in the default table group.
+  // With class ID, aclTable2 sits in the default table group; bound to the
+  // port, it sits in a table group of its own.
   void addAclTable2(cfg::SwitchConfig* cfg) const {
-    utility::addAclTable(
-        cfg,
-        kAclTable2Name,
-        kAclTable2ClassIdPriority,
-        {cfg::AclTableActionType::PACKET_ACTION,
-         cfg::AclTableActionType::COUNTER},
-        aclTable2Qualifiers());
+    if (!portBound()) {
+      utility::addAclTable(
+          cfg,
+          kAclTable2Name,
+          kAclTable2ClassIdPriority,
+          {cfg::AclTableActionType::PACKET_ACTION,
+           cfg::AclTableActionType::COUNTER},
+          aclTable2Qualifiers());
+      return;
+    }
+    cfg::AclTable table;
+    table.name() = kAclTable2Name;
+    table.priority() = kAclTable2PortBoundPriority;
+    table.actionTypes() = {
+        cfg::AclTableActionType::PACKET_ACTION,
+        cfg::AclTableActionType::COUNTER};
+    table.qualifiers() = aclTable2Qualifiers();
+    cfg::AclTableGroup group;
+    group.name() = kAclTable2GroupName;
+    group.stage() = cfg::AclStage::INGRESS;
+    group.bindPoint() = cfg::AclTableGroupBindPoint::PORT;
+    group.aclTables() = {table};
+    if (!cfg->aclTableGroups()) {
+      cfg->aclTableGroups() = {};
+    }
+    cfg->aclTableGroups()->push_back(std::move(group));
   }
 
   cfg::AclTable* getAclTable2(cfg::SwitchConfig* cfg) const {
@@ -2560,13 +2617,18 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     throw FbossError("No ACL table named ", kAclTable2Name);
   }
 
-  // Test packets come in on one port; aclTable2 applies to it by class ID.
+  // Test packets come in on one port; aclTable2 applies to it by class ID or
+  // directly.
   void bindAclTable2ToIngressPort(cfg::SwitchConfig* cfg) {
     auto ingressPort =
         helper_->ecmpPortDescriptorAt(kDstIpV6WordInjectionPortIndex)
             .phyPortID();
     auto port = utility::findCfgPort(*cfg, ingressPort);
-    port->userMetaData() = kAclTable2LookupClass;
+    if (portBound()) {
+      port->ingressAclTableName() = kAclTable2Name;
+    } else {
+      port->userMetaData() = kAclTable2LookupClass;
+    }
   }
 
   static std::string counterName(const std::string& aclName) {
@@ -2581,7 +2643,9 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     acl.name() = name;
     acl.actionType() = cfg::AclActionType::DENY;
     acl.proto() = 6;
-    acl.lookupClassPort() = kAclTable2LookupClass;
+    if (!portBound()) {
+      acl.lookupClassPort() = kAclTable2LookupClass;
+    }
     auto* table = getAclTable2(cfg);
     ASSERT_TRUE(utility::aclEntrySupported(table, acl)) << name;
     table->aclEntries()->push_back(acl);
@@ -2642,12 +2706,37 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     return match;
   }
 
+  // utility::getAclEntry does not search port bound groups.
+  std::shared_ptr<AclEntry> aclTable2Entry(const std::string& aclName) {
+    auto state = getProgrammedState();
+    if (!portBound()) {
+      return utility::getAclEntry(state, aclName, true);
+    }
+    auto portGroups = state->getPortAclTableGroups();
+    if (!portGroups) {
+      return nullptr;
+    }
+    for (const auto& groupMap : std::as_const(*portGroups)) {
+      for (const auto& [name, group] : std::as_const(*groupMap.second)) {
+        std::ignore = name;
+        for (const auto& [tableName, table] :
+             std::as_const(*group->getAclTableMap())) {
+          std::ignore = tableName;
+          if (auto entry = table->getAclMap()->getNodeIf(aclName)) {
+            return entry;
+          }
+        }
+      }
+    }
+    return nullptr;
+  }
+
   // Each entry in hardware matches its switch state, and aclTable2 is full.
   void verifyAclTable2Programmed(const std::vector<std::string>& aclNames) {
     auto client = getAgentEnsemble()->getHwAgentTestClient(
         getCurrentSwitchIdForTesting());
     for (const auto& aclName : aclNames) {
-      auto acl = utility::getAclEntry(getProgrammedState(), aclName, true);
+      auto acl = aclTable2Entry(aclName);
       ASSERT_NE(acl, nullptr) << aclName;
       EXPECT_TRUE(client->sync_isAclEntrySame(acl->toThrift(), kAclTable2Name))
           << aclName;
@@ -2836,9 +2925,36 @@ class AgentAclTable2ClassIdTest : public AgentAclTable2Test {
         ProductionFeature::MODIFY_ACL_QUALIFIERS,
         ProductionFeature::DST_IPV6_WORD_WITH_MASK_ACL};
   }
+
+ protected:
+  bool portBound() const override {
+    return false;
+  }
+};
+
+class AgentAclTable2PortBoundTest : public AgentAclTable2Test {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {
+        ProductionFeature::PORT_BOUND_INGRESS_ACL,
+        ProductionFeature::MODIFY_ACL_QUALIFIERS,
+        ProductionFeature::DST_IPV6_WORD_WITH_MASK_ACL};
+  }
+
+ protected:
+  bool portBound() const override {
+    return true;
+  }
 };
 
 TEST_F(AgentAclTable2ClassIdTest, AllMatchTypes) {
+  auto setup = [this]() { setupAllMatchTypes(); };
+  auto verify = [this]() { verifyAllMatchTypes(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentAclTable2PortBoundTest, AllMatchTypes) {
   auto setup = [this]() { setupAllMatchTypes(); };
   auto verify = [this]() { verifyAllMatchTypes(); };
   verifyAcrossWarmBoots(setup, verify);
