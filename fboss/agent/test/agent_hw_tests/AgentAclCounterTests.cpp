@@ -2672,6 +2672,11 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     return srcIpAcl(folly::to<std::string>("3fff:0:", i, "::/48"));
   }
 
+  // Source IPv4 198.18.<i>.0/24, which no test packet uses.
+  static cfg::AclEntry srcIpV4Placeholder(int i) {
+    return srcIpAcl(folly::to<std::string>("198.18.", i, ".0/24"));
+  }
+
   // Fills aclTable2 to 255 entries with placeholder entries. They go ahead of
   // the entries already added, so test packets are matched at the bottom of a
   // full table.
@@ -2937,6 +2942,21 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     verifyAclTable2Programmed({kSrcIpV6PrefixAcl});
     verifySrcIpV6Prefix();
   }
+
+  // All 255 entries are source IPv4 prefixes.
+  void setupAllSrcIpV4Prefixes() {
+    programV6AndV4Routes();
+    auto cfg{initialConfig(*getAgentEnsemble())};
+    bindAclTable2ToIngressPort(&cfg);
+    addDenyAcl(&cfg, kSrcIpV4PrefixAcl, srcIpAcl(kAclTable2SrcIpV4Prefix));
+    fillAclTable2(&cfg, srcIpV4Placeholder);
+    applyNewConfig(cfg);
+  }
+
+  void verifyAllSrcIpV4Prefixes() {
+    verifyAclTable2Programmed({kSrcIpV4PrefixAcl});
+    verifySrcIpV4Prefix();
+  }
 };
 
 class AgentAclTable2ClassIdTest : public AgentAclTable2Test {
@@ -2986,6 +3006,12 @@ TEST_F(AgentAclTable2PortBoundTest, AllMatchTypes) {
 TEST_F(AgentAclTable2PortBoundTest, AllSrcIpV6Prefixes) {
   auto setup = [this]() { setupAllSrcIpV6Prefixes(); };
   auto verify = [this]() { verifyAllSrcIpV6Prefixes(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentAclTable2PortBoundTest, AllSrcIpV4Prefixes) {
+  auto setup = [this]() { setupAllSrcIpV4Prefixes(); };
+  auto verify = [this]() { verifyAllSrcIpV4Prefixes(); };
   verifyAcrossWarmBoots(setup, verify);
 }
 
