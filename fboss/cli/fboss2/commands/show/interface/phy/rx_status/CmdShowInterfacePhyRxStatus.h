@@ -13,6 +13,7 @@ namespace facebook::fboss {
 
 struct CmdShowInterfacePhyRxStatusTraits : public ReadCommandTraits {
   using ParentCmd = CmdShowInterfacePhy;
+  using Tags = CliTags<CliTag::Phy>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

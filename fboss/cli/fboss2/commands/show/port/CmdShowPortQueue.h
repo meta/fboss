@@ -18,6 +18,7 @@
 namespace facebook::fboss {
 
 struct CmdShowPortQueueTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Phy>;
   using ParentCmd = CmdShowPort;
   // This command will inherit port list from its parent (ShowPort)
   // NoneArgType indicates that there is no args input

@@ -23,6 +23,7 @@
 namespace facebook::fboss {
 
 struct CmdShowSystemPortTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_SYSTEM_PORT_LIST;
   using ObjectArgType = utils::SystemPortList;

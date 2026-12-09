@@ -20,6 +20,7 @@
 namespace facebook::fboss {
 
 struct CmdShowFabricReachabilityTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   using ParentCmd = CmdShowFabric;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_SWITCH_NAME_LIST;

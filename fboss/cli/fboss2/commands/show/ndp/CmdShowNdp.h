@@ -18,6 +18,7 @@
 namespace facebook::fboss {
 
 struct CmdShowNdpTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_IPV6_LIST;
   using ObjectArgType = std::vector<std::string>;

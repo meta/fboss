@@ -22,6 +22,7 @@
 namespace facebook::fboss {
 
 struct CmdShowRouteDetailsTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_IP_LIST;
   using ParentCmd = CmdShowRoute;

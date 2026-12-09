@@ -27,6 +27,7 @@ namespace facebook::fboss {
 using utils::Table;
 
 struct CmdShowCpuPortTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   using RetType = cli::ShowCpuPortModel;
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the

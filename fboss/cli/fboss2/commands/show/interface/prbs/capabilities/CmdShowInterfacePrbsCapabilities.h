@@ -11,6 +11,7 @@
 namespace facebook::fboss {
 
 struct CmdShowInterfacePrbsCapabilitiesTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Phy>;
   using ParentCmd = CmdShowInterfacePrbs;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

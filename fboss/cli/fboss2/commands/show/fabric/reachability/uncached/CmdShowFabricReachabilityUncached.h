@@ -15,6 +15,7 @@
 namespace facebook::fboss {
 
 struct CmdShowFabricReachabilityUncachedTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   using ParentCmd = CmdShowFabricReachability;
   using RetType = cli::ShowFabricReachabilityModel;
 

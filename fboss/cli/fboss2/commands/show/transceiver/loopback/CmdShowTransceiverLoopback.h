@@ -12,6 +12,7 @@
 namespace facebook::fboss {
 
 struct CmdShowTransceiverLoopbackTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Phy>;
   using ParentCmd = CmdShowTransceiver;
   using ObjectArgType = std::monostate;
   using RetType = std::string;
