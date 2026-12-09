@@ -473,6 +473,11 @@ std::string serializeAgentConfig(
   return apache::thrift::SimpleJSONSerializer::serialize<std::string>(config);
 }
 
+std::unique_ptr<HwAsic> makeTestAsic(const ResolvedAgentConfigInputs& inputs) {
+  return generateHwAsic(generateSwitchSettings(
+      inputs.platformDescriptor, inputs.platformCPUType));
+}
+
 std::map<std::string, std::string> expectedHwTestCommandLineArgs() {
   return {
       {"check_wb_handles", "true"},
@@ -576,6 +581,7 @@ TEST(FeatureDefaultCommandArgsTest, ResolvesMatchingAutomaticFeatures) {
           config,
           "hw_test",
           cfg::AsicType::ASIC_TYPE_TOMAHAWK5,
+          std::nullopt,
           PlatformType::PLATFORM_WEDGE800BACT),
       expected);
 }
@@ -596,7 +602,11 @@ TEST(FeatureDefaultCommandArgsTest, SkipsAsicConditionsWithoutAsicType) {
       {"base", "true"}, {"platform_feature", "true"}};
   EXPECT_EQ(
       resolveFeatureDefaultCommandArgs(
-          config, "hw_test", std::nullopt, PlatformType::PLATFORM_WEDGE800BACT),
+          config,
+          "hw_test",
+          std::nullopt,
+          std::nullopt,
+          PlatformType::PLATFORM_WEDGE800BACT),
       expected);
 }
 
@@ -610,7 +620,11 @@ TEST(FeatureDefaultCommandArgsTest, RejectsEmptyAutomaticConditions) {
 
   EXPECT_THROW(
       resolveFeatureDefaultCommandArgs(
-          config, "hw_test", std::nullopt, PlatformType::PLATFORM_WEDGE800BACT),
+          config,
+          "hw_test",
+          std::nullopt,
+          std::nullopt,
+          PlatformType::PLATFORM_WEDGE800BACT),
       FbossError);
 }
 
@@ -626,6 +640,7 @@ TEST(FeatureDefaultCommandArgsTest, RejectsConflictingArguments) {
           config,
           "hw_test",
           cfg::AsicType::ASIC_TYPE_TOMAHAWK5,
+          std::nullopt,
           PlatformType::PLATFORM_WEDGE800BACT),
       FbossError);
 }
@@ -649,6 +664,7 @@ TEST(
           config,
           "hw_test",
           std::nullopt,
+          std::nullopt,
           PlatformType::PLATFORM_WEDGE800BACT,
           {"explicit_only", "other_profile"}),
       expected);
@@ -661,6 +677,7 @@ TEST(FeatureDefaultCommandArgsTest, RejectsUnknownExplicitFeature) {
       resolveFeatureDefaultCommandArgs(
           config,
           "hw_test",
+          std::nullopt,
           std::nullopt,
           PlatformType::PLATFORM_WEDGE800BACT,
           {"unknown"}),
@@ -783,8 +800,10 @@ TEST(AgentConfigGenTest, GeneratesEmptyDefaultAclTableGroupForChenabTests) {
 
   for (const auto profile : {kProfile, kBenchmarkProfile}) {
     SCOPED_TRACE(std::string(profile));
-    const auto switchConfig = generateSwitchConfig(resolveAgentConfigInputs(
-        fbossRoot, kPlatform, profile, std::nullopt, std::nullopt, "hw_test"));
+    const auto inputs = resolveAgentConfigInputs(
+        fbossRoot, kPlatform, profile, std::nullopt, std::nullopt, "hw_test");
+    const auto switchConfig =
+        generateSwitchConfig(inputs, *makeTestAsic(inputs));
     EXPECT_EQ(*switchConfig.aclTableGroups(), expected);
   }
 }
@@ -795,7 +814,7 @@ TEST(AgentConfigGenTest, GeneratesDefaultAclTableGroup) {
   createTestPlatform(fbossRoot, "test_vendor");
 
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile);
-  const auto switchConfig = generateSwitchConfig(inputs);
+  const auto switchConfig = generateSwitchConfig(inputs, *makeTestAsic(inputs));
 
   cfg::AclTable table;
   table.name() = cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE();
@@ -824,11 +843,11 @@ TEST(AgentConfigGenTest, UsesSaiUserDefinedTrapCommandLineArgumentForCopp) {
   createTestPlatform(fbossRoot, "test_vendor");
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
-  const auto enabledConfig =
-      generateSwitchConfig(inputs, {{"sai_user_defined_trap", "true"}});
-  const auto disabledConfig =
-      generateSwitchConfig(inputs, {{"sai_user_defined_trap", "false"}});
-  const auto unsetConfig = generateSwitchConfig(inputs);
+  const auto enabledConfig = generateSwitchConfig(
+      inputs, *makeTestAsic(inputs), {{"sai_user_defined_trap", "true"}});
+  const auto disabledConfig = generateSwitchConfig(
+      inputs, *makeTestAsic(inputs), {{"sai_user_defined_trap", "false"}});
+  const auto unsetConfig = generateSwitchConfig(inputs, *makeTestAsic(inputs));
 
   const auto& enabledAction = *enabledConfig.cpuTrafficPolicy()
                                    ->trafficPolicy()
@@ -867,7 +886,7 @@ TEST(AgentConfigGenTest, GeneratesDefaultProfilePortGraph) {
       getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor"));
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
-  const auto switchConfig = generateSwitchConfig(inputs);
+  const auto switchConfig = generateSwitchConfig(inputs, *makeTestAsic(inputs));
 
   auto expectedPort = utility::createInterfacePortConfig(
       *inputs.platformMapping,
@@ -910,7 +929,7 @@ TEST(AgentConfigGenTest, AllocatesManagementPortsDownward) {
       getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor"));
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
-  const auto switchConfig = generateSwitchConfig(inputs);
+  const auto switchConfig = generateSwitchConfig(inputs, *makeTestAsic(inputs));
   constexpr int32_t kExpectedFirstManagementVlan = 2252;
   constexpr int32_t kExpectedSecondManagementVlan = 2251;
 
@@ -1005,7 +1024,7 @@ TEST(AgentConfigGenTest, GeneratesPortRouterInterfacesForChenab) {
       cfg::AsicType::ASIC_TYPE_CHENAB);
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
-  auto switchConfig = generateSwitchConfig(inputs);
+  auto switchConfig = generateSwitchConfig(inputs, *makeTestAsic(inputs));
   constexpr int32_t kExpectedFirstManagementInterface = 2252;
   constexpr int32_t kExpectedSecondManagementInterface = 2251;
 
@@ -1111,7 +1130,7 @@ TEST(AgentConfigGenTest, SkipsNonInterfacePortForDefaultProfile) {
       assignmentPath, 1, kPortName, cfg::PortType::FABRIC_PORT);
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
-  const auto switchConfig = generateSwitchConfig(inputs);
+  const auto switchConfig = generateSwitchConfig(inputs, *makeTestAsic(inputs));
 
   EXPECT_TRUE(switchConfig.ports()->empty());
   EXPECT_TRUE(switchConfig.vlanPorts()->empty());
@@ -1159,7 +1178,7 @@ TEST(AgentConfigGenTest, ResolvesSelectedPlatformMappingVariant) {
   EXPECT_EQ(
       *inputs.platformMapping->getPlatformPort(2).mapping()->name(),
       "eth1/1/2");
-  EXPECT_NO_THROW(generateSwitchConfig(inputs));
+  EXPECT_NO_THROW(generateSwitchConfig(inputs, *makeTestAsic(inputs)));
 }
 
 TEST(AgentConfigGenTest, GeneratesPlatformConfig) {
@@ -1607,9 +1626,60 @@ TEST(AgentConfigGenTest, SerializesAndWritesAgentConfig) {
       readFile(outputPath), config);
   EXPECT_EQ(*config.defaultCommandLineArgs(), expectedHwTestCommandLineArgs());
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile);
-  EXPECT_EQ(*config.sw(), generateSwitchConfig(inputs));
+  auto expectedSwitchConfig =
+      generateSwitchConfig(inputs, *makeTestAsic(inputs));
+  expectedSwitchConfig.switchSettings() =
+      generateSwitchSettings(inputs.platformDescriptor, inputs.platformCPUType);
+  EXPECT_EQ(*config.sw(), expectedSwitchConfig);
   EXPECT_EQ(*config.platform(), generatePlatformConfig(inputs));
   EXPECT_TRUE(config.thriftApiToRateLimitInQps()->empty());
+}
+
+TEST(AgentConfigGenTest, AutoEnablesFeaturesByAsicVendor) {
+  folly::test::TemporaryDirectory sourceDirectory;
+  const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+  FeatureConditionValues bcmVendor;
+  bcmVendor.included() = {"ASIC_VENDOR_BCM"};
+  FeatureEnableConditions conditions;
+  conditions.asicVendors() = std::move(bcmVendor);
+  FeatureDefaultCommandArgs bcmOnly;
+  bcmOnly.args() = {{"bcm_only", "true"}};
+  bcmOnly.autoEnableWhen() =
+      std::vector<FeatureEnableConditions>{std::move(conditions)};
+  FeatureDefaultCommandArgsConfig featureConfig;
+  featureConfig.features()["bcm_only"] = std::move(bcmOnly);
+  writeTestFile(
+      fbossRoot / "configs" / "platforms" / "generic" / "forwarding_stack" /
+          "agent" / "feature_default_command_args_config.json",
+      apache::thrift::SimpleJSONSerializer::serialize<std::string>(
+          featureConfig));
+
+  const auto generateArgs = [&fbossRoot]() {
+    folly::test::TemporaryDirectory outputDirectory;
+    const auto outputPath = generateAgentConfig(
+        kPlatform,
+        kProfile,
+        fbossRoot,
+        fs::path(outputDirectory.path().string()));
+    cfg::AgentConfig config;
+    apache::thrift::SimpleJSONSerializer::deserialize(
+        readFile(outputPath), config);
+    return *config.defaultCommandLineArgs();
+  };
+
+  const std::map<std::string, std::string> expectedBcmArgs{
+      {"bcm_only", "true"}};
+  EXPECT_EQ(generateArgs(), expectedBcmArgs);
+
+  writePlatformDescriptor(
+      getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor") /
+          "platform_descriptor.json",
+      1,
+      kPlatform,
+      PlatformType::PLATFORM_WEDGE800BACT,
+      cfg::AsicType::ASIC_TYPE_G202X);
+  EXPECT_TRUE(generateArgs().empty());
 }
 
 TEST(AgentConfigGenTest, GeneratesBenchmarkWithDefaultAsicConfigVariant) {

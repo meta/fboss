@@ -10,11 +10,13 @@
 
 #include <exception>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <thrift/lib/cpp/util/EnumUtils.h>
 
 #include "fboss/configs/platforms/generic/forwarding_stack/utils/FeatureDefaultCommandArgsUtils.h"
 
@@ -34,6 +36,7 @@ TEST(FeatureDefaultCommandArgsConfigTest, ParsesAndResolvesConditions) {
       config,
       "default",
       cfg::AsicType::ASIC_TYPE_TOMAHAWK5,
+      std::nullopt,
       PlatformType::PLATFORM_WEDGE800BACT);
   const std::map<std::string, std::string> expected{
       {"feature_arg", "feature_value"},
@@ -47,8 +50,53 @@ TEST(FeatureDefaultCommandArgsConfigTest, ParsesAndResolvesConditions) {
   };
   EXPECT_EQ(
       resolveFeatureDefaultCommandArgs(
-          config, "link_test", std::nullopt, PlatformType::PLATFORM_MONTBLANC),
+          config,
+          "link_test",
+          std::nullopt,
+          std::nullopt,
+          PlatformType::PLATFORM_MONTBLANC),
       alternativeExpected);
+}
+
+TEST(FeatureDefaultCommandArgsConfigTest, ResolvesAsicVendorConditions) {
+  const auto config = parseFeatureDefaultCommandArgsConfig(
+      R"({"profileDefaultArgs":{"default":{"profile_arg":"profile_value"}},"features":{"bcm_only":{"args":{"bcm_arg":"true"},"autoEnableWhen":[{"configProfiles":{"included":["default"]},"asicVendors":{"included":["ASIC_VENDOR_BCM"]}}]},"not_tajo":{"args":{"not_tajo_arg":"true"},"autoEnableWhen":[{"asicVendors":{"excluded":["ASIC_VENDOR_TAJO"]}}]}}})");
+
+  struct TestCase {
+    std::string_view profile;
+    std::optional<cfg::AsicVendor> asicVendor;
+    std::map<std::string, std::string> expected;
+  };
+  const std::vector<TestCase> testCases{
+      {"default",
+       cfg::AsicVendor::ASIC_VENDOR_BCM,
+       {{"bcm_arg", "true"},
+        {"not_tajo_arg", "true"},
+        {"profile_arg", "profile_value"}}},
+      {"default",
+       cfg::AsicVendor::ASIC_VENDOR_TAJO,
+       {{"profile_arg", "profile_value"}}},
+      {"default",
+       cfg::AsicVendor::ASIC_VENDOR_CHENAB,
+       {{"not_tajo_arg", "true"}, {"profile_arg", "profile_value"}}},
+      {"default", std::nullopt, {{"profile_arg", "profile_value"}}},
+      {"hw_test", cfg::AsicVendor::ASIC_VENDOR_BCM, {{"not_tajo_arg", "true"}}},
+  };
+  for (const auto& testCase : testCases) {
+    SCOPED_TRACE(
+        std::string(testCase.profile) + " " +
+        (testCase.asicVendor
+             ? apache::thrift::util::enumNameSafe(*testCase.asicVendor)
+             : "no vendor"));
+    EXPECT_EQ(
+        resolveFeatureDefaultCommandArgs(
+            config,
+            testCase.profile,
+            std::nullopt,
+            testCase.asicVendor,
+            PlatformType::PLATFORM_WEDGE800BACT),
+        testCase.expected);
+  }
 }
 
 TEST(FeatureDefaultCommandArgsConfigTest, CommentDoesNotAffectResolution) {
@@ -68,7 +116,11 @@ TEST(FeatureDefaultCommandArgsConfigTest, CommentDoesNotAffectResolution) {
   };
   EXPECT_EQ(
       resolveFeatureDefaultCommandArgs(
-          config, "link_test", std::nullopt, PlatformType::PLATFORM_MONTBLANC),
+          config,
+          "link_test",
+          std::nullopt,
+          std::nullopt,
+          PlatformType::PLATFORM_MONTBLANC),
       expected);
 }
 
@@ -80,6 +132,8 @@ TEST(FeatureDefaultCommandArgsConfigTest, RejectsInvalidConfigs) {
       R"({"profileDefaultArgs":{},"features":{"feature":{"args":{"foo":"true"},"autoEnableWhen":[{}]}}})",
       R"({"features":{"feature":{"args":{"foo":"true"},"autoEnableWhen":[{"asicTypes":{"included":["TOMAHAWK5"]}}]}}})",
       R"({"features":{"feature":{"args":{"foo":"true"},"autoEnableWhen":[{"platforms":{"included":["wedge800bact"]}}]}}})",
+      R"({"features":{"feature":{"args":{"foo":"true"},"autoEnableWhen":[{"asicVendors":{"included":["BCM"]}}]}}})",
+      R"({"features":{"feature":{"args":{"foo":"true"},"autoEnableWhen":[{"asicVendors":{}}]}}})",
   };
 
   for (const auto config : invalidConfigs) {

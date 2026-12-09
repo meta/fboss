@@ -2,8 +2,7 @@
   "profileDefaultArgs": {
     "default": {
       "enable_replayer": "true",
-      "multi_switch": "true",
-      "use_full_dlb_scale": "true"
+      "multi_switch": "true"
     },
     "hw_test": {
       "check_wb_handles": "true",
@@ -562,6 +561,26 @@
               "PLATFORM_YANGRA2"
             ]
           }
+        }
+      ]
+    },
+    "use_full_dlb_scale": {
+      "args": {
+        "use_full_dlb_scale": "true"
+      },
+      "autoEnableWhen": [
+        {
+          "configProfiles": {
+            "included": [
+              "default"
+            ]
+          },
+          "asicVendors": {
+            "included": [
+              "ASIC_VENDOR_BCM"
+            ]
+          },
+          "comment": "(D77960296) Production enables full DLB scale only on Broadcom SAI switches, matching the coop sai_bcm feature."
         }
       ]
     },

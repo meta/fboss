@@ -376,24 +376,6 @@ std::pair<fs::path, PlatformDescriptor> resolvePlatformDescriptor(
   return findPlatformDescriptorByDiscovery(platformDirectory, platform);
 }
 
-std::unique_ptr<HwAsic> generateHwAsic(
-    const cfg::SwitchSettings& switchSettings) {
-  if (switchSettings.switchIdToSwitchInfo()->empty()) {
-    throw FbossError("Switch settings do not contain switch information");
-  }
-  // Even for multiple NPU platforms, we should only have one AsicType
-  const auto& [switchId, switchInfo] =
-      *switchSettings.switchIdToSwitchInfo()->begin();
-  auto asicSwitchInfo = switchInfo;
-  // HwAsic stores a per-switch MAC because runtime packet handling uses it and
-  // the constructor enfoces it. For config generation, we only need
-  // HwAsic::isSupported() and ASIC type/vendor methods. The MAC is not relevant
-  // to config generation.
-  constexpr std::string_view kMockAsicMac = "02:00:00:00:00:01";
-  asicSwitchInfo.switchMac() = kMockAsicMac;
-  return HwAsic::makeAsic(switchId, asicSwitchInfo, std::nullopt, std::nullopt);
-}
-
 void addDefaultProfilePortGraph(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
@@ -584,14 +566,26 @@ std::string generateAgentConfigContents(
         inputs.internalInputs.front().string(),
         "; move the declaration to forwarding_stack/facebook/");
   }
+  auto switchSettings =
+      generateSwitchSettings(inputs.platformDescriptor, inputs.platformCPUType);
+  const auto asic = generateHwAsic(switchSettings);
+  // TODO(@joseph5wu) Only update the l2LearningMode for `default` profile. Once
+  // FBOSS Agent team finishes migrating test config to use Software mode for
+  // TH4/5/6, we can remove the profile limitation here
+  if (inputs.profile == ConfigProfileType::DEFAULT) {
+    switchSettings.l2LearningMode() = asic->getDefaultL2LearningMode();
+  }
   auto defaultCommandLineArgs = generateFeatureDefaultCommandArgs(
       fbossRoot,
       ServiceType::AGENT,
       getProfileName(inputs.profile),
       *inputs.platformDescriptor.asicType(),
+      asic->getAsicVendor(),
       *inputs.platformDescriptor.platformType(),
       explicitFeatures);
-  auto switchConfig = generateSwitchConfig(inputs, defaultCommandLineArgs);
+  auto switchConfig =
+      generateSwitchConfig(inputs, *asic, defaultCommandLineArgs);
+  switchConfig.switchSettings() = std::move(switchSettings);
   auto config = assembleAgentConfig(
       std::move(defaultCommandLineArgs),
       std::move(switchConfig),
@@ -907,6 +901,29 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
   };
 }
 
+std::unique_ptr<HwAsic> generateHwAsic(
+    const cfg::SwitchSettings& switchSettings) {
+  if (switchSettings.switchIdToSwitchInfo()->empty()) {
+    throw FbossError("Switch settings do not contain switch information");
+  }
+  // Even for multiple NPU platforms, we should only have one AsicType
+  const auto& [switchId, switchInfo] =
+      *switchSettings.switchIdToSwitchInfo()->begin();
+  auto asicSwitchInfo = switchInfo;
+  // HwAsic stores a per-switch MAC because runtime packet handling uses it and
+  // the constructor enfoces it. For config generation, we only need
+  // HwAsic::isSupported() and ASIC type/vendor methods. The MAC is not relevant
+  // to config generation.
+  constexpr std::string_view kMockAsicMac = "02:00:00:00:00:01";
+  asicSwitchInfo.switchMac() = kMockAsicMac;
+  auto asic =
+      HwAsic::makeAsic(switchId, asicSwitchInfo, std::nullopt, std::nullopt);
+  if (!asic) {
+    throw FbossError("Unable to construct HwAsic from switch settings");
+  }
+  return asic;
+}
+
 cfg::SwitchSettings generateSwitchSettings(
     const PlatformDescriptor& platformDescriptor,
     std::optional<PlatformCPUType> platformCPUType) {
@@ -930,22 +947,9 @@ cfg::SwitchSettings generateSwitchSettings(
 
 cfg::SwitchConfig generateSwitchConfig(
     const ResolvedAgentConfigInputs& inputs,
+    const HwAsic& asic,
     const std::map<std::string, std::string>& defaultCommandLineArgs) {
-  auto switchSettings =
-      generateSwitchSettings(inputs.platformDescriptor, inputs.platformCPUType);
-  auto asic = generateHwAsic(switchSettings);
-  if (!asic) {
-    throw FbossError("Unable to construct HwAsic from switch settings");
-  }
-  // TODO(@joseph5wu) Only update the l2LearningMode for `default` profile. Once
-  // FBOSS Agent team finishes migrating test config to use Software mode for
-  // TH4/5/6, we can remove the profile limitation here
-  if (inputs.profile == ConfigProfileType::DEFAULT) {
-    switchSettings.l2LearningMode() = asic->getDefaultL2LearningMode();
-  }
-
   cfg::SwitchConfig switchConfig;
-  switchConfig.switchSettings() = std::move(switchSettings);
 
   // DEFAULT and LINK_TEST are standalone service configurations, so they need
   // the ASIC's ACL tables, a usable port graph and control-plane policy.
@@ -953,28 +957,28 @@ cfg::SwitchConfig generateSwitchConfig(
   // fixtures construct the required switch state, including their ACL tables.
   if (inputs.profile == ConfigProfileType::DEFAULT ||
       inputs.profile == ConfigProfileType::LINK_TEST) {
-    utility::setupDefaultAclTableGroups(switchConfig, *asic);
-    utility::addDefaultCpuQueueConfig(switchConfig, *asic);
+    utility::setupDefaultAclTableGroups(switchConfig, asic);
+    utility::addDefaultCpuQueueConfig(switchConfig, asic);
     utility::addDefaultCpuTrafficPolicyConfig(
         switchConfig,
-        *asic,
+        asic,
         isCommandLineArgEnabled(
             defaultCommandLineArgs, kSaiUserDefinedTrapArg));
-    addDefaultProfilePortGraph(switchConfig, *inputs.platformMapping, *asic);
+    addDefaultProfilePortGraph(switchConfig, *inputs.platformMapping, asic);
 
     if (inputs.linkTopology) {
       applyLinkTopology(
           switchConfig,
           *inputs.platformMapping,
           *inputs.linkTopology,
-          utility::getDefaultInterfaceType(*asic));
+          utility::getDefaultInterfaceType(asic));
     }
     // Link tests derive ECMP next hops from non-link-local interface addresses.
     if (inputs.profile == ConfigProfileType::LINK_TEST) {
       assignLinkTestInterfaceIpAddresses(switchConfig);
     }
   } else {
-    utility::setupEmptyDefaultAclTableGroup(switchConfig, *asic);
+    utility::setupEmptyDefaultAclTableGroup(switchConfig, asic);
   }
   return switchConfig;
 }

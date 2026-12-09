@@ -22,6 +22,9 @@ struct FeatureEnableConditions {
   // Human-readable rationale for this enablement condition. This field is
   // informational and does not affect command-argument resolution.
   4: optional string comment;
+  // Values must be cfg::AsicVendor enum names from agent/switch_config.thrift,
+  // for example "ASIC_VENDOR_BCM".
+  5: optional FeatureConditionValues asicVendors;
 }
 
 struct FeatureDefaultCommandArgs {

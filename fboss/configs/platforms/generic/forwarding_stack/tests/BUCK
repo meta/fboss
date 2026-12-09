@@ -22,6 +22,7 @@ cpp_unittest(
     deps = [
         "fbsource//third-party/googletest:gtest",
         "//fboss/configs/platforms/generic/forwarding_stack/utils:config_generation_utils",
+        "//thrift/lib/cpp/util:enum_utils",
     ],
 )
 

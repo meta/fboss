@@ -79,7 +79,7 @@ void validateEnableConditions(
     const FeatureEnableConditions& conditions,
     std::string_view featureName) {
   if (!conditions.configProfiles() && !conditions.asicTypes() &&
-      !conditions.platforms()) {
+      !conditions.asicVendors() && !conditions.platforms()) {
     throw FbossError(
         "Feature '",
         featureName,
@@ -92,6 +92,11 @@ void validateEnableConditions(
   if (conditions.asicTypes()) {
     validateConditionValues(*conditions.asicTypes(), "asicTypes condition");
     validateEnumNames<cfg::AsicType>(*conditions.asicTypes(), "ASIC type");
+  }
+  if (conditions.asicVendors()) {
+    validateConditionValues(*conditions.asicVendors(), "asicVendors condition");
+    validateEnumNames<cfg::AsicVendor>(
+        *conditions.asicVendors(), "ASIC vendor");
   }
   if (conditions.platforms()) {
     validateConditionValues(*conditions.platforms(), "platforms condition");
@@ -168,22 +173,25 @@ bool matchesEnum(
   return condition->included()->empty() || matchesValue(*condition->included());
 }
 
-bool matches(
+template <typename Enum>
+bool matchesOptionalEnum(
     const std::optional<FeatureConditionValues>& condition,
-    std::optional<cfg::AsicType> asicType) {
+    std::optional<Enum> value) {
   if (!condition) {
     return true;
   }
-  return asicType && matchesEnum(condition, *asicType);
+  return value && matchesEnum(condition, *value);
 }
 
 bool matchesAllConditions(
     const FeatureEnableConditions& conditions,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
+    std::optional<cfg::AsicVendor> asicVendor,
     PlatformType platformType) {
   return matches(conditions.configProfiles().to_optional(), profile) &&
-      matches(conditions.asicTypes().to_optional(), asicType) &&
+      matchesOptionalEnum(conditions.asicTypes().to_optional(), asicType) &&
+      matchesOptionalEnum(conditions.asicVendors().to_optional(), asicVendor) &&
       matchesEnum(conditions.platforms().to_optional(), platformType);
 }
 
@@ -191,6 +199,7 @@ bool isAutoEnabled(
     const FeatureDefaultCommandArgs& feature,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
+    std::optional<cfg::AsicVendor> asicVendor,
     PlatformType platformType) {
   if (!feature.autoEnableWhen()) {
     return false;
@@ -201,7 +210,7 @@ bool isAutoEnabled(
       conditionAlternatives.end(),
       [&](const auto& conditions) {
         return matchesAllConditions(
-            conditions, profile, asicType, platformType);
+            conditions, profile, asicType, asicVendor, platformType);
       });
 }
 
@@ -263,6 +272,7 @@ std::map<std::string, std::string> resolveFeatureDefaultCommandArgs(
     const FeatureDefaultCommandArgsConfig& config,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
+    std::optional<cfg::AsicVendor> asicVendor,
     PlatformType platformType,
     const std::set<std::string>& explicitFeatures) {
   // Callers may construct the Thrift object directly instead of using the JSON
@@ -287,7 +297,7 @@ std::map<std::string, std::string> resolveFeatureDefaultCommandArgs(
 
   for (const auto& [featureName, feature] : *config.features()) {
     if (explicitFeatures.contains(featureName) ||
-        isAutoEnabled(feature, profile, asicType, platformType)) {
+        isAutoEnabled(feature, profile, asicType, asicVendor, platformType)) {
       mergeArgs(resolved, *feature.args(), featureName);
     }
   }
@@ -299,12 +309,14 @@ std::map<std::string, std::string> generateFeatureDefaultCommandArgs(
     ServiceType serviceType,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
+    std::optional<cfg::AsicVendor> asicVendor,
     PlatformType platformType,
     const std::set<std::string>& explicitFeatures) {
   return resolveFeatureDefaultCommandArgs(
       loadFeatureDefaultCommandArgsConfig(fbossRoot, serviceType),
       profile,
       asicType,
+      asicVendor,
       platformType,
       explicitFeatures);
 }
