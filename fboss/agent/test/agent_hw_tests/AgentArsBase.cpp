@@ -55,7 +55,7 @@ cfg::SwitchConfig AgentArsBase::initialConfig(
 
 bool AgentArsBase::isChenab(const AgentEnsemble& ensemble) const {
   auto hwAsic = checkSameAndGetAsicForTesting(ensemble.getL3Asics());
-  return (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
+  return (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB);
 }
 
 bool AgentArsBase::isTH3(const AgentEnsemble& ensemble) const {
@@ -203,7 +203,7 @@ void AgentArsBase::generateApplyConfig(AclType aclType) {
   utility::addNetworkAIQueueConfig(
       &newCfg, streamType, cfg::QueueScheduling::STRICT_PRIORITY, hwAsic);
   utility::addNetworkAIQosMaps(newCfg, ensemble.getL3Asics());
-  if (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     utility::addCpuQueueConfig(newCfg, ensemble.getL3Asics(), ensemble.isSai());
   }
 

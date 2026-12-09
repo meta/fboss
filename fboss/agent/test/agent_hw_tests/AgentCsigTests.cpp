@@ -71,14 +71,14 @@ class AgentCsigTest : public AgentHwTest {
   bool supportsLegacyLeabaCsig() const {
     return isSupportedOnAllAsics(HwAsic::Feature::CSIG) &&
         checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-            ->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_TAJO;
+            ->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_TAJO;
   }
 
   // Broadcom uses switch-bound TAM INT profiles for standard SAI CSIG.
   bool supportsCommonSaiCsig() const {
     return isSupportedOnAllAsics(HwAsic::Feature::CSIG) &&
         checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-            ->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_BCM;
+            ->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_BCM;
   }
 
   PortID egressPort() const {

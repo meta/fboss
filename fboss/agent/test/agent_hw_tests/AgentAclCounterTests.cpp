@@ -544,7 +544,7 @@ class AgentAclCounterTest : public AgentHwTest {
       case AclType::SRC_PORT_DENY:
         acl->srcPort() = helper_->ecmpPortDescriptorAt(0).phyPortID();
         if (asic->isSupported(HwAsic::Feature::ACL_ENTRY_ETHER_TYPE)) {
-          if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+          if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
             // NON_IP traps packets which are neither v4 nor v6 on Chenab. Set
             // to trap any packet since intention of the test is to verify if
             // packet ingressing on a specific port is trapped

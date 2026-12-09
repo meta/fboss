@@ -23,8 +23,8 @@ class BroadcomAsic : public HwAsic {
   std::optional<uint32_t> getPortSerdesPreemphasis() const override {
     return std::nullopt;
   }
-  AsicVendor getAsicVendor() const override {
-    return HwAsic::AsicVendor::ASIC_VENDOR_BCM;
+  cfg::AsicVendor getAsicVendor() const override {
+    return cfg::AsicVendor::ASIC_VENDOR_BCM;
   }
   uint32_t getNumLanesPerCore() const override {
     return 8;

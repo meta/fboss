@@ -35,7 +35,7 @@ cfg::Vlan createVlanConfig(VlanID id) {
 }
 
 int32_t getDefaultVlanId(const HwAsic& asic) {
-  return asic.getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB ||
+  return asic.getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB ||
           asic.getAsicType() == cfg::AsicType::ASIC_TYPE_P200
       ? kDefaultVlanId1
       : kDefaultVlanId4094;

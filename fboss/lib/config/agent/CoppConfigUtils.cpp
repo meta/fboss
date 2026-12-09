@@ -175,7 +175,7 @@ cfg::QueueScheduling getCpuDefaultQueueScheduling(const HwAsic* hwAsic) {
   // false, but every current Tomahawk5 platform template passes true. Optional
   // role- or feature-selected alternatives are not defaults and are outside
   // this helper's contract.
-  if (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     // Spectrum4 defines only strict-priority CPU queues in COOP, without the
     // scheduling-mode option available to most other platform families.
     return cfg::QueueScheduling::STRICT_PRIORITY;
@@ -201,8 +201,8 @@ cfg::PortQueueRate getPortQueueRate(const HwAsic* hwAsic, uint16_t queueId) {
   // Resolve the final rate and unit from COOP's effective ASIC defaults. In
   // particular, Tajo and Chenab express their policy directly in Kbps; they do
   // not use an intermediate PPS configuration.
-  if (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_TAJO ||
-      hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_TAJO ||
+      hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     return makeKbpsQueueRate(getQueueRate(
         queueId, kLowPriorityKbitsPerSecond, kDefaultPriorityKbitsPerSecond));
   }

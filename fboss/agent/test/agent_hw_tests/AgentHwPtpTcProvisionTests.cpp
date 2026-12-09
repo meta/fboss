@@ -94,7 +94,7 @@ class AgentHwPtpTcProvisionTests : public AgentHwTest {
         config);
     auto ports = ensemble.masterLogicalInterfacePortIds();
     // Use PHY loopback instead of MAC loopback for Broadcom platforms
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_BCM) {
       for (auto& port : *config.ports()) {
         if (port.portType() == cfg::PortType::INTERFACE_PORT) {
           port.loopbackMode() = cfg::PortLoopbackMode::PHY;

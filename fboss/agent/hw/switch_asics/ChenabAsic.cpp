@@ -358,8 +358,8 @@ cfg::Range64 ChenabAsic::getReservedEncapIndexRange() const {
   }
   return HwAsic::getReservedEncapIndexRange();
 }
-HwAsic::AsicVendor ChenabAsic::getAsicVendor() const {
-  return HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+cfg::AsicVendor ChenabAsic::getAsicVendor() const {
+  return cfg::AsicVendor::ASIC_VENDOR_CHENAB;
 }
 std::string ChenabAsic::getVendor() const {
   return "chenab";

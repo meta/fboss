@@ -324,7 +324,7 @@ class AgentTrafficPfcTest : public AgentHwTest {
     if (!FLAGS_list_production_feature && getAgentEnsemble() != nullptr) {
       auto asic =
           checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
-      if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+      if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
         auto ports = masterLogicalInterfacePortIds();
         getAgentEnsemble()->bringDownPorts(ports);
       }
@@ -603,7 +603,7 @@ class AgentTrafficPfcTest : public AgentHwTest {
 
         auto asic =
             checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
-        if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB &&
+        if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB &&
             vlan.has_value()) {
           // If we want to use a provided vlan ID, we need to send packets out
           // switched, so that they egress out of the correct traffic class.
@@ -952,7 +952,7 @@ TEST_F(AgentTrafficPfcGenTest, verifyBufferPoolWatermarks) {
   auto verify = [&]() {
     auto asic = checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
     std::optional<VlanID> vlanId;
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       vlanId = kTxForVlanForChenab;
     }
     utility::triggerPfcGeneration(
@@ -996,7 +996,7 @@ TEST_F(AgentTrafficPfcGenTest, verifyIngressPriorityGroupWatermarks) {
   auto verify = [&]() {
     auto asic = checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
     std::optional<VlanID> vlanId;
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       vlanId = kTxForVlanForChenab;
     }
     utility::triggerPfcGeneration(
@@ -1214,8 +1214,7 @@ class AgentTrafficPfcWatchdogTest : public AgentTrafficPfcGenTest {
       auto txPfcCtrOld = folly::get_default(
           *getLatestPortStats(port).outPfc_(), kLosslessPriority, 0);
       // pass vlan id for chenab to trigger deadlock detection
-      auto vlanId =
-          asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB
+      auto vlanId = asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB
           ? std::make_optional<VlanID>(kTxForVlanForChenab)
           : getVlanIDForTx();
       pumpTraffic(

@@ -746,7 +746,7 @@ class AgentClassIDRouteTest : public AgentRouteTest {
     EXPECT_TRUE(*routeInfo.exists());
     auto asic =
         checkSameAndGetAsicForTesting(this->getAgentEnsemble()->getL3Asics());
-    if (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+    if (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_TAJO) {
       if (FLAGS_set_classid_for_my_subnet_and_ip_routes) {
         this->verifyClassIDHelper<AddrT>(
             ipAddr, cfg::AclLookupClass::DST_CLASS_L3_LOCAL_2);

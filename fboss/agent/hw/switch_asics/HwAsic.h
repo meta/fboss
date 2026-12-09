@@ -687,15 +687,6 @@ class HwAsic {
     ASIC_MODE_HW,
   };
 
-  enum class AsicVendor {
-    ASIC_VENDOR_BCM,
-    ASIC_VENDOR_TAJO,
-    ASIC_VENDOR_CREDO,
-    ASIC_VENDOR_MARVELL,
-    ASIC_VENDOR_CHENAB,
-    ASIC_VENDOR_MOCK,
-    ASIC_VENDOR_FAKE,
-  };
   enum FabricNodeRole {
     SINGLE_STAGE_L1,
     DUAL_STAGE_L1,
@@ -716,7 +707,7 @@ class HwAsic {
   virtual bool isSupported(Feature) const = 0;
   virtual cfg::AsicType getAsicType() const = 0;
   std::string getAsicTypeStr() const;
-  virtual AsicVendor getAsicVendor() const = 0;
+  virtual cfg::AsicVendor getAsicVendor() const = 0;
   virtual AsicMode getAsicMode() const {
     return AsicMode::ASIC_MODE_HW;
   }

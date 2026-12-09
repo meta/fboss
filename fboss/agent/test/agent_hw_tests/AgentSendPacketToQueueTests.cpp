@@ -73,7 +73,7 @@ void AgentSendPacketToQueueTest::checkSendPacket(
     // id 7
     auto sw = getAgentEnsemble()->getSw();
     auto asic = utility::getAsic(*sw, port);
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB &&
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB &&
         isOutOfPort) {
       queueID = kChenabTxQueue;
     } else if (

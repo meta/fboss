@@ -132,7 +132,7 @@ cfg::SwitchConfig onePortPerInterfaceConfig(
     bool enableFabricPorts) {
   cfg::InterfaceType intfType =
       hwSwitch->getPlatform()->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_CHENAB
+          cfg::AsicVendor::ASIC_VENDOR_CHENAB
       ? cfg::InterfaceType::PORT
       : cfg::InterfaceType::VLAN;
   return multiplePortsPerIntfConfig(

@@ -91,7 +91,7 @@ void addTrapPacketAcl(
     // ingress packets in the ASIC SRC port. Chenab does not use ip type.
     std::optional<cfg::IpType> ipType;
     if (asic->isSupported(HwAsic::Feature::ACL_ENTRY_ETHER_TYPE) &&
-        asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       ipType = cfg::IpType::NON_IP;
     }
     addEntry(

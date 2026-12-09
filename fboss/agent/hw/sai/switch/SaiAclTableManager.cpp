@@ -2304,7 +2304,7 @@ std::set<cfg::AclTableQualifier> SaiAclTableManager::getSupportedQualifierSet(
    * capability.
    */
   bool isTajo = platform_->getAsic()->getAsicVendor() ==
-      HwAsic::AsicVendor::ASIC_VENDOR_TAJO;
+      cfg::AsicVendor::ASIC_VENDOR_TAJO;
   bool isJericho2 =
       platform_->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_JERICHO2;
   bool isJericho3 =
@@ -2320,7 +2320,7 @@ std::set<cfg::AclTableQualifier> SaiAclTableManager::getSupportedQualifierSet(
   bool isTomahawk6 =
       platform_->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWK6;
   bool isChenab = platform_->getAsic()->getAsicVendor() ==
-      HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+      cfg::AsicVendor::ASIC_VENDOR_CHENAB;
 
   if (isTajo) {
     std::set<cfg::AclTableQualifier> tajoQualifiers = {

@@ -42,7 +42,7 @@ class SwitchManagerTest : public ManagerTestBase {};
 TEST_F(SwitchManagerTest, CsigTrapRulesDisabledForNonBroadcom) {
   ASSERT_NE(
       saiPlatform->getAsic()->getAsicVendor(),
-      HwAsic::AsicVendor::ASIC_VENDOR_BCM);
+      cfg::AsicVendor::ASIC_VENDOR_BCM);
   ASSERT_TRUE(saiPlatform->getAsic()->isSupported(HwAsic::Feature::CSIG));
   auto* saiSwitch = static_cast<SaiSwitch*>(saiPlatform->getHwSwitch());
   EXPECT_FALSE(saiApiTable->switchApi().getAttribute(

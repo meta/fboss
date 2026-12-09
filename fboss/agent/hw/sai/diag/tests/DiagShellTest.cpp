@@ -356,7 +356,7 @@ TEST_F(DiagStartupTest, StartupTimeoutDoesNotQueueTheCommand) {
   auto state = std::make_shared<SdkState>();
   state->allowStartup = false;
   SdkDiagShell shell(state);
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_BCM, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_BCM, &shell);
   FLAGS_diag_shell_read_timeout_ms = 50;
   EXPECT_THROW(run(server), FbossError);
   int available = -1;
@@ -370,7 +370,7 @@ TEST_F(DiagStartupTest, RetryAfterStartupTimeoutStillWaitsForReadiness) {
   auto state = std::make_shared<SdkState>();
   state->allowStartup = false;
   SdkDiagShell shell(state);
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_BCM, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_BCM, &shell);
   FLAGS_diag_shell_read_timeout_ms = 50;
   EXPECT_THROW(run(server), FbossError);
   {
@@ -386,7 +386,7 @@ TEST_F(DiagStartupTest, RetryAfterStartupTimeoutStillWaitsForReadiness) {
 TEST_F(DiagStartupTest, BufferedStartupAndReconnectPreserveCommands) {
   auto state = std::make_shared<SdkState>();
   SdkDiagShell shell(state);
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_BCM, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_BCM, &shell);
   EXPECT_NE(run(server).find("CSIG_SETUP_RV=0"), std::string::npos);
   EXPECT_NE(run(server).find("CSIG_SETUP_RV=0"), std::string::npos);
   EXPECT_EQ(state->starts, 1);
@@ -400,7 +400,7 @@ TEST_F(DiagStartupTest, AcceptsPromptAfterLargeStartupOutput) {
   auto state = std::make_shared<SdkState>();
   state->startupPrefix = std::string(8192, 'x');
   SdkDiagShell shell(state);
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_BCM, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_BCM, &shell);
   EXPECT_NE(run(server).find("CSIG_SETUP_RV=0"), std::string::npos);
 }
 
@@ -411,7 +411,7 @@ TEST_F(DiagStartupTest, StreamingReaderAcknowledgesStartupBeforeCommands) {
   shell.consumeInput(std::make_unique<std::string>("\n"), nullptr);
   EXPECT_NE(shell.readOutput(500).find("drivshell>"), std::string::npos);
   shell.disconnect();
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_BCM, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_BCM, &shell);
   EXPECT_NE(run(server).find("CSIG_SETUP_RV=0"), std::string::npos);
   EXPECT_EQ(state->starts, 1);
 }
@@ -421,7 +421,7 @@ TEST_F(DiagStartupTest, PartialStartupPromptSurvivesTimeoutAndReconnect) {
   state->splitPrompt = true;
   state->allowPromptTail = false;
   SdkDiagShell shell(state);
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_BCM, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_BCM, &shell);
   FLAGS_diag_shell_read_timeout_ms = 50;
   EXPECT_THROW(run(server), FbossError);
   {
@@ -436,14 +436,14 @@ TEST_F(DiagStartupTest, PartialStartupPromptSurvivesTimeoutAndReconnect) {
 
 TEST_F(DiagStartupTest, PythonShellDoesNotWaitForBroadcomPrompt) {
   InputDiagShell shell;
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_TAJO, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_TAJO, &shell);
   FLAGS_diag_shell_read_timeout_ms = 20;
   EXPECT_EQ(run(server), "");
 }
 
 TEST_F(DiagStartupTest, UnsupportedDialectFailureReleasesConnection) {
   InputDiagShell shell;
-  DiagCmdServer server(HwAsic::AsicVendor::ASIC_VENDOR_FAKE, &shell);
+  DiagCmdServer server(cfg::AsicVendor::ASIC_VENDOR_FAKE, &shell);
   EXPECT_THROW(run(server), FbossError);
   EXPECT_TRUE(shell.tryConnect());
   shell.disconnect();

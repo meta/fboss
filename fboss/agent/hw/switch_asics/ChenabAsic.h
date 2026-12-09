@@ -18,7 +18,7 @@ namespace facebook::fboss {
 class ChenabAsic : public HwAsic {
  public:
   using HwAsic::HwAsic;
-  AsicVendor getAsicVendor() const override;
+  cfg::AsicVendor getAsicVendor() const override;
   std::string getVendor() const override;
   bool isSupported(Feature feature) const override;
   cfg::AsicType getAsicType() const override;

@@ -150,7 +150,7 @@ void SaiSwitchEnsemble::init(const TestEnsembleInitInfo& info) {
   auto platform =
       initSaiPlatform(std::move(agentConfig), getHwSwitchFeatures(), 0);
   if (platform->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_TAJO ||
+          cfg::AsicVendor::ASIC_VENDOR_TAJO ||
       platform->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_JERICHO3 ||
       platform->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_JERICHO4) {
     FLAGS_classid_for_unresolved_routes = true;

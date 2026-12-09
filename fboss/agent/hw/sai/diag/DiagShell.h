@@ -155,7 +155,7 @@ class StreamingDiagShellServer : public DiagShell {
 class DiagCmdServer {
  public:
   explicit DiagCmdServer(const SaiSwitch* hw, DiagShell* diagShell);
-  DiagCmdServer(HwAsic::AsicVendor vendor, DiagShell* diagShell);
+  DiagCmdServer(cfg::AsicVendor vendor, DiagShell* diagShell);
   ~DiagCmdServer() noexcept;
   DiagCmdServer(const DiagCmdServer&) = delete;
   DiagCmdServer& operator=(const DiagCmdServer&) = delete;
@@ -168,7 +168,7 @@ class DiagCmdServer {
       std::unique_ptr<ClientInformation> client);
 
  private:
-  HwAsic::AsicVendor getAsicVendor() const;
+  cfg::AsicVendor getAsicVendor() const;
   void waitForStartup();
   std::string produceOutput(int timeoutMs = 0);
   std::string getDelimiterDiagCmd(const std::string& UUID) const;
@@ -176,7 +176,7 @@ class DiagCmdServer {
   const SaiSwitch* hw_;
   DiagShell* diagShell_;
   const std::string uuid_; // UUID used for I/O
-  std::optional<HwAsic::AsicVendor> vendor_;
+  std::optional<cfg::AsicVendor> vendor_;
 };
 
 } // namespace facebook::fboss

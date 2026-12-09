@@ -139,7 +139,7 @@ std::optional<SaiPortTraits::Attributes::SystemPortId> getSystemPortId(
     const SaiPlatform* platform,
     PortID portId) {
   if (platform->getAsic()->getAsicVendor() ==
-      HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+      cfg::AsicVendor::ASIC_VENDOR_TAJO) {
     return std::optional<SaiPortTraits::Attributes::SystemPortId>{
         portId + platform->getAsic()->getSflowPortIDOffset()};
   }
@@ -494,7 +494,7 @@ PortSaiId SaiPortManager::addPortImpl(const std::shared_ptr<Port>& swPort) {
   if (asicPrbs.enabled().value()) {
     initAsicPrbsStats(swPort);
     if (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+        cfg::AsicVendor::ASIC_VENDOR_BCM) {
       // linkscan is disabled after enabling PRBS on bcm platforms, thus need to
       // trigger port link state update from FBOSS
       platform_->getHwSwitch()->syncPortLinkState(swPort->getID());
@@ -649,7 +649,7 @@ void SaiPortManager::changePortImpl(
     if (newAsicPrbsEnabled) {
       initAsicPrbsStats(newPort);
       if (platform_->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+          cfg::AsicVendor::ASIC_VENDOR_BCM) {
         // linkscan is disabled after enabling PRBS on bcm platforms, thus need
         // to trigger port link state update from FBOSS
         platform_->getHwSwitch()->syncPortLinkState(newPort->getID());
@@ -1066,7 +1066,7 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
       auto flowletCfgPtr = swPort->getPortFlowletConfig().value();
       arsEnable = true;
       if (platform_->getAsic()->getAsicVendor() !=
-          HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+          cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
         arsPortLoadScalingFactor = flowletCfgPtr->getScalingFactor();
         arsPortLoadPastWeight = flowletCfgPtr->getLoadWeight();
         if (platform_->getAsic()->isSupported(
@@ -2151,7 +2151,7 @@ SaiPortManager::serdesAttributesFromSwPinConfigs(
           txPost3.push_back(zeroPreemphasis ? 0 : *tx->post3());
           txPre2.push_back(zeroPreemphasis ? 0 : *tx->pre2());
           if (platform_->getAsic()->getAsicVendor() ==
-              HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+              cfg::AsicVendor::ASIC_VENDOR_TAJO) {
             if (auto lutMode = tx->lutMode()) {
               txLutMode.push_back(zeroPreemphasis ? 0 : *lutMode);
             }
@@ -2310,7 +2310,7 @@ SaiPortManager::serdesAttributesFromSwPinConfigs(
     setTxRxAttr(attrs, SaiPortSerdesTraits::Attributes::TxFirPost3{}, txPost3);
 
     if (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+        cfg::AsicVendor::ASIC_VENDOR_TAJO) {
       setTxRxAttr(
           attrs, SaiPortSerdesTraits::Attributes::TxLutMode{}, txLutMode);
     }
@@ -2445,7 +2445,7 @@ SaiPortManager::serdesAttributesFromSwPinConfigs(
 
   if (numExpectedRxLanes &&
       platform_->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+          cfg::AsicVendor::ASIC_VENDOR_TAJO) {
     setTxRxAttr(
         attrs, SaiPortSerdesTraits::Attributes::RxCtleCode{}, rxCtleCode);
 

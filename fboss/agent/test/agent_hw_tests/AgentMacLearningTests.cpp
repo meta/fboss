@@ -122,7 +122,7 @@ class AgentMacLearningTest : public AgentHwTest {
   // brcm-sai lists FDB entries only from 13.0
   bool sdkListsFdbEntries() const {
     const auto asic = checkSameAndGetAsic(getAgentEnsemble()->getL3Asics());
-    return asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_BCM ||
+    return asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_BCM ||
         asic->saiSdkAtLeast("13.0_ea_odp");
   }
 

@@ -128,8 +128,7 @@ class AgentPortBandwidthTest : public AgentHwTest {
     // platforms send the packet switched. Either way, target the NPU under
     // test (switchId is used only for the switched, no-port case).
     std::optional<PortDescriptor> port;
-    if (getHwAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (getHwAsic()->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       port = PortDescriptor(getPort0());
     }
     getAgentEnsemble()->sendPacketAsync(
@@ -454,8 +453,7 @@ void AgentPortBandwidthTest::verifyPortRateTraffic(cfg::PortSpeed portSpeed) {
   auto setup = [&]() {
     auto port = getProgrammedState()->getPorts()->getNodeIf(getPort0());
     if (port->getSpeed() != portSpeed ||
-        getHwAsic()->getAsicVendor() !=
-            HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        getHwAsic()->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       auto newCfg{initialConfig(*(this->getAgentEnsemble()))};
       utility::configurePortGroup(
           getAgentEnsemble()->getPlatformMapping(),

@@ -154,7 +154,7 @@ uint32_t AgentMirrorOnDropStatelessTest::getExpectedModPacketIngressPortId(
     PortID port) const {
   // Tajo exports FBOSS port IDs; XGS exports SDK logical port IDs.
   if (hwAsicForPort(port)->getAsicVendor() ==
-      HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+      cfg::AsicVendor::ASIC_VENDOR_TAJO) {
     return static_cast<uint32_t>(port);
   }
   std::optional<uint32_t> hwLogicalPortId;

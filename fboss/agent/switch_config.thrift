@@ -1924,6 +1924,16 @@ enum AsicType {
   ASIC_TYPE_P200 = 26,
 }
 
+enum AsicVendor {
+  ASIC_VENDOR_BCM = 1,
+  ASIC_VENDOR_TAJO = 2,
+  ASIC_VENDOR_CREDO = 3,
+  ASIC_VENDOR_MARVELL = 4,
+  ASIC_VENDOR_CHENAB = 5,
+  ASIC_VENDOR_MOCK = 6,
+  ASIC_VENDOR_FAKE = 7,
+}
+
 /**
  * The configuration for an interface
  */

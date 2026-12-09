@@ -90,7 +90,7 @@ std::vector<sai_int32_t> SaiAclTableManager::getActionTypeList(
     return cfgActionTypeListToSaiActionTypeList(aclActionTypes);
   } else {
     bool isTajo = platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_TAJO;
+        cfg::AsicVendor::ASIC_VENDOR_TAJO;
     bool isJericho2 = platform_->getAsic()->getAsicType() ==
         cfg::AsicType::ASIC_TYPE_JERICHO2;
     bool isJericho3 = platform_->getAsic()->getAsicType() ==
@@ -98,7 +98,7 @@ std::vector<sai_int32_t> SaiAclTableManager::getActionTypeList(
     bool isJericho4 = platform_->getAsic()->getAsicType() ==
         cfg::AsicType::ASIC_TYPE_JERICHO4;
     bool isChenab = platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+        cfg::AsicVendor::ASIC_VENDOR_CHENAB;
 
     bool isQumran4d = platform_->getAsic()->getAsicType() ==
         cfg::AsicType::ASIC_TYPE_QUMRAN4D;

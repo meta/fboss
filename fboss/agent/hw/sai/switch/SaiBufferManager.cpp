@@ -78,10 +78,10 @@ void assertMaxBufferPoolSize(const SaiPlatform* platform) {
     return;
   }
   auto asic = platform->getAsic();
-  if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+  if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_TAJO) {
     return;
   }
-  if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     return;
   }
   auto availableBuffer = getSwitchEgressPoolAvailableSize(platform);
@@ -246,7 +246,7 @@ void SaiBufferManager::setupEgressBufferPool(
     uint64_t newSize = FLAGS_egress_buffer_pool_size *
         platform_->getAsic()->getNumMemoryBuffers();
     if (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       newSize =
           roundup(newSize, platform_->getAsic()->getPacketBufferUnitSize());
     }
@@ -325,7 +325,7 @@ void SaiBufferManager::setupIngressBufferPool(
   }
   SaiBufferPoolTraits::Attributes::ThresholdMode thresholdMode =
       platform_->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_CHENAB
+          cfg::AsicVendor::ASIC_VENDOR_CHENAB
       ? SAI_BUFFER_POOL_THRESHOLD_MODE_DYNAMIC
       : SAI_BUFFER_POOL_THRESHOLD_MODE_STATIC;
   SaiBufferPoolTraits::CreateAttributes attributes{
@@ -376,7 +376,7 @@ void SaiBufferManager::setupIngressEgressBufferPool(
     poolSize = FLAGS_ingress_egress_buffer_pool_size *
         platform_->getAsic()->getNumCores();
     if (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       poolSize =
           roundup(poolSize, platform_->getAsic()->getPacketBufferUnitSize());
     }

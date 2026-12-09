@@ -487,7 +487,7 @@ class AgentCoppTest : public AgentHwTest {
     // no l2 bridging, need to create L3 loop or chenab in which case l3 rifs
     // are used
     return !this->isSupportedOnAllAsics(HwAsic::Feature::BRIDGE_PORT_8021Q) ||
-        asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+        asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB;
   }
 
   void setupL3EcmpLoopIf() {
@@ -1066,7 +1066,7 @@ TYPED_TEST(AgentCoppTest, CpuPortIpv6LinkLocalUcastIp) {
       packetComparatorFn = utility::makePacketComparator(fields);
     }
     bool outOfPort = false; /* route link local packet */
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB ||
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB ||
         asic->getAsicType() == cfg::AsicType::ASIC_TYPE_P200) {
       outOfPort = true; /* routing link local packet is not supported */
       skipTtlDecrement =
@@ -1317,7 +1317,7 @@ TYPED_TEST(AgentCoppTest, UnresolvedRouteNextHopToLowPriQueue) {
     auto asic =
         checkSameAndGetAsicForTesting(this->getAgentEnsemble()->getL3Asics());
     FLAGS_classid_for_unresolved_routes =
-        (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
+        (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_CHENAB);
     this->setup();
     utility::EcmpSetupAnyNPorts6 ecmp6(this->getProgrammedState());
     auto wrapper = this->getSw()->getRouteUpdater();

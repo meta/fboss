@@ -229,7 +229,7 @@ void addDefaultAclTable(
   // and acl stage and retire this check
   const auto asicType = asic.getAsicType();
   const auto isChenab =
-      asic.getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+      asic.getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB;
 
   /* Create default ACL table similar to whats being done in Agent today */
   const auto defaultTableIndex = group->aclTables()->size();

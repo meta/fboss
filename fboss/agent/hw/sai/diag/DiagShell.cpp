@@ -149,9 +149,9 @@ DiagShell::DiagShell(const SaiSwitch* hw) : hw_(hw) {
 
 std::unique_ptr<Repl> DiagShell::makeRepl() const {
   switch (hw_->getPlatform()->getAsic()->getAsicVendor()) {
-    case HwAsic::AsicVendor::ASIC_VENDOR_BCM:
+    case cfg::AsicVendor::ASIC_VENDOR_BCM:
       return std::make_unique<SaiRepl>(hw_->getSaiSwitchId());
-    case HwAsic::AsicVendor::ASIC_VENDOR_TAJO:
+    case cfg::AsicVendor::ASIC_VENDOR_TAJO:
 #if defined(TAJO_SDK_VERSION_1_42_8)
       return std::make_unique<PythonRepl>(ptys_->file.fd());
 #else
@@ -159,7 +159,7 @@ std::unique_ptr<Repl> DiagShell::makeRepl() const {
           "The Python REPL shell is no longer available through diag_shell "
           "for this SDK version. Please use the fboss_leaba_shell tool instead.");
 #endif
-    case HwAsic::AsicVendor::ASIC_VENDOR_CHENAB:
+    case cfg::AsicVendor::ASIC_VENDOR_CHENAB:
 #if defined(FBOSS_HAS_PYTHON_REPL)
       return std::make_unique<PythonRepl>(ptys_->file.fd());
 #else
@@ -390,12 +390,12 @@ DiagCmdServer::DiagCmdServer(const SaiSwitch* hw, DiagShell* diagShell)
       diagShell_(diagShell),
       uuid_(boost::uuids::to_string(boost::uuids::random_generator()())) {}
 
-DiagCmdServer::DiagCmdServer(HwAsic::AsicVendor vendor, DiagShell* diagShell)
+DiagCmdServer::DiagCmdServer(cfg::AsicVendor vendor, DiagShell* diagShell)
     : DiagCmdServer(nullptr, diagShell) {
   vendor_ = vendor;
 }
 
-HwAsic::AsicVendor DiagCmdServer::getAsicVendor() const {
+cfg::AsicVendor DiagCmdServer::getAsicVendor() const {
   if (vendor_) {
     return *vendor_;
   }
@@ -409,10 +409,10 @@ std::string DiagCmdServer::getDelimiterDiagCmd(const std::string& UUID) const {
    * which varies between platform.
    */
   switch (getAsicVendor()) {
-    case HwAsic::AsicVendor::ASIC_VENDOR_BCM:
+    case cfg::AsicVendor::ASIC_VENDOR_BCM:
       return UUID + "\n";
-    case HwAsic::AsicVendor::ASIC_VENDOR_TAJO:
-    case HwAsic::AsicVendor::ASIC_VENDOR_CHENAB:
+    case cfg::AsicVendor::ASIC_VENDOR_TAJO:
+    case cfg::AsicVendor::ASIC_VENDOR_CHENAB:
       return folly::to<std::string>("print('", UUID, "')\n");
     default:
       throw FbossError("Shell not supported for fake platforms");
@@ -424,7 +424,7 @@ std::string& DiagCmdServer::cleanUpOutput(
     std::string& output,
     const std::string& input) {
   switch (getAsicVendor()) {
-    case HwAsic::AsicVendor::ASIC_VENDOR_BCM:
+    case cfg::AsicVendor::ASIC_VENDOR_BCM:
       // Clean up the back of the string
       if (!output.empty() && !input.empty()) {
         std::string shell = kBcmDiagPrompt;
@@ -441,8 +441,8 @@ std::string& DiagCmdServer::cleanUpOutput(
         }
       }
       return output;
-    case HwAsic::AsicVendor::ASIC_VENDOR_TAJO:
-    case HwAsic::AsicVendor::ASIC_VENDOR_CHENAB:
+    case cfg::AsicVendor::ASIC_VENDOR_TAJO:
+    case cfg::AsicVendor::ASIC_VENDOR_CHENAB:
       return output;
     default:
       throw FbossError("Shell not supported for fake platforms");
@@ -469,7 +469,7 @@ std::string DiagCmdServer::diagCmd(
   // or the input gets mixed up.
   diagShell_->consumeInput(
       std::make_unique<std::string>("\n"), std::move(client));
-  if (getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_BCM &&
+  if (getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_BCM &&
       !diagShell_->hasSeenStartupPrompt()) {
     waitForStartup();
   } else {
