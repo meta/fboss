@@ -9,6 +9,7 @@
 #include "fboss/agent/packet/IPProto.h"
 #include "fboss/agent/packet/PktFactory.h"
 #include "fboss/agent/packet/PktUtil.h"
+#include "fboss/agent/packet/bcm/DnxModHeader.h"
 #include "fboss/agent/test/AgentHwTest.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/TestUtils.h"
@@ -289,6 +290,9 @@ class AgentMirrorOnDropDnxTest
     return (0x10 << 16) | trapId;
   }
 
+  // Validate a collected DNX report and its sampled packet, accounting for
+  // eventor and CPU prefixes. Return the CPU/NIF classification; missing outer
+  // IPv6 or UDP headers return NONE because validation cannot continue.
   DroppedPacketType validateMirrorOnDropPacket(
       folly::IOBuf* recvBuf,
       folly::IOBuf* sentBuf,
@@ -326,33 +330,36 @@ class AgentMirrorOnDropDnxTest
 
     // Eventor port limits the payload to 128 bytes, including the MOD header,
     // so original packet payload is truncated to 96 bytes.
-    // Also, on 12.x, a 12-byte eventor header is added before MOD header.
+    // SDK 12.x adds a 12-byte eventor prefix; SDK 14.2 reports start directly
+    // with the MOD header. The fixed report and sample sizes locate the prefix.
     int truncateSize = kTruncateSize;
     if (portType == cfg::PortType::EVENTOR_PORT) {
       truncateSize = kEventorPayloadSize;
-      cursor.skip(12); // eventor sequence number, timestamp, sample
+      const auto reportSize = DnxModHeader::kSize + kEventorPayloadSize;
+      if (content.size() != reportSize && content.size() != reportSize + 12) {
+        throw FbossError(
+            "Unexpected eventor MOD report length: ", content.size());
+      }
+      cursor.skip(content.size() - reportSize);
     }
 
     // Validate MoD header
+    const auto modHeader = DnxModHeader::deserialize(cursor);
+    EXPECT_EQ(modHeader.version, 0);
+    EXPECT_EQ(modHeader.eventId, static_cast<uint8_t>(eventId));
+    const auto gotSSPA = modHeader.sspa;
+    const auto gotDSPA = modHeader.dspa;
     DroppedPacketType droppedPacketType;
-    EXPECT_EQ(cursor.readBE<int8_t>() >> 4, 0); // higher 4 bits = version
-    cursor.skip(2); // reserved fields
-    EXPECT_EQ(cursor.readBE<int8_t>(), eventId);
-    cursor.skip(4); // sequence number
-    cursor.skip(8); // timestamp
-    int32_t gotSSPA = cursor.readBE<int32_t>();
-    int32_t gotDSPA = cursor.readBE<int32_t>();
     if (gotSSPA == 0) {
       // An extra 21-byte system header is added for CPU packets.
       cursor.skip(21);
       truncateSize -= 21;
       droppedPacketType = DroppedPacketType::CPU;
     } else {
-      EXPECT_EQ(gotSSPA, sspa);
+      EXPECT_EQ(gotSSPA, static_cast<uint32_t>(sspa));
       droppedPacketType = DroppedPacketType::NIF;
     }
-    EXPECT_EQ(gotDSPA, dspa);
-    cursor.skip(8); // reserved fields
+    EXPECT_EQ(gotDSPA, static_cast<uint32_t>(dspa));
 
     EXPECT_EQ(cursor.totalLength(), truncateSize);
     auto payload = folly::IOBuf::copyBuffer(cursor.data(), truncateSize);

@@ -58,7 +58,13 @@ target_link_libraries(xgs_psamp_mod
   Folly::folly
 )
 
+add_library(dnx_mod_header
+  fboss/agent/packet/bcm/DnxModHeader.cpp
+)
 
+target_link_libraries(dnx_mod_header
+  Folly::folly
+)
 
 add_library(sampled_packet_decoder
   fboss/agent/packet/SampledPacketDecoder.cpp
@@ -142,8 +148,18 @@ target_link_libraries(tajo_punt_header_test
 
 gtest_discover_tests(tajo_punt_header_test)
 
+add_executable(dnx_mod_header_test
+  fboss/util/oss/TestMain.cpp
+  fboss/agent/packet/bcm/test/DnxModHeaderTest.cpp
+)
 
+target_link_libraries(dnx_mod_header_test
+  dnx_mod_header
+  ${GTEST}
+  ${LIBGMOCK_LIBRARIES}
+)
 
+gtest_discover_tests(dnx_mod_header_test)
 
 add_executable(sampled_packet_decoder_test
   fboss/util/oss/TestMain.cpp
