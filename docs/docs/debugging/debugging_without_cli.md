@@ -10,7 +10,7 @@ keywords:
     - journalctl
     - crash dumps
 oncall: fboss_oss
-sidebar_position: 3
+sidebar_position: 5
 ---
 
 # Debugging FBOSS Without CLI
