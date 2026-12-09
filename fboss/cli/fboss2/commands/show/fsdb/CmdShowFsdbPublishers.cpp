@@ -9,6 +9,9 @@
  */
 
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbPublishers.h"
+
+#include <algorithm>
+#include <vector>
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
 #include <fmt/core.h>
@@ -177,11 +180,29 @@ CmdShowFsdbPublishers::RetType CmdShowFsdbPublishers::queryClient(
   return pubInfos;
 }
 
+namespace {
+// The thrift map is an F14FastMap, whose iteration order is unspecified;
+// print rows in id order so the output is stable.
+std::vector<const CmdShowFsdbPublishers::RetType::value_type*> sortedById(
+    const CmdShowFsdbPublishers::RetType& result) {
+  std::vector<const CmdShowFsdbPublishers::RetType::value_type*> entries;
+  entries.reserve(result.size());
+  for (const auto& entry : result) {
+    entries.push_back(&entry);
+  }
+  std::sort(entries.begin(), entries.end(), [](const auto* a, const auto* b) {
+    return a->first < b->first;
+  });
+  return entries;
+}
+} // namespace
+
 void CmdShowFsdbPublishers::printOutput(
     const RetType& result,
     std::ostream& out) {
   if (CmdGlobalOptions::getInstance()->isDetailed()) {
-    for (const auto& publisherInfo : result) {
+    for (const auto* publisherInfoPtr : sortedById(result)) {
+      const auto& publisherInfo = *publisherInfoPtr;
       for (const auto& publisher : publisherInfo.second) {
         printPublisherDetail(publisher, out);
       }
@@ -191,7 +212,8 @@ void CmdShowFsdbPublishers::printOutput(
 
   utils::Table table;
   table.setHeader({"Publishers Id", "Type", "Raw Path", "isStats"});
-  for (const auto& publisherInfo : result) {
+  for (const auto* publisherInfoPtr : sortedById(result)) {
+    const auto& publisherInfo = *publisherInfoPtr;
     for (const auto& publisher : publisherInfo.second) {
       std::string publisherId =
           folly::to<std::string>(publisher.publisherId().value());

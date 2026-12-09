@@ -2,6 +2,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <sstream>
+#include <string>
+#include <vector>
+
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbOperState.h"
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbOperStats.h"
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbPublishers.h"
@@ -138,6 +143,44 @@ TEST_F(CmdShowFsdbTestFixture, wikiDocHooksOperStats) {
   auto model = CmdShowFsdbOperStats::sampleModel();
   ASSERT_TRUE(model.contents().has_value());
   EXPECT_FALSE(model.contents()->empty());
+}
+
+namespace {
+
+template <typename Model>
+void expectRowsSortedById(const Model& model, const std::string& output) {
+  std::vector<std::string> ids;
+  for (const auto& [id, infos] : model) {
+    ids.push_back(id);
+  }
+  std::sort(ids.begin(), ids.end());
+  size_t previous = 0;
+  for (const auto& id : ids) {
+    auto pos = output.find(" " + id + " ");
+    ASSERT_NE(pos, std::string::npos) << id;
+    EXPECT_GE(pos, previous) << id << " is out of order in:\n" << output;
+    previous = pos;
+  }
+}
+
+} // namespace
+
+TEST_F(CmdShowFsdbTestFixture, publishersPrintSortedById) {
+  for (int i = 0; i < 5; ++i) {
+    auto model = CmdShowFsdbPublishers::sampleModel();
+    std::stringstream ss;
+    CmdShowFsdbPublishers().printOutput(model, ss);
+    expectRowsSortedById(model, ss.str());
+  }
+}
+
+TEST_F(CmdShowFsdbTestFixture, subscribersPrintSortedById) {
+  for (int i = 0; i < 5; ++i) {
+    auto model = CmdShowFsdbSubscribers::sampleModel();
+    std::stringstream ss;
+    CmdShowFsdbSubscribers().printOutput(model, ss);
+    expectRowsSortedById(model, ss.str());
+  }
 }
 
 } // namespace facebook::fboss

@@ -9,6 +9,9 @@
  */
 
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbSubscribers.h"
+
+#include <algorithm>
+#include <vector>
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
 #include <fmt/core.h>
@@ -201,11 +204,29 @@ CmdShowFsdbSubscribers::RetType CmdShowFsdbSubscribers::queryClient(
   return subInfos;
 }
 
+namespace {
+// The thrift map is an F14FastMap, whose iteration order is unspecified;
+// print rows in id order so the output is stable.
+std::vector<const CmdShowFsdbSubscribers::RetType::value_type*> sortedById(
+    const CmdShowFsdbSubscribers::RetType& result) {
+  std::vector<const CmdShowFsdbSubscribers::RetType::value_type*> entries;
+  entries.reserve(result.size());
+  for (const auto& entry : result) {
+    entries.push_back(&entry);
+  }
+  std::sort(entries.begin(), entries.end(), [](const auto* a, const auto* b) {
+    return a->first < b->first;
+  });
+  return entries;
+}
+} // namespace
+
 void CmdShowFsdbSubscribers::printOutput(
     const RetType& result,
     std::ostream& out) {
   if (CmdGlobalOptions::getInstance()->isDetailed()) {
-    for (const auto& subscriberInfo : result) {
+    for (const auto* subscriberInfoPtr : sortedById(result)) {
+      const auto& subscriberInfo = *subscriberInfoPtr;
       for (const auto& subscriber : subscriberInfo.second) {
         printSubscriberDetail(subscriber, out);
       }
@@ -222,7 +243,8 @@ void CmdShowFsdbSubscribers::printOutput(
        "Serve Interval",
        "Subscribed Since",
        "QueueWatermark"});
-  for (const auto& subscriberInfo : result) {
+  for (const auto* subscriberInfoPtr : sortedById(result)) {
+    const auto& subscriberInfo = *subscriberInfoPtr;
     for (const auto& subscriber : subscriberInfo.second) {
       std::string subscriberId =
           folly::to<std::string>(subscriber.subscriberId().value());
