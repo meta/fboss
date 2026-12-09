@@ -23,6 +23,7 @@
 #include "fboss/agent/test/utils/MirrorTestUtils.h"
 #include "fboss/agent/test/utils/OlympicTestUtils.h"
 #include "fboss/agent/test/utils/PacketSnooper.h"
+#include "fboss/agent/test/utils/UdfTestUtils.h"
 #include "fboss/agent/test/utils/VxlanTestUtils.h"
 
 namespace facebook::fboss {
@@ -326,6 +327,15 @@ class AgentVxlanTest : public AgentHwTest {
     cfg.loadBalancers()->push_back(utility::getEcmpFullHashConfig({asic}));
   }
 
+  // Adds the RoCE BTH destination queue pair, a UDF on UDP
+  // dport 4791 only, to the full hash fields.
+  void programQueuePairHashObject(cfg::SwitchConfig& cfg) {
+    auto ensemble = this->getAgentEnsemble();
+    auto asic = checkSameAndGetAsicForTesting(ensemble->getL3Asics());
+    cfg.udfConfig() = utility::addUdfHashConfig(asic->getAsicType());
+    cfg.loadBalancers()->push_back(utility::getEcmpFullUdfHashConfig({asic}));
+  }
+
   void applyHashConfig() {
     auto cfg = this->initialConfig(*this->getAgentEnsemble());
     programHashObject(cfg);
@@ -338,7 +348,8 @@ class AgentVxlanTest : public AgentHwTest {
       uint16_t srcPort,
       uint16_t dstPort,
       uint8_t trafficClass = 0,
-      uint8_t hopLimit = 64) {
+      uint8_t hopLimit = 64,
+      std::optional<std::vector<uint8_t>> payload = std::nullopt) {
     return utility::makeUDPTxPacket(
         this->getSw(),
         this->getVlanIDForTx(),
@@ -349,7 +360,8 @@ class AgentVxlanTest : public AgentHwTest {
         srcPort,
         dstPort,
         trafficClass,
-        hopLimit);
+        hopLimit,
+        std::move(payload));
   }
 
   int64_t innerPacketLength(const folly::IPAddressV6& dstIp) {
@@ -884,6 +896,14 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
       {kOverlayVrf, {4}},
       {kOverlayVrf2, {5}}};
 
+  // The snooper count is the check here, so these tests skip the
+  // egress stats wait of ensureSendPacketOutOfPort, which costs
+  // 2 s per packet.
+  void sendPacketOutOfPortAsync(std::unique_ptr<TxPacket> pkt, PortID port) {
+    this->getAgentEnsemble()->sendPacketAsync(
+        std::move(pkt), PortDescriptor(port), std::nullopt);
+  }
+
   std::vector<ProductionFeature> getProductionFeaturesVerified()
       const override {
     return {
@@ -913,7 +933,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
   void setupEncapSnoop() {
     bindVrfPorts(kSnoopVrfPorts);
     auto cfg = this->initialConfig(*this->getAgentEnsemble());
-    programHashObject(cfg);
+    programQueuePairHashObject(cfg);
     applyEgressMirror(cfg, {logicalPort(0)});
     addVxlanRoute(0, kRemoteVtep, kOverlayPrefix, stationMac(), kVni);
   }
@@ -965,8 +985,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           kOverlayDst,
           static_cast<uint16_t>(8000 + i),
           8001);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(4));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
     }
     for (int i = 0; i < kNumFlows; ++i) {
       auto packet = makeInnerPacket(
@@ -974,8 +993,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           kOverlayDst,
           static_cast<uint16_t>(9000 + i),
           8001);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(5));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(5));
     }
     int fromFirstVrf = 0;
     int fromSecondVrf = 0;
@@ -1017,8 +1035,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           kOverlayDst,
           static_cast<uint16_t>(8000 + i),
           8001);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(4));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
     }
     std::set<uint16_t> sports;
     int captured = utility::verifySnoopedVxlanPackets(
@@ -1050,8 +1067,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
       for (int i = 0; i < kNumRepeatPackets; ++i) {
         auto packet = makeInnerPacket(
             folly::IPAddressV6("100::10"), kOverlayDst, 8000, 8001);
-        this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-            std::move(packet), logicalPort(4));
+        sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
       }
       repeatCaptured = utility::verifySnoopedVxlanPackets(
           snooper,
@@ -1066,6 +1082,47 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
       EXPECT_EVENTUALLY_EQ(repeatCaptured, kNumRepeatPackets);
       EXPECT_EVENTUALLY_EQ(repeatSports.size(), 1);
     });
+
+    // Third phase: RoCE packets identical except for the BTH
+    // destination queue pair, which sits in the UDP payload outside
+    // the inner 5-tuple. The sport varies only because the hash
+    // object carries the queue pair UDF group. Filtering on the
+    // RoCE port skips leftovers from the earlier phases.
+    constexpr int kNumQueuePairs = 64;
+    for (int queuePair = 0; queuePair < kNumQueuePairs; ++queuePair) {
+      auto packet = makeInnerPacket(
+          folly::IPAddressV6("100::10"),
+          kOverlayDst,
+          8000,
+          utility::kUdfL4DstPort,
+          0,
+          64,
+          utility::makeRocePayload(
+              utility::kUdfRoceOpcodeAck,
+              utility::kRoceReserved,
+              std::nullopt,
+              queuePair));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
+    }
+    std::set<uint16_t> queuePairSports;
+    int queuePairCaptured = utility::verifySnoopedVxlanPackets(
+        snooper,
+        kNumQueuePairs,
+        [&](const utility::EthFrame&, const utility::VxlanPacket& vxlan) {
+          const auto& innerV6 = vxlan.innerFrame.v6PayLoad();
+          if (!innerV6.has_value() || !innerV6->udpPayload().has_value() ||
+              innerV6->udpPayload()->header().dstPort !=
+                  utility::kUdfL4DstPort) {
+            return false;
+          }
+          queuePairSports.insert(vxlan.udp.header().srcPort);
+          return true;
+        });
+    XLOG(INFO) << "UDP sport queue pair capture: " << queuePairCaptured
+               << " VXLAN packets, " << queuePairSports.size()
+               << " distinct source ports";
+    EXPECT_GT(queuePairCaptured, 0);
+    EXPECT_GE(queuePairSports.size(), 2);
   }
 
   void verifyUniformHeaderCopy(const folly::MacAddress& innerDstMac) {
@@ -1093,8 +1150,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           probe.dstPort,
           probe.trafficClass,
           probe.hopLimit);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(4));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
     }
     int verified = utility::verifySnoopedVxlanPackets(
         snooper,
@@ -1192,8 +1248,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           probe.outerTrafficClass,
           static_cast<uint8_t>((10 << 2) | 0x2),
           probe.outerHopLimit);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(txPacket), logicalPort(0));
+      sendPacketOutOfPortAsync(std::move(txPacket), logicalPort(0));
     }
     int verified = utility::verifySnoopedDecapPackets(
         snooper,

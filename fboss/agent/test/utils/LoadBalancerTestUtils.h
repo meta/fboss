@@ -65,6 +65,12 @@ size_t pumpTrafficWithFlowLabel(
     int numPackets = 10000,
     std::optional<folly::MacAddress> srcMac = std::nullopt);
 
+std::vector<uint8_t> makeRocePayload(
+    uint8_t roceOpcode,
+    uint8_t reserved,
+    const std::optional<std::vector<uint8_t>>& nextHdr,
+    int dstQueueIds);
+
 size_t pumpRoCETraffic(
     bool isV6,
     const AllocatePktFunc& allocateFn,
