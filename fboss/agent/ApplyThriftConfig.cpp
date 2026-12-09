@@ -5239,6 +5239,20 @@ void ThriftConfigApplier::checkAcl(const cfg::AclEntry* config) const {
       checkAclIpV6WordMatch("dstIpV6Word0WithMask", *word0);
     }
   }
+  if (config->dstIpV6Word3WithMask() || config->dstIpV6Word2WithMask()) {
+    if (config->dstIp() || config->dstIpWithMask() || config->dstIpV6Word3() ||
+        config->dstIpV6Word2()) {
+      throw FbossError(
+          "dstIpV6Word3WithMask and dstIpV6Word2WithMask cannot be combined "
+          "with dstIp, dstIpWithMask, dstIpV6Word3 or dstIpV6Word2");
+    }
+    if (auto word3 = config->dstIpV6Word3WithMask()) {
+      checkAclIpV6WordMatch("dstIpV6Word3WithMask", *word3);
+    }
+    if (auto word2 = config->dstIpV6Word2WithMask()) {
+      checkAclIpV6WordMatch("dstIpV6Word2WithMask", *word2);
+    }
+  }
   if (config->icmpCode() && !config->icmpType()) {
     throw FbossError("icmp type must be set when icmp code is set");
   }
@@ -5346,6 +5360,12 @@ shared_ptr<AclEntry> ThriftConfigApplier::createAcl(
   }
   if (auto word0 = config->dstIpV6Word0WithMask()) {
     newAcl->setDstIpV6Word0WithMask(*word0);
+  }
+  if (auto word3 = config->dstIpV6Word3WithMask()) {
+    newAcl->setDstIpV6Word3WithMask(*word3);
+  }
+  if (auto word2 = config->dstIpV6Word2WithMask()) {
+    newAcl->setDstIpV6Word2WithMask(*word2);
   }
   if (auto proto = config->proto()) {
     newAcl->setProto(*proto);
