@@ -1086,6 +1086,24 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
     fieldDstIpV6Word2 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{
         ipV6WordField(*dstIpV6Word2, 2 /* wordIndex */)};
   }
+  const auto dstIpV6WordWithMaskSupported = platform_->getAsic()->isSupported(
+      HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK);
+  const auto dstIpV6Word3WithMask = addedAclEntry->getDstIpV6Word3WithMask();
+  const auto dstIpV6Word2WithMask = addedAclEntry->getDstIpV6Word2WithMask();
+  if (dstIpV6Word3WithMask && dstIpV6WordWithMaskSupported) {
+    fieldDstIpV6Word3 =
+        SaiAclEntryTraits::Attributes::FieldDstIpV6Word3{ipV6WordField(
+            dstIpV6Word3WithMask->first,
+            3 /* wordIndex */,
+            dstIpV6Word3WithMask->second)};
+  }
+  if (dstIpV6Word2WithMask && dstIpV6WordWithMaskSupported) {
+    fieldDstIpV6Word2 =
+        SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{ipV6WordField(
+            dstIpV6Word2WithMask->first,
+            2 /* wordIndex */,
+            dstIpV6Word2WithMask->second)};
+  }
 #if defined(BRCM_SAI_SDK_XGS)
   if (fieldDstIpV6Word3 && !fieldDstIpV6Word2) {
     fieldDstIpV6Word2 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{
@@ -1097,8 +1115,6 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
 #endif
   const auto dstIpV6Word1 = addedAclEntry->getDstIpV6Word1WithMask();
   const auto dstIpV6Word0 = addedAclEntry->getDstIpV6Word0WithMask();
-  const auto dstIpV6WordWithMaskSupported = platform_->getAsic()->isSupported(
-      HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK);
   if (dstIpV6Word1 && dstIpV6WordWithMaskSupported) {
     fieldDstIpV6Word1 =
         SaiAclEntryTraits::Attributes::FieldDstIpV6Word1{ipV6WordField(
@@ -1913,7 +1929,9 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
        // an ACL with matcher(s) not supported by SaiSwitch.
        (platform_->getAsic()->isSupported(HwAsic::Feature::EMPTY_ACL_MATCHER) &&
         !addedAclEntry->hasMatcher()));
-  if ((dstIpV6Word1 || dstIpV6Word0) && !dstIpV6WordWithMaskSupported) {
+  if ((dstIpV6Word3WithMask || dstIpV6Word2WithMask || dstIpV6Word1 ||
+       dstIpV6Word0) &&
+      !dstIpV6WordWithMaskSupported) {
     throw FbossError(
         "ACL entry ",
         addedAclEntry->getID(),
