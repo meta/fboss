@@ -3021,4 +3021,10 @@ TEST_F(AgentAclTable2ClassIdTest, AllSrcIpV6Prefixes) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
+TEST_F(AgentAclTable2ClassIdTest, AllSrcIpV4Prefixes) {
+  auto setup = [this]() { setupAllSrcIpV4Prefixes(); };
+  auto verify = [this]() { verifyAllSrcIpV4Prefixes(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
 } // namespace facebook::fboss
