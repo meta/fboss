@@ -1243,10 +1243,12 @@ cpp_library(
     name = "fboss2-docgen-lib",
     srcs = [
         "facebook/docgen/CliDocCollector.cpp",
+        "facebook/docgen/CliDocGen.cpp",
         "facebook/docgen/CliDocRender.cpp",
     ],
     headers = [
         "facebook/docgen/CliDocCollector.h",
+        "facebook/docgen/CliDocGen.h",
         "facebook/docgen/CliDocRender.h",
     ],
     # kBaseAdditionalCommandTree() is defined by whichever tree library the
@@ -1257,12 +1259,26 @@ cpp_library(
         "fbsource//third-party/fmt:fmt",
         "fbsource//xplat/folly:string",
         ":cli-parser-utils",
+        ":cmd-common-utils",
         ":cmd-subcommands",
         ":fboss2-config-lib",  # @manual
     ],
     exported_deps = [
         ":fboss2-lib-core",
     ],
+)
+
+cpp_binary(
+    name = "fboss2-docgen",
+    srcs = [
+        "facebook/docgen/CliDocGenMain.cpp",
+    ],
+    deps = [
+        "fbsource//xplat/folly/init:init",
+        ":cmd-list-oss",  # @manual
+        ":fboss2-docgen-lib",
+    ],
+    external_deps = ["gflags"],
 )
 
 cpp_binary(
