@@ -188,9 +188,26 @@ void assertReadCommandDocumented() {
   }
 }
 
+// Every read command declares CLI tags (`using Tags = CliTags<...>;` on its
+// Traits) unless its Traits are tagged CliTagsExempt. Write commands may
+// declare tags but are not required to.
+template <typename T>
+inline constexpr bool kSatisfiesCliTagRule =
+    T::Traits::CLI_READ_WRITE_MODE != CliReadWriteMode::CLI_MODE_READ ||
+    kHasCliTags<T> || std::is_base_of_v<CliTagsExempt, typename T::Traits>;
+
+template <typename T>
+void assertReadCommandTagged() {
+  static_assert(
+      kSatisfiesCliTagRule<T>,
+      "fboss2 read command has no CLI tags: add `using Tags = CliTags<...>;` "
+      "to its Traits, or tag its Traits with CliTagsExempt to defer.");
+}
+
 template <typename T>
 void runCommand() {
   assertReadCommandDocumented<T>();
+  assertReadCommandTagged<T>();
   T().run();
 }
 

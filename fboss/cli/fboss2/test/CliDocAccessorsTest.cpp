@@ -26,6 +26,15 @@ struct FakeUntaggedCmd {
   using Traits = ReadCommandTraits;
 };
 
+struct FakeExemptTraits : public ReadCommandTraits, public CliTagsExempt {};
+struct FakeExemptCmd {
+  using Traits = FakeExemptTraits;
+};
+
+struct FakeWriteCmd {
+  using Traits = WriteCommandTraits;
+};
+
 static_assert(cliTagName(CliTag::Forwarding) == "forwarding");
 static_assert(cliTagName(CliTag::Phy) == "phy");
 static_assert(cliTagName(CliTag::Bgp) == "bgp");
@@ -63,6 +72,13 @@ TEST(CliDocAccessorsTest, tagsDetected) {
           FakeTaggedTraits::Tags::values.begin(),
           FakeTaggedTraits::Tags::values.end()),
       expected);
+}
+
+TEST(CliDocAccessorsTest, exemptAndWriteCommandsNeedNoTags) {
+  static_assert(kSatisfiesCliTagRule<FakeTaggedCmd>);
+  static_assert(kSatisfiesCliTagRule<FakeExemptCmd>);
+  static_assert(kSatisfiesCliTagRule<FakeWriteCmd>);
+  static_assert(!kSatisfiesCliTagRule<FakeUntaggedCmd>);
 }
 
 } // namespace facebook::fboss
