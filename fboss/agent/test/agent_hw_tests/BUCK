@@ -396,6 +396,7 @@ cpp_library(
         "//fboss/agent/if:hw_ctrl-cpp2-clients",
         "//fboss/agent/packet:ether_type",
         "//fboss/agent/packet:ipproto",
+        "//fboss/agent/packet:sampled_packet_decoder",
         "//fboss/agent/packet:sflow_structs",
         "//fboss/agent/packet/bcm:xgs_psamp_mod",
         "//fboss/agent/packet/tajo:tajo_punt_header",

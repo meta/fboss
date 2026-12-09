@@ -142,3 +142,19 @@ target_link_libraries(tajo_punt_header_test
 
 gtest_discover_tests(tajo_punt_header_test)
 
+
+
+
+add_executable(sampled_packet_decoder_test
+  fboss/util/oss/TestMain.cpp
+  fboss/agent/packet/test/SampledPacketDecoderTest.cpp
+)
+
+target_link_libraries(sampled_packet_decoder_test
+  sampled_packet_decoder
+  ${GTEST}
+  ${LIBGMOCK_LIBRARIES}
+)
+
+gtest_discover_tests(sampled_packet_decoder_test)
+

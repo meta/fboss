@@ -6,6 +6,7 @@
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/packet/EthHdr.h"
 #include "fboss/agent/packet/IPv6Hdr.h"
+#include "fboss/agent/packet/SampledPacketDecoder.h"
 #include "fboss/agent/packet/UDPHeader.h"
 #include "fboss/agent/packet/bcm/XgsPsampMod.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
@@ -71,6 +72,9 @@ cfg::MirrorOnDropReport XgsMirrorOnDropImpl::makeReport(
   return report;
 }
 
+// Extract report fields and sampled Ethernet/IPv6/UDP fields for test
+// assertions. Missing sampled headers fail the hardware test with FbossError; a
+// truncated payload is accepted when those headers are complete.
 MirrorOnDropPacketFields XgsMirrorOnDropImpl::parsePacket(
     const folly::IOBuf* buf) const {
   auto parsed = deserializeXgsMirrorOnDropPacket(buf, asicType_);
@@ -78,11 +82,16 @@ MirrorOnDropPacketFields XgsMirrorOnDropImpl::parsePacket(
   auto innerBuf = folly::IOBuf::copyBuffer(
       parsed.psampPacket.data.sampledPacketData.data(),
       parsed.psampPacket.data.sampledPacketData.size());
-  folly::io::Cursor innerCursor(innerBuf.get());
-  EthHdr innerEth(innerCursor);
-  IPv6Hdr innerIpv6(innerCursor);
-  UDPHeader innerUdp;
-  innerUdp.parse(&innerCursor);
+  const auto inner = decodeSampledPacketPrefix(
+      folly::io::Cursor(innerBuf.get()), SampledPacketStartingLayer::ETHERNET);
+  if (inner.state != SampledPacketDecodeState::DECODED_HEADERS ||
+      !inner.ethernet || !inner.ipv6 || !inner.udp) {
+    throw FbossError(
+        "Expected sampled Ethernet/IPv6/UDP headers: ", inner.message);
+  }
+  const auto& innerEth = *inner.ethernet;
+  const auto& innerIpv6 = *inner.ipv6;
+  const auto& innerUdp = *inner.udp;
 
   return {
       .outerSrcMac = parsed.ethHeader.getSrcMac(),

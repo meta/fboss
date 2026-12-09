@@ -293,6 +293,7 @@ target_link_libraries(agent_hw_test_src
   sflow_shim_utils
   udf_test_utils
   pktutil
+  sampled_packet_decoder
   xgs_psamp_mod
   mirror_test_utils
   dsf_config_utils
