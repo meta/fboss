@@ -58,6 +58,18 @@ target_link_libraries(xgs_psamp_mod
   Folly::folly
 )
 
+
+
+add_library(sampled_packet_decoder
+  fboss/agent/packet/SampledPacketDecoder.cpp
+)
+
+target_link_libraries(sampled_packet_decoder
+  packet
+  fboss_error
+  Folly::folly
+)
+
 add_library(tajo_punt_header
   fboss/agent/packet/tajo/TajoPuntHeader.cpp
 )

@@ -154,6 +154,23 @@ cpp_library(
 )
 
 cpp_library(
+    name = "sampled_packet_decoder",
+    srcs = ["SampledPacketDecoder.cpp"],
+    headers = ["SampledPacketDecoder.h"],
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        ":ether_type",
+        ":hdr_parse_error",
+        "//fboss/agent:fboss-error",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/io:iobuf",
+        ":ipproto",
+        ":packet",
+    ],
+)
+
+cpp_library(
     name = "hdr_parse_error",
     headers = ["HdrParseError.h"],
 )

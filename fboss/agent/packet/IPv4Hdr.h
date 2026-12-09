@@ -37,23 +37,9 @@ class IPv4Hdr {
    */
   IPv4Hdr() = default;
   /*
-   * copy constructor
+   * Copy construction preserves all fields, including option bytes.
    */
-  IPv4Hdr(const IPv4Hdr& rhs)
-      : version(rhs.version),
-        ihl(rhs.ihl),
-        dscp(rhs.dscp),
-        ecn(rhs.ecn),
-        length(rhs.length),
-        id(rhs.id),
-        dontFragment(rhs.dontFragment),
-        moreFragments(rhs.moreFragments),
-        fragmentOffset(rhs.fragmentOffset),
-        ttl(rhs.ttl),
-        protocol(rhs.protocol),
-        csum(rhs.csum),
-        srcAddr(rhs.srcAddr),
-        dstAddr(rhs.dstAddr) {}
+  IPv4Hdr(const IPv4Hdr& rhs) = default;
 
   /*
    * parameterized data constructor
@@ -103,25 +89,9 @@ class IPv4Hdr {
    */
   ~IPv4Hdr() = default;
   /*
-   * operator=
+   * Copy assignment preserves all fields, including option bytes.
    */
-  IPv4Hdr& operator=(const IPv4Hdr& rhs) {
-    version = rhs.version;
-    ihl = rhs.ihl;
-    dscp = rhs.dscp;
-    ecn = rhs.ecn;
-    length = rhs.length;
-    id = rhs.id;
-    dontFragment = rhs.dontFragment;
-    moreFragments = rhs.moreFragments;
-    fragmentOffset = rhs.fragmentOffset;
-    ttl = rhs.ttl;
-    protocol = rhs.protocol;
-    csum = rhs.csum;
-    srcAddr = rhs.srcAddr;
-    dstAddr = rhs.dstAddr;
-    return *this;
-  }
+  IPv4Hdr& operator=(const IPv4Hdr& rhs) = default;
 
   void computeChecksum();
   void decrementTTL() {
