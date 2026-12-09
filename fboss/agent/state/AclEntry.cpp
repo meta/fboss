@@ -63,10 +63,10 @@ std::set<cfg::AclTableQualifier> AclEntry::getRequiredAclTableQualifiers()
         dstIpWithMask->first.isV4() ? cfg::AclTableQualifier::DST_IPV4
                                     : cfg::AclTableQualifier::DST_IPV6);
   }
-  if (getDstIpV6Word3()) {
+  if (getDstIpV6Word3() || getDstIpV6Word3WithMask()) {
     qualifiers.insert(cfg::AclTableQualifier::DST_IPV6_WORD3);
   }
-  if (getDstIpV6Word2()) {
+  if (getDstIpV6Word2() || getDstIpV6Word2WithMask()) {
     qualifiers.insert(cfg::AclTableQualifier::DST_IPV6_WORD2);
   }
   if (getDstIpV6Word1WithMask()) {

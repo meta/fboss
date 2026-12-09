@@ -1953,6 +1953,12 @@ TEST(Acl, DstIpV6Word3And2WithMaskValidation) {
         acl->getDstIpV6Word1WithMask(),
         std::make_pair(uint32_t{0x12345678}, uint32_t{0xffffffff}));
     EXPECT_TRUE(acl->hasMatcher());
+    EXPECT_EQ(
+        acl->getRequiredAclTableQualifiers(),
+        (std::set<cfg::AclTableQualifier>{
+            cfg::AclTableQualifier::DST_IPV6_WORD3,
+            cfg::AclTableQualifier::DST_IPV6_WORD2,
+            cfg::AclTableQualifier::DST_IPV6_WORD1}));
   }
 
   auto expectInvalid = [&](cfg::SwitchConfig config) {

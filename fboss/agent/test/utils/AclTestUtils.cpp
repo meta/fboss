@@ -662,11 +662,17 @@ std::set<cfg::AclTableQualifier> getRequiredQualifers(
         break;
 
       case cfg::AclTableQualifier::DST_IPV6_WORD3:
-        addQualifier(aclEntry.dstIpV6Word3().has_value(), qualifier);
+        addQualifier(
+            aclEntry.dstIpV6Word3().has_value() ||
+                aclEntry.dstIpV6Word3WithMask().has_value(),
+            qualifier);
         break;
 
       case cfg::AclTableQualifier::DST_IPV6_WORD2:
-        addQualifier(aclEntry.dstIpV6Word2().has_value(), qualifier);
+        addQualifier(
+            aclEntry.dstIpV6Word2().has_value() ||
+                aclEntry.dstIpV6Word2WithMask().has_value(),
+            qualifier);
         break;
 
       case cfg::AclTableQualifier::DST_IPV6_WORD1:
