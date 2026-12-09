@@ -20,9 +20,14 @@ namespace {
 
 // Drop-reason codes the Tajo (Silicon One) punt header reports for each drop
 // scenario, validated against MoD exports captured on Tajo hardware.
+// G200 / 26.5 wire codes.
 constexpr uint16_t kTajoDropReasonDefaultRoute = 112;
 constexpr uint16_t kTajoDropReasonAcl = 107;
 constexpr uint16_t kTajoDropReasonMmu = 18;
+// P200 / 26.7 wire codes. Same punt layout, different code byte.
+constexpr uint16_t kP200DropReasonDefaultRoute = 0x66;
+constexpr uint16_t kP200DropReasonAcl = 0xfb;
+constexpr uint16_t kP200DropReasonMmu = 0x1a;
 constexpr uint16_t kTajoDropReasonSrv6MidpointIsLastSid = 52;
 constexpr uint16_t kTajoDropReasonSrv6DecapNonLastSegment = 162;
 constexpr uint16_t kTajoDropReasonSrv6BindingSidNonLastSid = 164;
@@ -50,6 +55,9 @@ struct TajoMirrorOnDropPacketParsed {
   std::optional<UDPHeader> innerUdp;
   std::optional<TCPHeader> innerTcp;
   size_t innerBytesAfterPunt{0};
+  // P200 CPU DMA prefix (Eth + 0x7106 + 40B punt) skipped before outer Eth.
+  // Zero on G200, whose frame already starts at the outer Ethernet header.
+  size_t cpuEnvelopeBytes{0};
 };
 
 folly::IPAddressV6 toV6(const folly::IPAddressV6& ip) {
@@ -215,12 +223,17 @@ TajoMirrorOnDropPacketParsed deserializeTajoMirrorOnDropPacket(
   TajoMirrorOnDropPacketParsed parsed;
   const size_t frameLen = buf->computeChainDataLength();
   folly::io::Cursor cursor(buf);
+  // P200: skip Eth/0x7106/CPU punt, then EthHdr consumes the 4-byte outer VLAN.
+  // G200 has no envelope and no VLAN, so both steps leave the 26.5 layout.
+  parsed.cpuEnvelopeBytes = skipTajoCpuPuntEnvelope(cursor);
   parsed.ethHeader = EthHdr(cursor);
   parsed.ipv6Header = IPv6Hdr(cursor);
   parsed.udpHeader.parse(&cursor);
   parsed.puntHeader = parseTajoPuntHeader(cursor);
   const size_t innerBytesOnWire = tajoModInnerBytesOnWire(
-      frameLen, parsed.ethHeader.size(), parsed.puntHeader.consumedBytes);
+      frameLen - parsed.cpuEnvelopeBytes,
+      parsed.ethHeader.size(),
+      parsed.puntHeader.consumedBytes);
   parseInnerSampledPacket(
       cursor, parsed.puntHeader.nextHeaderKind, innerBytesOnWire, parsed);
   return parsed;
@@ -316,7 +329,8 @@ void TajoMirrorOnDropImpl::verifyInvariants(const folly::IOBuf* buf) const {
   EXPECT_NE(parsed.puntHeader.nextHeader, 0);
   EXPECT_EQ(parsed.puntHeader.dropReason, parsed.puntHeader.code);
 
-  const size_t frameLen = buf->computeChainDataLength();
+  const size_t frameLen =
+      buf->computeChainDataLength() - parsed.cpuEnvelopeBytes;
   const size_t postOuterIpv6WireLen =
       frameLen - parsed.ethHeader.size() - kTajoModOuterIpv6Len;
   EXPECT_EQ(
@@ -334,8 +348,8 @@ void TajoMirrorOnDropImpl::verifyInvariants(const folly::IOBuf* buf) const {
 
   folly::io::Cursor innerLayoutCursor(buf);
   innerLayoutCursor.skip(
-      parsed.ethHeader.size() + kTajoModOuterIpv6Len + kTajoModOuterUdpLen +
-      parsed.puntHeader.consumedBytes);
+      parsed.cpuEnvelopeBytes + parsed.ethHeader.size() + kTajoModOuterIpv6Len +
+      kTajoModOuterUdpLen + parsed.puntHeader.consumedBytes);
   const auto innerLayout =
       effectiveInnerLayout(parsed.puntHeader.nextHeaderKind, innerLayoutCursor);
   if (tajoPuntInnerHasEthernetHdr(innerLayout)) {
@@ -354,15 +368,15 @@ void TajoMirrorOnDropImpl::verifyInvariants(const folly::IOBuf* buf) const {
 }
 
 uint16_t TajoMirrorOnDropImpl::getDefaultRouteDropReason() const {
-  return kTajoDropReasonDefaultRoute;
+  return isP200() ? kP200DropReasonDefaultRoute : kTajoDropReasonDefaultRoute;
 }
 
 uint16_t TajoMirrorOnDropImpl::getAclDropReason() const {
-  return kTajoDropReasonAcl;
+  return isP200() ? kP200DropReasonAcl : kTajoDropReasonAcl;
 }
 
 uint16_t TajoMirrorOnDropImpl::getMmuDropReason() const {
-  return kTajoDropReasonMmu;
+  return isP200() ? kP200DropReasonMmu : kTajoDropReasonMmu;
 }
 
 uint16_t TajoMirrorOnDropImpl::getSrv6MidpointIsLastSidDropReason() const {

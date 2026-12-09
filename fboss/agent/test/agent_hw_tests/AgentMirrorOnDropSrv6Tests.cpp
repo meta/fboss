@@ -15,7 +15,6 @@
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/utils/PacketSnooper.h"
 #include "fboss/agent/test/utils/Srv6TestUtils.h"
-#include "fboss/agent/test/utils/TrapPacketUtils.h"
 #include "fboss/lib/CommonUtils.h"
 
 namespace facebook::fboss {
@@ -114,18 +113,10 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
   void setupModAndCollector(
       cfg::SwitchConfig& config,
       const PortID& collectorPortId) {
-    config.mirrorOnDropReports()->push_back(
-        makeMirrorOnDropReport("mod-srv6-test"));
-    auto* asic =
-        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
-    utility::addTrapPacketAcl(
-        asic,
-        &config,
-        folly::CIDRNetwork(folly::IPAddress(kCollectorIp_), 128),
-        cfg::ToCpuAction::TRAP);
-    applyNewConfig(config);
-    setupEcmpTraffic(collectorPortId, kCollectorIp_, kCollectorNextHopMac_);
-    waitForStateUpdates(getSw());
+    applyMirrorOnDropConfig(
+        config,
+        makeMirrorOnDropReport("mod-srv6-test"),
+        collectorPortId);
   }
 
   void captureAndValidateModDrop(
