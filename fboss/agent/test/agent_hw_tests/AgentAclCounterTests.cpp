@@ -1359,6 +1359,15 @@ class AgentPortUserMetaAclTest : public AgentHwTest {
     return utility::getAclInOutPackets(getSw(), name);
   }
 
+  // getCounter() reads the stats snapshot the hw agent last pushed to
+  // SwSwitch, and a counter that is in no snapshot reads as 0. Right after a
+  // boot there may be no snapshot yet, so a baseline read then is 0 even when
+  // the counter kept its count across a warm boot. Wait for a snapshot
+  // collected after this call before reading a baseline.
+  void waitForFreshStats(PortID port) {
+    getNextUpdatedPortStats(port);
+  }
+
   void sendPacketToPort(PortID port, uint16_t l4DstPort) {
     ASSERT_TRUE(
         getAgentEnsemble()->ensureSendPacketOutOfPort(
@@ -1425,12 +1434,12 @@ class AgentPortUserMetaMultiAclTableTest : public AgentPortUserMetaAclTest {
   void verifyForwardedWithoutPolicyMatch(
       PortID ingressPort,
       uint16_t l4DstPort) {
-    const auto permitCounterBefore = getCounter(kPortUserMetaPermitCounterName);
-    const auto denyCounterBefore =
-        getCounter(kPortUserMetaDefaultDenyCounterName);
     const auto egressPort = routedEgressPort();
     const auto egressPacketsBefore =
         *getNextUpdatedPortStats(egressPort).outUnicastPkts_();
+    const auto permitCounterBefore = getCounter(kPortUserMetaPermitCounterName);
+    const auto denyCounterBefore =
+        getCounter(kPortUserMetaDefaultDenyCounterName);
 
     XLOG(INFO) << "Sending UDP packet from untagged port: ingressPort="
                << ingressPort << ", l4DstPort=" << l4DstPort
@@ -1460,12 +1469,12 @@ class AgentPortUserMetaMultiAclTableTest : public AgentPortUserMetaAclTest {
   }
 
   void verifyRestrictedPortPermit(PortID ingressPort) {
-    const auto permitCounterBefore = getCounter(kPortUserMetaPermitCounterName);
-    const auto denyCounterBefore =
-        getCounter(kPortUserMetaDefaultDenyCounterName);
     const auto egressPort = routedEgressPort();
     const auto egressPacketsBefore =
         *getNextUpdatedPortStats(egressPort).outUnicastPkts_();
+    const auto permitCounterBefore = getCounter(kPortUserMetaPermitCounterName);
+    const auto denyCounterBefore =
+        getCounter(kPortUserMetaDefaultDenyCounterName);
 
     XLOG(INFO) << "Sending UDP/" << kPortUserMetaPermittedL4DstPort
                << " packet from restricted port " << ingressPort
@@ -1495,12 +1504,12 @@ class AgentPortUserMetaMultiAclTableTest : public AgentPortUserMetaAclTest {
   }
 
   void verifyRestrictedPortDrop(PortID ingressPort) {
-    const auto permitCounterBefore = getCounter(kPortUserMetaPermitCounterName);
-    const auto denyCounterBefore =
-        getCounter(kPortUserMetaDefaultDenyCounterName);
     const auto egressPort = routedEgressPort();
     const auto egressPacketsBefore =
         *getNextUpdatedPortStats(egressPort).outUnicastPkts_();
+    const auto permitCounterBefore = getCounter(kPortUserMetaPermitCounterName);
+    const auto denyCounterBefore =
+        getCounter(kPortUserMetaDefaultDenyCounterName);
 
     XLOG(INFO) << "Sending UDP/" << kPortUserMetaDeniedL4DstPort
                << " packet from restricted port " << ingressPort
@@ -1647,6 +1656,7 @@ TEST_F(AgentPortUserMetaAclTest, MatchIngressPortMetadata) {
     const auto bootType =
         getSw()->getBootType() == BootType::WARM_BOOT ? "warmboot" : "coldboot";
     XLOG(INFO) << "Verifying port metadata ACL matching during " << bootType;
+    waitForFreshStats(metadataPort);
     auto metadataBefore = getCounter(kPortUserMetaAclCounterName);
     auto fallbackBefore = getCounter(kPortUserMetaFallbackCounterName);
 
@@ -1670,6 +1680,7 @@ TEST_F(AgentPortUserMetaAclTest, MatchIngressPortMetadata) {
                << kPortUserMetaFallbackCounterName << "="
                << getCounter(kPortUserMetaFallbackCounterName);
 
+    waitForFreshStats(otherPort);
     metadataBefore = getCounter(kPortUserMetaAclCounterName);
     fallbackBefore = getCounter(kPortUserMetaFallbackCounterName);
 
