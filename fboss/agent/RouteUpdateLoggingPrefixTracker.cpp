@@ -28,14 +28,14 @@ std::string RouteUpdateLoggingInstance::str() const {
 void RouteUpdateLoggingPrefixTracker::track(
     const RouteUpdateLoggingInstance& req) {
   XLOG(DBG2) << "Tracking " << req.str();
-  SYNCHRONIZED(trackedPrefixes_) {
-    auto found = trackedPrefixes_[req.identifier].insert(
+  trackedPrefixes_.withWLock([&](auto& trackedPrefixes) {
+    auto found = trackedPrefixes[req.identifier].insert(
         req.prefix.network(), req.prefix.mask(), req);
     // Use the most recently set configuration
     if (!found.second) {
       found.first.value() = req;
     }
-  }
+  });
 }
 
 // stop tracking a particular requested prefix
@@ -43,22 +43,20 @@ void RouteUpdateLoggingPrefixTracker::stopTracking(
     const RoutePrefix<folly::IPAddress>& prefix,
     const std::string& identifier) {
   XLOG(DBG2) << "Stop tracking " << prefix.str() << " " << identifier;
-  SYNCHRONIZED(trackedPrefixes_) {
-    auto itr = trackedPrefixes_.find(identifier);
-    if (itr == trackedPrefixes_.end()) {
-      return;
+  trackedPrefixes_.withWLock([&](auto& trackedPrefixes) {
+    if (const auto it = trackedPrefixes.find(identifier);
+        it != trackedPrefixes.end()) {
+      it->second.erase(prefix.network(), prefix.mask());
     }
-    itr->second.erase(prefix.network(), prefix.mask());
-  }
+  });
 }
 
 // stop tracking all the routes with the given identifier
 void RouteUpdateLoggingPrefixTracker::stopTracking(
     const std::string& identifier) {
   XLOG(DBG2) << "Stop tracking all prefixes for " << identifier;
-  SYNCHRONIZED(trackedPrefixes_) {
-    trackedPrefixes_.erase(identifier);
-  }
+  trackedPrefixes_.withWLock(
+      [&](auto& trackedPrefixes) { trackedPrefixes.erase(identifier); });
 }
 
 bool RouteUpdateLoggingPrefixTracker::trackingImpl(
