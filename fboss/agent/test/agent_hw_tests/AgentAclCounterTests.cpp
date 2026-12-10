@@ -2446,9 +2446,10 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
   void setAclTable1Qualifiers(
       const AgentEnsemble& ensemble,
       cfg::SwitchConfig* cfg) const {
+    const auto asicType =
+        checkSameAndGetAsicForTesting(ensemble.getL3Asics())->getAsicType();
     std::vector<cfg::AclTableQualifier> qualifiers;
-    switch (
-        checkSameAndGetAsicForTesting(ensemble.getL3Asics())->getAsicType()) {
+    switch (asicType) {
       case cfg::AsicType::ASIC_TYPE_EBRO:
         qualifiers = ebroDefaultTableQualifiers();
         break;
@@ -2464,6 +2465,11 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     }
     auto ip = ipQualifiers();
     qualifiers.insert(qualifiers.end(), ip.begin(), ip.end());
+    // On Ebro the first ACL table must carry every qualifier a later table
+    // uses, including aclTable2's port class ID.
+    if (asicType == cfg::AsicType::ASIC_TYPE_EBRO && !portBound()) {
+      qualifiers.push_back(cfg::AclTableQualifier::LOOKUP_CLASS_PORT);
+    }
     auto* table = utility::getAclTable(
         *cfg, cfg::AclStage::INGRESS, utility::kDefaultAclTable());
     CHECK(table);
