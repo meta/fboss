@@ -140,6 +140,7 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     case HwAsic::Feature::CSIG:
+    case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
       return saiSdkAtLeast("15.4.0.0_odp");
     case HwAsic::Feature::PORT_LATCH_STATUS:
       return saiSdkAtLeast("16.2.0.0_odp");
@@ -286,7 +287,6 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
     case HwAsic::Feature::ACL_DST_IP_WITH_MASK:
-    case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
     case HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS:
       return false;
   }
