@@ -902,7 +902,7 @@ class CmisModule : public QsfpModule {
    * workaround for ZR modules where the PCS alignment marker
    * mode, when in termination mode, could cause misalignment and the
    * port does not come up. (only PCS errors are seen, no FEC errors).
-   * This will be removed from the code once we get a FW fix.
+   * This will be removed from the code after 10.40.21 roll out is complete.
    */
   void setPcsToAmTransparent();
 
