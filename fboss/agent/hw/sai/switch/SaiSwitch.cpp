@@ -14,6 +14,7 @@
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/LockPolicy.h"
+#include "fboss/agent/MacTableUtils.h"
 #include "fboss/agent/Utils.h"
 #include "fboss/agent/ValidateStateUpdate.h"
 #include "fboss/agent/VoqUtils.h"
@@ -1252,13 +1253,17 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
         lockPolicy,
         &SaiNeighborManager::removeNeighbor<NdpEntry>);
 
-    processRemovedDelta(
-        vlanDelta.getMacDelta(),
-        managerTable_->fdbManager(),
-        lockPolicy,
-        &SaiFdbManager::removeMac,
-        (vlanDelta.getOld() ? vlanDelta.getOld() : vlanDelta.getNew())
-            ->getID());
+    auto vlanId =
+        (vlanDelta.getOld() ? vlanDelta.getOld() : vlanDelta.getNew())->getID();
+    DeltaFunctions::forEachRemoved(
+        vlanDelta.getMacDelta(), [&](const auto& macEntry) {
+          bool deleteHwEntry = !MacTableUtils::getPortVlans(
+                                    delta.newState(), macEntry->getPort())
+                                    .contains(vlanId);
+          [[maybe_unused]] const auto& lock = lockPolicy.lock();
+          managerTable_->fdbManager().removeMac(
+              macEntry, vlanId, deleteHwEntry);
+        });
   }
 
   // NOTE: Neighbor removals must be processed before changes/adds.

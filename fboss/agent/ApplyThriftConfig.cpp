@@ -186,6 +186,58 @@ void checkAclIpV6WordMatch(
   }
 }
 
+template <typename NTable>
+bool removeNeighborsOnPorts(
+    Interface* intf,
+    const std::set<PortDescriptor>& ports) {
+  auto table = intf->getTable<NTable>();
+  auto entries = table->toThrift();
+  for (const auto& [ip, entry] : std::as_const(*table)) {
+    if (ports.contains(entry->getPort())) {
+      entries.erase(ip);
+    }
+  }
+  if (entries.size() == table->size()) {
+    return false;
+  }
+  intf->setNeighborTable<NTable>(std::move(entries));
+  return true;
+}
+
+// Only ports and aggregate ports present in both states.
+std::map<VlanID, std::set<PortDescriptor>> getPortsRemovedFromVlans(
+    const std::shared_ptr<SwitchState>& oldState,
+    const std::shared_ptr<SwitchState>& newState) {
+  std::vector<PortDescriptor> ports;
+  for (const auto& portMap : std::as_const(*oldState->getPorts())) {
+    for (const auto& idAndPort : std::as_const(*portMap.second)) {
+      auto portID = idAndPort.second->getID();
+      if (newState->getPorts()->getNodeIf(portID)) {
+        ports.emplace_back(portID);
+      }
+    }
+  }
+  for (const auto& aggPortMap : std::as_const(*oldState->getAggregatePorts())) {
+    for (const auto& idAndAggPort : std::as_const(*aggPortMap.second)) {
+      auto aggPortID = idAndAggPort.second->getID();
+      if (newState->getAggregatePorts()->getNodeIf(aggPortID)) {
+        ports.emplace_back(aggPortID);
+      }
+    }
+  }
+
+  std::map<VlanID, std::set<PortDescriptor>> removed;
+  for (const auto& port : ports) {
+    auto newVlans = MacTableUtils::getPortVlans(newState, port);
+    for (const auto& vlanId : MacTableUtils::getPortVlans(oldState, port)) {
+      if (!newVlans.contains(vlanId)) {
+        removed[vlanId].insert(port);
+      }
+    }
+  }
+  return removed;
+}
+
 // ECMP resource manager re-modes existing backup group routes' overrides
 // whenever the backup switching mode changes.
 bool ecmpOverrideModeChanged(
@@ -855,6 +907,7 @@ class ThriftConfigApplier {
   flat_map<VlanID, Vlan::MemberPorts> vlanPorts_;
   flat_map<VlanID, InterfaceInfo> vlanInterfaces_;
   flat_map<PortID, std::vector<int32_t>> port2InterfaceId_;
+  std::map<VlanID, std::set<PortDescriptor>> portsRemovedFromVlans_;
 };
 
 shared_ptr<SwitchState> ThriftConfigApplier::run() {
@@ -1051,6 +1104,8 @@ shared_ptr<SwitchState> ThriftConfigApplier::run() {
       changed = true;
     }
   }
+
+  portsRemovedFromVlans_ = getPortsRemovedFromVlans(orig_, new_);
 
   {
     auto newIntfs = updateInterfaces();
@@ -4206,6 +4261,9 @@ shared_ptr<VlanMap> ThriftConfigApplier::updateVlans() {
     vlanToPortMap =
         getMapOfVlanToPortsNeedingMacClear(new_->getPorts(), orig_->getPorts());
   }
+  for (const auto& [vlanID, ports] : portsRemovedFromVlans_) {
+    vlanToPortMap[vlanID].insert(ports.begin(), ports.end());
+  }
   // Process all supplied VLAN configs
   size_t numExistingProcessed = 0;
   for (const auto& vlanCfg : *cfg_->vlans()) {
@@ -5734,6 +5792,19 @@ shared_ptr<Interface> ThriftConfigApplier::updateInterface(
   bool changed_neighbor_table =
       updateNeighborResponseTablesForIntfs(newIntf.get(), addrs);
   bool changed_dhcp_overrides = updateDhcpOverrides(newIntf.get(), config);
+  // Same update as removing their MACs in updateVlans(), else the neighbors'
+  // static MACs get re-added.
+  bool removedNeighbors = false;
+  if (orig->getType() == cfg::InterfaceType::VLAN) {
+    if (auto it = portsRemovedFromVlans_.find(orig->getVlanID());
+        it != portsRemovedFromVlans_.end()) {
+      bool removedArp =
+          removeNeighborsOnPorts<ArpTable>(newIntf.get(), it->second);
+      bool removedNdp =
+          removeNeighborsOnPorts<NdpTable>(newIntf.get(), it->second);
+      removedNeighbors = removedArp || removedNdp;
+    }
+  }
   std::optional<PortID> cfgPort{};
   if (auto portID = config->portID()) {
     cfgPort = PortID(*portID);
@@ -5769,7 +5840,7 @@ shared_ptr<Interface> ThriftConfigApplier::updateInterface(
       orig->isStateSyncDisabled() == *config->isStateSyncDisabled() &&
       orig->getType() == *config->type() && oldDhcpV4Relay == newDhcpV4Relay &&
       oldDhcpV6Relay == newDhcpV6Relay && !changed_neighbor_table &&
-      !changed_dhcp_overrides && !changedDesiredPeer) {
+      !changed_dhcp_overrides && !changedDesiredPeer && !removedNeighbors) {
     // No change
     return nullptr;
   }

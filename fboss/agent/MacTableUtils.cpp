@@ -264,6 +264,22 @@ std::vector<PortID> getPortIds(
 
 } // namespace
 
+std::set<VlanID> MacTableUtils::getPortVlans(
+    const std::shared_ptr<SwitchState>& state,
+    const PortDescriptor& port) {
+  std::set<VlanID> vlans;
+  for (auto portId : getPortIds(state, port)) {
+    auto portNode = state->getPorts()->getNodeIf(portId);
+    if (!portNode) {
+      continue;
+    }
+    for (const auto& [vlanId, _] : portNode->getVlans()) {
+      vlans.insert(vlanId);
+    }
+  }
+  return vlans;
+}
+
 bool MacTableUtils::isMacLimitErrorDisabled(
     const std::shared_ptr<SwitchState>& state,
     const PortDescriptor& port) {

@@ -13,6 +13,10 @@
 #include "fboss/agent/hw/mock/MockPlatform.h"
 #include "fboss/agent/state/ArpResponseTable.h"
 #include "fboss/agent/state/DeltaFunctions.h"
+#include "fboss/agent/state/Interface.h"
+#include "fboss/agent/state/InterfaceMap.h"
+#include "fboss/agent/state/MacEntry.h"
+#include "fboss/agent/state/MacTable.h"
 #include "fboss/agent/state/NdpResponseTable.h"
 #include "fboss/agent/state/NodeMapDelta.h"
 #include "fboss/agent/state/StateDelta.h"
@@ -704,4 +708,228 @@ TEST(Vlan, warmbootMigration) {
     }
   }
   EXPECT_TRUE(foundVlan);
+}
+
+namespace {
+// VLAN N is served by interface N.
+cfg::SwitchConfig makeVlanMoveConfig(
+    const std::map<int, int>& portToVlan,
+    const std::vector<int>& aggPortMembers = {}) {
+  cfg::SwitchConfig config;
+  config.switchSettings()->switchIdToSwitchInfo() = {
+      std::make_pair(0, createSwitchInfo(cfg::SwitchType::NPU))};
+  for (const auto& [port, vlan] : portToVlan) {
+    cfg::Port portCfg;
+    preparedMockPortConfig(portCfg, port);
+    portCfg.ingressVlan() = vlan;
+    config.ports()->push_back(portCfg);
+    cfg::VlanPort vlanPort;
+    vlanPort.logicalPort() = port;
+    vlanPort.vlanID() = vlan;
+    vlanPort.emitTags() = false;
+    config.vlanPorts()->push_back(vlanPort);
+  }
+  for (int id : {1, 2}) {
+    cfg::Vlan vlan;
+    vlan.id() = id;
+    vlan.name() = fmt::format("vlan{}", id);
+    vlan.intfID() = id;
+    config.vlans()->push_back(vlan);
+    cfg::Interface intf;
+    intf.intfID() = id;
+    intf.vlanID() = id;
+    intf.routerID() = 0;
+    intf.ipAddresses() = {
+        fmt::format("10.0.{}.1/24", id), fmt::format("2401:db00:{}::1/64", id)};
+    config.interfaces()->push_back(intf);
+  }
+  if (!aggPortMembers.empty()) {
+    cfg::AggregatePort aggPort;
+    aggPort.key() = 1;
+    aggPort.name() = "agg1";
+    aggPort.description() = "agg1";
+    for (int member : aggPortMembers) {
+      cfg::AggregatePortMember memberCfg;
+      memberCfg.memberPortID() = member;
+      aggPort.memberPorts()->push_back(memberCfg);
+    }
+    config.aggregatePorts()->push_back(aggPort);
+  }
+  return config;
+}
+
+MacAddress hostMac(int id) {
+  return MacAddress::fromHBO(0x020000000000 + id);
+}
+
+void addMac(
+    std::shared_ptr<SwitchState>& state,
+    int vlan,
+    int id,
+    const PortDescriptor& port,
+    MacEntryType type = MacEntryType::DYNAMIC_ENTRY) {
+  state->getVlans()
+      ->getNode(VlanID(vlan))
+      ->getMacTable()
+      ->modify(VlanID(vlan), &state)
+      ->addEntry(
+          make_shared<MacEntry>(
+              hostMac(id), port, std::optional<cfg::AclLookupClass>(), type));
+}
+
+struct Host {
+  int id;
+  int vlan;
+  PortDescriptor port;
+
+  IPAddressV4 ipV4() const {
+    return IPAddressV4(fmt::format("10.0.{}.{}", vlan, 10 + id));
+  }
+  IPAddressV6 ipV6() const {
+    return IPAddressV6(fmt::format("2401:db00:{}::{}", vlan, 10 + id));
+  }
+};
+
+void addHost(std::shared_ptr<SwitchState>& state, const Host& host) {
+  addMac(state, host.vlan, host.id, host.port, MacEntryType::STATIC_ENTRY);
+  InterfaceID intf(host.vlan);
+  state->getInterfaces()
+      ->getNode(intf)
+      ->getArpTable()
+      ->modify(intf, &state)
+      ->addEntry(host.ipV4(), hostMac(host.id), host.port, intf);
+  state->getInterfaces()
+      ->getNode(intf)
+      ->getNdpTable()
+      ->modify(intf, &state)
+      ->addEntry(host.ipV6(), hostMac(host.id), host.port, intf);
+}
+
+std::set<MacAddress> removedMacs(const StateDelta& delta) {
+  std::set<MacAddress> removed;
+  for (const auto& vlanDelta : delta.getVlansDelta()) {
+    for (const auto& macDelta : vlanDelta.getMacDelta()) {
+      if (macDelta.getOld() && !macDelta.getNew()) {
+        removed.insert(macDelta.getOld()->getMac());
+      }
+    }
+  }
+  return removed;
+}
+
+std::set<folly::IPAddress> removedNeighbors(const StateDelta& delta) {
+  std::set<folly::IPAddress> removed;
+  for (const auto& intfDelta : delta.getIntfsDelta()) {
+    for (const auto& arpDelta : intfDelta.getArpEntriesDelta()) {
+      if (arpDelta.getOld() && !arpDelta.getNew()) {
+        removed.insert(arpDelta.getOld()->getIP());
+      }
+    }
+    for (const auto& ndpDelta : intfDelta.getNdpEntriesDelta()) {
+      if (ndpDelta.getOld() && !ndpDelta.getNew()) {
+        removed.insert(ndpDelta.getOld()->getIP());
+      }
+    }
+  }
+  return removed;
+}
+} // namespace
+
+TEST(Vlan, portMoveFlushesMacsAndNeighbors) {
+  auto platform = createMockPlatform();
+  auto stateV0 = make_shared<SwitchState>();
+  for (int port : {1, 2, 3}) {
+    registerPort(stateV0, PortID(port), fmt::format("port{}", port), scope());
+  }
+  auto config = makeVlanMoveConfig({{1, 1}, {2, 1}, {3, 2}});
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+
+  const Host movedHost{1, 1, PortDescriptor(PortID(1))};
+  for (const auto& host :
+       {movedHost,
+        Host{2, 1, PortDescriptor(PortID(2))},
+        Host{3, 2, PortDescriptor(PortID(3))}}) {
+    addHost(stateV1, host);
+  }
+  addMac(stateV1, 1, 11, PortDescriptor(PortID(1)));
+  addMac(stateV1, 1, 12, PortDescriptor(PortID(2)));
+  EXPECT_EQ(nullptr, publishAndApplyConfig(stateV1, &config, platform.get()));
+
+  auto movedConfig = makeVlanMoveConfig({{1, 2}, {2, 1}, {3, 2}});
+  auto stateV2 = publishAndApplyConfig(stateV1, &movedConfig, platform.get());
+  ASSERT_NE(nullptr, stateV2);
+
+  StateDelta delta(stateV1, stateV2);
+  EXPECT_EQ(removedMacs(delta), (std::set{hostMac(1), hostMac(11)}));
+  EXPECT_EQ(
+      removedNeighbors(delta),
+      (std::set<folly::IPAddress>{movedHost.ipV4(), movedHost.ipV6()}));
+  EXPECT_EQ(
+      nullptr, publishAndApplyConfig(stateV2, &movedConfig, platform.get()));
+}
+
+TEST(Vlan, allPortsMoveFlushesMacsAndNeighbors) {
+  auto platform = createMockPlatform();
+  auto stateV0 = make_shared<SwitchState>();
+  for (int port : {1, 2, 3}) {
+    registerPort(stateV0, PortID(port), fmt::format("port{}", port), scope());
+  }
+  auto config = makeVlanMoveConfig({{1, 1}, {2, 1}, {3, 2}});
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+
+  const Host host1{1, 1, PortDescriptor(PortID(1))};
+  const Host host2{2, 1, PortDescriptor(PortID(2))};
+  for (const auto& host :
+       {host1, host2, Host{3, 2, PortDescriptor(PortID(3))}}) {
+    addHost(stateV1, host);
+  }
+  addMac(stateV1, 1, 11, PortDescriptor(PortID(1)));
+  addMac(stateV1, 1, 12, PortDescriptor(PortID(2)));
+
+  auto movedConfig = makeVlanMoveConfig({{1, 2}, {2, 2}, {3, 2}});
+  auto stateV2 = publishAndApplyConfig(stateV1, &movedConfig, platform.get());
+  ASSERT_NE(nullptr, stateV2);
+
+  StateDelta delta(stateV1, stateV2);
+  EXPECT_EQ(
+      removedMacs(delta),
+      (std::set{hostMac(1), hostMac(2), hostMac(11), hostMac(12)}));
+  EXPECT_EQ(
+      removedNeighbors(delta),
+      (std::set<folly::IPAddress>{
+          host1.ipV4(), host1.ipV6(), host2.ipV4(), host2.ipV6()}));
+  EXPECT_EQ(stateV2->getVlans()->getNode(VlanID(1))->getMacTable()->size(), 0);
+  EXPECT_EQ(
+      nullptr, publishAndApplyConfig(stateV2, &movedConfig, platform.get()));
+}
+
+TEST(Vlan, aggregatePortMoveFlushesMacsAndNeighbors) {
+  auto platform = createMockPlatform();
+  auto stateV0 = make_shared<SwitchState>();
+  for (int port : {1, 2, 3}) {
+    registerPort(stateV0, PortID(port), fmt::format("port{}", port), scope());
+  }
+  auto config = makeVlanMoveConfig({{1, 1}, {2, 1}, {3, 2}}, {1, 2});
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+
+  const Host movedHost{1, 1, PortDescriptor(AggregatePortID(1))};
+  addHost(stateV1, movedHost);
+  addHost(stateV1, Host{3, 2, PortDescriptor(PortID(3))});
+  addMac(stateV1, 1, 11, PortDescriptor(AggregatePortID(1)));
+  EXPECT_EQ(nullptr, publishAndApplyConfig(stateV1, &config, platform.get()));
+
+  auto movedConfig = makeVlanMoveConfig({{1, 2}, {2, 2}, {3, 2}}, {1, 2});
+  auto stateV2 = publishAndApplyConfig(stateV1, &movedConfig, platform.get());
+  ASSERT_NE(nullptr, stateV2);
+
+  StateDelta delta(stateV1, stateV2);
+  EXPECT_EQ(removedMacs(delta), (std::set{hostMac(1), hostMac(11)}));
+  EXPECT_EQ(
+      removedNeighbors(delta),
+      (std::set<folly::IPAddress>{movedHost.ipV4(), movedHost.ipV6()}));
+  EXPECT_EQ(
+      nullptr, publishAndApplyConfig(stateV2, &movedConfig, platform.get()));
 }
