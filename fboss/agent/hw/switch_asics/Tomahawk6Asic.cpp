@@ -141,6 +141,8 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
       return true;
     case HwAsic::Feature::CSIG:
       return saiSdkAtLeast("15.4.0.0_odp");
+    case HwAsic::Feature::PORT_LATCH_STATUS:
+      return saiSdkAtLeast("16.2.0.0_odp");
     case HwAsic::Feature::SAI_MPLS_TTL_1_TRAP:
       // The hostif trap is only implemented from 15.4 GA onwards; the 15.4
       // early access drop predates it.
@@ -281,7 +283,6 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::ACL_ENTRY_OUT_PORT_QUALIFIER:
     case HwAsic::Feature::XPHY_SERDES_TX_FIR_POST3:
     case HwAsic::Feature::LAG_TTL_DECREMENT_DISABLE:
-    case HwAsic::Feature::PORT_LATCH_STATUS:
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
     case HwAsic::Feature::ACL_DST_IP_WITH_MASK:
