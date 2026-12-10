@@ -409,6 +409,19 @@ fs::path createTestPlatform(
   return asicConfigDirectory.parent_path();
 }
 
+void writeRawAsicConfigMetadata(
+    const fs::path& platformDirectory,
+    std::string_view configType,
+    std::string_view variants) {
+  writeTestFile(
+      platformDirectory / "asic_config" / "asic_config.json",
+      "{\"platform_name\":\"" + std::string(kPlatform) +
+          "\",\"defaults\":{\"asic_config_params\":{\"config_type\":\"" +
+          std::string(configType) +
+          "\"},\"raw_asic_config\":\"vendor.cfg\"},\"variants\":" +
+          std::string(variants) + "}\n");
+}
+
 void writeConfigGenerationTarget(
     const fs::path& platformDirectory,
     std::string_view contents) {
@@ -1343,6 +1356,118 @@ TEST(AgentConfigGenTest, ParsesExplicitAsicConfigType) {
   EXPECT_EQ(parseAsicConfigType("yaml"), cfg::AsicConfigType::YAML_CONFIG);
   EXPECT_THROW(parseAsicConfigType("NONE"), FbossError);
   EXPECT_THROW(parseAsicConfigType("YAML_CONFIG"), FbossError);
+}
+
+TEST(AgentConfigGenTest, LoadsKeyValueRawAsicConfigKeyedByFileName) {
+  constexpr std::string_view kRawContents = "<root/>\n";
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+  writeRawAsicConfigMetadata(
+      platformDirectory, "KEY_VALUE_CONFIG", "{\"hw_test\":{}}");
+  const auto rawPath =
+      platformDirectory / "asic_config" / "facebook" / "vendor.cfg";
+  writeTestFile(rawPath, kRawContents);
+
+  const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile);
+
+  cfg::AsicConfigEntry expected;
+  expected.set_config({{"vendor.cfg", std::string(kRawContents)}});
+  EXPECT_EQ(inputs.chipConfig.asicConfig().value().common().value(), expected);
+  EXPECT_EQ(inputs.internalInputs, std::vector<fs::path>{rawPath});
+}
+
+TEST(AgentConfigGenTest, VariantOverridesRawAsicConfigAndOverrideFileWins) {
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+  writeRawAsicConfigMetadata(
+      platformDirectory,
+      "YAML_CONFIG",
+      "{\"default\":{\"raw_asic_config\":\"role.cfg\"},"
+      "\"hw_test\":{\"raw_asic_config\":null}}");
+  writeTestFile(platformDirectory / "asic_config" / "role.cfg", "ROLE: 1\n");
+
+  EXPECT_EQ(
+      resolveAgentConfigInputs(fbossRoot, kPlatform, "default")
+          .chipConfig.asicConfig()
+          .value()
+          .common()
+          ->yamlConfig()
+          .value(),
+      "ROLE: 1\n");
+  EXPECT_EQ(
+      resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile)
+          .chipConfig.asicConfig()
+          .value()
+          .common()
+          ->yamlConfig()
+          .value(),
+      kAsicYaml);
+
+  const auto overrideConfig =
+      fs::path(temporaryDirectory.path().string()) / "override.yml";
+  writeTestFile(overrideConfig, "OVERRIDE: 1\n");
+  EXPECT_EQ(
+      resolveAgentConfigInputs(
+          fbossRoot,
+          kPlatform,
+          "default",
+          overrideConfig,
+          cfg::AsicConfigType::YAML_CONFIG)
+          .chipConfig.asicConfig()
+          .value()
+          .common()
+          ->yamlConfig()
+          .value(),
+      "OVERRIDE: 1\n");
+}
+
+TEST(AgentConfigGenTest, RejectsMissingRawAsicConfig) {
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+  writeRawAsicConfigMetadata(
+      platformDirectory, "KEY_VALUE_CONFIG", "{\"hw_test\":{}}");
+
+  EXPECT_THROW(
+      resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile), FbossError);
+}
+
+TEST(AgentConfigGenTest, RejectsNonPlainRawAsicConfigFileName) {
+  for (const std::string_view rawAsicConfig :
+       {"\"facebook/vendor.cfg\"",
+        "\"../vendor.cfg\"",
+        "\".\"",
+        "\"..\"",
+        "\"\"",
+        "1"}) {
+    SCOPED_TRACE(std::string(rawAsicConfig));
+    folly::test::TemporaryDirectory temporaryDirectory;
+    const auto fbossRoot =
+        fs::path(temporaryDirectory.path().string()) / "fboss";
+    const auto platformDirectory = createTestPlatform(fbossRoot, "test_vendor");
+    writeRawAsicConfigMetadata(
+        platformDirectory,
+        "KEY_VALUE_CONFIG",
+        "{\"hw_test\":{\"raw_asic_config\":" + std::string(rawAsicConfig) +
+            "}}");
+    writeTestFile(
+        platformDirectory / "asic_config" / "vendor.cfg", "<root/>\n");
+    writeTestFile(
+        platformDirectory / "asic_config" / "facebook" / "vendor.cfg",
+        "<root/>\n");
+
+    try {
+      resolveAgentConfigInputs(fbossRoot, kPlatform, kProfile);
+      ADD_FAILURE() << "Expected FbossError";
+    } catch (const FbossError& error) {
+      EXPECT_NE(
+          std::string(error.what()).find("must be a plain file name"),
+          std::string::npos)
+          << error.what();
+    }
+  }
 }
 
 TEST(AgentConfigGenTest, RejectsMissingExplicitAsicConfigFile) {

@@ -105,7 +105,8 @@ under any vendor directory; the name must be unique.
 | Platform mapping | `raw_platform_mapping.json` and `port_id_to_port_assignment.json` in the same directory as the selected descriptor | Follows the descriptor. |
 | ASIC config metadata | `asic_config/asic_config.json` | Its `platform_name` must match and its `variants` must contain the selected variant. The variant's `config_type` (from `defaults.asic_config_params`, overridable per variant) decides the file type. |
 | ASIC config | `asic_config/generated/<variant>.yml` for YAML, `<variant>.json` for JSON and key-value | `asicConfigVariant`; defaults to the lowercase profile name (`default`, `hw_test`, `benchmark`, `link_test`). |
-| ASIC config override | Any file | `asicConfigOverride` in the manifest, or `--asic-config-file` on the command line. Replaces the generated ASIC config and skips the metadata check. |
+| Raw ASIC config | `asic_config/<file>` or `asic_config/facebook/<file>` | The variant's `raw_asic_config` in `asic_config.json` (from `defaults`, overridable per variant; `null` selects the generated file). Used instead of the generated file for vendor-provided configs such as an NVIDIA SDK XML. Key-value configs become one entry keyed by the file name; JSON and YAML load like an override. |
+| ASIC config override | Any file | `asicConfigOverride` in the manifest, or `--asic-config-file` on the command line. Replaces the generated or raw ASIC config and skips the metadata check. |
 | Link topology | `forwarding_stack/link_topology/<variant>.csv` | `linkTopologyVariant`; no topology when omitted. |
 | Feature defaults | `fboss/configs/platforms/generic/forwarding_stack/agent/feature_default_command_args_config.json` | Shared by all platforms. |
 

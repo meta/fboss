@@ -56,10 +56,15 @@ constexpr std::string_view kRawPlatformMappingFileName =
     "raw_platform_mapping.json";
 constexpr std::string_view kSaiUserDefinedTrapArg = "sai_user_defined_trap";
 
-struct GeneratedAsicConfigFile {
+constexpr std::string_view kRawAsicConfigKey = "raw_asic_config";
+
+struct AsicConfigFile {
   fs::path path;
   cfg::AsicConfigType configType;
   std::vector<fs::path> internalInputs;
+  // A vendor-provided file named by raw_asic_config instead of a generated
+  // artifact.
+  bool isRaw{false};
 };
 
 bool isCommandLineArgEnabled(
@@ -115,6 +120,36 @@ std::optional<std::string> getConfigTypeName(
   return params["config_type"].asString();
 }
 
+// Returns the raw ASIC config file name of a variant: the variant's own
+// raw_asic_config, else the defaults' one. A null value means generated.
+std::optional<std::string> getRawAsicConfigFileName(
+    const folly::dynamic& metadata,
+    const folly::dynamic& variant,
+    const fs::path& metadataPath) {
+  const folly::dynamic* value = nullptr;
+  if (metadata.count("defaults") && metadata["defaults"].isObject() &&
+      metadata["defaults"].count(kRawAsicConfigKey)) {
+    value = &metadata["defaults"][kRawAsicConfigKey];
+  }
+  if (variant.isObject() && variant.count(kRawAsicConfigKey)) {
+    value = &variant[kRawAsicConfigKey];
+  }
+  if (value == nullptr || value->isNull()) {
+    return std::nullopt;
+  }
+  const auto fileName = value->isString() ? value->asString() : std::string();
+  const fs::path component{fileName};
+  if (component.empty() || component.has_parent_path() || component == "." ||
+      component == "..") {
+    throw FbossError(
+        kRawAsicConfigKey,
+        " in ",
+        metadataPath.string(),
+        " must be a plain file name");
+  }
+  return fileName;
+}
+
 std::string_view getGeneratedFileExtension(cfg::AsicConfigType configType) {
   switch (configType) {
     case cfg::AsicConfigType::KEY_VALUE_CONFIG:
@@ -128,7 +163,7 @@ std::string_view getGeneratedFileExtension(cfg::AsicConfigType configType) {
   throw FbossError("Unknown ASIC config type");
 }
 
-GeneratedAsicConfigFile resolveGeneratedAsicConfig(
+AsicConfigFile resolveAsicConfig(
     const PlatformConfigDirectory& platformDirectory,
     std::string_view platform,
     std::string_view asicConfigVariant,
@@ -211,6 +246,24 @@ GeneratedAsicConfigFile resolveGeneratedAsicConfig(
         metadataPath.string());
   }
 
+  if (const auto rawFileName = getRawAsicConfigFileName(
+          metadata, metadata["variants"][variantName], metadataPath)) {
+    auto rawFile = findConfigFile(asicConfigDirectory, *rawFileName);
+    if (!rawFile) {
+      throw FbossError(
+          "Raw ASIC config does not exist: ",
+          (asicConfigDirectory / *rawFileName).string());
+    }
+    if (rawFile->isInternal) {
+      internalInputs.push_back(rawFile->path);
+    }
+    return {
+        .path = std::move(rawFile->path),
+        .configType = configType,
+        .internalInputs = std::move(internalInputs),
+        .isRaw = true};
+  }
+
   auto fileName = variantName;
   fileName += getGeneratedFileExtension(configType);
   const auto generatedDirectory = asicConfigDirectory / "generated";
@@ -271,15 +324,20 @@ cfg::AsicConfigEntry loadJsonConfig(
   return common;
 }
 
-cfg::ChipConfig loadAsicConfig(const GeneratedAsicConfigFile& generatedFile) {
-  const auto contents = readFile(generatedFile.path);
+cfg::ChipConfig loadAsicConfig(const AsicConfigFile& asicConfigFile) {
+  const auto contents = readFile(asicConfigFile.path);
   cfg::AsicConfigEntry common;
-  switch (generatedFile.configType) {
+  switch (asicConfigFile.configType) {
     case cfg::AsicConfigType::KEY_VALUE_CONFIG:
-      common.set_config(loadKeyValueConfig(contents, generatedFile.path));
+      if (asicConfigFile.isRaw) {
+        common.set_config(
+            {{asicConfigFile.path.filename().string(), contents}});
+      } else {
+        common.set_config(loadKeyValueConfig(contents, asicConfigFile.path));
+      }
       break;
     case cfg::AsicConfigType::JSON_CONFIG:
-      common = loadJsonConfig(contents, generatedFile.path);
+      common = loadJsonConfig(contents, asicConfigFile.path);
       break;
     case cfg::AsicConfigType::YAML_CONFIG:
       common.set_yamlConfig(contents);
@@ -795,7 +853,7 @@ fs::path findGeneratedAsicConfig(
     std::string_view asicConfigVariant) {
   const auto platformDirectory =
       findPlatformConfigDirectory(fbossRoot, platform);
-  return resolveGeneratedAsicConfig(
+  return resolveAsicConfig(
              platformDirectory,
              platform,
              normalizeAsicConfigVariant(
@@ -873,7 +931,7 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
     }
     linkTopology = loadLinkTopologyCsv(linkTopologyFile.path);
   }
-  const auto asicConfig = resolveGeneratedAsicConfig(
+  const auto asicConfig = resolveAsicConfig(
       platformDirectory,
       platform,
       normalizedAsicConfigVariant,
