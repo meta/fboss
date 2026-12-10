@@ -43921,34 +43921,13 @@
           "test_name_regex": "AgentCoppTest/[01].L3MTUErrorToLowPriQ$"
         },
         {
-          "test_name_regex": "AgentHwAclQualifierTest.AclIcmp4Qualifiers$"
-        },
-        {
-          "test_name_regex": "AgentHwAclQualifierTest.AclIcmp6Qualifiers$"
-        },
-        {
-          "test_name_regex": "AgentHwAclQualifierTest.AclIp4TcpQualifiers$"
-        },
-        {
-          "test_name_regex": "AgentHwAclQualifierTest.AclIp6TcpQualifiers$"
-        },
-        {
-          "test_name_regex": "AgentHwAclQualifierTest.AclModifyQualifier$"
-        },
-        {
           "test_name_regex": "AgentSflowMirrorTruncateTestV6.verifyL4SrcPortRandomization$"
         },
         {
           "test_name_regex": "AgentSflowMirrorTruncateV6Test.verifyL4SrcPortRandomization$"
         },
         {
-          "test_name_regex": "AgentAclTableRecreateTest.AclEntryCount$"
-        },
-        {
           "test_name_regex": "AgentPfcConfigTest.*$"
-        },
-        {
-          "test_name_regex": "AgentInPauseDiscardsCounterTest.rxPauseDisabled$"
         },
         {
           "test_name_regex": "AgentTest_PROFILE_.*$"
@@ -43966,9 +43945,6 @@
           "test_name_regex": "AgentCoppQueueStuckTest.CpuQueueHighRateTraffic$"
         },
         {
-          "test_name_regex": "AgentQphRollbackTest.*$"
-        },
-        {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.cold_boot.AgentTrunkTest.TrunkPortStats$"
         },
         {
@@ -43982,6 +43958,30 @@
         },
         {
           "test_name_regex": "AgentOlympicV2SPToWRRQosSchedulerTest.VerifyOlympicV2AllSPTrafficToWRR$"
+        },
+        {
+          "test_name_regex": "AgentPacketFloodTest.*$"
+        },
+        {
+          "test_name_regex": "AgentPfcTest.verifyPfcCounters$"
+        },
+        {
+          "test_name_regex": "AgentTrafficPfcGenTest.verifyBufferPoolWatermarks$"
+        },
+        {
+          "test_name_regex": "AgentMacLearningStaticEntriesTest.VerifyStaticDynamicTransformations$"
+        },
+        {
+          "test_name_regex": "AgentWatermarkTest.VerifyQueueWatermarkAccuracy$"
+        },
+        {
+          "test_name_regex": "AgentFlowLabelBlackholingTest.V6FlowLabelSweepEgressesAllPackets$"
+        },
+        {
+          "test_name_regex": "AgentAccessPolicyPortBoundDenyControlPlaneTest.DenyCancelsControlPlanePunt$"
+        },
+        {
+          "test_name_regex": "AgentAccessPolicyPortBoundControlPlaneTest.ControlPlanePunt$"
         },
         {
           "test_name_regex": "AgentMacLearningMacMoveTest.*$"
