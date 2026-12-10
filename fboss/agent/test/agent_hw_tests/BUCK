@@ -297,6 +297,7 @@ cpp_library(
         "AgentPortBoundIngressAclTests.cpp",
         "AgentPortLedTests.cpp",
         "AgentPortProfileTests.cpp",
+        "AgentPortVlanMoveTests.cpp",
         "AgentPortlessInterfaceScopeTests.cpp",
         "AgentPrbsTests.cpp",
         "AgentQueuePerHostL2Tests.cpp",
