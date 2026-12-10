@@ -222,6 +222,7 @@ AclTableSaiId SaiAclTableManager::addAclTable(
 
   auto& aclTableStore = saiStore_->get<SaiAclTableTraits>();
   std::shared_ptr<SaiAclTable> saiAclTable{};
+  std::optional<sai_object_id_t> ingressGroupToRebind;
   if (platform_->getHwSwitch()->getBootType() == BootType::WARM_BOOT) {
     if (auto existingAclTable = aclTableStore.get(adapterHostKey)) {
       if (!warmBootAclTableAttributesMatch(
@@ -230,7 +231,7 @@ AclTableSaiId SaiAclTableManager::addAclTable(
         auto key = existingAclTable->adapterHostKey();
         auto attrs = existingAclTable->attributes();
         existingAclTable = aclTableStore.setObject(key, attrs);
-        recreateAclTable(existingAclTable, attributes);
+        ingressGroupToRebind = recreateAclTable(existingAclTable, attributes);
       }
       saiAclTable = std::move(existingAclTable);
     }
@@ -252,6 +253,9 @@ AclTableSaiId SaiAclTableManager::addAclTable(
         aclTableSaiId,
         aclTableName,
         normalizeAclTablePriority(addedAclTable->getPriority()));
+  }
+  if (ingressGroupToRebind) {
+    managerTable_->switchManager().setIngressAcl(*ingressGroupToRebind);
   }
 
   return aclTableSaiId;
@@ -2768,7 +2772,7 @@ bool SaiAclTableManager::areQualifiersSupportedInDefaultAclTable(
       cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE(), qualifiers);
 }
 
-void SaiAclTableManager::recreateAclTable(
+std::optional<sai_object_id_t> SaiAclTableManager::recreateAclTable(
     std::shared_ptr<SaiAclTable>& aclTable,
     const SaiAclTableTraits::CreateAttributes& newAttributes) {
   bool aclTableUpdateSupport =
@@ -2778,7 +2782,7 @@ void SaiAclTableManager::recreateAclTable(
 #endif
   if (!aclTableUpdateSupport) {
     XLOG(WARNING) << "feature to update acl table is not supported";
-    return;
+    return std::nullopt;
   }
   XLOG(DBG2) << "refreshing acl table schema";
   auto adapterHostKey = aclTable->adapterHostKey();
@@ -2807,35 +2811,35 @@ void SaiAclTableManager::recreateAclTable(
   for (const auto& [key, value] : entries) {
     aclEntryStore.setObject(key, value).reset();
   }
-  // remove group member and acl table, since store holds only weak ptr after
-  // setObject is invoked, clearing returned shared ptr is enough to destroy
-  // SAI object and call SAI remove API.
-  std::shared_ptr<SaiAclTableGroupMember> groupMember{};
-  SaiAclTableGroupMemberTraits::AdapterHostKey memberAdapterHostKey{};
-  SaiAclTableGroupMemberTraits::CreateAttributes memberAttrs{};
-  auto& aclGroupMemberStore = saiStore_->get<SaiAclTableGroupMemberTraits>();
-  sai_object_id_t aclTableGroupId{};
-  if (platform_->getAsic()->isSupported(HwAsic::Feature::ACL_TABLE_GROUP)) {
-    for (auto entry : aclGroupMemberStore) {
+  std::optional<sai_object_id_t> ingressGroupToRebind;
+  if (hasTableGroups_) {
+    auto& aclGroupMemberStore = saiStore_->get<SaiAclTableGroupMemberTraits>();
+    for (const auto& entry : aclGroupMemberStore) {
       auto member = entry.second.lock();
-      auto key = member->adapterHostKey();
-      auto attrs = member->attributes();
-      if (std::get<SaiAclTableGroupMemberTraits::Attributes::TableId>(attrs) !=
-          static_cast<sai_object_id_t>(aclTable->adapterKey())) {
+      if (!member ||
+          std::get<SaiAclTableGroupMemberTraits::Attributes::TableId>(
+              member->attributes()) !=
+              static_cast<sai_object_id_t>(aclTable->adapterKey())) {
         continue;
       }
-      groupMember = aclGroupMemberStore.setObject(key, attrs);
-      memberAdapterHostKey = groupMember->adapterHostKey();
-      memberAttrs = groupMember->attributes();
+      auto groupId =
+          std::get<SaiAclTableGroupMemberTraits::Attributes::TableGroupId>(
+              member->attributes())
+              .value();
+      const auto* ingressGroup =
+          managerTable_->aclTableGroupManager().getAclTableGroupHandle(
+              SAI_ACL_STAGE_INGRESS, cfg::AclTableGroupBindPoint::SWITCH);
+      if (ingressGroup &&
+          static_cast<sai_object_id_t>(
+              ingressGroup->aclTableGroup->adapterKey()) == groupId) {
+        managerTable_->switchManager().resetIngressAcl();
+        ingressGroupToRebind = groupId;
+      }
+      // Claim the warmboot member so releasing the last reference removes it.
+      aclGroupMemberStore.setObject(
+          member->adapterHostKey(), member->attributes());
       break;
     }
-    aclTableGroupId =
-        std::get<SaiAclTableGroupMemberTraits::Attributes::TableGroupId>(
-            memberAttrs)
-            .value();
-    managerTable_->switchManager().resetIngressAcl();
-    // reset group member
-    groupMember.reset();
   }
   // remove acl table
   aclTable.reset();
@@ -2843,21 +2847,10 @@ void SaiAclTableManager::recreateAclTable(
   // update acl table
   auto& aclTableStore = saiStore_->get<SaiAclTableTraits>();
   aclTable = aclTableStore.setObject(adapterHostKey, newAttributes);
-  // restore acl table group member
-
-  sai_object_id_t tableId = aclTable->adapterKey();
-  if (platform_->getAsic()->isSupported(HwAsic::Feature::ACL_TABLE_GROUP)) {
-    std::get<SaiAclTableGroupMemberTraits::Attributes::TableId>(
-        memberAdapterHostKey) = tableId;
-    std::get<SaiAclTableGroupMemberTraits::Attributes::TableId>(memberAttrs) =
-        tableId;
-    aclGroupMemberStore.addWarmbootHandle(memberAdapterHostKey, memberAttrs);
-    managerTable_->switchManager().setIngressAcl(aclTableGroupId);
-  }
-  // skip recreating acl entries as acl entry information is lost.
-  // this happens because SAI API layer returns default values for unset ACL
-  // entry attributes. some of the attributes may be unsupported in sdk or
-  // could stretch the key width beyind what's supported.
+  // The SAI API returns default values for unset ACL entry attributes, so we
+  // cannot reconstruct the original ACL entries here.
+  // addAclTable restores the group member before rebinding ingress.
+  return ingressGroupToRebind;
 }
 
 void SaiAclTableManager::removeUnclaimedAclCounter() {
