@@ -20,6 +20,7 @@
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/packet/Ethertype.h"
+#include "fboss/agent/state/Interface.h"
 #include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/PortDescriptor.h"
 #include "fboss/agent/state/SwitchState.h"
@@ -40,6 +41,7 @@
 #include <algorithm>
 #include <iterator>
 #include <memory>
+#include <string>
 #include <set>
 #include <vector>
 
@@ -475,14 +477,29 @@ class AgentMacSwLearningModeTest : public AgentMacLearningTest {
       const AgentEnsemble& ensemble) const override {
     auto switchId = getCurrentSwitchIdForTesting();
     auto asic = ensemble.getSw()->getHwAsicTable()->getHwAsic(switchId);
-    auto cfg = utility::oneL3IntfTwoPortConfig(
-        ensemble.getSw()->getPlatformMapping(),
-        asic,
-        ensemble.masterLogicalPortIds()[0],
-        ensemble.masterLogicalPortIds()[1],
-        ensemble.getSw()->getPlatformSupportsAddRemovePort(),
-        asic->desiredLoopbackModes(),
-        ensemble.getSw()->getPlatformType());
+    // VerifyNbrMacInL2Table resolves a neighbor and expects its MAC in the
+    // FDB. That is an SVI behavior. Port-RIF ASICs (P200) have no SVI, so
+    // this test has to come up on one router interface per port. Warm boot
+    // reloads this initial config, so the choice has to be made here rather
+    // than with a later applyNewConfig. Other tests in this fixture still
+    // need the shared VLAN so they can learn MACs.
+    cfg::SwitchConfig cfg = verifyNbrMacOnPortRif(ensemble)
+        ? utility::onePortPerInterfaceConfig(
+              ensemble.getSw()->getPlatformMapping(),
+              asic,
+              {ensemble.masterLogicalPortIds()[0],
+               ensemble.masterLogicalPortIds()[1]},
+              ensemble.getSw()->getPlatformSupportsAddRemovePort(),
+              asic->desiredLoopbackModes(),
+              ensemble.getSw()->getPlatformType())
+        : utility::oneL3IntfTwoPortConfig(
+              ensemble.getSw()->getPlatformMapping(),
+              asic,
+              ensemble.masterLogicalPortIds()[0],
+              ensemble.masterLogicalPortIds()[1],
+              ensemble.getSw()->getPlatformSupportsAddRemovePort(),
+              asic->desiredLoopbackModes(),
+              ensemble.getSw()->getPlatformType());
     cfg.switchSettings()->l2LearningMode() = cfg::L2LearningMode::SOFTWARE;
     return cfg;
   }
@@ -641,6 +658,46 @@ class AgentMacSwLearningModeTest : public AgentMacLearningTest {
   }
 
  private:
+  // True only for VerifyNbrMacInL2Table on an ASIC whose L3 interfaces are
+  // port RIFs. Gated on the test name so the rest of this fixture keeps its
+  // VLAN config.
+  bool verifyNbrMacOnPortRif(const AgentEnsemble& ensemble) const {
+    const auto* testInfo =
+        ::testing::UnitTest::GetInstance()->current_test_info();
+    if ((testInfo == nullptr) ||
+        (std::string(testInfo->name()) != "VerifyNbrMacInL2Table")) {
+      return false;
+    }
+    auto switchId = getCurrentSwitchIdForTesting();
+    auto asic = ensemble.getSw()->getHwAsicTable()->getHwAsic(switchId);
+    return utility::getInterfaceType(*asic) == cfg::InterfaceType::PORT;
+  }
+
+  // Port-RIF neighbor resolution does not install an FDB entry. The neighbor
+  // itself is the adjacency.
+  bool portRifNeighborResolved(PortDescriptor portDescr) const {
+    utility::EcmpSetupTargetedPorts6 ecmpHelper6{
+        getProgrammedState(),
+        getSw()->needL2EntryForNeighbor(),
+        kSourceMac()};
+    auto nhop = ecmpHelper6.nhop(portDescr);
+    auto intf = getProgrammedState()->getInterfaces()->getNodeIf(nhop.intf);
+    if (!intf || (intf->getType() != cfg::InterfaceType::PORT)) {
+      return false;
+    }
+    auto portId = intf->getPortIDf();
+    if (!portId || (*portId != portDescr.phyPortID())) {
+      return false;
+    }
+    auto nbrTable = intf->getNeighborEntryTable<folly::IPAddressV6>();
+    if (!nbrTable) {
+      return false;
+    }
+    auto entry = nbrTable->getEntryIf(nhop.ip);
+    return (
+        entry && (entry->getMac() == kSourceMac()) && entry->isReachable());
+  }
+
   static constexpr int kAgeOutPollSeconds = 10;
 
   uint32_t ageTimerSeconds() {
@@ -1043,7 +1100,20 @@ TEST_F(AgentMacSwLearningModeTest, VerifyNbrMacInL2Table) {
       return newState;
     });
   };
-  auto verify = [this] { wasMacLearnt(physPortDescr(), kSourceMac()); };
+  auto verify = [this] {
+    if (verifyNbrMacOnPortRif(*getAgentEnsemble())) {
+      // Router interface only: the resolved neighbor is programmed on the
+      // port RIF and must not show up as an FDB entry.
+      WITH_RETRIES({
+        EXPECT_EVENTUALLY_TRUE(portRifNeighborResolved(physPortDescr()));
+        auto macs =
+            getMacsForPort(getSw(), physPortDescr().phyPortID(), false);
+        EXPECT_EVENTUALLY_EQ(macs.count(kSourceMac()), 0u);
+      });
+      return;
+    }
+    wasMacLearnt(physPortDescr(), kSourceMac());
+  };
   verifyAcrossWarmBoots(setup, verify);
 }
 
