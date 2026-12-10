@@ -300,6 +300,31 @@ TEST_F(PortManagerTest, snapshotExtOperStatusLatchCapturesPreWarmBootState) {
   EXPECT_FALSE(fakePort.portExtOperStatusLatch.changed);
 }
 
+TEST_F(PortManagerTest, snapshotExtOperStatusLatchSkipsManagementPorts) {
+  auto interfacePort = makePort(p0);
+  auto managementPort = makePort(p1);
+  managementPort->setPortType(cfg::PortType::MANAGEMENT_PORT);
+  auto& portManager = saiManagerTable->portManager();
+  portManager.addPort(interfacePort);
+  portManager.addPort(managementPort);
+
+  const auto* managementHandle =
+      portManager.getPortHandle(managementPort->getID());
+  ASSERT_NE(managementHandle, nullptr);
+  auto& fakeManagementPort = FakeSai::getInstance()->portManager.get(
+      managementHandle->port->adapterKey());
+  fakeManagementPort.portExtOperStatusLatch = {true, true};
+
+  const auto baseline = portManager.snapshotExtOperStatusLatch();
+  ASSERT_EQ(baseline.size(), 1);
+  EXPECT_TRUE(baseline.contains(interfacePort->getID()));
+  EXPECT_TRUE(fakeManagementPort.portExtOperStatusLatch.changed);
+
+  portManager.updateExtOperStatusLatchAfterWarmBoot(
+      {{managementPort->getID(), {true, false}}});
+  EXPECT_TRUE(fakeManagementPort.portExtOperStatusLatch.changed);
+}
+
 TEST_F(
     PortManagerTest,
     warmBootFlapCounterNotCreatedWhenPortLatchStatusUnsupported) {
