@@ -17,6 +17,7 @@
 cpp_include "folly/container/F14Map.h"
 
 include "common/fb303/if/fb303.thrift"
+include "common/network/if/Address.thrift"
 include "configerator/structs/neteng/bgp_policy/thrift/rib_policy.thrift"
 include "configerator/structs/neteng/bgp_policy/thrift/bgp_policy.thrift"
 include "configerator/structs/neteng/fboss/bgp/bgp_config.thrift"
@@ -1846,6 +1847,30 @@ struct TGetNumPrefixesResponse {
   1: i64 num_prefixes;
 }
 
+struct TControllerVxlanRoute {
+  1: Address.IPPrefix prefix;
+  2: Address.BinaryAddress remoteVtep;
+  3: i32 nextHopVrfId;
+}
+
+struct TControllerRouteDelta {
+  1: i64 version;
+  // Retained for older callers. vrfAgent owns the snapshot baseline.
+  2: optional i64 previousVersion;
+  3: list<TControllerVxlanRoute> upserts;
+  4: list<Address.IPPrefix> withdrawals;
+  // Treat upserts as the complete Controller route set for this VRF.
+  5: bool replaceExisting = false;
+}
+
+struct TControllerRouteState {
+  // The version of the last Controller route write applied in the local RIB.
+  1: optional i64 version;
+  2: list<TControllerVxlanRoute> routes;
+  // The tenant RIB still has withdrawn prefixes waiting for FIB confirmation.
+  3: bool withdrawalsPending = false;
+}
+
 // @lint-ignore THRIFTCHECKS facebook-service-deprecated existing service inheritance is out of scope for this API addition
 service TBgpService extends fb303.FacebookService {
   /**
@@ -1865,13 +1890,25 @@ service TBgpService extends fb303.FacebookService {
    *
    * Delete the RIB context of a VRF. When the call returns without an
    * exception, the context does not exist. A context that is already absent
-   * counts as deleted.
+   * counts as deleted. If all remaining routes are withdrawn, wait for FIB
+   * confirmation before removing the context.
    *
    * Throws BgpBaseError, for example when the VRF is the default VRF (0) or the
    * quarantine VRF (1), the context still has routes, BGP++ is exiting, or
    * request protection rejects the request.
    */
   void deleteVrf(1: i32 vrfId) throws (1: bgp.BgpBaseError error);
+
+  /** Read the Controller contribution from the tenant RIB. */
+  TControllerRouteState getControllerRoutes(1: i32 vrfId) throws (
+    1: bgp.BgpBaseError error,
+  );
+
+  /** Apply a delta to the Controller contribution and acknowledge the local RIB. */
+  void applyControllerRouteDelta(
+    1: i32 vrfId,
+    2: TControllerRouteDelta delta,
+  ) throws (1: bgp.BgpBaseError error);
 
   /**
    * [Logging]

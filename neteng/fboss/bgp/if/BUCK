@@ -160,6 +160,7 @@ thrift_library(
         ":bgp_route_types",
         ":policy_thrift",
         "//common/fb303/if:fb303",
+        "//common/network/if:if",
         "//configerator/structs/neteng/bgp_policy/thrift:bgp_policy",
         "//configerator/structs/neteng/bgp_policy/thrift:rib_policy",
         "//configerator/structs/neteng/fboss/bgp:bgp_config",
