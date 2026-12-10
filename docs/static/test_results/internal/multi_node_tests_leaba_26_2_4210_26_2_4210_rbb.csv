@@ -1,4 +1,4 @@
 "Test Case","Vendor","SDK Version","Topology","Status","Result Time"
-"cold_boot.AgentMultiNodeTeSrv6Test.VerifySetupAndBasicForwarding","Cisco","26.2.4210","rbb","PASSED","2026-12-08T22:04:22Z"
-"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiLifecycle","Cisco","26.2.4210","rbb","PASSED","2026-12-08T22:02:14Z"
-"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiExpiration","Cisco","26.2.4210","rbb","PASSED","2026-12-08T21:58:03Z"
+"cold_boot.AgentMultiNodeTeSrv6Test.VerifySetupAndBasicForwarding","Cisco","26.2.4210","rbb","PASSED","2026-12-10T07:10:36Z"
+"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiLifecycle","Cisco","26.2.4210","rbb","PASSED","2026-12-10T07:08:54Z"
+"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiExpiration","Cisco","26.2.4210","rbb","PASSED","2026-12-10T07:04:57Z"
