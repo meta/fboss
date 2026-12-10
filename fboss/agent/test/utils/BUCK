@@ -132,6 +132,7 @@ cpp_library(
         "//fboss/agent:asic_utils",
         "//fboss/agent:fboss-error",
         "//fboss/agent/packet:ipproto",
+        "//fboss/agent/test:utils",
         "//thrift/lib/cpp/util:enum_utils",
     ],
     exported_deps = [
