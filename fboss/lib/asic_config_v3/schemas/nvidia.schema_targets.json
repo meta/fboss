@@ -1,0 +1,7 @@
+{
+  "asic_vendor": "nvidia",
+  "platform_schemas": {
+    "spectrum4": "nvidia_spectrum_platform_config.schema.json",
+    "spectrum6": "nvidia_spectrum_platform_config.schema.json"
+  }
+}

@@ -6,12 +6,15 @@ from typing import Any
 from fboss.lib.asic_config_v3.base_generator import (
     BaseAsicConfigGenerator,
     GeneratedVariant,
+    resolve_variant_config,
 )
 from fboss.lib.asic_config_v3.paths import (
     AsicConfigPaths,
     discover_platforms,
     DiscoveredPlatform,
     INTERNAL_SUBDIR,
+    resolve_input,
+    ResolvedInput,
 )
 from fboss.lib.asic_config_v3.registry import (  # @dep=//fboss/lib/asic_config_v3:vendor_generators
     AsicConfigRegistry,
@@ -19,6 +22,51 @@ from fboss.lib.asic_config_v3.registry import (  # @dep=//fboss/lib/asic_config_
 )
 
 GeneratedAsicConfigs = dict[str, dict[str, GeneratedVariant]]
+
+# A variant whose resolved config names a file under this key is not
+# generated: the file is the variant's complete, vendor-provided ASIC config.
+# `fboss2 config gen agent` reads it directly and builds the AsicConfigEntry
+# from it according to the variant's config_type.
+RAW_ASIC_CONFIG_KEY = "raw_asic_config"
+
+
+def _is_plain_file_name(name: Any) -> bool:
+    return (
+        isinstance(name, str)
+        and name not in ("", ".", "..")
+        and os.path.basename(name) == name
+        and "\\" not in name
+    )
+
+
+def get_raw_asic_config(
+    platform: DiscoveredPlatform, variant: str
+) -> ResolvedInput | None:
+    """Return the raw ASIC config file of a variant, or None if it is generated.
+
+    The file is resolved in the platform's ``asic_config`` directory or its
+    internal subdirectory. A variant can set the key to null to be generated
+    even when the platform defaults name a raw ASIC config.
+    """
+    file_name = resolve_variant_config(platform.config, variant).get(
+        RAW_ASIC_CONFIG_KEY
+    )
+    if file_name is None:
+        return None
+
+    name = f"{platform.config.get('platform_name', '')}/{variant}"
+    if not _is_plain_file_name(file_name):
+        raise ValueError(
+            f"{name}: {RAW_ASIC_CONFIG_KEY} must be a plain file name, "
+            f"not {file_name!r}"
+        )
+    resolved = resolve_input(platform.component_dir, file_name)
+    if resolved is None or not os.path.isfile(resolved.path):
+        raise FileNotFoundError(
+            f"{name}: raw ASIC config '{file_name}' not found in "
+            f"'{platform.component_dir}' or its '{INTERNAL_SUBDIR}' subdirectory"
+        )
+    return resolved
 
 
 def get_generator(
@@ -65,16 +113,19 @@ def generate_asic_configs(
     """Generate serialized ASIC configs without writing output files.
 
     Results are keyed first by platform and then by the variant names declared
-    in that platform's ``asic_config.json``. Every discovered platform must
-    have a registered generator.
+    in that platform's ``asic_config.json``. Variants with a raw ASIC config
+    are omitted; every other variant must have a registered generator.
     """
     registry = registry or load_registry()
     platforms = discover_platforms(paths)
     generated_configs: GeneratedAsicConfigs = {}
     for current_platform in sorted(platforms):
-        platform_config = platforms[current_platform].config
+        platform = platforms[current_platform]
+        platform_config = platform.config
         generated_configs[current_platform] = {}
         for variant in platform_config.get("variants", {}):
+            if get_raw_asic_config(platform, variant) is not None:
+                continue
             _, generated = _generate_variant(
                 current_platform, variant, platform_config, paths, registry
             )
@@ -136,9 +187,22 @@ def _generate_platform(
 
     Output files are written to the platform's ``generated`` directory, or its
     ``generated/facebook`` directory for artifacts built from internal inputs.
-    Platforms whose (vendor, asic) pair has no registered generator are skipped.
+    Platforms whose (vendor, asic) pair has no registered generator are skipped,
+    and so are variants with a raw ASIC config.
     """
     platform_config = platform.config
+    variants = [
+        variant
+        for variant in platform_config.get("variants", {})
+        if get_raw_asic_config(platform, variant) is None
+    ]
+    if not variants:
+        print(
+            f"Skipping {platform_name} (uses a raw ASIC config)",
+            file=sys.stderr,
+        )
+        return
+
     if not registry.supports(platform_config):
         vendor = platform_config.get("vendor", "")
         asic = platform_config.get("asic", "")
@@ -151,8 +215,6 @@ def _generate_platform(
     if clean_output:
         for output_dir in platform.output_dirs:
             _clean_output(output_dir)
-
-    variants = platform_config.get("variants", {})
 
     for variant_name in variants:
         display_name = f"{platform_name}/{variant_name}"

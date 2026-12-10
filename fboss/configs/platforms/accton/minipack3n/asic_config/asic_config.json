@@ -1,0 +1,14 @@
+{
+  "platform_name": "minipack3n",
+  "vendor": "nvidia",
+  "asic": "spectrum4",
+  "defaults": {
+    "asic_config_params": {
+      "config_type": "KEY_VALUE_CONFIG"
+    },
+    "raw_asic_config": "minipack3n.xml"
+  },
+  "variants": {
+    "default": {}
+  }
+}

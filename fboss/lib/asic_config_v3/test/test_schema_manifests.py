@@ -123,7 +123,9 @@ class SchemaManifestsTest(unittest.TestCase):
     def test_every_registered_generator_has_platform_schema(self) -> None:
         paths = AsicConfigPaths.from_root("fboss")
         manifests = load_schema_manifests(paths)
-        self.assertEqual(
+        # ASICs whose platforms use a raw ASIC config, such as NVIDIA Spectrum,
+        # have a platform schema but no generator.
+        self.assertLessEqual(
             set(load_registry().generators), set(manifests.platform_schemas)
         )
 

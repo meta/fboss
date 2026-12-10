@@ -78,3 +78,15 @@ python_unittest(
         "//fboss/lib/asic_config_v3:vendor_generators",
     ],
 )
+
+python_unittest(
+    name = "test_raw_asic_config",
+    srcs = ["test_raw_asic_config.py"],
+    labels = ["autodeps2_generated"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "//fboss/lib/asic_config_v3:gen-library",
+        "//fboss/lib/asic_config_v3:paths",
+        "//fboss/lib/asic_config_v3:registry",
+    ],
+)
