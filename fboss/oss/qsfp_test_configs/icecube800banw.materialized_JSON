@@ -624,7 +624,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -632,7 +632,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -664,7 +664,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -768,7 +768,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -776,7 +776,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -784,7 +784,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -848,7 +848,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -856,7 +856,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -864,7 +864,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -872,7 +872,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -896,7 +896,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -904,7 +904,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -912,7 +912,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -920,7 +920,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -1180,7 +1180,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "86.247"
+              "version": "86.252"
             }
           ]
       },
@@ -1204,7 +1204,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "86.247"
+              "version": "86.252"
             }
           ]
       },
@@ -1212,7 +1212,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1220,7 +1220,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1228,7 +1228,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1236,7 +1236,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1244,7 +1244,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       }
