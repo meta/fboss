@@ -332,6 +332,45 @@ TEST_F(AgentCsigTest, passthrough) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
+TEST_F(AgentCsigTest, updatesAbwSignalOnEgress) {
+  if (!supportsCommonSaiCsig()) {
+    GTEST_SKIP() << "Common SAI CSIG is unsupported";
+  }
+  constexpr auto kAbwSignal = cfg::CsigSignal::AVAILABLE_BANDWIDTH;
+  constexpr uint8_t kLowerAbwBandId = 1;
+  constexpr uint8_t kIdleAbwBandId = 2;
+  constexpr uint8_t kHigherAbwBandId = 3;
+
+  auto setup = [this]() {
+    // The helper builds bands from the port speed and uses a 100-microsecond
+    // sample. We expect the idle port's reading to fall in band 2.
+    auto config = commonSaiCsigConfig(cfg::CsigTagAction::UPDATE, kAbwSignal);
+    // The port's locator labels the bandwidth reading from this switch.
+    utility::findCfgPort(config, egressPort())->csigLinkLocator() =
+        kEgressLinkLocator;
+    // Apply the capture ACL and resolve the IPv6 neighbor on the loopback port.
+    configureProbe(config);
+  };
+  auto verify = [this]() {
+    // Send band 3 in the tag. The switch's lower band 2 should win and carry
+    // its own locator into the outgoing tag.
+    verifyEgressCsigTag(
+        makeCsigProbeTag(kAbwSignal, kHigherAbwBandId),
+        kIdleAbwBandId,
+        kEgressLinkLocator,
+        kSingleHopProbeHopLimit);
+    // Send band 1 in the tag. It is lower than band 2, so the packet should
+    // keep both its incoming band and its original locator.
+    verifyEgressCsigTag(
+        makeCsigProbeTag(kAbwSignal, kLowerAbwBandId),
+        kLowerAbwBandId,
+        kProbeLinkLocator,
+        kSingleHopProbeHopLimit);
+  };
+  // After warm boot, the test sends both probes with the restored settings.
+  verifyAcrossWarmBoots(setup, verify);
+}
+
 TEST_F(AgentCsigTest, perHopDelay) {
   if (!supportsCommonSaiCsig()) {
     GTEST_SKIP() << "Common SAI CSIG is unsupported";
