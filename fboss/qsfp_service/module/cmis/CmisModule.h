@@ -1084,6 +1084,8 @@ class CmisModule : public QsfpModule {
       std::optional<uint8_t> bank = std::nullopt);
 
  private:
+  friend class MockCmisModule;
+
   // no copy or assignment
   CmisModule(CmisModule const&) = delete;
   CmisModule& operator=(CmisModule const&) = delete;
@@ -1491,6 +1493,13 @@ class CmisModule : public QsfpModule {
       bool mediaSupported);
   // Drops the precoding read from a (re)discovered or reset module
   void clearPrecodingStateLocked();
+  // Whether the precoding the module reports for the port's active datapath
+  // matches its request. Reads the precoding through GET_Precoding, which also
+  // updates precodingOperationalState_. Lanes the module doesn't report are in
+  // sync, and modules without precoding support are always in sync.
+  bool isPortPrecodingInSyncLocked(
+      const std::string& portName,
+      uint8_t startHostLane);
 
   void clearTransceiverPrbsStats(const std::string& portName, phy::Side side)
       override;
