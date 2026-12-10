@@ -2365,6 +2365,31 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     };
   }
 
+  // The default table qualifiers SaiAclTableManager uses on Tomahawk6, without
+  // the IP qualifiers.
+  static std::vector<cfg::AclTableQualifier> tomahawk6DefaultTableQualifiers() {
+    return {
+        cfg::AclTableQualifier::L4_SRC_PORT,
+        cfg::AclTableQualifier::L4_DST_PORT,
+        cfg::AclTableQualifier::IP_PROTOCOL_NUMBER,
+        cfg::AclTableQualifier::TCP_FLAGS,
+        cfg::AclTableQualifier::SRC_PORT,
+        cfg::AclTableQualifier::ETHER_TYPE,
+        cfg::AclTableQualifier::IP_FRAG,
+        cfg::AclTableQualifier::ICMPV4_TYPE,
+        cfg::AclTableQualifier::ICMPV4_CODE,
+        cfg::AclTableQualifier::ICMPV6_TYPE,
+        cfg::AclTableQualifier::ICMPV6_CODE,
+        cfg::AclTableQualifier::DSCP,
+        cfg::AclTableQualifier::DST_MAC,
+        cfg::AclTableQualifier::IP_TYPE,
+        cfg::AclTableQualifier::TTL,
+        cfg::AclTableQualifier::LOOKUP_CLASS_L2,
+        cfg::AclTableQualifier::LOOKUP_CLASS_NEIGHBOR,
+        cfg::AclTableQualifier::LOOKUP_CLASS_ROUTE,
+    };
+  }
+
   // The default table qualifiers SaiAclTableManager uses on Ebro, without the
   // IP qualifiers.
   static std::vector<cfg::AclTableQualifier> ebroDefaultTableQualifiers() {
@@ -2429,6 +2454,9 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
         break;
       case cfg::AsicType::ASIC_TYPE_YUBA:
         qualifiers = yubaDefaultTableQualifiers();
+        break;
+      case cfg::AsicType::ASIC_TYPE_TOMAHAWK6:
+        qualifiers = tomahawk6DefaultTableQualifiers();
         break;
       default:
         qualifiers = broadcomDefaultTableQualifiers();
