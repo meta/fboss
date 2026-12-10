@@ -18311,10 +18311,16 @@
           "test_name_regex": "AgentCoppQueueStuckTest.CpuQueueHighRateTraffic$"
         },
         {
-          "test_name_regex": "^cold_boot\\.AgentCsigTest\\.passthrough$"
+          "test_name_regex": "^cold_boot\\.AgentCsigTest\\.(?:passthrough|preservesSignalAndLocatorInPassthrough)$"
         },
         {
-          "test_name_regex": "^cold_boot\\.AgentCsigTest\\.update$"
+          "test_name_regex": "^cold_boot\\.AgentCsigTest\\.(?:update|updatesAbwcSignalOnEgress)$"
+        },
+        {
+          "test_name_regex": "^cold_boot\\.AgentCsigTest\\.updatesAbwSignalOnEgress$"
+        },
+        {
+          "test_name_regex": "^cold_boot\\.AgentCsigTest\\.(?:perHopDelay|updatesMaximumPerHopDelayWithItsLocator)$"
         }
     ],
     "brcm/15.4.0.0_odp/15.4.0.0_odp/tomahawk/multi_switch": [
