@@ -2390,16 +2390,50 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     };
   }
 
+  // The default table qualifiers SaiAclTableManager uses on Yuba, without the
+  // IP qualifiers.
+  static std::vector<cfg::AclTableQualifier> yubaDefaultTableQualifiers() {
+    return {
+        cfg::AclTableQualifier::IP_PROTOCOL_NUMBER,
+        cfg::AclTableQualifier::DSCP,
+        cfg::AclTableQualifier::IP_TYPE,
+        cfg::AclTableQualifier::TTL,
+        cfg::AclTableQualifier::LOOKUP_CLASS_L2,
+        cfg::AclTableQualifier::LOOKUP_CLASS_NEIGHBOR,
+        cfg::AclTableQualifier::LOOKUP_CLASS_ROUTE,
+        cfg::AclTableQualifier::ETHER_TYPE,
+        cfg::AclTableQualifier::BTH_OPCODE,
+        cfg::AclTableQualifier::SRC_PORT,
+        cfg::AclTableQualifier::L4_SRC_PORT,
+        cfg::AclTableQualifier::L4_DST_PORT,
+        cfg::AclTableQualifier::TCP_FLAGS,
+        cfg::AclTableQualifier::IP_FRAG,
+        cfg::AclTableQualifier::ICMPV4_TYPE,
+        cfg::AclTableQualifier::ICMPV4_CODE,
+        cfg::AclTableQualifier::ICMPV6_TYPE,
+        cfg::AclTableQualifier::ICMPV6_CODE,
+        cfg::AclTableQualifier::DST_MAC,
+    };
+  }
+
   // aclTable1 is the default table: its default qualifiers plus
   // ipQualifiers().
   void setAclTable1Qualifiers(
       const AgentEnsemble& ensemble,
       cfg::SwitchConfig* cfg) const {
-    auto qualifiers =
-        checkSameAndGetAsicForTesting(ensemble.getL3Asics())->getAsicType() ==
-            cfg::AsicType::ASIC_TYPE_EBRO
-        ? ebroDefaultTableQualifiers()
-        : broadcomDefaultTableQualifiers();
+    std::vector<cfg::AclTableQualifier> qualifiers;
+    switch (
+        checkSameAndGetAsicForTesting(ensemble.getL3Asics())->getAsicType()) {
+      case cfg::AsicType::ASIC_TYPE_EBRO:
+        qualifiers = ebroDefaultTableQualifiers();
+        break;
+      case cfg::AsicType::ASIC_TYPE_YUBA:
+        qualifiers = yubaDefaultTableQualifiers();
+        break;
+      default:
+        qualifiers = broadcomDefaultTableQualifiers();
+        break;
+    }
     auto ip = ipQualifiers();
     qualifiers.insert(qualifiers.end(), ip.begin(), ip.end());
     auto* table = utility::getAclTable(
