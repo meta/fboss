@@ -71,7 +71,10 @@ class AgentCsigTest : public AgentHwTest {
 
   std::vector<ProductionFeature> getProductionFeaturesVerified()
       const override {
-    return {ProductionFeature::L3_FORWARDING};
+    return {
+        ProductionFeature::L3_FORWARDING,
+        ProductionFeature::CSIG_STRIP,
+        ProductionFeature::CSIG_UPDATE};
   }
 
   // Legacy leaba CSIG uses per-port SAI extensions on Tajo.
