@@ -212,6 +212,10 @@ void NeighborUpdaterNoopImpl::interfaceAdded(
 void NeighborUpdaterNoopImpl::interfaceRemoved(InterfaceID intfID) {}
 
 void NeighborUpdaterNoopImpl::interfaceVrfChanged(InterfaceID intfID) {}
+
+void NeighborUpdaterNoopImpl::portRemovedFromInterfaces(
+    const PortDescriptor& /*port*/,
+    const std::vector<InterfaceID>& /*intfIDs*/) {}
 uint32_t NeighborUpdaterNoopImpl::getProbesLeft(
     const InterfaceID& /*intfID*/,
     const folly::IPAddressV6& /*ip*/) {

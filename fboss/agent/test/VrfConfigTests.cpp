@@ -512,7 +512,7 @@ TEST(UpdateInterfaceVrfs, RelearnsNeighbors) {
         intfId,
         neighborIp,
         folly::MacAddress("02:00:00:00:00:02"),
-        PortDescriptor(PortID(11)),
+        PortDescriptor(PortID(12)),
         ICMPv6Type::ICMPV6_TYPE_NDP_NEIGHBOR_ADVERTISEMENT,
         ND_NA_FLAG_SOLICITED);
     sw->getNeighborUpdater()->waitForPendingUpdates();

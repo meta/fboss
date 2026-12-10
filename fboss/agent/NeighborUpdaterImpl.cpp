@@ -435,6 +435,20 @@ void NeighborUpdaterImpl::interfaceVrfChanged(InterfaceID intfID) {
   }
 }
 
+void NeighborUpdaterImpl::portRemovedFromInterfaces(
+    const PortDescriptor& port,
+    const std::vector<InterfaceID>& intfIDs) {
+  // The port's neighbors on these interfaces were removed from the switch
+  // state along with the port's move.
+  for (const auto& intfID : intfIDs) {
+    auto iter = intfCaches_.find(intfID);
+    if (iter != intfCaches_.end()) {
+      iter->second->arpCache->removeEntriesOnPort(port);
+      iter->second->ndpCache->removeEntriesOnPort(port);
+    }
+  }
+}
+
 void NeighborUpdaterImpl::timeoutsChanged(
     std::chrono::seconds arpTimeout,
     std::chrono::seconds ndpTimeout,

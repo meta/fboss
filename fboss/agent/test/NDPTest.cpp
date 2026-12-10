@@ -1627,6 +1627,76 @@ TEST_F(NdpTest, FlushOnAggPortTransition) {
       entry->getPort(), PortDescriptor(AggregatePortID(kAggregatePortID)));
 }
 
+namespace {
+cfg::SwitchConfig movePort1ToVlan1Config() {
+  auto config = createSwitchConfig(seconds(0), seconds(0));
+  *config.vlanPorts()[0].vlanID() = 1;
+  *config.ports()[0].ingressVlan() = 1;
+  return config;
+}
+} // namespace
+
+TEST_F(NdpTest, PortVlanMoveRemovesNeighbor) {
+  auto handle = this->setupTestHandle();
+  auto sw = handle->getSw();
+  const auto neighborAddr = IPAddressV6("2401:db00:2110:3004::b");
+  const InterfaceID oldIntf(5);
+
+  WaitForNdpEntryCreation neighborCreate(sw, neighborAddr, oldIntf, false);
+  sendNeighborAdvertisement(
+      handle.get(),
+      neighborAddr.str(),
+      "02:05:73:f9:46:fb",
+      PortDescriptor(PortID(1)),
+      5);
+  ASSERT_TRUE(neighborCreate.wait());
+
+  sw->applyConfig("Move port 1 to VLAN 1", movePort1ToVlan1Config());
+  waitForNeighborCacheThread(sw);
+
+  EXPECT_EQ(
+      sw->getState()
+          ->getInterfaces()
+          ->getNode(oldIntf)
+          ->getNdpTable()
+          ->getEntryIf(neighborAddr),
+      nullptr);
+  auto cacheEntries = sw->getNeighborUpdater()->getNdpCacheDataForIntf().get();
+  EXPECT_TRUE(
+      std::none_of(
+          cacheEntries.begin(), cacheEntries.end(), [&](const auto& entry) {
+            return toIPAddress(*entry.ip()) == IPAddress(neighborAddr);
+          }));
+}
+
+TEST_F(NdpTest, PortVlanMoveRejectsLateNeighborUpdate) {
+  auto handle = this->setupTestHandle();
+  auto sw = handle->getSw();
+  const InterfaceID oldIntf(5);
+  sw->applyConfig("Move port 1 to VLAN 1", movePort1ToVlan1Config());
+
+  auto receiveAdvertisement = [&](StringPiece ip, PortID port) {
+    sw->getNeighborUpdater()
+        ->receivedNdpMineForIntf(
+            oldIntf,
+            IPAddressV6(ip),
+            MacAddress("02:05:73:f9:46:fb"),
+            PortDescriptor(port),
+            ICMPv6Type::ICMPV6_TYPE_NDP_NEIGHBOR_ADVERTISEMENT,
+            ND_NA_FLAG_SOLICITED | ND_NA_FLAG_OVERRIDE)
+        .get();
+    waitForStateUpdates(sw);
+    return sw->getState()
+        ->getInterfaces()
+        ->getNode(oldIntf)
+        ->getNdpTable()
+        ->getEntryIf(IPAddressV6(ip));
+  };
+
+  EXPECT_EQ(receiveAdvertisement("2401:db00:2110:3004::b", PortID(1)), nullptr);
+  EXPECT_NE(receiveAdvertisement("2401:db00:2110:3004::c", PortID(2)), nullptr);
+}
+
 TEST_F(NdpTest, UpdateNeighborEntryToAggregatePort) {
   auto handle = this->setupTestHandle();
   auto sw = handle->getSw();

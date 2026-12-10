@@ -94,6 +94,9 @@ class NeighborCacheImpl {
   // Drops the cached entries without touching the switch state
   void clearEntries();
 
+  // Drops the cached entries on the port without touching the switch state
+  void removeEntriesOnPort(const PortDescriptor& port);
+
   SwSwitch* getSw() const {
     return sw_;
   }

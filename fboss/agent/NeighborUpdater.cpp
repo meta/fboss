@@ -10,6 +10,7 @@
 #include "fboss/agent/NeighborUpdater.h"
 #include <boost/container/flat_map.hpp>
 #include <folly/logging/xlog.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include "fboss/agent/SwSwitch.h"
@@ -34,6 +35,21 @@ DEFINE_bool(
 namespace facebook::fboss {
 
 using facebook::fboss::DeltaFunctions::forEachChanged;
+
+namespace {
+std::vector<InterfaceID> interfaceIdsRemoved(
+    const std::vector<int32_t>& oldIntfIDs,
+    const std::vector<int32_t>& newIntfIDs) {
+  std::vector<InterfaceID> removedIntfIDs;
+  for (auto intfID : oldIntfIDs) {
+    if (std::find(newIntfIDs.begin(), newIntfIDs.end(), intfID) ==
+        newIntfIDs.end()) {
+      removedIntfIDs.emplace_back(intfID);
+    }
+  }
+  return removedIntfIDs;
+}
+} // namespace
 
 NeighborUpdater::NeighborUpdater(SwSwitch* sw, bool disableImpl) : sw_(sw) {
   sw_->registerStateObserver(this, "NeighborUpdater");
@@ -197,6 +213,12 @@ void NeighborUpdater::sendNeighborUpdatesForIntf(const InterfaceDelta& delta) {
 void NeighborUpdater::portChanged(
     const std::shared_ptr<Port>& oldPort,
     const std::shared_ptr<Port>& newPort) {
+  if (auto removedIntfIDs = interfaceIdsRemoved(
+          oldPort->getInterfaceIDs(), newPort->getInterfaceIDs());
+      !removedIntfIDs.empty()) {
+    portRemovedFromInterfaces(
+        PortDescriptor(newPort->getID()), std::move(removedIntfIDs));
+  }
   if (oldPort->getOperState() == Port::OperState::UP &&
       newPort->getOperState() == Port::OperState::DOWN) {
     // Fire explicit callback for purging neighbor entries.
@@ -212,6 +234,13 @@ void NeighborUpdater::aggregatePortChanged(
     const std::shared_ptr<AggregatePort>& oldAggPort,
     const std::shared_ptr<AggregatePort>& newAggPort) {
   CHECK_EQ(oldAggPort->getID(), newAggPort->getID());
+  if (auto removedIntfIDs = interfaceIdsRemoved(
+          oldAggPort->getInterfaceIDs()->toThrift(),
+          newAggPort->getInterfaceIDs()->toThrift());
+      !removedIntfIDs.empty()) {
+    portRemovedFromInterfaces(
+        PortDescriptor(newAggPort->getID()), std::move(removedIntfIDs));
+  }
 
   auto oldSubportRange = oldAggPort->sortedSubports();
   auto newSubport = newAggPort->sortedSubports();
