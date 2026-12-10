@@ -276,7 +276,7 @@ class AgentCsigTest : public AgentHwTest {
 };
 
 // STRIP egress removes the tag. The SDK default is PASSTHROUGH.
-TEST_F(AgentCsigTest, strip) {
+TEST_F(AgentCsigTest, stripsCsigTagOnEgress) {
   const bool legacy = supportsLegacyLeabaCsig();
   if (!legacy && !supportsCommonSaiCsig()) {
     GTEST_SKIP() << "CSIG STRIP is unsupported";
@@ -293,7 +293,7 @@ TEST_F(AgentCsigTest, strip) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
-TEST_F(AgentCsigTest, update) {
+TEST_F(AgentCsigTest, updatesAbwcSignalOnEgress) {
   const bool legacy = supportsLegacyLeabaCsig();
   if (!legacy && !supportsCommonSaiCsig()) {
     GTEST_SKIP() << "CSIG UPDATE is unsupported";
@@ -313,7 +313,7 @@ TEST_F(AgentCsigTest, update) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
-TEST_F(AgentCsigTest, passthrough) {
+TEST_F(AgentCsigTest, preservesSignalAndLocatorInPassthrough) {
   if (!supportsCommonSaiCsig()) {
     GTEST_SKIP() << "Broadcom SAI CSIG is unsupported";
   }
@@ -371,7 +371,7 @@ TEST_F(AgentCsigTest, updatesAbwSignalOnEgress) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
-TEST_F(AgentCsigTest, perHopDelay) {
+TEST_F(AgentCsigTest, updatesMaximumPerHopDelayWithItsLocator) {
   if (!supportsCommonSaiCsig()) {
     GTEST_SKIP() << "Common SAI CSIG is unsupported";
   }
@@ -408,7 +408,7 @@ TEST_F(AgentCsigTest, perHopDelay) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
-TEST_F(AgentCsigTest, portMetadata) {
+TEST_F(AgentCsigTest, updatesEgressLocator) {
   if (!supportsCommonSaiCsig()) {
     GTEST_SKIP() << "Common SAI CSIG is unsupported";
   }
