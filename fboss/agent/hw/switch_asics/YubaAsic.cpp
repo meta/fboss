@@ -124,6 +124,8 @@ bool YubaAsic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
+    case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
+      return saiSdkAtLeast("25.11.4210");
     case HwAsic::Feature::SRV6_MYSID_RESOURCE_COUNTER:
     case HwAsic::Feature::SRV6_MYSID_DISCARD_COUNTER:
       return isSrv6Supported();
@@ -294,7 +296,6 @@ bool YubaAsic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::ACL_ENTRY_OUT_PORT_QUALIFIER:
     case HwAsic::Feature::XPHY_SERDES_TX_FIR_POST3:
     case HwAsic::Feature::PORT_MAC_FLUSH:
-    case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
     case HwAsic::Feature::STATIC_FDB_EVICT_DYNAMIC:
     case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
       return false;
