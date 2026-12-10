@@ -1624,13 +1624,17 @@ TEST(ArpHandlerTest, SendArpRequestSwExiting) {
   counters.update();
   counters.checkDelta(SwitchStats::kCounterPrefix + "arp.request.tx.sum", 1);
 
-  // Stop the switch
-  sw->stop();
+  // Non-graceful also resets restart_time, so later tests in this process can
+  // init again.
+  sw->stop(false /* isGracefulStop */);
   EXPECT_FALSE(sw->isFullyInitialized());
   EXPECT_TRUE(sw->isExiting());
 
+  // Both overloads must drop: stop() has freed the packet logger.
   EXPECT_HW_CALL(sw, sendPacketSwitchedAsync_(_)).Times(0);
+  EXPECT_HW_CALL(sw, sendPacketOutOfPortAsync_(_, _, _)).Times(0);
   ArpHandler::sendArpRequest(sw, intf, targetIP);
+  ArpHandler::sendArpRequest(sw, intf, IPAddressV4("10.0.0.1"), targetIP);
 
   counters.update();
   counters.checkDelta(SwitchStats::kCounterPrefix + "arp.request.tx.sum", 0);

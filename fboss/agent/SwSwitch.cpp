@@ -114,8 +114,6 @@
 
 #include <boost/functional/hash.hpp>
 #include <fb303/ServiceData.h>
-#include <folly/Demangle.h>
-#include <folly/FileUtil.h>
 #include <folly/MacAddress.h>
 #include <folly/MapUtil.h>
 #include <folly/SocketAddress.h>
@@ -776,7 +774,6 @@ void SwSwitch::stop(bool isGracefulStop, bool revertToMinAlpmState) {
   // calls ipv6_->sendNeighborSolicitation which will then segfault
   ipv6_.reset();
 
-  packetLogger_.reset();
   routeUpdateLogger_.reset();
 
   if (heartbeatWatchdog_) {
@@ -808,6 +805,9 @@ void SwSwitch::stop(bool isGracefulStop, bool revertToMinAlpmState) {
 
   // stops the background and update threads.
   stopThreads();
+
+  // Neighbor-cache tasks log packets until stopThreads() joins the thread.
+  packetLogger_.reset();
 
   // reset explicitly since it uses observer. Make sure to reset after bg thread
   // is stopped, else we'll race with bg thread sending packets such as route

@@ -31,6 +31,7 @@
 #include "fboss/agent/test/CounterCache.h"
 #include "fboss/agent/test/HwTestHandle.h"
 #include "fboss/agent/test/TestUtils.h"
+#include "fboss/lib/CommonUtils.h"
 
 #include <folly/IPAddressV4.h>
 #include <folly/IPAddressV6.h>
@@ -39,6 +40,10 @@
 #include <folly/portability/GFlags.h>
 #include <folly/synchronization/Baton.h>
 
+#include <atomic>
+#include <chrono>
+#include <functional>
+#include <memory>
 #include <thread>
 
 using namespace facebook::fboss;
@@ -865,6 +870,101 @@ TEST_F(SwSwitchTestNbrs, TestStateNonCoalescing) {
 
   // 0 neighbor entries expected, i.e. entries must be purged
   verifyReachableCnt(0);
+}
+
+// stop() must drain the neighbor-cache queue before freeing the packet logger,
+// even with more tasks queued than FLAGS_fboss_event_base_queue_limit.
+TEST_F(SwSwitchTestNbrs, stopDrainsNeighborCacheQueuePastLimit) {
+  sw->getNeighborUpdater()->waitForPendingUpdates();
+
+  // Not lower: every FbossEventBase in stop() gets the same limit.
+  gflags::FlagSaver flagSaver;
+  FLAGS_fboss_event_base_queue_limit = 100;
+
+  struct Probes {
+    std::atomic<bool> live{true};
+    std::atomic<bool> updaterGoneInDrain{false};
+    std::atomic<bool> loggerAliveInDrain{false};
+    std::atomic<bool> ipv6HandlerAliveInDrain{false};
+    std::atomic<int> loggerSamples{0};
+    std::atomic<bool> loggerGoneBeforeLoopExit{false};
+  };
+  auto probes = std::make_shared<Probes>();
+  auto evb = sw->getNeighborCacheEvb();
+  folly::Baton<> parked;
+  folly::Baton<> release;
+  // Raw folly enqueue: the FbossEventBase wrappers drop tasks past the limit.
+  evb->runInEventBaseThread([&parked, &release] {
+    parked.post();
+    release.wait();
+  });
+  parked.wait();
+  for (int i = 0; i < 2 * FLAGS_fboss_event_base_queue_limit; ++i) {
+    evb->runInEventBaseThread([] {});
+  }
+  // A queued resolve like the ones in the crash. It runs in the drain, where
+  // the EXITING guard drops it.
+  auto resolved = sw->getNeighborUpdater()->resolveArpForIntf(
+      InterfaceID(1), IPAddressV4("10.0.0.2"), PortID(1));
+  // Re-queues itself, so it samples the logger until the loop exits.
+  auto sampleLogger = std::make_shared<std::function<void()>>();
+  *sampleLogger =
+      [sw = this->sw, evb, probes, weakSelf = std::weak_ptr(sampleLogger)] {
+        // EventBase destruction runs the task the loop never reached.
+        if (!probes->live) {
+          return;
+        }
+        ++probes->loggerSamples;
+        if (sw->getPacketLogger() == nullptr) {
+          probes->loggerGoneBeforeLoopExit = true;
+        }
+        if (auto self = weakSelf.lock()) {
+          evb->runInEventBaseThread([self] { (*self)(); });
+        }
+      };
+  evb->runInEventBaseThread([sw = this->sw, evb, probes, sampleLogger] {
+    // reset() nulls nUpdater_ before ~NeighborUpdater queues its drain behind
+    // this task. Still set here means the release came too early.
+    probes->updaterGoneInDrain = sw->getNeighborUpdater() == nullptr;
+    probes->loggerAliveInDrain = sw->getPacketLogger() != nullptr;
+    probes->ipv6HandlerAliveInDrain = sw->getIPv6Handler() != nullptr;
+    evb->runInEventBaseThread([sampleLogger] { (*sampleLogger)(); });
+  });
+  const auto queuedBeforeStop = evb->getNotificationQueueSize();
+
+  bool releasedInDrain = false;
+  std::thread releaser([evb, queuedBeforeStop, &release, &releasedInDrain] {
+    // Touches only the queue size: stop() is rewriting SwSwitch members. Two
+    // polls, because the size grows just before the task is linked in.
+    int grownPolls = 0;
+    releasedInDrain = checkWithRetryErrorReturn(
+        [evb, queuedBeforeStop, &grownPolls] {
+          return evb->getNotificationQueueSize() > queuedBeforeStop &&
+              ++grownPolls >= 2;
+        },
+        10000,
+        std::chrono::milliseconds(1));
+    release.post();
+  });
+  // Non-graceful also resets restart_time, so later tests in this process can
+  // init again.
+  sw->stop(false /* isGracefulStop */);
+  releaser.join();
+  probes->live = false;
+
+  EXPECT_GE(
+      queuedBeforeStop,
+      static_cast<size_t>(FLAGS_fboss_event_base_queue_limit));
+  EXPECT_TRUE(releasedInDrain)
+      << "stop() queued nothing behind the parked task within 10 s";
+  EXPECT_TRUE(probes->updaterGoneInDrain)
+      << "the parked task was released before stop() reached the drain";
+  EXPECT_TRUE(probes->loggerAliveInDrain);
+  EXPECT_TRUE(probes->ipv6HandlerAliveInDrain);
+  EXPECT_GT(probes->loggerSamples, 0);
+  EXPECT_FALSE(probes->loggerGoneBeforeLoopExit)
+      << "packetLogger_ was freed while the neighbor-cache loop still ran";
+  EXPECT_NO_THROW(std::move(resolved).get(std::chrono::seconds(1)));
 }
 
 TEST_F(SwSwitchTest, FillFsdbStatsNullShelManager) {
