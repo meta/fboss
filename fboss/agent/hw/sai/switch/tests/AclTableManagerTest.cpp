@@ -535,6 +535,46 @@ TEST_F(AclTableManagerTest, addAclTableWithLookupClassPort) {
       SaiAclTableTraits::Attributes::FieldPortUserMeta{}));
 }
 
+TEST_F(AclTableManagerTest, warmBootUnusedPortUserMetaReadBackMatches) {
+  using FieldPortUserMeta =
+      std::optional<SaiAclTableTraits::Attributes::FieldPortUserMeta>;
+  auto* aclTableHandle = saiManagerTable->aclTableManager().getAclTableHandle(
+      cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE());
+  ASSERT_NE(aclTableHandle, nullptr);
+  const auto desired = aclTableHandle->aclTable->attributes();
+  ASSERT_FALSE(std::get<FieldPortUserMeta>(desired).has_value());
+
+  // An SDK that implements PORT_USER_META reads it back as false.
+  auto reloaded = desired;
+  std::get<FieldPortUserMeta>(reloaded) =
+      SaiAclTableTraits::Attributes::FieldPortUserMeta{false};
+
+  EXPECT_TRUE(
+      SaiAclTableManager::warmBootAclTableAttributesMatch(desired, reloaded));
+}
+
+TEST_F(AclTableManagerTest, warmBootPortUserMetaChangeMismatches) {
+  using FieldPortUserMeta =
+      std::optional<SaiAclTableTraits::Attributes::FieldPortUserMeta>;
+  auto* aclTableHandle = saiManagerTable->aclTableManager().getAclTableHandle(
+      cfg::switch_config_constants::DEFAULT_INGRESS_ACL_TABLE());
+  ASSERT_NE(aclTableHandle, nullptr);
+  const auto unset = aclTableHandle->aclTable->attributes();
+  auto enabled = unset;
+  std::get<FieldPortUserMeta>(enabled) =
+      SaiAclTableTraits::Attributes::FieldPortUserMeta{true};
+  auto disabled = unset;
+  std::get<FieldPortUserMeta>(disabled) =
+      SaiAclTableTraits::Attributes::FieldPortUserMeta{false};
+
+  // The reloaded table matches on the field but FBOSS no longer wants it.
+  EXPECT_FALSE(
+      SaiAclTableManager::warmBootAclTableAttributesMatch(unset, enabled));
+  // FBOSS wants the field but the reloaded table does not match on it.
+  EXPECT_FALSE(
+      SaiAclTableManager::warmBootAclTableAttributesMatch(enabled, disabled));
+}
+
 TEST_F(
     AclTableManagerTest,
     publishedQualifiersMatchingAsicDefaultSkipRecreate) {

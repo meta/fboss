@@ -224,7 +224,8 @@ AclTableSaiId SaiAclTableManager::addAclTable(
   std::shared_ptr<SaiAclTable> saiAclTable{};
   if (platform_->getHwSwitch()->getBootType() == BootType::WARM_BOOT) {
     if (auto existingAclTable = aclTableStore.get(adapterHostKey)) {
-      if (attributes != existingAclTable->attributes() ||
+      if (!warmBootAclTableAttributesMatch(
+              attributes, existingAclTable->attributes()) ||
           FLAGS_force_recreate_acl_tables) {
         auto key = existingAclTable->adapterHostKey();
         auto attrs = existingAclTable->attributes();
@@ -300,6 +301,25 @@ void SaiAclTableManager::removeObsoletePortBoundAclTables(
           });
     }
   }
+}
+
+bool SaiAclTableManager::warmBootAclTableAttributesMatch(
+    const SaiAclTableTraits::CreateAttributes& desired,
+    const SaiAclTableTraits::CreateAttributes& reloaded) {
+  using FieldPortUserMeta =
+      std::optional<SaiAclTableTraits::Attributes::FieldPortUserMeta>;
+  // FBOSS leaves PORT_USER_META unset on tables that do not match on it.
+  // SDKs that implement the field read it back as false,
+  // while older SDKs fail the get and reload it as unset. Both mean the table
+  // does not use the field, so treat them as equal to avoid recreating every
+  // ACL table on warm boot.
+  auto normalized = reloaded;
+  auto& reloadedPortUserMeta = std::get<FieldPortUserMeta>(normalized);
+  if (!std::get<FieldPortUserMeta>(desired).has_value() &&
+      reloadedPortUserMeta.has_value() && !reloadedPortUserMeta->value()) {
+    reloadedPortUserMeta = std::nullopt;
+  }
+  return desired == normalized;
 }
 
 bool SaiAclTableManager::needsAclTableRecreate(
