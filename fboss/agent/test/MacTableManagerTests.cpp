@@ -258,6 +258,28 @@ TEST_F(MacTableManagerTest, MacLearnedCb) {
   verifyMacIsAdded();
 }
 
+TEST_F(MacTableManagerTest, LearnOnPortNotInVlanIgnored) {
+  const PortID otherVlanPort(11);
+  ASSERT_FALSE(
+      getSw()
+          ->getState()
+          ->getPorts()
+          ->getNode(otherVlanPort)
+          ->getVlans()
+          .count(kVlan()));
+
+  learnOnPort(PortDescriptor(otherVlanPort), {kMacAddress()});
+
+  EXPECT_EQ(
+      getSw()
+          ->getState()
+          ->getVlans()
+          ->getNode(kVlan())
+          ->getMacTable()
+          ->getMacIf(kMacAddress()),
+      nullptr);
+}
+
 TEST_F(MacTableManagerTest, SameMacLearnedCbTwice) {
   triggerMacLearnedCb();
   triggerMacLearnedCb();
