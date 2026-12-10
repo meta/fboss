@@ -220,7 +220,13 @@
         112,
         113,
         128,
-        133
+        133,
+        151,
+        152,
+        4,
+        124,
+        125,
+        145
     ],
     "jericho3": [
         2,
@@ -771,7 +777,9 @@
         144,
         135,
         147,
-        148
+        148,
+        151,
+        152
     ],
     "tomahawkultra1": [
         2,
@@ -891,7 +899,9 @@
         139,
         146,
         143,
-        135
+        135,
+        151,
+        152
     ]
   },
   "asicToFeatureNames": {
@@ -1115,7 +1125,13 @@
         "PORT_DEBOUNCE",
         "SRV6_BINDING_SID",
         "MYSID_ADJACENCY_FRR",
-        "MY_MAC"
+        "MY_MAC",
+        "CSIG_UPDATE",
+        "CSIG_STRIP",
+        "ACL_PORT_IN_DISCARDS_COUNTER",
+        "EMPTY_ACL_MATCHER",
+        "PORT_BOUND_INGRESS_ACL",
+        "DST_IPV6_WORD_WITH_MASK_ACL"
     ],
     "jericho3": [
         "CPU_RX_TX",
@@ -1666,7 +1682,9 @@
         "MIXED_IP_SRV6_NEXT_HOP_GROUPS",
         "PBR_ACL",
         "STATIC_FDB_EVICT_DYNAMIC",
-        "CSIG_PASSTHROUGH_SUPPORT"
+        "CSIG_PASSTHROUGH_SUPPORT",
+        "CSIG_UPDATE",
+        "CSIG_STRIP"
     ],
     "tomahawkultra1": [
         "CPU_RX_TX",
@@ -1786,7 +1804,9 @@
         "MULTI_VRF",
         "ACL_COUNTERS_EXTENDED_LABEL",
         "DROP_REASON_REPORTING",
-        "PBR_ACL"
+        "PBR_ACL",
+        "CSIG_UPDATE",
+        "CSIG_STRIP"
     ]
   },
   "featureSupportSpecs": [
@@ -2575,6 +2595,44 @@
           "sdk": 2,
           "minSdkVersion": "24.8.3001",
           "note": "AgentVrfTest verified on wedge400C/Gibraltar with Leaba 24.8.3001 and 25.11.4210; warm boot aborts on 1.42.8 during route reconstruction"
+        }
+      ]
+    },
+    {
+      "feature": 151,
+      "supportedFrom": [
+        {
+          "asics": [
+            "tomahawk6"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.2.0.0_odp"
+        },
+        {
+          "asics": [
+            "yuba"
+          ],
+          "sdk": 2,
+          "minSdkVersion": "26.5.4210"
+        }
+      ]
+    },
+    {
+      "feature": 152,
+      "supportedFrom": [
+        {
+          "asics": [
+            "tomahawk6"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.2.0.0_odp"
+        },
+        {
+          "asics": [
+            "yuba"
+          ],
+          "sdk": 2,
+          "minSdkVersion": "26.5.4210"
         }
       ]
     }
