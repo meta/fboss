@@ -327,6 +327,10 @@ void ArpHandler::sendArpRequest(
     const std::shared_ptr<Interface>& intf,
     const IPAddressV4& senderIP,
     const IPAddressV4& targetIP) {
+  if (!sw->isFullyInitialized()) {
+    XLOG(DBG2) << "Dropping ARP request since device not ready";
+    return;
+  }
   auto vlanID = sw->getVlanIDForTx(intf);
   auto srcMac = intf->getMac();
   sw->getPacketLogger()->log(
