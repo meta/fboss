@@ -655,6 +655,9 @@ struct PhyStats {
   3: optional i64 linkFlapCount;
   9: io_stats.IOStats ioStats;
   10: i32 timeCollected;
+  // Cumulative MAC RX errors (CRC/FCS and other errored frames) for the port,
+  // copied from HwPortStats.inErrors_. Only populated for IPHY.
+  11: optional i64 inErrors;
 }
 
 union LinkSnapshot {

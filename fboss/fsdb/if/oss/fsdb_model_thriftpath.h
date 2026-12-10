@@ -12756,6 +12756,7 @@ class ChildThriftPath<::facebook::fboss::phy::PhyStats, ::facebook::fboss::fsdb:
     STRUCT_CHILD_GETTERS(linkFlapCount, 3);
     STRUCT_CHILD_GETTERS(ioStats, 9);
     STRUCT_CHILD_GETTERS(timeCollected, 10);
+    STRUCT_CHILD_GETTERS(inErrors, 11);
 };
 
 

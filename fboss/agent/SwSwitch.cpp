@@ -88,6 +88,7 @@
 #include "fboss/agent/ValidateStateUpdate.h"
 #include "fboss/agent/capture/PcapPkt.h"
 #include "fboss/agent/capture/PktCaptureManager.h"
+#include "fboss/agent/hw/gen-cpp2/hardware_stats_constants.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/packet/EthHdr.h"
 #include "fboss/agent/packet/IPv4Hdr.h"
@@ -1147,6 +1148,12 @@ AgentStats SwSwitch::fillFsdbStats() {
         auto phyStats = phyInfo.stats().value();
         phyStats.linkFlapCount() =
             portStats(PortID(portID))->getLinkStateFlapCount();
+        if (auto hwPortIt = hwSwitchStats.hwPortStats()->find(portName);
+            hwPortIt != hwSwitchStats.hwPortStats()->end() &&
+            *hwPortIt->second.inErrors_() !=
+                hardware_stats_constants::STAT_UNINITIALIZED()) {
+          phyStats.inErrors() = *hwPortIt->second.inErrors_();
+        }
         agentStats.phyStats()->insert({portName, std::move(phyStats)});
       }
       agentStats.flowletStatsMap()->insert(
@@ -1323,6 +1330,11 @@ void SwSwitch::updateStats() {
         const auto& hwPortStats = pitr->second;
         auto portDrained = isPortDrained(state, port.get(), portSwitchId);
         portStat->inErrors(*hwPortStats.inErrors_(), portDrained, portActive);
+        if (auto phyIt = phyInfo.find(port->getID()); phyIt != phyInfo.end() &&
+            *hwPortStats.inErrors_() !=
+                hardware_stats_constants::STAT_UNINITIALIZED()) {
+          phyIt->second.stats()->inErrors() = *hwPortStats.inErrors_();
+        }
         portStat->fecUncorrectableErrors(
             *hwPortStats.fecUncorrectableErrors(), portDrained, portActive);
         portStat->linkDebounceRetriggers(

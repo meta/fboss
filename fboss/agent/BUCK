@@ -1447,6 +1447,7 @@ cpp_library(
     ],
     deps = [
         ":csig_config",
+        "//fboss/agent/hw:hardware_stats-cpp2-types",
         "//fboss/agent/if:mpls-cpp2-serialization",
         "//fboss/agent/lldp:lldp_structs-cpp2-serialization",
         "//fboss/fsdb/if:fsdb_oper-cpp2-serialization",
