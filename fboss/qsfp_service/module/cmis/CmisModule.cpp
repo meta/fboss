@@ -433,6 +433,7 @@ static const QsfpFieldInfo<CmisField, CmisPages>::QsfpFieldMap cmisFields = {
     {CmisField::PAGE_UPPER35H, {CmisPages::PAGE35, 128, 128}},
     // Page 38h - Data Path Host Interface Configuration
     {CmisField::PAGE_UPPER38H, {CmisPages::PAGE38, 128, 128}},
+    {CmisField::DATAPATH_HOST_CONFIG, {CmisPages::PAGE38, 136, 1}},
     // Page 38h, Byte 137 - Consequent Action control
     // Bits 7-4 (rxConsAct), Bits 3-0 (txConsAct)
     {CmisField::CONS_ACT_CONTROL, {CmisPages::PAGE38, 137, 1}},
@@ -449,6 +450,7 @@ static const QsfpFieldInfo<CmisField, CmisPages>::QsfpFieldMap cmisFields = {
     {CmisField::HOST_LANE_PROV_AD, {CmisPages::PAGE45, 129, 1}},
     // Page C0h, Byte 131 - Host Lane Ethernet Control
     {CmisField::HOST_LANE_ETH_CTRL, {CmisPages::PAGEC0, 131, 1}},
+    {CmisField::RX_INGRESS_FREQ_TRACKING, {CmisPages::PAGEC0, 157, 1}},
 };
 
 CmisField laneToAppSelField(const std::set<uint8_t>& lanes) {
@@ -5041,6 +5043,7 @@ bool CmisModule::ensureTransceiverReadyLocked(bool hasTunableOpticsConfig) {
   if (isTunableOptics()) {
     QSFP_LOG(INFO, this) << fmt::format(
         "Optics is tunable {}", getNameString());
+    setCustomTunableSettings();
     // Deactivate all the datapath lane before putting into the high power mode
     // for shutting down the laser
     if (!dataPathProgram(

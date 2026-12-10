@@ -906,6 +906,8 @@ class CmisModule : public QsfpModule {
    */
   void setPcsToAmTransparent();
 
+  void setCustomTunableSettings();
+
   /*
    * Read the datapath latched flags for each port and OR them into
    * datapathLatchedFlags_: the C-CMIS Page 3Bh host Tx/Rx alarms the
