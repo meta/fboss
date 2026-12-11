@@ -250,4 +250,6 @@ cpp_library(
     ],
 )
 
+export_file(name = "MySidConfigUtils.cpp")
+
 export_file(name = "RouteUpdater.cpp")
