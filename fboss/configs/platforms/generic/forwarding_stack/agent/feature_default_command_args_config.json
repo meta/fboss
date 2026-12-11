@@ -54,7 +54,6 @@
           },
           "asicTypes": {
             "included": [
-              "ASIC_TYPE_CHENAB",
               "ASIC_TYPE_JERICHO3",
               "ASIC_TYPE_JERICHO4",
               "ASIC_TYPE_QUMRAN4D",
@@ -78,6 +77,18 @@
             ]
           },
           "comment": "(D125748323) G200 100G-per-lane optical SI needs TX FIR pre2; without it some 2x400G-FR4 optics keep Tx disabled."
+        },
+        {
+          "configProfiles": {
+            "included": [
+              "hw_test"
+            ]
+          },
+          "asicTypes": {
+            "included": [
+              "ASIC_TYPE_CHENAB"
+            ]
+          }
         }
       ]
     },
@@ -94,10 +105,41 @@
           },
           "asicTypes": {
             "included": [
-              "ASIC_TYPE_CHENAB",
               "ASIC_TYPE_JERICHO3",
               "ASIC_TYPE_JERICHO4",
               "ASIC_TYPE_QUMRAN4D"
+            ]
+          }
+        },
+        {
+          "configProfiles": {
+            "included": [
+              "hw_test",
+              "benchmark"
+            ]
+          },
+          "asicTypes": {
+            "included": [
+              "ASIC_TYPE_CHENAB"
+            ]
+          }
+        }
+      ]
+    },
+    "intf_nbr_tables": {
+      "args": {
+        "intf_nbr_tables": "true"
+      },
+      "autoEnableWhen": [
+        {
+          "configProfiles": {
+            "included": [
+              "benchmark"
+            ]
+          },
+          "asicTypes": {
+            "included": [
+              "ASIC_TYPE_CHENAB"
             ]
           }
         }
@@ -370,25 +412,6 @@
         }
       ]
     },
-    "sai_user_defined_trap_for_testing": {
-      "args": {
-        "sai_user_defined_trap": "true"
-      },
-      "autoEnableWhen": [
-        {
-          "configProfiles": {
-            "included": [
-              "hw_test"
-            ]
-          },
-          "asicTypes": {
-            "included": [
-              "ASIC_TYPE_CHENAB"
-            ]
-          }
-        }
-      ]
-    },
     "sai_user_defined_trap": {
       "args": {
         "sai_user_defined_trap": "true"
@@ -406,7 +429,13 @@
               "ASIC_TYPE_TOMAHAWK",
               "ASIC_TYPE_TOMAHAWK3",
               "ASIC_TYPE_TOMAHAWK4",
-              "ASIC_TYPE_TOMAHAWK5",
+              "ASIC_TYPE_TOMAHAWK5"
+            ]
+          }
+        },
+        {
+          "asicTypes": {
+            "included": [
               "ASIC_TYPE_CHENAB"
             ]
           }
@@ -421,7 +450,8 @@
         {
           "configProfiles": {
             "included": [
-              "hw_test"
+              "hw_test",
+              "benchmark"
             ]
           },
           "asicTypes": {
@@ -440,7 +470,8 @@
         {
           "configProfiles": {
             "included": [
-              "hw_test"
+              "hw_test",
+              "benchmark"
             ]
           },
           "asicTypes": {
@@ -581,6 +612,44 @@
             ]
           },
           "comment": "(D77960296) Production enables full DLB scale only on Broadcom SAI switches, matching the coop sai_bcm feature."
+        }
+      ]
+    },
+    "minipack3n_mode": {
+      "args": {
+        "mode": "minipack3n"
+      },
+      "autoEnableWhen": [
+        {
+          "configProfiles": {
+            "included": [
+              "benchmark"
+            ]
+          },
+          "platforms": {
+            "included": [
+              "PLATFORM_MINIPACK3N"
+            ]
+          }
+        }
+      ]
+    },
+    "hide_management_ports": {
+      "args": {
+        "hide-management-ports": "true"
+      },
+      "autoEnableWhen": [
+        {
+          "configProfiles": {
+            "included": [
+              "benchmark"
+            ]
+          },
+          "platforms": {
+            "included": [
+              "PLATFORM_MINIPACK3N"
+            ]
+          }
         }
       ]
     },
