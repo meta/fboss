@@ -2874,6 +2874,7 @@ bool SaiPortManager::isLinkDebounceRetriggerCounterSupported(
     [[maybe_unused]] const HwAsic* asic) {
 #if defined(TAJO_SDK_VERSION_25_5_4210) ||                     \
     defined(TAJO_SDK_VERSION_26_2_4210) ||                     \
+    defined(TAJO_SDK_VERSION_26_11_5210) ||                    \
     (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
     (defined(BRCM_SAI_SDK_GTE_15_4) && !defined(SAI_VERSION_15_4_EA_ODP))
   return asic->isSupported(HwAsic::Feature::PORT_DEBOUNCE);
@@ -3129,6 +3130,7 @@ void SaiPortManager::updateStats(
 
 #if defined(TAJO_SDK_VERSION_25_5_4210) ||                     \
     defined(TAJO_SDK_VERSION_26_2_4210) ||                     \
+    defined(TAJO_SDK_VERSION_26_11_5210) ||                    \
     (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
     (defined(BRCM_SAI_SDK_GTE_15_4) && !defined(SAI_VERSION_15_4_EA_ODP))
   if (isLinkDebounceRetriggerCounterSupported(platform_->getAsic())) {
