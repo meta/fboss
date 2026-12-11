@@ -121,6 +121,9 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
     _MATERIALIZED_REFERENCE_SUFFIX = ".agent.materialized_JSON"
     _MATERIALIZED_REFERENCE_LINK_TEST_SUFFIX = ".materialized_JSON"
     _MATERIALIZED_YAML_PATH = ("platform", "chip", "asicConfig", "common", "yamlConfig")
+    # A JSON_CONFIG reference is a serialized thrift AsicConfig whose SDK
+    # document is the string at this path.
+    _JSON_CONFIG_PATH = ("common", "jsonConfig")
     _MAX_DIFF_LINES = 200
     _SIGNED_SOURCE_HEADER_END = "*/\n"
     # A raw JSON or YAML ASIC config is compared like a generated artifact with
@@ -158,6 +161,11 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             raise ValueError(f"Materialized config {path} has a non-string YAML config")
         return value
 
+    def _is_json_config(self, platform_config: dict[str, Any], variant: str) -> bool:
+        variant_config = resolve_variant_config(platform_config, variant)
+        config_type = variant_config.get("asic_config_params", {}).get("config_type")
+        return config_type == "JSON_CONFIG"
+
     def _materialized_reference_path(
         self, platform: str, variant: str, platform_config: dict[str, Any]
     ) -> Optional[str]:
@@ -187,6 +195,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         variant: str,
         output_filename: str,
         internal: bool = False,
+        json_config: bool = False,
     ) -> tuple[str, str]:
         if materialized_relative_path:
             materialized_path = os.path.join(
@@ -208,7 +217,24 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         synced_relative_path = os.path.join(synced_dir, reference_filename)
         synced_path = os.path.join(paths.fboss_root, synced_relative_path)
         with open(synced_path, encoding="utf-8") as f:
-            return synced_relative_path, f.read()
+            contents = f.read()
+        if json_config:
+            contents = self._json_config_payload(synced_relative_path, contents)
+        return synced_relative_path, contents
+
+    def _json_config_payload(self, path: str, contents: str) -> str:
+        """Return the SDK JSON document of a serialized JSON_CONFIG AsicConfig."""
+        value: Any = json.loads(contents)
+        for key in self._JSON_CONFIG_PATH:
+            if not isinstance(value, dict) or key not in value:
+                raise ValueError(
+                    f"JSON_CONFIG reference {path} does not contain "
+                    f"{'.'.join(self._JSON_CONFIG_PATH)}"
+                )
+            value = value[key]
+        if not isinstance(value, str):
+            raise ValueError(f"JSON_CONFIG reference {path} has a non-string config")
+        return value
 
     def _canonicalize_yaml_node(self, node: Any) -> tuple[Any, ...]:
         """Ignore mapping order while preserving YAML structure and scalar types."""
@@ -507,6 +533,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 variant,
                 output_filename,
                 internal,
+                self._is_json_config(platform_config, variant),
             )
         except FileNotFoundError as error:
             missing_reference = str(error.filename)
@@ -740,6 +767,50 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             self._compare("key: first\n", "key: second\n"),
             ComparisonResult.CONTENT_MISMATCH,
         )
+
+    def test_json_config_reference_compares_sdk_document(self) -> None:
+        sdk: dict[str, Any] = {"devices": [{"id": 1, "enabled": True}], "board-rev": 4}
+        with tempfile.TemporaryDirectory() as root:
+            paths = AsicConfigPaths.from_root(root)
+            synced_dir = os.path.join(root, self._SYNCED_ASIC_CONFIG_DIR, "facebook")
+            os.makedirs(synced_dir)
+            with open(
+                os.path.join(synced_dir, "platform_rbb.materialized_JSON"), "w"
+            ) as f:
+                json.dump({"common": {"jsonConfig": json.dumps(sdk)}}, f)
+
+            path, reference = self._read_reference(
+                paths,
+                None,
+                "platform",
+                "rbb",
+                "rbb.json",
+                internal=True,
+                json_config=True,
+            )
+
+        self.assertEqual(
+            path,
+            os.path.join(
+                self._SYNCED_ASIC_CONFIG_DIR,
+                "facebook",
+                "platform_rbb.materialized_JSON",
+            ),
+        )
+        self.assertEqual(
+            self._compare(json.dumps(sdk, indent=2, sort_keys=True), reference),
+            ComparisonResult.SEMANTIC_MATCH,
+        )
+        sdk["devices"][0]["enabled"] = 1
+        self.assertEqual(
+            self._compare(json.dumps(sdk), reference), ComparisonResult.CONTENT_MISMATCH
+        )
+
+    def test_json_config_reference_requires_sdk_document(self) -> None:
+        for contents in ({"common": {}}, {"common": {"jsonConfig": {}}}):
+            with self.subTest(contents=contents):
+                with self.assertRaisesRegex(ValueError, "JSON_CONFIG reference"):
+                    self._json_config_payload("reference", json.dumps(contents))
 
     def test_output_file_contract(self) -> None:
         self.assertEqual(
