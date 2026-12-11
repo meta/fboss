@@ -2280,6 +2280,8 @@ constexpr auto kAclTable2Name = "aclTable2";
 constexpr auto kAclTable2GroupName = "aclTable2Group";
 constexpr int kAclTable2ClassIdPriority = 30;
 constexpr int kAclTable2PortBoundPriority = 1;
+constexpr auto kAclTable3Name = "aclTable3";
+constexpr int kAclTable3PortBoundPriority = 2;
 constexpr auto kAclTable2LookupClass =
     cfg::AclLookupClassPort::CLASS_PORT_RESTRICTED;
 constexpr int kAclTable2NumEntries = 255;
@@ -2519,22 +2521,28 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
           aclTable2Qualifiers());
       return;
     }
-    cfg::AclTable table;
-    table.name() = kAclTable2Name;
-    table.priority() = kAclTable2PortBoundPriority;
-    table.actionTypes() = {
-        cfg::AclTableActionType::PACKET_ACTION,
-        cfg::AclTableActionType::COUNTER};
-    table.qualifiers() = aclTable2Qualifiers();
     cfg::AclTableGroup group;
     group.name() = kAclTable2GroupName;
     group.stage() = cfg::AclStage::INGRESS;
     group.bindPoint() = cfg::AclTableGroupBindPoint::PORT;
-    group.aclTables() = {table};
+    group.aclTables() = {
+        portBoundAclTable(kAclTable2Name, kAclTable2PortBoundPriority)};
     if (!cfg->aclTableGroups()) {
       cfg->aclTableGroups() = {};
     }
     cfg->aclTableGroups()->push_back(std::move(group));
+  }
+
+  // A port bound table with the aclTable2 qualifiers.
+  cfg::AclTable portBoundAclTable(const std::string& name, int priority) const {
+    cfg::AclTable table;
+    table.name() = name;
+    table.priority() = priority;
+    table.actionTypes() = {
+        cfg::AclTableActionType::PACKET_ACTION,
+        cfg::AclTableActionType::COUNTER};
+    table.qualifiers() = aclTable2Qualifiers();
+    return table;
   }
 
   cfg::AclTable* getAclTable(cfg::SwitchConfig* cfg, const std::string& name)
@@ -3058,6 +3066,35 @@ class AgentAclTable2PortBoundTest : public AgentAclTable2Test {
   bool portBound() const override {
     return true;
   }
+
+  // Each access policy has a table of its own in the port bound group.
+  std::string portAccessPolicyTable(
+      cfg::AclLookupClassPort lookupClass) const override {
+    return lookupClass == cfg::AclLookupClassPort::CLASS_PORT_TENANT
+        ? kAclTable2Name
+        : kAclTable3Name;
+  }
+
+  void addPortAccessPolicyTables(cfg::SwitchConfig* cfg) const override {
+    for (auto& group : *cfg->aclTableGroups()) {
+      if (*group.name() == kAclTable2GroupName) {
+        group.aclTables()->push_back(
+            portBoundAclTable(kAclTable3Name, kAclTable3PortBoundPriority));
+      }
+    }
+  }
+
+  // The ingress port binds the access policy's table, or no table.
+  void bindPortAccessPolicy(
+      cfg::SwitchConfig* cfg,
+      std::optional<cfg::AclLookupClassPort> lookupClass) const override {
+    auto* port = ingressPortConfig(cfg);
+    if (lookupClass) {
+      port->ingressAclTableName() = portAccessPolicyTable(*lookupClass);
+    } else {
+      port->ingressAclTableName().reset();
+    }
+  }
 };
 
 TEST_F(AgentAclTable2ClassIdTest, AllMatchTypes) {
@@ -3097,6 +3134,11 @@ TEST_F(AgentAclTable2ClassIdTest, AllSrcIpV4Prefixes) {
 }
 
 TEST_F(AgentAclTable2ClassIdTest, ModifyPortAccessPolicy) {
+  auto setup = [this]() { setupModifyPortAccessPolicy(); };
+  auto verify = [this]() { verifyModifyPortAccessPolicy(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+TEST_F(AgentAclTable2PortBoundTest, ModifyPortAccessPolicy) {
   auto setup = [this]() { setupModifyPortAccessPolicy(); };
   auto verify = [this]() { verifyModifyPortAccessPolicy(); };
   verifyAcrossWarmBoots(setup, verify);
