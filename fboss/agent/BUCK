@@ -2898,6 +2898,8 @@ cpp_library(
 
 export_file(name = "ApplyThriftConfig.cpp")
 
+export_file(name = "CsigConfig.cpp")
+
 export_file(name = "LookupClassUpdater.cpp")
 
 export_file(name = "Main.cpp")
