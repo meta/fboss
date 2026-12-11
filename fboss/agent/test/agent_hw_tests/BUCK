@@ -328,6 +328,7 @@ cpp_library(
         "AgentTrunkLoadBalancerTests.cpp",
         "AgentTrunkTests.cpp",
         "AgentTunnelMgrTests.cpp",
+        "AgentVlanMoveTests.cpp",
         "AgentVrfTests.cpp",
         "AgentVxlanScaleTests.cpp",
         "AgentVxlanTests.cpp",
