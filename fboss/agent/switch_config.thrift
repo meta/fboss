@@ -589,6 +589,8 @@ enum AclLookupClassPort {
   CLASS_PORT_UNCONSTRAINED = 0,
   CLASS_PORT_RESTRICTED = 1,
   CLASS_PORT_BLOCKED = 2,
+  CLASS_PORT_TENANT = 3,
+  CLASS_PORT_QUARANTINE = 4,
 }
 
 enum PacketLookupResultType {
