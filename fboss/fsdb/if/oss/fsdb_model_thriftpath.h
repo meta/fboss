@@ -12097,6 +12097,7 @@ class ChildThriftPath<::facebook::bgp::rib_policy::TRouteAttributeUcmpAction, ::
     STRUCT_CHILD_GETTERS(nexthop_weight_actions, 2);
     STRUCT_CHILD_GETTERS(apply_all_actions_or_fallback_to_ecmp, 3);
     STRUCT_CHILD_GETTERS(divide_weights_by_matching_path_count, 4);
+    STRUCT_CHILD_GETTERS(allow_zero_weight_pruning, 5);
 };
 
 
