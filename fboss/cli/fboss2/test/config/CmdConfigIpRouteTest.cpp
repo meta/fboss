@@ -512,4 +512,34 @@ TEST_F(CmdConfigIpRouteTestFixture, deleteInvalidIpv6PrefixFormat) {
       std::invalid_argument);
 }
 
+// The add and delete commands share the wrong-address-family check; each
+// names its own sibling command for the other family.
+TEST_F(CmdConfigIpRouteTestFixture, wrongFamilyErrorsNameTheOtherCommand) {
+  auto message = [](auto&& makeArg) -> std::string {
+    try {
+      makeArg();
+    } catch (const std::invalid_argument& e) {
+      return e.what();
+    }
+    ADD_FAILURE() << "expected std::invalid_argument";
+    return "";
+  };
+  EXPECT_EQ(
+      message([] { StaticRouteAddIpArg({"2001:db8::/32", "192.168.1.1"}); }),
+      "Expected IPv4 prefix, got IPv6: 2001:db8::/32. Use 'config protocol "
+      "static ipv6 route add' for IPv6 routes");
+  EXPECT_EQ(
+      message([] { StaticRouteAddIpv6Arg({"2001:db8::/32", "10.0.0.1"}); }),
+      "Expected IPv6 nexthop, got IPv4: 10.0.0.1. Use 'config protocol static "
+      "ip route add' for IPv4 routes");
+  EXPECT_EQ(
+      message([] { StaticRouteDeleteIpPrefixArg({"2001:db8::/32"}); }),
+      "Expected IPv4 prefix, got IPv6: 2001:db8::/32. Use 'delete protocol "
+      "static ipv6 route' for IPv6 routes");
+  EXPECT_EQ(
+      message([] { StaticRouteDeleteIpv6PrefixArg({"10.0.0.0/8"}); }),
+      "Expected IPv6 prefix, got IPv4: 10.0.0.0/8. Use 'delete protocol static "
+      "ip route' for IPv4 routes");
+}
+
 } // namespace facebook::fboss
