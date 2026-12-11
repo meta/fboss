@@ -157,11 +157,6 @@
         "profileID": 45
       },
       {
-        "aPortName": "eth1/56/1",
-        "zPortName": "eth1/57/1",
-        "profileID": 50
-      },
-      {
         "aPortName": "eth1/58/1",
         "zPortName": "eth1/59/1",
         "profileID": 38
