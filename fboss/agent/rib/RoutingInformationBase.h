@@ -467,6 +467,19 @@ class RibRouteTables {
   static bool backfillNextHopIds(
       const SynchronizedRouteTables::WLockedPtr& lockedRouteTables);
 
+  /*
+   * updateFib holds this lock shared while its FIB update waits for the
+   * SwSwitch update thread, and state updates queued ahead of that FIB update
+   * look routes up, and may even change them, under the same lock. So:
+   * - RoutingInformationBase changes the tables in the RIB thread only. On
+   *   another thread, the change would wait for the FIB update, and the
+   *   update thread's lookups would wait behind it, as the readers of a
+   *   folly::SharedMutex do behind a writer: a deadlock.
+   * - The exception, a state update that changes the RIB itself, on the
+   *   update thread, must be queued and waited for by the RIB thread, which
+   *   is then not in updateFib: see
+   *   RoutingInformationBase::updateStateInRibThread.
+   */
   SynchronizedRouteTables synchronizedRouteTables_;
   bool nextHopIdsChangedAtWarmboot_{false};
 };
@@ -723,7 +736,15 @@ class RoutingInformationBase {
     setClassIDImpl(
         resolver, rid, prefixes, ribToSwitchStateFunc, classId, cookie, true);
   }
+  /*
+   * Runs fn in the RIB thread. Also how to apply a switch state update that
+   * changes the RIB itself, on the update thread (the DSF updates, which add
+   * the routes of remote interfaces): fn queues the state update and waits
+   * for it, so that no RIB update is in flight meanwhile.
+   */
   void updateStateInRibThread(const std::function<void()>& fn);
+  // Same, for a caller that does not wait: what fn throws is logged.
+  void updateStateInRibThreadAsync(std::function<void()> fn);
 
   /*
    * FIB assisted fromThrift. With shared data structure of routes
