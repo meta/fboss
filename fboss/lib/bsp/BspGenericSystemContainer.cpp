@@ -9,6 +9,7 @@
 #include "fboss/lib/bsp/ladakh800bcls/Ladakh800bclsBspPlatformMapping.h"
 #include "fboss/lib/bsp/leh800bcls/Leh800bclsBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4052actm/M4052ACTMBspPlatformMapping.h"
+#include "fboss/lib/bsp/m4052clsi/M4052CLSIBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061clscl/M4061clsclBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061nhp/M4061nhpBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4062nhp/M4062nhpBspPlatformMapping.h"
@@ -80,6 +81,15 @@ template <>
 std::shared_ptr<MontblancSystemContainer>
 MontblancSystemContainer::getInstance() {
   return _montblancSystemContainer.try_get();
+}
+
+using M4052CLSISystemContainer =
+    BspGenericSystemContainer<M4052CLSIBspPlatformMapping>;
+folly::Singleton<M4052CLSISystemContainer> _m4052clsiSystemContainer;
+template <>
+std::shared_ptr<M4052CLSISystemContainer>
+M4052CLSISystemContainer::getInstance() {
+  return _m4052clsiSystemContainer.try_get();
 }
 
 using Minipack3BTASystemContainer =

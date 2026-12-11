@@ -119,6 +119,15 @@ add_library(montblanc_bsp
   fboss/lib/bsp/montblanc/MontblancBspPlatformMapping.cpp
 )
 
+add_library(m4052clsi_bsp
+  fboss/lib/bsp/m4052clsi/M4052CLSIBspPlatformMapping.cpp
+)
+
+target_link_libraries(m4052clsi_bsp
+  bsp_platform_mapping
+  thrift::rpc
+)
+
 target_link_libraries(montblanc_bsp
   bsp_platform_mapping
   thrift::rpc
@@ -336,6 +345,7 @@ target_link_libraries(qsfp_bsp_core
   ladakh800bcls_bsp
   leh800bcls_bsp
   m4052actm_bsp
+  m4052clsi_bsp
   m4061nhp_bsp
   m4062nhp_bsp
   m4340nhp_bsp

@@ -17,6 +17,7 @@
 #include "fboss/lib/bsp/ladakh800bcls/Ladakh800bclsBspPlatformMapping.h"
 #include "fboss/lib/bsp/leh800bcls/Leh800bclsBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4052actm/M4052ACTMBspPlatformMapping.h"
+#include "fboss/lib/bsp/m4052clsi/M4052CLSIBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061clscl/M4061clsclBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4061nhp/M4061nhpBspPlatformMapping.h"
 #include "fboss/lib/bsp/m4062nhp/M4062nhpBspPlatformMapping.h"
@@ -130,6 +131,11 @@ std::unique_ptr<WedgeManager> createWedgeManager(
       return createBspWedgeManager<
           M4052ACTMBspPlatformMapping,
           PlatformType::PLATFORM_M4052ACTM>(
+          platformMapping, qsfpServiceThreads);
+    case PlatformType::PLATFORM_M4052CLSI:
+      return createBspWedgeManager<
+          M4052CLSIBspPlatformMapping,
+          PlatformType::PLATFORM_M4052CLSI>(
           platformMapping, qsfpServiceThreads);
     case PlatformType::PLATFORM_M4061NHP:
       return createBspWedgeManager<
