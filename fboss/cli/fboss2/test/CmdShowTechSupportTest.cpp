@@ -100,6 +100,13 @@ MySidEntry makeMySidEntry(const std::string& prefix) {
   return entry;
 }
 
+std::string makeExportedSdk(const std::string& sdk, const std::string& patch) {
+  return fmt::format(
+      "  SAI Version: 1.17.1\n  LEABA-SAI SDK Version: {}\n  LEABA-SAI SDK Patch Version: {}",
+      sdk,
+      patch);
+}
+
 std::string getLineContaining(
     const std::string& output,
     const std::string& needle) {
@@ -300,6 +307,115 @@ TEST(
       HasSubstr(
           "RB plane SRv6 locator check failed: no SRv6 locators from local device rb002-01.mca1"));
   EXPECT_THAT(output, Not(HasSubstr("MISMATCH")));
+}
+
+TEST(CmdShowTechSupportTest, createRbbPlaneSdkCheckLabelsVersionAndPatch) {
+  CmdShowTechSupport cmd;
+
+  const auto check = cmd.createRbbPlaneSdkCheck(
+      "rbb-plane-0003-005",
+      "rb005-01.mca1",
+      {{"rb005-01.mca1", makeExportedSdk("datacenter-26.2.4210", "11")},
+       {"rb005-01.nha6", std::nullopt}});
+
+  const std::map<std::string, std::string> expectedSdkVersions{
+      {"rb005-01.mca1", "LEABA-SAI SDK datacenter-26.2.4210 patch 11"}};
+  EXPECT_EQ(*check.deviceToSdkVersion(), expectedSdkVersions);
+  EXPECT_EQ(
+      *check.unreachableDevices(), std::vector<std::string>{"rb005-01.nha6"});
+}
+
+TEST(CmdShowTechSupportTest, printRbbPlaneSdkCheckFlagsPatchMismatch) {
+  CmdShowTechSupport cmd;
+  auto model = createTechSupportModel("WARM_BOOT", {});
+  model.rbbPlaneSdkCheck() = cmd.createRbbPlaneSdkCheck(
+      "rbb-plane-0003-005",
+      "rb005-01.mca1",
+      {{"rb005-01.mca1", makeExportedSdk("datacenter-26.2.4210", "11")},
+       {"rb005-02.mca1", makeExportedSdk("datacenter-26.2.4210", "9")},
+       {"rb005-01.nha6", std::nullopt}});
+
+  const auto output = captureTechSupportOutput(std::move(model));
+
+  EXPECT_THAT(
+      getLineContaining(output, "rb005-01.mca1"),
+      AllOf(
+          HasSubstr("patch 11"),
+          HasSubstr("TE"),
+          Not(HasSubstr("PBR")),
+          Not(HasSubstr("MISMATCH"))));
+  EXPECT_THAT(
+      getLineContaining(output, "rb005-02.mca1"), HasSubstr("MISMATCH"));
+  EXPECT_THAT(
+      getLineContaining(output, "rb005-01.nha6"), HasSubstr("UNREACHABLE"));
+  EXPECT_THAT(
+      output,
+      HasSubstr(
+          "Warning: SDK version check failed for rbb-plane-0003-005: 2 of 3 devices"));
+  EXPECT_THAT(
+      output,
+      HasSubstr(
+          "Step 2: readiness unknown: 1 of 3 devices unreachable (lowest reachable SDK is 26.2)"));
+}
+
+TEST(
+    CmdShowTechSupportTest,
+    createRbbPlaneSdkCheckTreatsMissingSdkAsUnreachable) {
+  CmdShowTechSupport cmd;
+
+  const auto check = cmd.createRbbPlaneSdkCheck(
+      "rbb-plane-0003-005",
+      "rb005-01.mca1",
+      {{"rb005-01.mca1", "  SAI Version: 1.17.1"},
+       {"rb005-02.mca1", makeExportedSdk("datacenter-26.2.4210", "11")}});
+
+  EXPECT_EQ(
+      *check.unreachableDevices(), std::vector<std::string>{"rb005-01.mca1"});
+  EXPECT_EQ(
+      check.error().value(), "no SDK version from local device rb005-01.mca1");
+}
+
+TEST(CmdShowTechSupportTest, printRbbPlaneSdkCheckReportsReadinessByLowestSdk) {
+  const std::vector<std::pair<std::vector<std::string>, std::string>> cases{
+      {{"datacenter-26.5.4210", "datacenter-26.5.4210"},
+       "Step 2: lowest SDK in plane is 26.5: TE, PBR and FRR ready"},
+      {{"datacenter-26.5.4210", "datacenter-26.2.4210"},
+       "Step 2: lowest SDK in plane is 26.2: TE ready; PBR and FRR need SDK 26.5 or higher"},
+      {{"datacenter-25.4.3001", "datacenter-25.4.3001"},
+       "Step 2: lowest SDK in plane is 25.4: not TE ready; TE needs SDK 26.2 or higher"},
+  };
+  for (const auto& [sdks, expectedStep2] : cases) {
+    CmdShowTechSupport cmd;
+    auto model = createTechSupportModel("WARM_BOOT", {});
+    model.rbbPlaneSdkCheck() = cmd.createRbbPlaneSdkCheck(
+        "rbb-plane-0998-001",
+        "rb001-01.qxq1",
+        {{"rb001-01.qxq1", makeExportedSdk(sdks[0], "0")},
+         {"rb001-01.qxs1", makeExportedSdk(sdks[1], "0")}});
+
+    EXPECT_THAT(
+        captureTechSupportOutput(std::move(model)), HasSubstr(expectedStep2));
+  }
+}
+
+TEST(CmdShowTechSupportTest, printRbbPlaneSdkCheckUnknownForNonLeabaSdk) {
+  CmdShowTechSupport cmd;
+  auto model = createTechSupportModel("WARM_BOOT", {});
+  model.rbbPlaneSdkCheck() = cmd.createRbbPlaneSdkCheck(
+      "rbb-plane-0998-003",
+      "rb003-01.qxq1",
+      {{"rb003-01.qxq1",
+        "  SAI Version: 1.15.0\n  BCM-SAI SDK Version: 12.2.0.0"}});
+
+  const auto output = captureTechSupportOutput(std::move(model));
+
+  EXPECT_THAT(
+      getLineContaining(output, "BCM-SAI SDK 12.2.0.0"),
+      AllOf(HasSubstr("rb003-01.qxq1"), HasSubstr("unknown")));
+  EXPECT_THAT(
+      output,
+      HasSubstr(
+          "Step 2: readiness unknown: no LEABA SDK version on rb003-01.qxq1"));
 }
 
 } // namespace facebook::fboss
