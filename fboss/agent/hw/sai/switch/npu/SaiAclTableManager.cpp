@@ -219,6 +219,20 @@ std::
       qualifierExistsFn(cfg::AclTableQualifier::IP_PROTOCOL_NUMBER) ||
       (isQumran4dOrJericho4 &&
        qualifierExistsFn(cfg::AclTableQualifier::IPV6_NEXT_HEADER));
+  // P200: the first (superset) table pre-creates the ACL key profiles, and the
+  // P200 cannot create new profiles once ACLs exist. A table that asks only for
+  // DST IPv6 words (without the full DST_IPV6) is mapped to UDF fields, which
+  // no pre-created profile covers. Also requesting the full DST_IPV6 makes the
+  // words ride on the full destination address, so the table reuses the
+  // superset profile.
+  bool isP200 =
+      platform_->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
+  bool fieldDstIpV6 = qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6) ||
+      (isP200 &&
+       (qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6_WORD3) ||
+        qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6_WORD2) ||
+        qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6_WORD1) ||
+        qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6_WORD0)));
   std::optional<SaiAclTableTraits::Attributes::FieldPortUserMeta>
       fieldPortUserMeta;
   if (qualifierExistsFn(cfg::AclTableQualifier::LOOKUP_CLASS_PORT)) {
@@ -248,7 +262,7 @@ std::
       bindPointList,
       actionTypeList,
       qualifierExistsFn(cfg::AclTableQualifier::SRC_IPV6),
-      qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6),
+      fieldDstIpV6,
       qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6_WORD3),
       qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6_WORD2),
       qualifierExistsFn(cfg::AclTableQualifier::DST_IPV6_WORD1),
@@ -308,12 +322,12 @@ std::
       udfGroupIds[4], // UserDefinedFieldGroupMin4
 #endif
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
-      SaiAclTableTraits::Attributes::FieldRouteDestination::
-              optionalExtensionAttributeId()
-                  .has_value()
-          ? std::optional<SaiAclTableTraits::Attributes::
-                              FieldRouteDestination>{qualifierExistsFn(
-                cfg::AclTableQualifier::NEXT_HOP_GROUP_ID)}
+      (SaiAclTableTraits::Attributes::FieldRouteDestination::
+           optionalExtensionAttributeId()
+               .has_value() &&
+       qualifierExistsFn(cfg::AclTableQualifier::NEXT_HOP_GROUP_ID))
+          ? std::optional<
+                SaiAclTableTraits::Attributes::FieldRouteDestination>{true}
           : std::nullopt,
 #endif
       fieldPortUserMeta,
