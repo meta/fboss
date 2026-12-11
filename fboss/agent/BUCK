@@ -2904,6 +2904,8 @@ export_file(name = "LookupClassUpdater.cpp")
 
 export_file(name = "Main.cpp")
 
+export_file(name = "ValidateStateUpdate.cpp")
+
 export_file(name = "agent_stats.thrift")
 
 export_file(name = "switch_config.thrift")
