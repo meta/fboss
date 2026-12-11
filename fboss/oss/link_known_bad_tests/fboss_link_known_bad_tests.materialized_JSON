@@ -42879,6 +42879,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -42970,6 +42973,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -43145,6 +43151,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -43236,6 +43245,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -43411,6 +43423,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -43502,6 +43517,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -43677,6 +43695,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -43768,6 +43789,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -43943,6 +43967,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -44034,6 +44061,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -44209,6 +44239,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -44300,6 +44333,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -44475,6 +44511,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -44566,6 +44605,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -44741,6 +44783,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -44832,6 +44877,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -45007,6 +45055,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -45098,6 +45149,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -45273,6 +45327,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -45364,6 +45421,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -45539,6 +45599,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -45630,6 +45693,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -45805,6 +45871,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -45896,6 +45965,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -46071,6 +46143,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -46162,6 +46237,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -46337,6 +46415,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -46428,6 +46509,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -46603,6 +46687,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -46694,6 +46781,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -46869,6 +46959,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -46960,6 +47053,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -47135,6 +47231,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -47226,6 +47325,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -47401,6 +47503,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -47492,6 +47597,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -47667,6 +47775,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -47758,6 +47869,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -47933,6 +48047,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -48024,6 +48141,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -48199,6 +48319,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -48290,6 +48413,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -48465,6 +48591,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -48556,6 +48685,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -48731,6 +48863,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -48822,6 +48957,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -48997,6 +49135,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -49088,6 +49229,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -49263,6 +49407,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -49354,6 +49501,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -49529,6 +49679,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -49620,6 +49773,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -49795,6 +49951,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -49886,6 +50045,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -50061,6 +50223,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_200G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_400G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR4_800G.*$"
         },
         {
@@ -50152,6 +50317,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_200G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR4_400G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR4_800G.*$"
@@ -51712,6 +51880,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -51803,6 +51974,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -51978,6 +52152,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -52069,6 +52246,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -52244,6 +52424,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -52335,6 +52518,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -52510,6 +52696,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -52601,6 +52790,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -52776,6 +52968,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -52867,6 +53062,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -53042,6 +53240,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -53133,6 +53334,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -53308,6 +53512,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -53399,6 +53606,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -53574,6 +53784,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -53665,6 +53878,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -53840,6 +54056,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -53931,6 +54150,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -54106,6 +54328,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -54197,6 +54422,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -54372,6 +54600,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -54463,6 +54694,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -54638,6 +54872,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -54729,6 +54966,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -54904,6 +55144,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -54995,6 +55238,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -55170,6 +55416,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -55261,6 +55510,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -55436,6 +55688,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -55527,6 +55782,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -55702,6 +55960,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -55793,6 +56054,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -55968,6 +56232,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -56059,6 +56326,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -56234,6 +56504,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -56325,6 +56598,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -56500,6 +56776,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -56591,6 +56870,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -56766,6 +57048,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -56857,6 +57142,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -57032,6 +57320,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -57123,6 +57414,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -57298,6 +57592,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -57389,6 +57686,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -57564,6 +57864,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -57655,6 +57958,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -57830,6 +58136,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -57921,6 +58230,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -58096,6 +58408,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -58187,6 +58502,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -58362,6 +58680,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -58453,6 +58774,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -58628,6 +58952,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -58719,6 +59046,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
@@ -58894,6 +59224,9 @@
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_400G.*$"
         },
         {
+          "test_name_regex": "Prbs.*ASIC.*TCVR_S.*CR8_800G.*$"
+        },
+        {
           "test_name_regex": "Prbs.*ASIC.*TCVR_S.*DR1_100G.*$"
         },
         {
@@ -58985,6 +59318,9 @@
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*CR8_400G.*$"
+        },
+        {
+          "test_name_regex": "Prbs.*TCVR_L.*CR8_800G.*$"
         },
         {
           "test_name_regex": "Prbs.*TCVR_L.*DR1_100G.*$"
