@@ -11,8 +11,10 @@
 #include <boost/container/flat_map.hpp>
 #include <folly/logging/xlog.h>
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/state/AggregatePort.h"
 #include "fboss/agent/state/DeltaFunctions.h"
@@ -76,8 +78,24 @@ NeighborUpdater::~NeighborUpdater() {
   // cache thread to avoid racing between background entry processing
   // and destruction.
 
-  sw_->getNeighborCacheEvb()->runImmediatelyOrRunInFbossEventBaseThreadAndWait(
+  auto evb = sw_->getNeighborCacheEvb();
+  const auto queued = evb->getNotificationQueueSize();
+  const auto start = std::chrono::steady_clock::now();
+  // Not the FbossEventBase wrapper: past its queue limit it skips the wait.
+  evb->runImmediatelyOrRunInEventBaseThreadAndWait(
       [this]() mutable { return this->impl_.reset(); });
+  const auto drainMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::steady_clock::now() - start)
+                           .count();
+  if (queued >= static_cast<size_t>(FLAGS_fboss_event_base_queue_limit)) {
+    XLOG(WARN) << "[Exit] Drained " << queued
+               << " queued neighbor-cache tasks, at or above the limit of "
+               << FLAGS_fboss_event_base_queue_limit << ", in " << drainMs
+               << " ms";
+  } else {
+    XLOG(INFO) << "[Exit] Drained " << queued
+               << " queued neighbor-cache tasks in " << drainMs << " ms";
+  }
 }
 
 void NeighborUpdater::waitForPendingUpdates() {
