@@ -64,6 +64,29 @@ else
     exit 1
 fi
 
+# Optional per-platform settings shipped with the installer. Sourced here, before
+# default_platform.conf, because that file derives the console port and speed
+# from ONIE's own command line unless CONSOLE_PORT / CONSOLE_DEV / CONSOLE_SPEED
+# are already set. (default_platform.conf sources the file a second time when it
+# writes grub.cfg; the settings are plain assignments, so that is harmless.)
+[ -r ./platform.conf ] && . ./platform.conf
+
+# A platform-specific image lists the ONIE platforms it is built for in
+# fboss_onie_platforms. Refuse any other machine before the disk is touched.
+if [ -n "$fboss_onie_platforms" ] && [ -z "$FBOSS_SKIP_PLATFORM_CHECK" ]; then
+    case " $fboss_onie_platforms " in
+    *" $onie_platform "*)
+        echo "ONIE platform $onie_platform is supported by this image"
+        ;;
+    *)
+        echo "ERROR: this image is built for: $fboss_onie_platforms"
+        echo "       this machine reports onie_platform=$onie_platform"
+        echo "       Nothing was changed. Set FBOSS_SKIP_PLATFORM_CHECK=1 to install anyway."
+        exit 1
+        ;;
+    esac
+fi
+
 # The onie bin tool prefix
 onie_bin=
 # The persistent ONIE directory location
