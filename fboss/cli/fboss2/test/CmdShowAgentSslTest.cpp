@@ -24,7 +24,8 @@ TEST_F(CmdShowAgentSslTestFixture, queryClientAndPrintOutput) {
   EXPECT_CALL(getMockAgent(), getSSLPolicy())
       .WillOnce(Return(SSLType::DISABLED))
       .WillOnce(Return(SSLType::PERMITTED))
-      .WillOnce(Return(SSLType::REQUIRED));
+      .WillOnce(Return(SSLType::REQUIRED))
+      .WillOnce(Return(SSLType::REQUIRED_EXCEPT_LOOPBACK));
 
   auto cmd = CmdShowAgentSsl();
   std::stringstream ss;
@@ -59,6 +60,17 @@ TEST_F(CmdShowAgentSslTestFixture, queryClientAndPrintOutput) {
   cmd.printOutput(model, ss);
   EXPECT_EQ(
       "Secure Thrift server SSL config: REQUIRED (allow encrypted clients only)\n",
+      ss.str());
+
+  model = cmd.queryClient(localhost());
+  EXPECT_EQ(
+      "REQUIRED_EXCEPT_LOOPBACK (allow plaintext connections from clients on the same device)",
+      model.AgentSslStatus().value());
+
+  ss.str("");
+  cmd.printOutput(model, ss);
+  EXPECT_EQ(
+      "Secure Thrift server SSL config: REQUIRED_EXCEPT_LOOPBACK (allow plaintext connections from clients on the same device)\n",
       ss.str());
 }
 
