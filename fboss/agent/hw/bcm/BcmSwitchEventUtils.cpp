@@ -110,15 +110,15 @@ void callbackDispatch(
     uint32_t arg3,
     void* data) {
   std::shared_ptr<BcmSwitchEventCallback> callbackObj;
-  SYNCHRONIZED_CONST(callbacks) {
-    auto unitCallbacks = callbacks.find(unit);
-    if (unitCallbacks != callbacks.end()) {
+  callbacks.withRLock([&](const auto& registeredCallbacks) {
+    auto unitCallbacks = registeredCallbacks.find(unit);
+    if (unitCallbacks != registeredCallbacks.end()) {
       auto iterator = unitCallbacks->second.find(eventID);
       if (iterator != unitCallbacks->second.end()) {
         callbackObj = iterator->second;
       }
     }
-  }
+  });
 
   // perform user-specified callback if it exists
   if (callbackObj) {
