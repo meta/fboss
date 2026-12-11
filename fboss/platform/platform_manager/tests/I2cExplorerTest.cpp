@@ -127,4 +127,6 @@ TEST(I2cExplorerTest, IntelCpuBusConfigValidation) {
       explorer.resolveIntelCpuBusNums({"CPU_BUS@1"}), std::runtime_error);
   EXPECT_THROW(
       explorer.resolveIntelCpuBusNums({"CPU_BUS@2"}), std::runtime_error);
+  EXPECT_THROW(
+      explorer.resolveIntelCpuBusNums({"CPU_BUS@4"}), std::runtime_error);
 }
