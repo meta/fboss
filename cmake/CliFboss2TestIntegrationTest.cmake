@@ -40,6 +40,7 @@ add_executable(fboss2_integration_test
   fboss/cli/fboss2/test/integration_test/DeleteInterfaceTest.cpp
   fboss/cli/fboss2/test/integration_test/ConfigInterfaceMtuTest.cpp
   fboss/cli/fboss2/test/integration_test/ConfigInterfaceProfileTest.cpp
+  fboss/cli/fboss2/test/integration_test/ConfigJsonPatchTest.cpp
   fboss/cli/fboss2/test/integration_test/ConfigL2LearningModeTest.cpp
   fboss/cli/fboss2/test/integration_test/ConfigLoadBalancingTest.cpp
   fboss/cli/fboss2/test/integration_test/ConfigLoopbackInterfaceTest.cpp
