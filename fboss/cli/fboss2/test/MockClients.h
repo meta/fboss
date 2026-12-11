@@ -4,6 +4,12 @@
 
 #include <gmock/gmock.h>
 #include <cstdint>
+#include <exception>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "fboss/agent/gen-cpp2/switch_state_types.h"
 #include "fboss/agent/if/gen-cpp2/FbossCtrl.h"
@@ -55,6 +61,24 @@ class MockAgentCounters : public AgentCountersIf {
 
 class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
  public:
+  MockFbossCtrlAgent() {
+    // getSelectedCounters is an eb-thread method, but which of its two forms
+    // the thrift server calls depends on the fbthrift build: the OSS build
+    // reaches the sync form. Route the eb form to the sync one so that tests
+    // only set their expectations on sync_getSelectedCounters and pass under
+    // either dispatch.
+    ON_CALL(*this, async_eb_getSelectedCounters(testing::_, testing::_))
+        .WillByDefault([this](auto callback, auto keys) {
+          try {
+            std::map<std::string, int64_t> out;
+            sync_getSelectedCounters(out, std::move(keys));
+            callback->result(std::move(out));
+          } catch (const std::exception&) {
+            callback->exception(std::current_exception());
+          }
+        });
+  }
+
   MOCK_METHOD(void, reloadConfig, ());
   MOCK_METHOD(void, getAclTableGroup, (AclTableThrift&));
   MOCK_METHOD(void, getNdpTable, (std::vector<NdpEntryThrift>&));
@@ -149,6 +173,11 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
           apache::thrift::HandlerCallbackPtr<
               std::unique_ptr<std::map<std::string, int64_t>>>,
           std::unique_ptr<std::vector<std::string>> keys));
+  MOCK_METHOD(
+      void,
+      sync_getSelectedCounters,
+      ((std::map<std::string, int64_t>&),
+       std::unique_ptr<std::vector<std::string>>));
   MOCK_METHOD(
       void,
       getTeFlowTableDetails,
