@@ -32,6 +32,7 @@ add_library(switch_asics
   fboss/agent/hw/switch_asics/G202xAsic.cpp
   fboss/agent/hw/switch_asics/P200Asic.cpp
   fboss/agent/hw/switch_asics/Qumran4DAsic.cpp
+  fboss/agent/hw/switch_asics/RubiconAsic.cpp
 )
 
 target_link_libraries(switch_asics
@@ -43,3 +44,17 @@ target_link_libraries(switch_asics
   switch_config_cpp2
   version_util
 )
+
+add_executable(switch_asic_tests
+  fboss/agent/hw/switch_asics/tests/RubiconAsicTests.cpp
+)
+
+target_link_libraries(switch_asic_tests
+  switch_asics
+  fboss_error
+  switch_config_cpp2
+  ${GTEST}
+  ${LIBGMOCK_LIBRARIES}
+)
+
+gtest_discover_tests(switch_asic_tests)
