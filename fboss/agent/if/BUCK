@@ -3,7 +3,11 @@ load("@fbcode_macros//build_defs:thrift_library.bzl", "thrift_library")
 
 oncall("fboss_agent_push")
 
+export_file(name = "common.thrift")
+
 export_file(name = "ctrl.thrift")
+
+export_file(name = "mpls.thrift")
 
 thrift_library(
     name = "ctrl",

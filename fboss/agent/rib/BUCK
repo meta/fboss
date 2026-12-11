@@ -1,5 +1,6 @@
 load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
 load("@fbcode_macros//build_defs:cpp_unittest.bzl", "cpp_unittest")
+load("@fbcode_macros//build_defs:export_files.bzl", "export_file")
 load(
     "@fbsource//tools/build_defs/testinfra:network_access_utils.bzl",
     "network_access_utils",
@@ -248,3 +249,5 @@ cpp_library(
         "boost",
     ],
 )
+
+export_file(name = "RouteUpdater.cpp")

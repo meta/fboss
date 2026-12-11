@@ -350,4 +350,10 @@ cpp_library(
     ],
 )
 
+export_file(name = "LabelForwardingAction.h")
+
 export_file(name = "Policer.cpp")
+
+export_file(name = "RouteNextHop.cpp")
+
+export_file(name = "RouteNextHopEntry.cpp")
