@@ -59,6 +59,7 @@
 #include "fboss/agent/HwSwitchThriftClientTable.h"
 #include "fboss/agent/MPLSHandler.h"
 #include "fboss/agent/MacTableManager.h"
+#include "fboss/agent/MacTableUtils.h"
 #include "fboss/agent/MirrorManager.h"
 #include "fboss/agent/MultiHwSwitchHandler.h"
 #include "fboss/agent/MultiSwitchFb303Stats.h"
@@ -1279,6 +1280,9 @@ void SwSwitch::updateStats() {
   stats()->maxNumOfPhysicalHostsPerQueue(
       getLookupClassUpdater()->getMaxNumHostsPerQueue());
   stats()->fsdbPublishQueueLength(fsdbPublishQueueLength());
+  // From state, so it drops on re-enable and holds through warm boot
+  stats()->setL2LearnPortLimitErrorDisabledPorts(
+      MacTableUtils::numMacLimitErrorDisabledPorts(getState()));
 
   if (!isRunModeMultiSwitch()) {
     multiswitch::HwSwitchStats hwStats;

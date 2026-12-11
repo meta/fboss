@@ -394,6 +394,25 @@ TEST_F(MacTableManagerTest, MacLimitErrorDisablesPort) {
   EXPECT_EQ(errorDisables() - errorDisablesBefore, 1);
 }
 
+TEST_F(MacTableManagerTest, MacLimitErrorDisabledPortsGauge) {
+  enablePortWithMacLimit(1);
+  triggerMacBulkLearnedCb(
+      {MacAddress("02:00:00:00:00:01"), MacAddress("02:00:00:00:00:02")});
+  ASSERT_TRUE(getPort()->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+  getSw()->updateStats();
+  EXPECT_EQ(getSw()->stats()->getL2LearnPortLimitErrorDisabledPorts(), 1);
+
+  // Re-enable clears the error
+  getSw()->updateStateBlocking("re-enable port", [this](const auto& state) {
+    auto newState = state->clone();
+    newState->getPorts()->getNodeIf(kPortID())->modify(&newState)->removeError(
+        PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED);
+    return newState;
+  });
+  getSw()->updateStats();
+  EXPECT_EQ(getSw()->stats()->getL2LearnPortLimitErrorDisabledPorts(), 0);
+}
+
 TEST_F(MacTableManagerTest, MacLimitErrorDisablesAggregatePortMembers) {
   addAggregatePortWithMacLimit(2);
   const PortDescriptor aggPort(kAggPortID());

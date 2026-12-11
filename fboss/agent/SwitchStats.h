@@ -534,6 +534,10 @@ class SwitchStats : public boost::noncopyable, public ThriftCallDurationLogger {
     return getCumulativeValue(l2LearnPortLimitErrorDisables_);
   }
 
+  // Gauge: ports currently error-disabled for exceeding their MAC limit
+  void setL2LearnPortLimitErrorDisabledPorts(int numPorts) const;
+  int64_t getL2LearnPortLimitErrorDisabledPorts() const;
+
   void neighborStaticMacReaddRejected() {
     neighborStaticMacReaddRejected_.addValue(1);
   }

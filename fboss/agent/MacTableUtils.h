@@ -66,6 +66,10 @@ class MacTableUtils {
       const std::shared_ptr<SwitchState>& state,
       const PortDescriptor& port);
 
+  // Physical ports error-disabled for exceeding their MAC limit
+  static int numMacLimitErrorDisabledPorts(
+      const std::shared_ptr<SwitchState>& state);
+
   // Port name and ID for logs; an aggregate port also lists its members.
   static std::string describePort(
       const std::shared_ptr<SwitchState>& state,

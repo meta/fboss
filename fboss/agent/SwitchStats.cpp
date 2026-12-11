@@ -29,6 +29,8 @@ std::string linkFaultCounter(const std::string& portName) {
 }
 const std::string kPrimaryEcmpGroupsExhausted = "primary_ecmp_groups_exhausted";
 const std::string kPrimaryEcmpGroupsCount = "primary_ecmp_groups_count";
+const std::string kL2LearnPortLimitErrorDisabledPorts =
+    "l2_learn.port_limit_error_disabled_ports";
 const std::string kBackupEcmpGroupsCount = "backup_ecmp_groups_count";
 const std::string kMergedEcmpGroupsCount = "merged_ecmp_groups_count";
 const std::string kMergedEcmpMemberGroupsCount =
@@ -920,6 +922,14 @@ void SwitchStats::setInactivePortsWithSwitchReachability(
   CHECK_LT(switchIndex, inactivePortsWithSwitchReachability_.size());
   fb303::fbData->setCounter(
       inactivePortsWithSwitchReachability_[switchIndex].name(), numPorts);
+}
+
+void SwitchStats::setL2LearnPortLimitErrorDisabledPorts(int numPorts) const {
+  fb303::fbData->setCounter(kL2LearnPortLimitErrorDisabledPorts, numPorts);
+}
+
+int64_t SwitchStats::getL2LearnPortLimitErrorDisabledPorts() const {
+  return fb303::fbData->getCounter(kL2LearnPortLimitErrorDisabledPorts);
 }
 
 void SwitchStats::setPrimaryEcmpGroupsExhausted(bool exhausted) const {
