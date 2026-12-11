@@ -1,4 +1,5 @@
 load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+load("@fbcode_macros//build_defs:export_files.bzl", "export_file")
 
 oncall("fboss_agent_push")
 
@@ -348,3 +349,5 @@ cpp_library(
         "//fboss/agent/if:common-cpp2-types",
     ],
 )
+
+export_file(name = "Policer.cpp")
