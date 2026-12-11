@@ -2296,6 +2296,14 @@ constexpr auto kDstIpV6WordsAcl = "table2-dst-v6-words";
 constexpr auto kDstIpV6Prefix80Acl = "table2-dst-v6-80";
 constexpr auto kSrcDstIpV6Acl = "table2-src-dst-v6";
 constexpr auto kSrcDstIpV4Acl = "table2-src-dst-v4";
+constexpr auto kTenantAclEntry = "table2-tenant";
+constexpr auto kQuarantineAclEntry = "table2-quarantine";
+constexpr int kTenantNumEntries = 127;
+constexpr int kQuarantineNumEntries = kAclTable2NumEntries - kTenantNumEntries;
+constexpr auto kTenantDstIpV6Prefix = "2001:d00:b8:1::/64";
+constexpr auto kQuarantineDstIpV6Prefix = "2001:d00:b8:2::/64";
+constexpr auto kTenantProbeDstIpV6 = "2001:d00:b8:1::5";
+constexpr auto kQuarantineProbeDstIpV6 = "2001:d00:b8:2::5";
 } // namespace
 
 // Two ingress ACL tables. aclTable1, the default table, has its default
@@ -2897,6 +2905,127 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     verifyAclTable2Programmed({kSrcIpV4PrefixAcl});
     verifySrcIpV4Prefix();
   }
+
+  // The table that holds an access policy's entries. With class ID, both
+  // access policies share aclTable2.
+  virtual std::string portAccessPolicyTable(
+      cfg::AclLookupClassPort /* lookupClass */) const {
+    return kAclTable2Name;
+  }
+
+  // Adds the tables the access policies need besides aclTable2.
+  virtual void addPortAccessPolicyTables(cfg::SwitchConfig* /* cfg */) const {}
+
+  // Sets the ingress port's access policy, or none. With class ID, the port
+  // carries the access policy's lookup class.
+  virtual void bindPortAccessPolicy(
+      cfg::SwitchConfig* cfg,
+      std::optional<cfg::AclLookupClassPort> lookupClass) const {
+    ingressPortConfig(cfg)->userMetaData().from_optional(lookupClass);
+  }
+
+  void setupModifyPortAccessPolicy() {
+    programV6AndV4Routes();
+    auto cfg{initialConfig(*getAgentEnsemble())};
+    addPortAccessPolicyTables(&cfg);
+    addPortAccessPolicyEntries(
+        &cfg,
+        cfg::AclLookupClassPort::CLASS_PORT_TENANT,
+        kTenantAclEntry,
+        dstIpAcl(kTenantDstIpV6Prefix),
+        0,
+        kTenantNumEntries);
+    addPortAccessPolicyEntries(
+        &cfg,
+        cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE,
+        kQuarantineAclEntry,
+        dstIpAcl(kQuarantineDstIpV6Prefix),
+        kTenantNumEntries,
+        kQuarantineNumEntries);
+    bindPortAccessPolicy(&cfg, cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+    applyNewConfig(cfg);
+  }
+
+  // Adds numEntries entries of an access policy: placeholders, then aclName.
+  void addPortAccessPolicyEntries(
+      cfg::SwitchConfig* cfg,
+      cfg::AclLookupClassPort lookupClass,
+      const std::string& aclName,
+      const cfg::AclEntry& acl,
+      int firstPlaceholder,
+      int numEntries) const {
+    const auto tableName = portAccessPolicyTable(lookupClass);
+    for (int i = firstPlaceholder; i < firstPlaceholder + numEntries - 1; ++i) {
+      addDenyAclToTable(
+          cfg,
+          tableName,
+          folly::to<std::string>("table2-placeholder-", i),
+          dstIpV6Placeholder(i),
+          lookupClass);
+    }
+    addDenyAclToTable(cfg, tableName, aclName, acl, lookupClass);
+  }
+
+  void setPortAccessPolicy(std::optional<cfg::AclLookupClassPort> lookupClass) {
+    auto cfg = getAgentEnsemble()->getCurrentConfig();
+    bindPortAccessPolicy(&cfg, lookupClass);
+    applyNewConfig(cfg);
+  }
+
+  void verifyPortAccessPolicyProgrammed() {
+    const auto tenantTable =
+        portAccessPolicyTable(cfg::AclLookupClassPort::CLASS_PORT_TENANT);
+    const auto quarantineTable =
+        portAccessPolicyTable(cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+    auto client = getAgentEnsemble()->getHwAgentTestClient(
+        getCurrentSwitchIdForTesting());
+    for (const auto& [aclName, tableName] :
+         {std::pair{kTenantAclEntry, tenantTable},
+          std::pair{kQuarantineAclEntry, quarantineTable}}) {
+      auto acl = aclTable2Entry(aclName);
+      ASSERT_NE(acl, nullptr) << aclName;
+      EXPECT_TRUE(client->sync_isAclEntrySame(acl->toThrift(), tableName))
+          << aclName;
+    }
+    std::map<std::string, int> expectedNumEntries;
+    expectedNumEntries[tenantTable] += kTenantNumEntries;
+    expectedNumEntries[quarantineTable] += kQuarantineNumEntries;
+    for (const auto& [tableName, numEntries] : expectedNumEntries) {
+      EXPECT_EQ(client->sync_getAclTableNumAclEntries(tableName), numEntries)
+          << tableName;
+    }
+  }
+
+  // Sends one probe per access policy. A probe is dropped by its access
+  // policy's entry only while the port has that access policy.
+  void verifyPortAccessPolicy(
+      std::optional<cfg::AclLookupClassPort> lookupClass) {
+    verifyPacket(
+        kTenantAclEntry,
+        dst(kTenantProbeDstIpV6),
+        lookupClass == cfg::AclLookupClassPort::CLASS_PORT_TENANT);
+    verifyPacket(
+        kQuarantineAclEntry,
+        dst(kQuarantineProbeDstIpV6),
+        lookupClass == cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+  }
+
+  void verifyModifyPortAccessPolicy() {
+    verifyPortAccessPolicyProgrammed();
+    verifyPortAccessPolicy(cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+
+    // Reset port access policy
+    setPortAccessPolicy(std::nullopt);
+    verifyPortAccessPolicy(std::nullopt);
+
+    // Set tenant port access policy
+    setPortAccessPolicy(cfg::AclLookupClassPort::CLASS_PORT_TENANT);
+    verifyPortAccessPolicy(cfg::AclLookupClassPort::CLASS_PORT_TENANT);
+
+    // Set quarantine port access policy; warm boot carries it
+    setPortAccessPolicy(cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+    verifyPortAccessPolicy(cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+  }
 };
 
 class AgentAclTable2ClassIdTest : public AgentAclTable2Test {
@@ -2964,6 +3093,12 @@ TEST_F(AgentAclTable2ClassIdTest, AllSrcIpV6Prefixes) {
 TEST_F(AgentAclTable2ClassIdTest, AllSrcIpV4Prefixes) {
   auto setup = [this]() { setupAllSrcIpV4Prefixes(); };
   auto verify = [this]() { verifyAllSrcIpV4Prefixes(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentAclTable2ClassIdTest, ModifyPortAccessPolicy) {
+  auto setup = [this]() { setupModifyPortAccessPolicy(); };
+  auto verify = [this]() { verifyModifyPortAccessPolicy(); };
   verifyAcrossWarmBoots(setup, verify);
 }
 
