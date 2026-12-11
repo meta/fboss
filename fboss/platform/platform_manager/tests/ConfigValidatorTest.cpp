@@ -127,8 +127,12 @@ TEST(ConfigValidatorTest, I2cAdaptersFromCpuValidation) {
       ConfigValidator().isValidI2cAdaptersFromCpu(
           {"SMBus I801 adapter at 5000"}));
 
-  // CPU_BUS@4 — invalid (only @0 through @3 supported)
-  EXPECT_FALSE(ConfigValidator().isValidI2cAdaptersFromCpu({"CPU_BUS@4"}));
+  // CPU_BUS@4: valid (AMD PIIX4 SMBus port 0)
+  EXPECT_TRUE(
+      ConfigValidator().isValidI2cAdaptersFromCpu({"CPU_BUS@0", "CPU_BUS@4"}));
+
+  // CPU_BUS@5: invalid (only @0 through @4 supported)
+  EXPECT_FALSE(ConfigValidator().isValidI2cAdaptersFromCpu({"CPU_BUS@5"}));
 
   // Duplicate CPU_BUS@0 — invalid
   EXPECT_FALSE(
