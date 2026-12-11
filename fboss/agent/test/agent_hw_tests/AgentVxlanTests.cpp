@@ -793,27 +793,36 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
     verifyDecapToVrf(kVni, logicalPort(1), kTestVxlanRouterMac);
   }
 
-  void verifyDecapToVrf(
+  std::unique_ptr<TxPacket> makeDecapPacket(
+      const folly::IPAddressV6& outerDstIp,
       uint32_t vni,
-      PortID egressPort,
-      const folly::MacAddress& innerDstMac) {
-    auto txPacket = utility::makeVxlanTxPacket(
+      const folly::MacAddress& innerDstMac,
+      const folly::IPAddressV6& innerDstIp = kDecapInnerDstIp) {
+    return utility::makeVxlanTxPacket(
         utility::makeAllocator(this->getSw()),
         this->getVlanIDForTx(),
         kRemoteMac,
         intfMac(),
         kDecapRemoteVtep,
-        kDecapLocalVtep,
+        outerDstIp,
         vni,
         kHostMac,
         innerDstMac,
         kDecapInnerSrcIp,
-        kDecapInnerDstIp,
+        innerDstIp,
         8000,
         8001);
+  }
+
+  void verifyDecapToVrf(
+      uint32_t vni,
+      PortID egressPort,
+      const folly::MacAddress& innerDstMac,
+      std::optional<PortID> ingress = std::nullopt) {
+    auto txPacket = makeDecapPacket(kDecapLocalVtep, vni, innerDstMac);
     auto outerLen =
         static_cast<int64_t>(txPacket->buf()->computeChainDataLength());
-    auto ingressPort = logicalPort(0);
+    auto ingressPort = ingress.value_or(logicalPort(0));
     auto ingressBefore = getLatestPortStats(ingressPort);
     auto egressBefore = getLatestPortStats(egressPort);
     this->getAgentEnsemble()->ensureSendPacketOutOfPort(
@@ -859,6 +868,85 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
     }
     expectBalancedEgress(ports, {0, 1, 2, 3}, deltas);
   }
+
+  // The decap map holds only kVni and kVni2.
+  static constexpr uint32_t kUnmappedVni{10003};
+  // Not a local VTEP, outside every interface subnet, and no route.
+  static inline const folly::IPAddressV6 kUnknownOuterDstIp{"5000::6"};
+  // Outside every interface subnet, and routed only in the default VRF.
+  static inline const folly::IPAddressV6 kUnderlayOnlyPrefix{"5001::"};
+  static inline const folly::IPAddressV6 kUnderlayOnlyDstIp{"5001::6"};
+
+  void setupNoDecap() {
+    setupDecap();
+    auto nhops = resolvedNhops(1);
+    auto nhop = nhops.nhop(0);
+    addBgpRoute(
+        RouterID(0),
+        folly::IPAddress(kUnderlayOnlyPrefix),
+        64,
+        {plainNextHop(folly::IPAddress(nhop.ip), nhop.intf)},
+        underlayLevel());
+  }
+
+  void verifyNoDecap() {
+    auto underlayPort = logicalPort(0);
+    // Phase 1: the outer dst is the local VTEP, but the VNI is not in the
+    // decap map. The ASIC drops the packet and counts an ingress discard.
+    verifyIngressDrop(
+        makeDecapPacket(kDecapLocalVtep, kUnmappedVni, stationMac()),
+        underlayPort,
+        [](const HwPortStats& stats) { return *stats.inDiscards_(); });
+    // Phase 2: the outer dst is not a local VTEP and has no route. The
+    // default route drops the packet and counts a null route discard.
+    verifyIngressDrop(
+        makeDecapPacket(kUnknownOuterDstIp, kVni, stationMac()),
+        underlayPort,
+        [](const HwPortStats& stats) { return *stats.inDstNullDiscards_(); });
+    // Phases 3 to 6 send on a port in overlay VRF 1001. In combined ALPM mode
+    // the BRCM SAI adds a DROP default route to every non-default VRF, so a
+    // route miss in VRF 1001 counts a null route discard.
+    auto overlayPort = logicalPort(2);
+    // Phase 3: the outer dst is not a local VTEP, and only the default VRF
+    // has a route for it. The lookup is in VRF 1001, which has no route for
+    // it, so the packet is dropped.
+    verifyIngressDrop(
+        makeDecapPacket(kUnderlayOnlyDstIp, kVni, stationMac()),
+        overlayPort,
+        [](const HwPortStats& stats) { return *stats.inDstNullDiscards_(); });
+    // Phase 4: a valid decap packet with the VNI of VRF 1001. FBOSS programs
+    // the tunnel termination in the default VRF, but the termination still
+    // matches a packet that enters in VRF 1001 (measured on TH5 with BRCM SAI
+    // 16.x). The ASIC decaps the packet and routes the inner packet in
+    // VRF 1001 out port 1.
+    verifyDecapToVrf(kVni, logicalPort(1), stationMac(), overlayPort);
+    // Phase 5: as phase 4, but with the VNI of VRF 1002. The VNI, not the
+    // ingress port, selects the inner VRF: the inner packet is routed in
+    // VRF 1002 out port 5.
+    verifyDecapToVrf(kVni2, logicalPort(5), stationMac(), overlayPort);
+    // Phase 6: as phase 4, but only the default VRF has a route for the inner
+    // dst. The VNI selects VRF 1001 for the inner lookup, which misses, so the
+    // packet is dropped: there is no fallback to the default VRF.
+    verifyIngressDrop(
+        makeDecapPacket(
+            kDecapLocalVtep, kVni, stationMac(), kUnderlayOnlyDstIp),
+        overlayPort,
+        [](const HwPortStats& stats) { return *stats.inDstNullDiscards_(); });
+  }
+
+  template <typename DropCounterFn>
+  void verifyIngressDrop(
+      std::unique_ptr<TxPacket> txPacket,
+      PortID ingressPort,
+      DropCounterFn dropCounter) {
+    auto before = dropCounter(getLatestPortStats(ingressPort));
+    this->getAgentEnsemble()->ensureSendPacketOutOfPort(
+        std::move(txPacket), ingressPort);
+    WITH_RETRIES({
+      EXPECT_EVENTUALLY_GT(
+          dropCounter(getLatestPortStats(ingressPort)), before);
+    });
+  }
 };
 
 // remote-vtep - tunnel [default vrf] - local-vtep - host [overlay vrf 1]
@@ -885,6 +973,18 @@ TEST_F(AgentVxlanDecapTest, decapEgressEcmp) {
 TEST_F(AgentVxlanDecapTest, decapWithVxlanRouterMac) {
   auto setup = [this]() { setupDecap(); };
   auto verify = [this]() { verifyDecapRouterMac(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+// remote-vtep - tunnel [default vrf] - local-vtep - hosts [overlay vrfs]
+// Phases 1 and 2 send VXLAN packets on the underlay port, and phases 3 to 6
+// on a port in an overlay VRF. Phases 4 and 5 show that a VXLAN packet to
+// the local VTEP that enters on an overlay port is decapped and routed in
+// the VRF of its VNI. The other phases drop the packet at ingress.
+// verifyNoDecap explains each phase.
+TEST_F(AgentVxlanDecapTest, decapUnknownVniAndOuterDstIp) {
+  auto setup = [this]() { setupNoDecap(); };
+  auto verify = [this]() { verifyNoDecap(); };
   verifyAcrossWarmBoots(setup, verify);
 }
 
