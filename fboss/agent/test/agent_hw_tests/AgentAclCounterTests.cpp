@@ -2529,24 +2529,29 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     cfg->aclTableGroups()->push_back(std::move(group));
   }
 
-  cfg::AclTable* getAclTable2(cfg::SwitchConfig* cfg) const {
+  cfg::AclTable* getAclTable(cfg::SwitchConfig* cfg, const std::string& name)
+      const {
     for (auto& group : *cfg->aclTableGroups()) {
       for (auto& table : *group.aclTables()) {
-        if (*table.name() == kAclTable2Name) {
+        if (*table.name() == name) {
           return &table;
         }
       }
     }
-    throw FbossError("No ACL table named ", kAclTable2Name);
+    throw FbossError("No ACL table named ", name);
   }
 
-  // Test packets come in on one port; aclTable2 applies to it by class ID or
-  // directly.
-  void bindAclTable2ToIngressPort(cfg::SwitchConfig* cfg) {
-    auto ingressPort =
+  // Test packets come in on this port.
+  cfg::Port* ingressPortConfig(cfg::SwitchConfig* cfg) const {
+    return &*utility::findCfgPort(
+        *cfg,
         helper_->ecmpPortDescriptorAt(kDstIpV6WordInjectionPortIndex)
-            .phyPortID();
-    auto port = utility::findCfgPort(*cfg, ingressPort);
+            .phyPortID());
+  }
+
+  // aclTable2 applies to the ingress port by class ID or directly.
+  void bindAclTable2ToIngressPort(cfg::SwitchConfig* cfg) {
+    auto* port = ingressPortConfig(cfg);
     if (portBound()) {
       port->ingressAclTableName() = kAclTable2Name;
     } else {
@@ -2563,13 +2568,25 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
       cfg::SwitchConfig* cfg,
       const std::string& name,
       cfg::AclEntry acl) const {
+    addDenyAclToTable(
+        cfg, kAclTable2Name, name, std::move(acl), kAclTable2LookupClass);
+  }
+
+  // Adds a DENY entry for TCP packets, with a counter, to tableName. With
+  // class ID, the entry matches ports of lookupClass.
+  void addDenyAclToTable(
+      cfg::SwitchConfig* cfg,
+      const std::string& tableName,
+      const std::string& name,
+      cfg::AclEntry acl,
+      cfg::AclLookupClassPort lookupClass) const {
     acl.name() = name;
     acl.actionType() = cfg::AclActionType::DENY;
     acl.proto() = 6;
     if (!portBound()) {
-      acl.lookupClassPort() = kAclTable2LookupClass;
+      acl.lookupClassPort() = lookupClass;
     }
-    auto* table = getAclTable2(cfg);
+    auto* table = getAclTable(cfg, tableName);
     ASSERT_TRUE(utility::aclEntrySupported(table, acl)) << name;
     table->aclEntries()->push_back(acl);
     utility::addAclStat(
@@ -2607,7 +2624,7 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
       cfg::SwitchConfig* cfg,
       const std::function<cfg::AclEntry(int)>& placeholder =
           dstIpV6Placeholder) const {
-    auto* table = getAclTable2(cfg);
+    auto* table = getAclTable(cfg, kAclTable2Name);
     auto entries = std::move(*table->aclEntries());
     table->aclEntries()->clear();
     ASSERT_LE(entries.size(), static_cast<size_t>(kAclTable2NumEntries));
