@@ -3765,13 +3765,13 @@
       },
       {
         "logicalID": 305,
-        "state": 2,
+        "state": 1,
         "minFrameSize": 64,
         "maxFrameSize": 9412,
         "parserType": 1,
         "routable": true,
         "ingressVlan": 2111,
-        "speed": 800000,
+        "speed": 400000,
         "name": "eth1/56/1",
         "description": "",
         "queues_DEPRECATED": [
@@ -3785,12 +3785,48 @@
         "sFlowEgressRate": 0,
         "loopbackMode": 0,
         "expectedLLDPValues": {
-          "2": "eth1/57/1"
+          
         },
         "lookupClasses": [
           
         ],
-        "profileID": 50,
+        "profileID": 38,
+        "portType": 0,
+        "expectedNeighborReachability": [
+          
+        ],
+        "drainState": 0,
+        "scope": 0,
+        "conditionalEntropyRehash": false
+      },
+      {
+        "logicalID": 306,
+        "state": 1,
+        "minFrameSize": 64,
+        "maxFrameSize": 9412,
+        "parserType": 1,
+        "routable": true,
+        "ingressVlan": 2112,
+        "speed": 400000,
+        "name": "eth1/56/5",
+        "description": "",
+        "queues_DEPRECATED": [
+          
+        ],
+        "pause": {
+          "tx": false,
+          "rx": false
+        },
+        "sFlowIngressRate": 0,
+        "sFlowEgressRate": 0,
+        "loopbackMode": 0,
+        "expectedLLDPValues": {
+          
+        },
+        "lookupClasses": [
+          
+        ],
+        "profileID": 38,
         "portType": 0,
         "expectedNeighborReachability": [
           
@@ -3801,13 +3837,13 @@
       },
       {
         "logicalID": 316,
-        "state": 2,
+        "state": 1,
         "minFrameSize": 64,
         "maxFrameSize": 9412,
         "parserType": 1,
         "routable": true,
         "ingressVlan": 2113,
-        "speed": 800000,
+        "speed": 400000,
         "name": "eth1/57/1",
         "description": "",
         "queues_DEPRECATED": [
@@ -3821,12 +3857,48 @@
         "sFlowEgressRate": 0,
         "loopbackMode": 0,
         "expectedLLDPValues": {
-          "2": "eth1/56/1"
+          
         },
         "lookupClasses": [
           
         ],
-        "profileID": 50,
+        "profileID": 38,
+        "portType": 0,
+        "expectedNeighborReachability": [
+          
+        ],
+        "drainState": 0,
+        "scope": 0,
+        "conditionalEntropyRehash": false
+      },
+      {
+        "logicalID": 317,
+        "state": 1,
+        "minFrameSize": 64,
+        "maxFrameSize": 9412,
+        "parserType": 1,
+        "routable": true,
+        "ingressVlan": 2114,
+        "speed": 400000,
+        "name": "eth1/57/5",
+        "description": "",
+        "queues_DEPRECATED": [
+          
+        ],
+        "pause": {
+          "tx": false,
+          "rx": false
+        },
+        "sFlowIngressRate": 0,
+        "sFlowEgressRate": 0,
+        "loopbackMode": 0,
+        "expectedLLDPValues": {
+          
+        },
+        "lookupClasses": [
+          
+        ],
+        "profileID": 38,
         "portType": 0,
         "expectedNeighborReachability": [
           
@@ -5341,8 +5413,26 @@
         ]
       },
       {
+        "name": "vlan2112",
+        "id": 2112,
+        "recordStats": true,
+        "routable": true,
+        "ipAddresses": [
+          
+        ]
+      },
+      {
         "name": "vlan2113",
         "id": 2113,
+        "recordStats": true,
+        "routable": true,
+        "ipAddresses": [
+          
+        ]
+      },
+      {
+        "name": "vlan2114",
+        "id": 2114,
         "recordStats": true,
         "routable": true,
         "ipAddresses": [
@@ -6117,8 +6207,20 @@
         "emitTags": false
       },
       {
+        "vlanID": 2112,
+        "logicalPort": 306,
+        "spanningTreeState": 2,
+        "emitTags": false
+      },
+      {
         "vlanID": 2113,
         "logicalPort": 316,
+        "spanningTreeState": 2,
+        "emitTags": false
+      },
+      {
+        "vlanID": 2114,
+        "logicalPort": 317,
         "spanningTreeState": 2,
         "emitTags": false
       },
@@ -7686,12 +7788,40 @@
         "scope": 0
       },
       {
+        "intfID": 2112,
+        "routerID": 0,
+        "vlanID": 2112,
+        "ipAddresses": [
+          "2505::/64",
+          "115.0.0.0/24"
+        ],
+        "mtu": 9000,
+        "isVirtual": false,
+        "isStateSyncDisabled": true,
+        "type": 1,
+        "scope": 0
+      },
+      {
         "intfID": 2113,
         "routerID": 0,
         "vlanID": 2113,
         "ipAddresses": [
-          "2505::/64",
-          "115.0.0.0/24"
+          "2506::/64",
+          "116.0.0.0/24"
+        ],
+        "mtu": 9000,
+        "isVirtual": false,
+        "isStateSyncDisabled": true,
+        "type": 1,
+        "scope": 0
+      },
+      {
+        "intfID": 2114,
+        "routerID": 0,
+        "vlanID": 2114,
+        "ipAddresses": [
+          "2507::/64",
+          "117.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7704,8 +7834,8 @@
         "routerID": 0,
         "vlanID": 2115,
         "ipAddresses": [
-          "2506::/64",
-          "116.0.0.0/24"
+          "2508::/64",
+          "118.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7718,8 +7848,8 @@
         "routerID": 0,
         "vlanID": 2116,
         "ipAddresses": [
-          "2507::/64",
-          "117.0.0.0/24"
+          "2509::/64",
+          "119.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7732,8 +7862,8 @@
         "routerID": 0,
         "vlanID": 2117,
         "ipAddresses": [
-          "2508::/64",
-          "118.0.0.0/24"
+          "2510::/64",
+          "120.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7746,8 +7876,8 @@
         "routerID": 0,
         "vlanID": 2118,
         "ipAddresses": [
-          "2509::/64",
-          "119.0.0.0/24"
+          "2511::/64",
+          "121.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7760,8 +7890,8 @@
         "routerID": 0,
         "vlanID": 2119,
         "ipAddresses": [
-          "2510::/64",
-          "120.0.0.0/24"
+          "2512::/64",
+          "122.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7774,8 +7904,8 @@
         "routerID": 0,
         "vlanID": 2120,
         "ipAddresses": [
-          "2511::/64",
-          "121.0.0.0/24"
+          "2513::/64",
+          "123.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7788,8 +7918,8 @@
         "routerID": 0,
         "vlanID": 2121,
         "ipAddresses": [
-          "2512::/64",
-          "122.0.0.0/24"
+          "2514::/64",
+          "124.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7802,8 +7932,8 @@
         "routerID": 0,
         "vlanID": 2122,
         "ipAddresses": [
-          "2513::/64",
-          "123.0.0.0/24"
+          "2515::/64",
+          "125.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7816,8 +7946,8 @@
         "routerID": 0,
         "vlanID": 2123,
         "ipAddresses": [
-          "2514::/64",
-          "124.0.0.0/24"
+          "2516::/64",
+          "126.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7830,8 +7960,8 @@
         "routerID": 0,
         "vlanID": 2124,
         "ipAddresses": [
-          "2515::/64",
-          "125.0.0.0/24"
+          "2517::/64",
+          "127.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7844,8 +7974,8 @@
         "routerID": 0,
         "vlanID": 2125,
         "ipAddresses": [
-          "2516::/64",
-          "126.0.0.0/24"
+          "2518::/64",
+          "128.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7858,8 +7988,8 @@
         "routerID": 0,
         "vlanID": 2126,
         "ipAddresses": [
-          "2517::/64",
-          "127.0.0.0/24"
+          "2519::/64",
+          "129.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7872,8 +8002,8 @@
         "routerID": 0,
         "vlanID": 2127,
         "ipAddresses": [
-          "2518::/64",
-          "128.0.0.0/24"
+          "2520::/64",
+          "130.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7886,8 +8016,8 @@
         "routerID": 0,
         "vlanID": 2128,
         "ipAddresses": [
-          "2519::/64",
-          "129.0.0.0/24"
+          "2521::/64",
+          "131.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": false,
@@ -7900,8 +8030,8 @@
         "routerID": 0,
         "vlanID": 2200,
         "ipAddresses": [
-          "2520::/64",
-          "130.0.0.0/24"
+          "2522::/64",
+          "132.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": true,
@@ -7914,8 +8044,8 @@
         "routerID": 0,
         "vlanID": 10,
         "ipAddresses": [
-          "2521::/64",
-          "131.0.0.0/24"
+          "2523::/64",
+          "133.0.0.0/24"
         ],
         "mtu": 9000,
         "isVirtual": true,
