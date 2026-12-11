@@ -805,6 +805,7 @@ class TestRunner(abc.ABC):
         for result in run_outcome.results:
             if result.status in (GtestStatus.OK, GtestStatus.SKIPPED):
                 result.status = GtestStatus.FAILED
+            result.message = reason
         run_outcome.console_output = "\n".join(
             [run_outcome.console_output.rstrip("\n"), banner]
             + [result.as_log_line() for result in run_outcome.results]

@@ -961,6 +961,10 @@ class TestCrashDetection:
         assert not outcome.warmboot_prepared
         assert outcome.results[0].status == GtestStatus.FAILED
         assert compute_exit_code(outcome.results) == 1
+        assert (
+            outcome.results[0].message
+            == "hw_agent.service main process dumped core (status=6/ABRT)"
+        )
 
     def _reason(self, runner, exits, cores, summaries=None):
         """Run one guarded test and return the crash reason handed to

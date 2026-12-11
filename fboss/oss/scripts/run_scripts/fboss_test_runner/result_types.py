@@ -39,6 +39,7 @@ class GtestResult:
     duration_ms: int
     # Exact name emitted by --list_tests and accepted by --filter.
     filter_name: str | None = None
+    message: str = ""
 
     @property
     def mapped_status(self) -> str:
