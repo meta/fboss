@@ -535,6 +535,7 @@
         127,
         133,
         132,
+        145,
         147,
         148,
         139
@@ -1440,6 +1441,7 @@
         "PORT_USER_METADATA",
         "MY_MAC",
         "ACCESS_POLICY_CLASS_ID_ACL",
+        "DST_IPV6_WORD_WITH_MASK_ACL",
         "STATIC_FDB_EVICT_DYNAMIC",
         "CSIG_PASSTHROUGH_SUPPORT",
         "MULTI_VRF"
@@ -2284,6 +2286,14 @@
           "sdk": 2,
           "minSdkVersion": "24.8.3001",
           "note": "Arbitrary dstIPv6 word masks under SIP/DIP compression"
+        },
+        {
+          "asics": [
+            "tomahawk3"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "15.4.0.0_odp",
+          "note": "aclTable2 dstIPv6 word masks validated from SDK 15.4"
         }
       ]
     },
