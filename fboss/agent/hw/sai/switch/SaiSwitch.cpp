@@ -5268,8 +5268,12 @@ void SaiSwitch::fdbEventCallbackLockedBottomHalf(
   std::vector<std::pair<L2Entry, L2EntryUpdateType>> l2Entries;
   {
     auto lock = std::lock_guard<std::mutex>(saiSwitchMutex_);
+    // Software learning always dispatches. Cisco Silicon One also
+    // dispatches in hardware learning mode: SAI installs the entry and
+    // still notifies, and switch state has to record that MAC.
     if (managerTable_->bridgeManager().getL2LearningMode() !=
-        cfg::L2LearningMode::SOFTWARE) {
+            cfg::L2LearningMode::SOFTWARE &&
+        !managerTable_->bridgeManager().hardwareLearningNotifiesSwSwitch()) {
       // Some platforms call fdb callback even when mode is set to HW. In
       // keeping with our native SDK approach, don't send these events up.
       XLOG(DBG4) << "Ignoring FDB learn notification as mode is not software";
