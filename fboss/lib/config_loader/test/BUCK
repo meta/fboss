@@ -1,0 +1,18 @@
+load("@fbcode_macros//build_defs:cpp_unittest.bzl", "cpp_unittest")
+load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
+
+oncall("fboss_oss")
+
+cpp_unittest(
+    name = "config_loader_tests",
+    srcs = ["ConfigLoaderTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/googletest:gtest",
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly/testing:test_util",
+        "//fboss/agent:fboss-error",
+        "//fboss/fsdb/if:fsdb_config-cpp2-types",
+        "//fboss/lib/config_loader:config_loader",
+    ],
+)

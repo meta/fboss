@@ -1583,6 +1583,7 @@ set(FBOSS_MINIMAL_LIBRARY_TARGETS
 set(FBOSS_EXPORTED_TARGETS
   ${FBOSS_MINIMAL_LIBRARY_TARGETS}
   address_utils
+  config_loader thrift_config_utils config_control_cpp2
   switch_config_cpp2 ctrl_cpp2 common_cpp2 fboss_cpp2
   fboss_common_cpp2 fboss_error fboss_types
   network_address_cpp2 mpls_cpp2
@@ -1700,6 +1701,10 @@ else()
       DESTINATION include/fboss
       FILES_MATCHING PATTERN "*.h" PATTERN "*.tcc")
   endforeach()
+  install(
+    FILES ${CMAKE_SOURCE_DIR}/fboss/configs/platforms/generic/forwarding_stack/utils/ThriftConfigUtils.h
+    DESTINATION include/fboss/configs/platforms/generic/forwarding_stack/utils
+  )
   install(DIRECTORY ${CMAKE_BINARY_DIR}/fboss/
     DESTINATION include/fboss
     FILES_MATCHING PATTERN "*.h" PATTERN "*.tcc")

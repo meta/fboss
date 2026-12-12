@@ -36,8 +36,6 @@ add_library(config_generation_utils
   fboss/configs/platforms/generic/forwarding_stack/utils/FeatureDefaultCommandArgsUtils.cpp
   fboss/configs/platforms/generic/forwarding_stack/utils/LinkTopologyUtils.h
   fboss/configs/platforms/generic/forwarding_stack/utils/LinkTopologyUtils.cpp
-  fboss/configs/platforms/generic/forwarding_stack/utils/ThriftConfigUtils.h
-  fboss/configs/platforms/generic/forwarding_stack/utils/ThriftConfigUtils.cpp
 )
 
 target_link_libraries(config_generation_utils
@@ -46,6 +44,7 @@ target_link_libraries(config_generation_utils
   feature_default_command_args_cpp2
   fboss_common_cpp2
   fboss_error
+  thrift_config_utils
   thrift::rpc
   Folly::folly
 )

@@ -1,0 +1,29 @@
+load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+
+oncall("fboss_oss")
+
+cpp_library(
+    name = "config_control_flag",
+    srcs = ["ConfigControlFlag.cpp"],
+    headers = ["ConfigControlFlag.h"],
+    visibility = ["PUBLIC"],
+    exported_external_deps = ["gflags"],
+)
+
+cpp_library(
+    name = "config_loader",
+    srcs = ["ConfigLoader.cpp"],
+    headers = ["ConfigLoader.h"],
+    visibility = ["PUBLIC"],
+    deps = [
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/ssl:openssl_hash",
+        "//fboss/configs/platforms/generic/forwarding_stack/utils:thrift_config_utils",
+    ],
+    exported_deps = [
+        "//fboss/agent:fboss-error",
+        "//fboss/lib/config_loader/if:config_control-cpp2-types",
+        "//thrift/lib/cpp2/protocol:protocol",
+    ],
+)
