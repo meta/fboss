@@ -30,10 +30,8 @@ class TxPacket;
 // 2. Pick an interface port and add a route to the MirrorOnDrop collector IP.
 // 3. Trigger some packet drops.
 // 4. A MirrorOnDrop packet is generated and forwarded toward the collector.
-// 5. The MirrorOnDrop packet is trapped to the CPU:
-//    dest-IP ACL TRAP on kCollectorIp_/128 after L3 terminate. G200 recycle
-//    is an SVI so the switch ACL binds there. P200 recycle is SAI-internal;
-//    SAI add_bindpoint on that L3 AC attaches the same switch ACL.
+// 5. The MirrorOnDrop packet is trapped to the CPU by an ACL that matches
+//    collector MAC.
 // 6. We capture the packet using PacketSnooper and verify its contents.
 // Note: The specific MirrorOnDrop mechanism (e.g. recirculation port on DNX,
 // tunnel on XGS) is platform-dependent and is handled by platform-specific
@@ -52,11 +50,11 @@ class AgentMirrorOnDropTestBase : public AgentHwTest {
       "2401:3333:3333:3333:3333:3333:3333:3333"};
 
   // MOD/collector addresses
-  // P200 IBM-wrap SA on the recycle L3 AC (SAI MOD_OUTER_SOURCE_MAC).
-  inline static const folly::MacAddress kModOuterSourceMac_{
-      "00:00:00:02:02:02"};
   inline static const folly::MacAddress kCollectorNextHopMac_{
       "02:88:88:88:88:88"};
+  // P200 (26.7.5210): RIF my_mac so collector loopback terminates.
+  // G200 (26.2 / 26.5): neighbor MAC kCollectorNextHopMac_.
+  folly::MacAddress collectorNextHopMac() const;
   inline static const folly::IPAddressV6 kCollectorIp_{
       "2401:9999:9999:9999:9999:9999:9999:9999"};
   inline static const folly::IPAddressV6 kSwitchIp_{"2401:face:b00c::01"};
@@ -91,7 +89,9 @@ class AgentMirrorOnDropTestBase : public AgentHwTest {
   void applyMirrorOnDropConfig(
       cfg::SwitchConfig& config,
       cfg::MirrorOnDropReport report,
-      const PortID& collectorPort);
+      const PortID& collectorPort,
+      bool trapCollectorToCpu = true,
+      std::optional<folly::MacAddress> collectorNextHopMac = std::nullopt);
 
   void resetMirrorOnDropFlows();
 
@@ -111,7 +111,7 @@ class AgentMirrorOnDropTestBase : public AgentHwTest {
       int priority = 0,
       size_t payloadSize = 512);
 
-  SystemPortID systemPortId(const PortID& portId) const;
+  SystemPortID systemPortId(const PortID& portId);
 };
 
 } // namespace facebook::fboss

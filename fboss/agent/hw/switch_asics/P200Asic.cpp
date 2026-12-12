@@ -115,9 +115,6 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::DEDICATED_CPU_BUFFER_POOL:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
-    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
-    case HwAsic::Feature::SAI_PORT_IN_CONGESTION_DISCARDS:
-      // P200 SAI implements SAI_PORT_STAT_IN_DROPPED_PKTS via RX CGM.
       return true;
     case HwAsic::Feature::ACL_BYTE_COUNTER:
     case HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE:
@@ -237,6 +234,7 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::VENDOR_SWITCH_CONGESTION_MANAGEMENT_ERRORS:
     case HwAsic::Feature::PFC_WATCHDOG_TIMER_GRANULARITY:
     case HwAsic::Feature::RX_SERDES_PARAMETERS:
+    case HwAsic::Feature::SAI_PORT_IN_CONGESTION_DISCARDS:
     case HwAsic::Feature::TEMPERATURE_MONITORING:
     case HwAsic::Feature::ROUTER_INTERFACE_STATISTICS:
     case HwAsic::Feature::CPU_PORT_EGRESS_BUFFER_POOL:
@@ -296,9 +294,11 @@ bool P200Asic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::STATIC_FDB_EVICT_DYNAMIC:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
       return false;
+    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
     case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
-      // SAI_BUFFER_POOL_STAT_XOFF_ROOM_WATERMARK_BYTES is not supported on
-      // P200.
+      // SAI get_buffer_pool_stats returns NOT SUPPORTED on palladium2
+      // (watermark and XOFF room). Querying them throws SaiApiError and
+      // aborts the rest of HwSwitch::updateStats.
       return false;
     case HwAsic::Feature::SAI_ACL_MPLS_LABEL0_TTL:
       // Leaba does not implement the MPLS label0 TTL ACL qualifier yet.
@@ -320,7 +320,6 @@ bool P200Asic::isSupportedFabric(Feature feature) const {
   switch (feature) {
     case HwAsic::Feature::REMOVE_PORTS_FOR_COLDBOOT:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
-    case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     default:
       return false;

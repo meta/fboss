@@ -12,8 +12,8 @@ namespace facebook::fboss {
 // The punt header is parsed by fboss/agent/packet/tajo/TajoPuntHeader.
 class TajoMirrorOnDropImpl : public MirrorOnDropImpl {
  public:
-  // G200/Yuba keep the 26.5 drop codes. P200 uses the 26.7 wire codes.
-  explicit TajoMirrorOnDropImpl(cfg::AsicType asicType) : asicType_(asicType) {}
+  explicit TajoMirrorOnDropImpl(cfg::AsicType asicType)
+      : asicType_(asicType) {}
 
   cfg::MirrorOnDropReport makeReport(
       const std::string& name,
