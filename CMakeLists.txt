@@ -1080,6 +1080,7 @@ add_library(link_qsfp_test_port_info_utils
 )
 
 target_link_libraries(link_qsfp_test_port_info_utils
+  fmt::fmt
   link_qsfp_test_port_info_cpp2
   transceiver_cpp2
 )
