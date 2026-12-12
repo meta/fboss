@@ -196,3 +196,30 @@ TEST_F(AgentEnsembleLlrTrafficTest, llrTraffic) {
   };
   verifyAcrossWarmBoots(setup, verify);
 }
+
+// LLR re-arms when a link comes back up, so both ends return to ADVANCE after
+// one end of each link is admin flapped (CS00012475411).
+TEST_F(AgentEnsembleLlrLinkTest, llrRearmAfterLinkFlap) {
+  addVerifiedProductionFeatures(
+      {link_test_production_features::LinkTestProductionFeature::
+           LINK_LAYER_RETRANSMISSION});
+  const auto ports = getCabledPorts();
+  addTestedPorts(ports);
+  auto verify = [this, &ports]() {
+    waitForLlrAdvance(ports);
+    std::vector<PortID> flappedPorts;
+    for (const auto& [firstEnd, secondEnd] : getConnectedPairs()) {
+      flappedPorts.push_back(firstEnd);
+    }
+    for (const auto& port : flappedPorts) {
+      setPortStatus(port, false);
+    }
+    ASSERT_NO_THROW(waitForAllCabledPorts(false));
+    for (const auto& port : flappedPorts) {
+      setPortStatus(port, true);
+    }
+    ASSERT_NO_THROW(waitForAllCabledPorts(true));
+    waitForLlrAdvance(ports);
+  };
+  verifyAcrossWarmBoots([this]() { bindLlrOnCabledPorts(); }, verify);
+}
