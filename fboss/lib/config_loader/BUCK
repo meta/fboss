@@ -27,3 +27,17 @@ cpp_library(
         "//thrift/lib/cpp2/protocol:protocol",
     ],
 )
+
+cpp_library(
+    name = "restart_only_config_control",
+    srcs = ["facebook/RestartOnlyConfigControl.cpp"],
+    headers = {"RestartOnlyConfigControl.h": "facebook/RestartOnlyConfigControl.h"},
+    visibility = ["PUBLIC"],
+    deps = [
+        "fbsource//xplat/folly/coro:task",
+        "//fboss/lib/config_loader/if:config_control-cpp2-services",
+    ],
+    exported_deps = [
+        "//fboss/lib/config_loader/if:config_control-cpp2-types",
+    ],
+)
