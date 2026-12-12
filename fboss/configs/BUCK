@@ -49,6 +49,7 @@ buck_filegroup(
         "//fboss/led_service/fbpkg/...",
         "//fboss/lib/platforms/facebook/tests/...",
         "//neteng/fboss/tools/provision_test/...",
+        "//netos/datapackage/fboss/...",
         "//netos/services/fboss_led_service/...",
         "//netos/services/fboss_qsfp_service/...",
         "//netos/services/fboss_sw_agent/...",
