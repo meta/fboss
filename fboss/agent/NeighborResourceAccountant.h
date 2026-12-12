@@ -13,6 +13,7 @@
 
 namespace facebook::fboss {
 
+class HwAsic;
 class HwAsicTable;
 class StateDelta;
 class SwitchIdScopeResolver;
@@ -26,6 +27,14 @@ class NeighborResourceAccountant {
   void stateChanged(const StateDelta& delta);
   bool isValidUpdate(const StateDelta& delta);
 
+  // The ASIC can be null. Then only the configured limits apply.
+  static bool checkNeighborCounts(
+      const HwAsic* asic,
+      SwitchID switchId,
+      uint32_t ndpCount,
+      uint32_t arpCount,
+      bool logOverLimit = true);
+
  private:
   bool checkNeighborResource();
 
@@ -33,14 +42,14 @@ class NeighborResourceAccountant {
   void neighborStateChangedImpl(const StateDelta& delta);
 
   template <typename TableT>
-  std::optional<uint32_t> getMaxAsicNeighborTableSize(
-      SwitchID switchId,
+  static std::optional<uint32_t> getMaxAsicNeighborTableSize(
+      const HwAsic& hwAsic,
       uint8_t resourcePercentage);
-  std::optional<uint32_t> getMaxAsicUnifiedNeighborTableSize(
-      const SwitchID& switchId,
+  static std::optional<uint32_t> getMaxAsicUnifiedNeighborTableSize(
+      const HwAsic& hwAsic,
       uint8_t resourcePercentage);
   template <typename TableT>
-  uint32_t getMaxConfiguredNeighborTableSize();
+  static uint32_t getMaxConfiguredNeighborTableSize();
   SwitchID getSwitchIdFromNeighborEntry(
       std::shared_ptr<SwitchState> state,
       const auto& nbrEntry);
