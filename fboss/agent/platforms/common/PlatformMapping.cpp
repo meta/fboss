@@ -495,6 +495,23 @@ PlatformMapping::getPortTransceiverPinConfigs(
   return std::nullopt;
 }
 
+std::optional<std::vector<phy::PinConfig>>
+PlatformMapping::getPortOpticalEnginePinConfigs(
+    PlatformPortProfileConfigMatcher matcher) const {
+  auto portID = matcher.getPortIDIf();
+  auto profileID = matcher.getProfileID();
+  if (!portID.has_value()) {
+    throw FbossError("getPortOpticalEnginePinConfigs miss portID match factor");
+  }
+  const auto& platformPortConfig =
+      getPlatformPortConfig(portID.value(), profileID);
+
+  if (auto oePins = platformPortConfig.pins()->opticalEngine()) {
+    return *oePins;
+  }
+  return std::nullopt;
+}
+
 std::optional<std::string> PlatformMapping::getPortSerdesCustomCollection(
     PlatformPortProfileConfigMatcher matcher) const {
   auto portID = matcher.getPortIDIf();
@@ -534,13 +551,20 @@ std::set<uint8_t> PlatformMapping::getTransceiverHostLanes(
 
 std::optional<uint8_t> PlatformMapping::getTransceiverBankId(
     const PlatformPortProfileConfigMatcher& matcher) const {
-  auto pinConfigs = getPortTransceiverPinConfigs(matcher);
   auto portID = matcher.getPortIDIf();
 
   if (!portID.has_value()) {
     throw FbossError("getTransceiverBankId miss portID match factor");
   }
 
+  // If opticalEngine pins exist, calculate Bank from OE Lane / 8
+  auto oePinConfigs = getPortOpticalEnginePinConfigs(matcher);
+  if (oePinConfigs && !oePinConfigs->empty()) {
+    uint8_t startOeLane = *oePinConfigs->front().id()->lane();
+    return static_cast<uint8_t>(startOeLane / 8);
+  }
+
+  auto pinConfigs = getPortTransceiverPinConfigs(matcher);
   if (!pinConfigs || pinConfigs->empty()) {
     throw FbossError("Can't find tcvr pinConfigs for portId ", *portID);
   }

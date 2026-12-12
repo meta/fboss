@@ -1012,6 +1012,8 @@ void PortManager::getAllPortSupportedProfiles(
       portState.speed = speed;
       portState.numHostLanes = tcvrHostLanes.size();
       portState.transmitterTech = profileCfgOpt->iphy()->medium().value_or({});
+      portState.bankId = platformMapping_->getTransceiverBankId(
+          PlatformPortProfileConfigMatcher(profileID, *portId, std::nullopt));
 
       // We should never have a portID in the platform mapping that doesn't have
       // an associated transceiverID.

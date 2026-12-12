@@ -117,6 +117,9 @@ class PlatformMapping {
   std::optional<std::vector<phy::PinConfig>> getPortTransceiverPinConfigs(
       PlatformPortProfileConfigMatcher matcher) const;
 
+  std::optional<std::vector<phy::PinConfig>> getPortOpticalEnginePinConfigs(
+      PlatformPortProfileConfigMatcher matcher) const;
+
   // Get the serdesCustomCollection from PortPinConfig for a port
   std::optional<std::string> getPortSerdesCustomCollection(
       PlatformPortProfileConfigMatcher matcher) const;

@@ -552,7 +552,8 @@ class CmisModule : public QsfpModule {
       const std::string& portName,
       cfg::PortSpeed speed,
       uint8_t startHostLane,
-      uint8_t numHostLanesForPort);
+      uint8_t numHostLanesForPort,
+      std::optional<uint8_t> targetBank = std::nullopt);
 
   /*
    * Helper function to program a given AppSel code to the module.
@@ -608,7 +609,9 @@ class CmisModule : public QsfpModule {
    * Helper function to read the current application select code for a given
    * lane.
    */
-  uint8_t getCurrentAppSelCode(uint8_t startHostLane) const;
+  uint8_t getCurrentAppSelCode(
+      uint8_t startHostLane,
+      std::optional<uint8_t> targetBank = std::nullopt) const;
   /*
    * returns individual sensor values after scaling
    */
@@ -1037,7 +1040,8 @@ class CmisModule : public QsfpModule {
       const std::set<uint8_t>& tcvrLanes,
       phy::Side side,
       std::optional<uint8_t> userChannelMask,
-      bool enable) override;
+      bool enable,
+      std::optional<uint8_t> targetBank = std::nullopt) override;
 
   /*
    * Set the Transceiver loopback system side
