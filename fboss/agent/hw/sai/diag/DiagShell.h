@@ -110,6 +110,7 @@ class DiagShell {
   std::array<char, 5120> producerBuffer_;
 
  private:
+  void syncBcmShell();
   std::string getClientInformationStr(
       std::unique_ptr<ClientInformation> clientInfo) const;
   void logToScuba(
