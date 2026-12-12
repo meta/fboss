@@ -191,8 +191,9 @@ void DiagShell::initTerminal() {
 
     ts_.reset(new detail::TerminalSession(*ptys_, repl_->getStreams()));
     repl_->run();
-    if (hw_->getPlatform()->getAsic()->getAsicVendor() ==
-        cfg::AsicVendor::ASIC_VENDOR_BCM) {
+    if (hw_ &&
+        hw_->getPlatform()->getAsic()->getAsicVendor() ==
+            cfg::AsicVendor::ASIC_VENDOR_BCM) {
       syncBcmShell();
     }
   } else if (!ts_) {
