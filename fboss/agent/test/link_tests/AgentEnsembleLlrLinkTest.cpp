@@ -17,6 +17,11 @@ namespace {
 constexpr auto kLlrConfigName = "llr";
 // How long the first end of each link is enabled before its partner is.
 constexpr auto kSecondEndDelay = std::chrono::seconds(30);
+
+template <typename OptionalStat>
+int64_t delta(OptionalStat before, OptionalStat after) {
+  return after.value_or(0) - before.value_or(0);
+}
 } // namespace
 
 // UEC Link Layer Retry (UE Spec 1.0.2 section 5.1) between cabled ports.
@@ -132,4 +137,62 @@ TEST_F(AgentEnsembleLlrLinkTest, llrUpOnCabledPorts) {
   verifyAcrossWarmBoots(
       [this]() { bindLlrOnCabledPorts(); },
       [this]() { waitForLlrAdvance(getCabledPorts()); });
+}
+
+class AgentEnsembleLlrTrafficTest : public AgentEnsembleLlrLinkTest {
+ protected:
+  cfg::SwitchConfig initialConfig(const AgentEnsemble& ensemble) override {
+    setupTtl0ForwardingEnable();
+    return AgentEnsembleLinkTest::initialConfig(ensemble);
+  }
+};
+
+// Data traffic over LLR ports is sent LLR-eligible, and a clean link carries it
+// without replays or sequence gaps.
+TEST_F(AgentEnsembleLlrTrafficTest, llrTraffic) {
+  addVerifiedProductionFeatures(
+      {link_test_production_features::LinkTestProductionFeature::
+           LINK_LAYER_RETRANSMISSION,
+       link_test_production_features::LinkTestProductionFeature::
+           TRAFFIC_FORWARDING});
+  const auto ports = getCabledPorts();
+  addTestedPorts(ports);
+  auto setup = [this]() {
+    bindLlrOnCabledPorts();
+    createL3DataplaneFlood();
+  };
+  auto verify = [this, &ports]() {
+    waitForLlrAdvance(ports);
+    const auto before = getPortStats(ports);
+    WITH_RETRIES({
+      auto after = getPortStats(ports);
+      int64_t totalTx = 0;
+      for (const auto& port : ports) {
+        const auto& b = before.at(port);
+        const auto& a = after.at(port);
+        const auto tx = *a.outUnicastPkts_() - *b.outUnicastPkts_();
+        totalTx += tx;
+        if (tx == 0) {
+          continue;
+        }
+        EXPECT_EVENTUALLY_GT(
+            delta(b.llrTxEligiblePkts_(), a.llrTxEligiblePkts_()), 0)
+            << "port " << port;
+      }
+      EXPECT_EVENTUALLY_GT(totalTx, 0);
+    });
+    const auto after = getPortStats(ports);
+    for (const auto& port : ports) {
+      const auto& b = before.at(port);
+      const auto& a = after.at(port);
+      EXPECT_EQ(delta(b.llrTxNackReplayEvent_(), a.llrTxNackReplayEvent_()), 0)
+          << "port " << port;
+      EXPECT_EQ(
+          delta(b.llrTxTimerReplayEvent_(), a.llrTxTimerReplayEvent_()), 0)
+          << "port " << port;
+      EXPECT_EQ(delta(b.llrRxMissingSeq_(), a.llrRxMissingSeq_()), 0)
+          << "port " << port;
+    }
+  };
+  verifyAcrossWarmBoots(setup, verify);
 }
