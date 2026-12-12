@@ -1,0 +1,135 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+#include "fboss/agent/hw/gen-cpp2/hardware_stats_types.h"
+#include "fboss/agent/hw/switch_asics/HwAsic.h"
+#include "fboss/agent/test/link_tests/AgentEnsembleLinkTest.h"
+
+#include <thrift/lib/cpp/util/EnumUtils.h>
+
+#include <algorithm>
+#include <chrono>
+#include <set>
+#include <thread>
+
+using namespace facebook::fboss;
+
+namespace {
+constexpr auto kLlrConfigName = "llr";
+// How long the first end of each link is enabled before its partner is.
+constexpr auto kSecondEndDelay = std::chrono::seconds(30);
+} // namespace
+
+// UEC Link Layer Retry (UE Spec 1.0.2 section 5.1) between cabled ports.
+class AgentEnsembleLlrLinkTest : public AgentEnsembleLinkTest {
+ private:
+  std::vector<link_test_production_features::LinkTestProductionFeature>
+  getProductionFeatures() const override {
+    return {
+        link_test_production_features::LinkTestProductionFeature::L2_LINK_TEST,
+        link_test_production_features::LinkTestProductionFeature::
+            LINK_LAYER_RETRANSMISSION};
+  }
+
+  // The production COOP profile for TU1 400G.
+  static cfg::LlrConfig llrProfile() {
+    cfg::LlrConfig llr;
+    llr.outstandingFramesMax() = 1654;
+    llr.outstandingBytesMax() = 105800;
+    llr.replayTimerMax() = 5000;
+    llr.dataAgeTimeout() = 524288;
+    llr.reInitOnFlush() = true;
+    return llr;
+  }
+
+  static std::vector<PortID> getLlrPorts(const cfg::SwitchConfig& config) {
+    std::vector<PortID> ports;
+    for (const auto& port : *config.ports()) {
+      if (*port.portType() == cfg::PortType::INTERFACE_PORT &&
+          !port.expectedLLDPValues()->empty()) {
+        ports.emplace_back(*port.logicalID());
+      }
+    }
+    return ports;
+  }
+
+  std::set<PortID> getSecondEnds() const {
+    std::set<PortID> secondEnds;
+    for (const auto& [firstEnd, secondEnd] : getConnectedPairs()) {
+      secondEnds.insert(secondEnd);
+    }
+    return secondEnds;
+  }
+
+  void applyLlrPortConfig(
+      cfg::SwitchConfig& config,
+      const std::vector<PortID>& llrPorts,
+      const std::set<PortID>& disabledPorts) {
+    for (auto& port : *config.ports()) {
+      const PortID portId(*port.logicalID());
+      if (std::find(llrPorts.begin(), llrPorts.end(), portId) ==
+          llrPorts.end()) {
+        continue;
+      }
+      port.llrConfigName() = kLlrConfigName;
+      port.state() = disabledPorts.contains(portId) ? cfg::PortState::DISABLED
+                                                    : cfg::PortState::ENABLED;
+    }
+    applyNewConfig(config);
+  }
+
+ protected:
+  void SetUp() override {
+    AgentEnsembleLinkTest::SetUp();
+    if (!IsSkipped() &&
+        !getSw()->getHwAsicTable()->isFeatureSupportedOnAllAsic(
+            HwAsic::Feature::LINK_LAYER_RETRANSMISSION)) {
+      GTEST_SKIP() << "LINK_LAYER_RETRANSMISSION is not supported on this ASIC";
+    }
+  }
+
+  // LLR can only be bound to a port that is admin disabled, so the ports are
+  // disabled first. The two ends of each link are then enabled one after the
+  // other rather than together.
+  void bindLlrOnCabledPorts() {
+    const auto secondEnds = getSecondEnds();
+    auto config = getSw()->getConfig();
+    const auto llrPorts = getLlrPorts(config);
+    for (const auto& port : llrPorts) {
+      setPortStatus(port, false);
+    }
+    ASSERT_NO_THROW(waitForLinkStatus(llrPorts, false));
+
+    config.llrConfigs() = {{kLlrConfigName, llrProfile()}};
+    applyLlrPortConfig(config, llrPorts, secondEnds);
+    std::this_thread::sleep_for(kSecondEndDelay);
+    applyLlrPortConfig(config, llrPorts, {});
+    ASSERT_NO_THROW(waitForAllCabledPorts(true));
+  }
+
+  void waitForLlrAdvance(const std::vector<PortID>& ports) {
+    WITH_RETRIES({
+      auto portStats = getPortStats(ports);
+      for (const auto& port : ports) {
+        const auto& stats = portStats.at(port);
+        auto txStatus = stats.llrTxStatus_().value_or(LlrTxStatus::OFF);
+        auto rxStatus = stats.llrRxStatus_().value_or(LlrRxStatus::OFF);
+        EXPECT_EVENTUALLY_EQ(txStatus, LlrTxStatus::ADVANCE)
+            << "port " << port
+            << " tx=" << apache::thrift::util::enumNameSafe(txStatus);
+        EXPECT_EVENTUALLY_EQ(rxStatus, LlrRxStatus::SEND_ACKS)
+            << "port " << port
+            << " rx=" << apache::thrift::util::enumNameSafe(rxStatus);
+      }
+    });
+  }
+};
+
+TEST_F(AgentEnsembleLlrLinkTest, llrUpOnCabledPorts) {
+  addVerifiedProductionFeatures(
+      {link_test_production_features::LinkTestProductionFeature::
+           LINK_LAYER_RETRANSMISSION});
+  addTestedPorts(getCabledPorts());
+  verifyAcrossWarmBoots(
+      [this]() { bindLlrOnCabledPorts(); },
+      [this]() { waitForLlrAdvance(getCabledPorts()); });
+}
