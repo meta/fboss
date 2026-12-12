@@ -7,6 +7,8 @@
 #include "fboss/fsdb/common/Utils.h"
 #include "fboss/fsdb/if/gen-cpp2/fsdb_common_types.h"
 
+#include "fboss/lib/config_loader/ConfigLoader.h"
+
 DEFINE_string(
     fsdb_config,
     "/etc/coop/fsdb/current",
@@ -15,8 +17,14 @@ DEFINE_string(
 namespace facebook::fboss::fsdb {
 
 // static
-std::shared_ptr<FsdbConfig> FsdbConfig::fromDefaultFile() {
-  return fromFile(FLAGS_fsdb_config);
+std::shared_ptr<FsdbConfig> FsdbConfig::fromDefaultFile(
+    bool enableConfigControl) {
+  if (!enableConfigControl) {
+    return fromFile(FLAGS_fsdb_config);
+  }
+  auto loaded = config::ConfigLoader::load<Config>(FLAGS_fsdb_config);
+  return std::make_shared<FsdbConfig>(
+      std::move(loaded.config), std::move(loaded.file));
 }
 
 // static

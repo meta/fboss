@@ -76,6 +76,14 @@ class ServiceHandler : public FsdbServiceSvIf,
       Options options = Options());
   ~ServiceHandler() override;
 
+  config::LoadedConfigInfo loadedConfigInfo() const {
+    config::LoadedConfigInfo report;
+    if (const auto& file = fsdbConfig_->loadedFile()) {
+      report.configs()->emplace("main", *file);
+    }
+    return report;
+  }
+
   facebook::fb303::cpp2::fb_status getStatus() override {
     return facebook::fb303::cpp2::fb_status::ALIVE;
   }

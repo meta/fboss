@@ -1,6 +1,8 @@
 // Copyright 2004-present Facebook. All Rights Reserved.
 #include "fboss/fsdb/server/Server.h"
 
+#include <utility>
+
 #include <boost/algorithm/string/join.hpp>
 #include <gflags/gflags.h>
 #include <glog/logging.h>
@@ -12,6 +14,7 @@
 #include "fboss/fsdb/server/ServiceHandler.h"
 #include "fboss/fsdb/server/ThriftAcceptor.h"
 #include "fboss/lib/ThriftServiceUtils.h"
+#include "fboss/lib/config_loader/ConfigControlFlag.h"
 
 using namespace std::chrono_literals; // @donotremove
 
@@ -114,8 +117,9 @@ std::shared_ptr<FsdbConfig> parseConfig(int argc, char** argv) {
   // one pass over flags, but don't clear argc/argv. We only do this
   // to extract the 'fsdb_config' arg.
   gflags::ParseCommandLineFlags(&argc, &argv, false);
-  return FLAGS_readConfigFile ? FsdbConfig::fromDefaultFile()
-                              : std::make_shared<FsdbConfig>();
+  return FLAGS_readConfigFile
+      ? FsdbConfig::fromDefaultFile(FLAGS_fboss_enable_config_control)
+      : std::make_shared<FsdbConfig>();
 }
 
 void initFlagDefaults(
@@ -138,11 +142,12 @@ std::shared_ptr<ServiceHandler> createThriftHandler(
 
 std::shared_ptr<apache::thrift::ThriftServer> createThriftServer(
     std::shared_ptr<FsdbConfig> fsdbConfig,
-    std::shared_ptr<ServiceHandler> handler) {
+    std::shared_ptr<ServiceHandler> handler,
+    std::shared_ptr<apache::thrift::AsyncProcessorFactory> processor) {
   auto server = std::make_shared<apache::thrift::ThriftServer>();
   ThriftServiceUtils::setPreferredEventBaseBackend(*server);
 
-  server->setInterface(handler);
+  server->setInterface(std::move(processor));
   std::vector<folly::SocketAddress> addresses;
   for (auto port :
        {FLAGS_fsdbPort_high_priority,

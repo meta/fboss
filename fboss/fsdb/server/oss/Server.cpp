@@ -6,8 +6,11 @@ namespace facebook::fboss::fsdb {
 void setVersionString() {}
 
 void startThriftServer(
-    std::shared_ptr<apache::thrift::ThriftServer> server,
-    std::shared_ptr<ServiceHandler> handler) {
+    std::shared_ptr<FsdbConfig> fsdbConfig,
+    bool /*enableConfigControl*/) {
+  auto handler = createThriftHandler(fsdbConfig);
+  auto server = createThriftServer(fsdbConfig, handler, handler);
+  handler->setThriftServer(server);
   auto evbThread =
       std::make_shared<folly::ScopedEventBaseThread>("fsdbSigHandlerThread");
   SignalHandler signalHandler(

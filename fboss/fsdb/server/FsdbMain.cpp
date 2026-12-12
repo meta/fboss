@@ -3,6 +3,7 @@
 #include <gflags/gflags.h>
 #include "fboss/agent/FbossInit.h"
 #include "fboss/fsdb/server/Server.h"
+#include "fboss/lib/config_loader/ConfigControlFlag.h"
 #include "fboss/lib/restart_tracker/RestartTimeTracker.h"
 
 DEFINE_bool(memoryProfiling, false, "Whether to enable memory profiling");
@@ -17,6 +18,7 @@ namespace facebook::fboss::fsdb {
 int fsdbMain(int argc, char** argv) {
   setVersionString();
   auto fsdbConfig = parseConfig(argc, argv);
+  const bool enableConfigControl = FLAGS_fboss_enable_config_control;
   initFlagDefaults(fsdbConfig->getThrift().defaultCommandLineArgs().value());
 
   if (FLAGS_memoryProfiling) {
@@ -24,10 +26,7 @@ int fsdbMain(int argc, char** argv) {
   }
   facebook::fboss::fbossInit(argc, argv);
 
-  auto handler = createThriftHandler(fsdbConfig);
-  auto server = createThriftServer(fsdbConfig, handler);
-  handler->setThriftServer(server);
-  startThriftServer(server, handler);
+  startThriftServer(fsdbConfig, enableConfigControl);
   return 0;
 }
 
