@@ -9,7 +9,9 @@
 
 #include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/FbossError.h"
+#include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/TxPacket.h"
+#include "fboss/agent/Utils.h"
 #include "fboss/agent/packet/PktUtil.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/agent_hw_tests/AgentMirrorOnDropTajoImpl.h"
@@ -35,6 +37,11 @@ MirrorOnDropDropReasonCodes egressOnly(uint16_t code) {
   return {.ingressDropReason = 0, .egressDropReason = code};
 }
 
+bool isP200UnderTest(const HwAsic* asic, const SwSwitch* sw) {
+  return asic->getAsicType() == cfg::AsicType::ASIC_TYPE_P200 ||
+      sw->getPlatformType() == PlatformType::PLATFORM_M5120CSC;
+}
+
 } // namespace
 
 using namespace ::testing;
@@ -46,9 +53,9 @@ std::unique_ptr<MirrorOnDropImpl> createMirrorOnDropImpl(cfg::AsicType type) {
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK5:
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK6:
       return std::make_unique<XgsMirrorOnDropImpl>(type);
-    case cfg::AsicType::ASIC_TYPE_YUBA: // gibraltar
+    case cfg::AsicType::ASIC_TYPE_YUBA: // gibraltar / G200 26.2, 26.5
     case cfg::AsicType::ASIC_TYPE_G202X: // graphene200
-    case cfg::AsicType::ASIC_TYPE_P200: // palladium2
+    case cfg::AsicType::ASIC_TYPE_P200: // palladium2 / 26.7.5210
       return std::make_unique<TajoMirrorOnDropImpl>(type);
     default:
       throw FbossError(
@@ -153,16 +160,20 @@ void AgentMirrorOnDropStatelessTest::configureErspanMirror(
 
 uint32_t AgentMirrorOnDropStatelessTest::getExpectedModPacketIngressPortId(
     PortID port) const {
+  const auto* asic = hwAsicForPort(port);
   // Tajo SAI programs SAI_PORT_ATTR_EXT_SYSTEM_PORT_ID as
-  // PortID + getSflowPortIDOffset(), and that value is what the punt
-  // source_sp carries. G200 offset is 0 (FBOSS PortID). P200 offset is
-  // 1000 (PortID 1 -> 1001). That is still the original drop port, not
-  // recycle (recycle sp_gid is 522). XGS exports SDK logical port IDs.
-  // Do not use getSystemPortID(): P200 has no localSystemPortOffset.
-  if (hwAsicForPort(port)->getAsicVendor() ==
-      cfg::AsicVendor::ASIC_VENDOR_TAJO) {
+  // PortID + getSflowPortIDOffset(), and that is what the punt source_sp
+  // carries. G200 (26.2 / 26.5) offset is 0 (FBOSS PortID 1 -> 1).
+  // P200 (26.7.5210) offset is 1000 (PortID 1 -> 1001). Do not use
+  // getHwLogicalPortId() (27) or getSystemPortID() (no localSystemPortOffset).
+  // XGS exports SDK logical port IDs.
+  if (isP200UnderTest(asic, getSw())) {
+    constexpr uint32_t kP200SflowPortIdOffset = 1000;
+    return static_cast<uint32_t>(port) + kP200SflowPortIdOffset;
+  }
+  if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_TAJO) {
     return static_cast<uint32_t>(port) +
-        static_cast<uint32_t>(hwAsicForPort(port)->getSflowPortIDOffset());
+        static_cast<uint32_t>(asic->getSflowPortIDOffset());
   }
   std::optional<uint32_t> hwLogicalPortId;
   WITH_RETRIES({
@@ -180,29 +191,24 @@ void AgentMirrorOnDropStatelessTest::validateMirrorOnDropPacket(
     const PortID& injectionPortId,
     const MirrorOnDropDropReasonCodes& expectedReasons,
     std::optional<folly::IPAddressV6> expectedInnerDstIp,
-    std::optional<folly::IPAddressV6> expectedInnerSrcIp) {
+    std::optional<folly::IPAddressV6> expectedInnerSrcIp,
+    std::optional<folly::MacAddress> expectedOuterDstMac) {
   verifyAsicSpecificInvariants(captured);
   auto fields = parseMirrorOnDropPacket(captured);
 
-  // Tajo G200 routes the MoD export out a front-panel port, so its outer
-  // source MAC is the egress router-interface MAC (my_mac), not the CPU/local
-  // MAC that XGS's tunnel uses. P200 traps on the SAI-internal recycle L3 AC
-  // before collector L3 rewrite, so CPU sees IBM wrap: SA=00:00:00:02:02:02,
-  // DA=recycle L3 AC MAC (SAI switch MAC / getLocalMacAddress), not the FBOSS
-  // interface MAC 02:00:00:00:00:01.
-  const bool isP200 =
-      checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-          ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
+  // Tajo routes the MoD export out a front-panel port, so its outer source MAC
+  // is the egress router-interface MAC (my_mac), not the CPU/local MAC that
+  // XGS's tunnel uses. P200 collector loopback uses the same RIF MAC as DA so
+  // terminate succeeds; other tests still use kCollectorNextHopMac_.
   const bool isTajoImpl =
       dynamic_cast<TajoMirrorOnDropImpl*>(impl()) != nullptr;
-  const folly::MacAddress expectedOuterSrcMac = isP200 ? kModOuterSourceMac_
-      : isTajoImpl
+  const folly::MacAddress expectedOuterSrcMac = isTajoImpl
       ? getMacForFirstInterfaceWithPortsForTesting(getProgrammedState())
       : getLocalMacAddress();
-  const folly::MacAddress expectedOuterDstMac =
-      isP200 ? getLocalMacAddress() : kCollectorNextHopMac_;
   EXPECT_EQ(fields.outerSrcMac, expectedOuterSrcMac);
-  EXPECT_EQ(fields.outerDstMac, expectedOuterDstMac);
+  EXPECT_EQ(
+      fields.outerDstMac,
+      expectedOuterDstMac.value_or(collectorNextHopMac()));
   EXPECT_EQ(fields.outerSrcIp, kSwitchIp_);
   EXPECT_EQ(fields.outerDstIp, kCollectorIp_);
   EXPECT_EQ(fields.outerDstPort, static_cast<uint16_t>(kMirrorDstPort));
@@ -252,7 +258,9 @@ void AgentMirrorOnDropStatelessTest::testDefaultRouteDrop() {
     applyMirrorOnDropConfig(
         config,
         makeMirrorOnDropReport("mod-default-route-drop"),
-        collectorPortId);
+        collectorPortId,
+        true /* trapCollectorToCpu */,
+        collectorNextHopMac());
   };
 
   auto verify = [&]() {
@@ -298,7 +306,11 @@ void AgentMirrorOnDropStatelessTest::testAclDrop() {
     utility::addAclEntry(&config, aclEntry, utility::kDefaultAclTable());
 
     applyMirrorOnDropConfig(
-        config, makeMirrorOnDropReport("mod-acl-drop"), collectorPortId);
+        config,
+        makeMirrorOnDropReport("mod-acl-drop"),
+        collectorPortId,
+        true /* trapCollectorToCpu */,
+        collectorNextHopMac());
   };
 
   auto verify = [&]() {
@@ -347,13 +359,17 @@ void AgentMirrorOnDropStatelessTest::testMmuDrop() {
     // G200 SDK programs ~2 kpps when TAM threshold is 0. P200 treats 0 as
     // unlimited, so set the G200 default explicitly for this 10000-packet
     // burst.
-    const bool isP200 =
-        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-            ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
-    if (isP200) {
+    auto* asic =
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+    if (isP200UnderTest(asic, getSw())) {
       report.dropPacketRateThreshold() = 2000;
     }
-    applyMirrorOnDropConfig(config, report, collectorPortId);
+    applyMirrorOnDropConfig(
+        config,
+        report,
+        collectorPortId,
+        true /* trapCollectorToCpu */,
+        collectorNextHopMac());
     setupEcmpTraffic(
         txOffPortId,
         kDropDestIp,
@@ -380,18 +396,29 @@ void AgentMirrorOnDropStatelessTest::testMmuDrop() {
         impl()->snooperReceivePacketType());
     snooper.ignoreUnclaimedRxPkts();
 
-    // Snapshot inCongestionDiscards before sending. The counter is monotonic
-    // across the warmboot iteration, so checking > 0 alone would pass on the
-    // post-warmboot pass even if no new drops occurred.
-    const int64_t discardsBefore =
-        *getLatestPortStats(injectionPortId).inCongestionDiscards_();
+    // G200 counts this TX-off MMU drop as ingress congestion discards.
+    // P200 counts it as an egress TM drop (MoD code 0x1a); SAI_PORT_STAT_
+    // IN_DROPPED_PKTS / PG inCongestionDiscards stay 0. Proof of drop on
+    // P200 is the captured MoD packet below.
+    auto* asic =
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+    const bool checkIngressCongestionDiscards =
+        !isP200UnderTest(asic, getSw());
+    int64_t discardsBefore = 0;
+    if (checkIngressCongestionDiscards) {
+      discardsBefore =
+          *getLatestPortStats(injectionPortId).inCongestionDiscards_();
+    }
 
     sendPackets(10000, injectionPortId, kDropDestIp, kPriority);
 
-    WITH_RETRIES({
-      auto portStats = getLatestPortStats(injectionPortId);
-      EXPECT_EVENTUALLY_GT(*portStats.inCongestionDiscards_(), discardsBefore);
-    });
+    if (checkIngressCongestionDiscards) {
+      WITH_RETRIES({
+        auto portStats = getLatestPortStats(injectionPortId);
+        EXPECT_EVENTUALLY_GT(
+            *portStats.inCongestionDiscards_(), discardsBefore);
+      });
+    }
 
     WITH_RETRIES_N(5, {
       auto frameRx = snooper.waitForPacket(1);

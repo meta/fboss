@@ -36,9 +36,7 @@ std::unique_ptr<TxPacket> makeLLDPPacket(
 
 bool isPtpEventPacket(folly::io::Cursor& cursor);
 // True if the cursor is positioned at a Tajo Mirror-on-Drop export packet
-// (outer Eth / IPv6 / UDP followed by the Tajo MoD punt header). A leading
-// P200 CPU punt (ethertype 0x7106) and an outer 802.1Q tag are skipped first.
-// G200 frames have neither, so they are parsed as before. Advances the
+// (outer Eth / IPv6 / UDP followed by the Tajo MoD punt header). Advances the
 // cursor. Used to filter unrelated CPU-punted traffic out of the snooper.
 bool isTajoMirrorOnDropPacket(folly::io::Cursor& cursor);
 // Validates a Chenab MOD export at the cursor and advances it. Malformed or

@@ -182,26 +182,6 @@ std::optional<ParsedTajoPuntHeader> tryParseWirePuntHeaderFromCursor(
 
 } // namespace
 
-size_t skipTajoCpuPuntEnvelope(folly::io::Cursor& cursor) {
-  // Host Ethernet (14) + CPU punt (40). The MoD outer Ethernet, including a
-  // P200 802.1Q tag, begins after this.
-  constexpr uint16_t kEtherTypePunt = 0x7106;
-  constexpr size_t kHostEthLen = 14;
-  constexpr size_t kEnvelopeLen = kHostEthLen + kTajoNplPuntHeaderBytes;
-  if (!cursor.canAdvance(kHostEthLen)) {
-    return 0;
-  }
-  folly::io::Cursor peek = cursor;
-  peek.skip(12);
-  const auto etherType = static_cast<uint16_t>(peek.read<uint8_t>() << 8) |
-      static_cast<uint16_t>(peek.read<uint8_t>());
-  if (etherType != kEtherTypePunt || !cursor.canAdvance(kEnvelopeLen)) {
-    return 0;
-  }
-  cursor.skip(kEnvelopeLen);
-  return kEnvelopeLen;
-}
-
 // Decode or retain one full punt prefix without consuming its following sample.
 // Short captures return an unrecognized result with consumedBytes equal to
 // zero.

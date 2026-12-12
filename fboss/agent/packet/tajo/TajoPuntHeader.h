@@ -99,12 +99,6 @@ inline bool tajoPuntInnerStartsAtL3(TajoPuntNextHeaderKind kind) {
 // A full unrecognized prefix is retained and skipped; a short capture
 // consumes nothing. The following sample remains for the caller to decode.
 
-// P200 CPU DMA frames start with Ethernet / ethertype 0x7106 / a 40-byte CPU
-// punt, then the MoD export. Skip that envelope when it is present and return
-// how many bytes were consumed. G200 exports already start at the outer
-// Ethernet header, so this returns 0 and leaves the cursor unchanged.
-size_t skipTajoCpuPuntEnvelope(folly::io::Cursor& cursor);
-
 ParsedTajoPuntHeader parseTajoPuntHeader(folly::io::Cursor& cursor);
 
 } // namespace facebook::fboss
