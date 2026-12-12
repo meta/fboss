@@ -12,6 +12,9 @@ namespace facebook::fboss {
 // The punt header is parsed by fboss/agent/packet/tajo/TajoPuntHeader.
 class TajoMirrorOnDropImpl : public MirrorOnDropImpl {
  public:
+  explicit TajoMirrorOnDropImpl(cfg::AsicType asicType)
+      : asicType_(asicType) {}
+
   cfg::MirrorOnDropReport makeReport(
       const std::string& name,
       const folly::IPAddressV6& collectorIp,
@@ -46,6 +49,13 @@ class TajoMirrorOnDropImpl : public MirrorOnDropImpl {
       const override {
     return utility::packetSnooperReceivePacketType::PACKET_TYPE_TAJO_MOD;
   }
+
+ private:
+  bool isP200() const {
+    return asicType_ == cfg::AsicType::ASIC_TYPE_P200;
+  }
+
+  cfg::AsicType asicType_;
 };
 
 } // namespace facebook::fboss
