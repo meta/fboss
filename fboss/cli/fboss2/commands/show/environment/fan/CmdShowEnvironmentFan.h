@@ -28,6 +28,7 @@ struct CmdShowEnvironmentFanTraits : public ReadCommandTraits {
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
   using RetType = std::map<std::string, platform::fan_service::FanStatus>;
+  using Tags = CliTags<CliTag::Platform>;
 
   static std::string_view description() {
     return "Displays the per-fan status reported by the fan service: whether "
