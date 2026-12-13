@@ -2312,7 +2312,8 @@ constexpr auto kQuarantineProbeDstIpV6 = "2001:d00:b8:2::5";
 // qualifiers plus every source and destination IP qualifier of aclTable2.
 // aclTable2 matches source and destination IPv4 and IPv6, with destination IPv6
 // through masked words 3..0. aclTable2 is filled to 255 entries and is bound
-// by port class ID or directly to the port.
+// by port class ID or directly to the port. It sets no action types, so it
+// gets the agent's default action types.
 class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
  protected:
   // The source and destination IP of a test packet. An unset address is the
@@ -2516,8 +2517,7 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
           cfg,
           kAclTable2Name,
           kAclTable2ClassIdPriority,
-          {cfg::AclTableActionType::PACKET_ACTION,
-           cfg::AclTableActionType::COUNTER},
+          {} /* actionTypes: agent defaults */,
           aclTable2Qualifiers());
       return;
     }
@@ -2538,9 +2538,6 @@ class AgentAclTable2Test : public AgentDstIpWithMaskAclTest {
     cfg::AclTable table;
     table.name() = name;
     table.priority() = priority;
-    table.actionTypes() = {
-        cfg::AclTableActionType::PACKET_ACTION,
-        cfg::AclTableActionType::COUNTER};
     table.qualifiers() = aclTable2Qualifiers();
     return table;
   }
