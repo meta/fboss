@@ -37,6 +37,7 @@ VARIATION_KEYS = (
     "sai_sdk",
     "kmod_sdk",
     "pai_sdk",
+    "profile",
 )
 
 # Environment variable naming where pre-built artifacts are fetched from.
