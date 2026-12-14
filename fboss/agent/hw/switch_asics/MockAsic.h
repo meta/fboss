@@ -183,8 +183,8 @@ class MockAsic : public HwAsic {
   std::optional<uint32_t> getMaxUnifiedNeighborTableSize() const override {
     return 12;
   }
-  AsicVendor getAsicVendor() const override {
-    return HwAsic::AsicVendor::ASIC_VENDOR_MOCK;
+  cfg::AsicVendor getAsicVendor() const override {
+    return cfg::AsicVendor::ASIC_VENDOR_MOCK;
   }
   uint32_t getNumCores() const override {
     return 0;

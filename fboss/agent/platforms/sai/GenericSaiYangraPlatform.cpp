@@ -211,6 +211,9 @@ GenericSaiYangraPlatform::getSaiProfileVendorExtensionValues() const {
   // FBOSS image.
   kv_map.insert(std::make_pair("SAI_KEY_SDK_SNIFFER_DISABLE", "1"));
 
+  kv_map.insert(
+      std::make_pair("SAI_KEY_IPINIP_TUNNEL_PERMIT_NON_LOOPBACK_RIF", "1"));
+
   return kv_map;
 }
 

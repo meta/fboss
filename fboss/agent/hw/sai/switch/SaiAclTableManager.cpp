@@ -224,7 +224,8 @@ AclTableSaiId SaiAclTableManager::addAclTable(
   std::shared_ptr<SaiAclTable> saiAclTable{};
   if (platform_->getHwSwitch()->getBootType() == BootType::WARM_BOOT) {
     if (auto existingAclTable = aclTableStore.get(adapterHostKey)) {
-      if (attributes != existingAclTable->attributes() ||
+      if (!warmBootAclTableAttributesMatch(
+              attributes, existingAclTable->attributes()) ||
           FLAGS_force_recreate_acl_tables) {
         auto key = existingAclTable->adapterHostKey();
         auto attrs = existingAclTable->attributes();
@@ -300,6 +301,25 @@ void SaiAclTableManager::removeObsoletePortBoundAclTables(
           });
     }
   }
+}
+
+bool SaiAclTableManager::warmBootAclTableAttributesMatch(
+    const SaiAclTableTraits::CreateAttributes& desired,
+    const SaiAclTableTraits::CreateAttributes& reloaded) {
+  using FieldPortUserMeta =
+      std::optional<SaiAclTableTraits::Attributes::FieldPortUserMeta>;
+  // FBOSS leaves PORT_USER_META unset on tables that do not match on it.
+  // SDKs that implement the field read it back as false,
+  // while older SDKs fail the get and reload it as unset. Both mean the table
+  // does not use the field, so treat them as equal to avoid recreating every
+  // ACL table on warm boot.
+  auto normalized = reloaded;
+  auto& reloadedPortUserMeta = std::get<FieldPortUserMeta>(normalized);
+  if (!std::get<FieldPortUserMeta>(desired).has_value() &&
+      reloadedPortUserMeta.has_value() && !reloadedPortUserMeta->value()) {
+    reloadedPortUserMeta = std::nullopt;
+  }
+  return desired == normalized;
 }
 
 bool SaiAclTableManager::needsAclTableRecreate(
@@ -1086,6 +1106,24 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
     fieldDstIpV6Word2 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{
         ipV6WordField(*dstIpV6Word2, 2 /* wordIndex */)};
   }
+  const auto dstIpV6WordWithMaskSupported = platform_->getAsic()->isSupported(
+      HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK);
+  const auto dstIpV6Word3WithMask = addedAclEntry->getDstIpV6Word3WithMask();
+  const auto dstIpV6Word2WithMask = addedAclEntry->getDstIpV6Word2WithMask();
+  if (dstIpV6Word3WithMask && dstIpV6WordWithMaskSupported) {
+    fieldDstIpV6Word3 =
+        SaiAclEntryTraits::Attributes::FieldDstIpV6Word3{ipV6WordField(
+            dstIpV6Word3WithMask->first,
+            3 /* wordIndex */,
+            dstIpV6Word3WithMask->second)};
+  }
+  if (dstIpV6Word2WithMask && dstIpV6WordWithMaskSupported) {
+    fieldDstIpV6Word2 =
+        SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{ipV6WordField(
+            dstIpV6Word2WithMask->first,
+            2 /* wordIndex */,
+            dstIpV6Word2WithMask->second)};
+  }
 #if defined(BRCM_SAI_SDK_XGS)
   if (fieldDstIpV6Word3 && !fieldDstIpV6Word2) {
     fieldDstIpV6Word2 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word2{
@@ -1097,8 +1135,6 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
 #endif
   const auto dstIpV6Word1 = addedAclEntry->getDstIpV6Word1WithMask();
   const auto dstIpV6Word0 = addedAclEntry->getDstIpV6Word0WithMask();
-  const auto dstIpV6WordWithMaskSupported = platform_->getAsic()->isSupported(
-      HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK);
   if (dstIpV6Word1 && dstIpV6WordWithMaskSupported) {
     fieldDstIpV6Word1 =
         SaiAclEntryTraits::Attributes::FieldDstIpV6Word1{ipV6WordField(
@@ -1109,6 +1145,15 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
         SaiAclEntryTraits::Attributes::FieldDstIpV6Word0{ipV6WordField(
             dstIpV6Word0->first, 0 /* wordIndex */, dstIpV6Word0->second)};
   }
+#if defined(BRCM_SAI_SDK_XGS)
+  if (fieldDstIpV6Word1 && !fieldDstIpV6Word0) {
+    fieldDstIpV6Word0 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word0{
+        ipV6WordField(0, 0 /* wordIndex */, 0 /* mask */)};
+  } else if (fieldDstIpV6Word0 && !fieldDstIpV6Word1) {
+    fieldDstIpV6Word1 = SaiAclEntryTraits::Attributes::FieldDstIpV6Word1{
+        ipV6WordField(0, 1 /* wordIndex */, 0 /* mask */)};
+  }
+#endif
 
   std::optional<SaiAclEntryTraits::Attributes::FieldSrcPort> fieldSrcPort{
       std::nullopt};
@@ -1913,7 +1958,9 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
        // an ACL with matcher(s) not supported by SaiSwitch.
        (platform_->getAsic()->isSupported(HwAsic::Feature::EMPTY_ACL_MATCHER) &&
         !addedAclEntry->hasMatcher()));
-  if ((dstIpV6Word1 || dstIpV6Word0) && !dstIpV6WordWithMaskSupported) {
+  if ((dstIpV6Word3WithMask || dstIpV6Word2WithMask || dstIpV6Word1 ||
+       dstIpV6Word0) &&
+      !dstIpV6WordWithMaskSupported) {
     throw FbossError(
         "ACL entry ",
         addedAclEntry->getID(),
@@ -2304,7 +2351,7 @@ std::set<cfg::AclTableQualifier> SaiAclTableManager::getSupportedQualifierSet(
    * capability.
    */
   bool isTajo = platform_->getAsic()->getAsicVendor() ==
-      HwAsic::AsicVendor::ASIC_VENDOR_TAJO;
+      cfg::AsicVendor::ASIC_VENDOR_TAJO;
   bool isJericho2 =
       platform_->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_JERICHO2;
   bool isJericho3 =
@@ -2320,7 +2367,7 @@ std::set<cfg::AclTableQualifier> SaiAclTableManager::getSupportedQualifierSet(
   bool isTomahawk6 =
       platform_->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWK6;
   bool isChenab = platform_->getAsic()->getAsicVendor() ==
-      HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+      cfg::AsicVendor::ASIC_VENDOR_CHENAB;
 
   if (isTajo) {
     std::set<cfg::AclTableQualifier> tajoQualifiers = {

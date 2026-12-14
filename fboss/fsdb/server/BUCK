@@ -47,6 +47,7 @@ cpp_library(
         "//fboss/fsdb/oper:path_helpers",
         "//fboss/fsdb/oper:subscription_common",
         "//fboss/lib:log_thrift_call",
+        "//fboss/lib/config_loader:config_loader",
         "//thrift/lib/cpp2:server",
         "//thrift/lib/cpp2/protocol:protocol",
     ],
@@ -66,6 +67,7 @@ cpp_library(
         "//fboss/fsdb/oper:subscribable_storage",
         "//fboss/fsdb/oper/instantiations:fsdb_naive_periodic_subscribable_storage",
         "//fboss/lib:thread_heartbeat",
+        "//fboss/lib/config_loader/if:config_control-cpp2-types",
         "//thrift/lib/cpp/server:server_event_handler",
     ],
 )
@@ -83,16 +85,21 @@ cpp_library(
     compiler_flags = ["-ftemplate-backtrace-limit=0"],
     deps = [
         "fbsource//third-party/glog:glog",
+        "fbsource//xplat/folly:function",
         "fbsource//xplat/folly/init:init",
         "//common/base:build_info",
         "//common/services/cpp:acl_checker_module",
         "//common/services/cpp:light",
+        "//common/services/cpp:simple_acl_checker_module",
         "//common/services/cpp:thrift_acl_checker_module_config",
         "//common/services/cpp:thrift_stats_module",
         "//fboss/facebook/bitsflow:bitsflow_helper",
-        "//fboss/facebook/thrift_acl:simple_acl_module",
+        "//fboss/facebook/thrift_acl:simple_acl_handler",
         "//fboss/fsdb/common:flags",
         "//fboss/lib:thrift_service_utils",
+        "//fboss/lib/config_loader:config_control_flag",
+        "//fboss/lib/config_loader:restart_only_config_control",
+        "//thrift/lib/cpp2/async:multiplex_async_processor",
     ],
     exported_deps = [
         "fbsource//xplat/folly/io/async:async_signal_handler",
@@ -124,6 +131,7 @@ cpp_binary(
         ":fsdb_server",
         "//fboss/agent:fboss_init",  # @manual
         "//fboss/agent:fboss_init_h",
+        "//fboss/lib/config_loader:config_control_flag",
         "//fboss/lib/restart_tracker:restart_time_tracker",
     ],
     external_deps = [

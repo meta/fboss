@@ -739,7 +739,7 @@ defaultPostIngressCpuAclsForSai(
     const HwAsic* hwAsic,
     cfg::SwitchConfig& /* unused */) {
   std::vector<std::pair<cfg::AclEntry, cfg::MatchAction>> acls;
-  if (hwAsic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (hwAsic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     return acls;
   }
   // packets addressed to rif address with network control go to high-pri
@@ -977,7 +977,7 @@ std::vector<cfg::PacketRxReasonToQueue> getCoppRxReasonToQueuesForSai(
   auto coppMidPriQueueId = utility::getCoppMidPriQueueId({hwAsic});
 
   auto ip2MeTrapQueueId = coppMidPriQueueId;
-  if (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     // for chenab, by default IP2ME trap queue is low pri queue but packets
     // destined to my_ip are set to mid pri by acl  and packets with network
     // control dscp destined to my_ip are set to high pri by acl
@@ -1026,7 +1026,7 @@ std::vector<cfg::PacketRxReasonToQueue> getCoppRxReasonToQueuesForSai(
 
   // BPDU trap needed for CHENAB only because BPDU MAC in LLDP frame not trapped
   // by existing LLDP trap
-  if (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     rxReasonToQueues.push_back(
         ControlPlane::makeRxReasonToQueueEntry(
             cfg::PacketRxReason::BPDU, coppMidPriQueueId));

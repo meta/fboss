@@ -543,6 +543,16 @@ thrift_add_library(
 )
 
 thrift_add_library(
+  show_interface_phy_rx_status
+  fboss/cli/fboss2/commands/show/interface/phy/rx_status/model.thrift
+  LANGUAGE cpp2
+  OPTIONS
+    json
+  DEPENDS
+    phy_cpp2
+)
+
+thrift_add_library(
   show_interface_phymap
   fboss/cli/fboss2/commands/show/interface/phymap/model.thrift
   LANGUAGE cpp2
@@ -978,6 +988,8 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/interface/transceiver/verbose/CmdShowInterfaceTransceiverVerbose.cpp
   fboss/cli/fboss2/commands/show/interface/phy/CmdShowInterfacePhy.h
   fboss/cli/fboss2/commands/show/interface/phy/CmdShowInterfacePhy.cpp
+  fboss/cli/fboss2/commands/show/interface/phy/rx_status/CmdShowInterfacePhyRxStatus.h
+  fboss/cli/fboss2/commands/show/interface/phy/rx_status/CmdShowInterfacePhyRxStatus.cpp
   fboss/cli/fboss2/commands/show/interface/phymap/CmdShowInterfacePhymap.h
   fboss/cli/fboss2/commands/show/interface/phymap/CmdShowInterfacePhymap.cpp
   fboss/cli/fboss2/commands/show/interface/capabilities/CmdShowInterfaceCapabilities.h
@@ -1197,6 +1209,7 @@ target_link_libraries(fboss2_lib
   show_interface_traffic
   show_interface_status
   show_interface_phy
+  show_interface_phy_rx_status
   show_interface_phymap
   show_interface_capabilities
   show_interface_prbs_capabilities

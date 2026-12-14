@@ -264,6 +264,22 @@ std::vector<PortID> getPortIds(
 
 } // namespace
 
+std::set<VlanID> MacTableUtils::getPortVlans(
+    const std::shared_ptr<SwitchState>& state,
+    const PortDescriptor& port) {
+  std::set<VlanID> vlans;
+  for (auto portId : getPortIds(state, port)) {
+    auto portNode = state->getPorts()->getNodeIf(portId);
+    if (!portNode) {
+      continue;
+    }
+    for (const auto& [vlanId, _] : portNode->getVlans()) {
+      vlans.insert(vlanId);
+    }
+  }
+  return vlans;
+}
+
 bool MacTableUtils::isMacLimitErrorDisabled(
     const std::shared_ptr<SwitchState>& state,
     const PortDescriptor& port) {
@@ -273,6 +289,19 @@ bool MacTableUtils::isMacLimitErrorDisabled(
         return state->getPorts()->getNode(portId)->hasError(
             PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED);
       });
+}
+
+int MacTableUtils::numMacLimitErrorDisabledPorts(
+    const std::shared_ptr<SwitchState>& state) {
+  int numPorts{0};
+  for (const auto& [_, ports] : std::as_const(*state->getPorts())) {
+    for (const auto& [_, port] : std::as_const(*ports)) {
+      if (port->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED)) {
+        ++numPorts;
+      }
+    }
+  }
+  return numPorts;
 }
 
 std::string MacTableUtils::describePort(

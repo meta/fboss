@@ -22,7 +22,8 @@ class AgentPreStartExec {
       std::unique_ptr<AgentConfig> config,
       bool cppWedgeAgentWrapper,
       bool isNetOS,
-      int switchIndex);
+      int switchIndex,
+      bool netosInit = false);
 };
 
 } // namespace facebook::fboss

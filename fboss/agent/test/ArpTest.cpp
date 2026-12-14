@@ -12,6 +12,7 @@
 #include <folly/io/Cursor.h>
 #include <folly/io/IOBuf.h>
 #include "fboss/agent/AddressUtil.h"
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/ArpHandler.h"
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/NeighborUpdater.h"
@@ -32,6 +33,7 @@
 #include "fboss/agent/test/HwTestHandle.h"
 #include "fboss/agent/test/NeighborEntryTest.h"
 #include "fboss/agent/test/TestUtils.h"
+#include "fboss/lib/CommonUtils.h"
 
 #include <boost/range/combine.hpp>
 #include <gtest/gtest.h>
@@ -1462,6 +1464,38 @@ TEST_F(ArpTest, receivedPacketWithDirectlyConnectedDestination) {
   counters.checkDelta(SwitchStats::kCounterPrefix + "trapped.ipv4.sum", 1);
   counters.checkDelta(SwitchStats::kCounterPrefix + "ipv4.nexthop.sum", 1);
   counters.checkDelta(SwitchStats::kCounterPrefix + "ipv4.no_arp.sum", 0);
+}
+
+TEST_F(ArpTest, PuntCreatedEntryUsesPuntProbeBudget) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_max_punt_neighbor_probes = 3;
+  auto handle = setupTestHandle(std::chrono::seconds(0), 300);
+  auto sw = handle->getSw();
+  auto buf = make_unique<IOBuf>(PktUtil::parseHexData(
+      // dst mac, src mac
+      "02 00 01 00 00 01  02 00 02 01 02 03"
+      // 802.1q, VLAN 1
+      "81 00 00 01"
+      // IPv4
+      "08 00"
+      // Version(4), IHL(5), DSCP(0), ECN(0), Total Length(20)
+      "45  00  00 14"
+      // Identification(0), Flags(0), Fragment offset(0)
+      "00 00  00 00"
+      // TTL(31), Protocol(6), Checksum (0, fake)
+      "1F  06  00 00"
+      // Source IP (1.2.3.4)
+      "01 02 03 04"
+      // Destination IP (10.0.0.10)
+      "0a 00 00 0a"));
+  EXPECT_HW_CALL(sw, sendPacketSwitchedAsync_(_)).Times(3);
+
+  handle->rxPacket(std::move(buf), PortDescriptor(PortID(1)), VlanID(1));
+
+  WITH_RETRIES_N(10, {
+    EXPECT_EVENTUALLY_TRUE(
+        sw->getNeighborUpdater()->getArpCacheDataForIntf().get().empty());
+  });
 }
 
 TEST_F(ArpTest, receivedPacketWithNoRouteToDestination) {

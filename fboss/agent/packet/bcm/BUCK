@@ -21,3 +21,11 @@ cpp_library(
         "//fboss/agent/packet:ipfix_header",
     ],
 )
+
+cpp_library(
+    name = "dnx_mod_header",
+    srcs = ["DnxModHeader.cpp"],
+    headers = ["DnxModHeader.h"],
+    deps = ["//fboss/agent/packet:hdr_parse_error"],
+    exported_deps = ["fbsource//xplat/folly/io:iobuf"],
+)

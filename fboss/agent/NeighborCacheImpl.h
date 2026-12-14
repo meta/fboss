@@ -14,6 +14,7 @@
 #include "fboss/agent/state/PortDescriptor.h"
 #include "fboss/agent/types.h"
 
+#include <folly/container/F14Map.h>
 #include <list>
 #include <optional>
 #include <string>
@@ -60,11 +61,11 @@ class NeighborCacheImpl {
         vlanID_(vlanID),
         vlanName_(vlanName),
         intfID_(intfID),
-        evb_(sw->getNeighborCacheEvb()),
-        needL2EntryForNeighbor_(sw->needL2EntryForNeighbor_DEPRECATED()) {}
+        evb_(sw->getNeighborCacheEvb()) {}
 
   // Methods useful for subclasses
   bool setPendingEntry(AddressType ip, PortDescriptor port, bool force = false);
+  bool setPuntPendingEntry(AddressType ip, PortID ingressPort);
 
   void setExistingEntry(
       AddressType ip,
@@ -92,6 +93,9 @@ class NeighborCacheImpl {
 
   // Drops the cached entries without touching the switch state
   void clearEntries();
+
+  // Drops the cached entries on the port without touching the switch state
+  void removeEntriesOnPort(const PortDescriptor& port);
 
   SwSwitch* getSw() const {
     return sw_;
@@ -170,6 +174,8 @@ class NeighborCacheImpl {
 
   Entry* getCacheEntry(AddressType ip) const;
   void setCacheEntry(std::shared_ptr<Entry> entry);
+  void updateEntryFields(Entry* entry, const EntryFields& fields);
+  void releasePuntPendingEntry(AddressType ip);
   bool removeEntry(AddressType ip);
 
   Entry* addOrUpdateEntryInternal(
@@ -187,10 +193,11 @@ class NeighborCacheImpl {
   std::string vlanName_;
   InterfaceID intfID_;
   FbossEventBase* evb_;
-  bool needL2EntryForNeighbor_;
 
   // Map of all entries
   std::unordered_map<AddressType, std::shared_ptr<Entry>> entries_;
+  folly::F14FastMap<AddressType, PortID> puntPendingIpToIngressPort_;
+  folly::F14FastMap<PortID, uint32_t> ingressPortToNumPuntPendingEntries_;
 };
 
 } // namespace facebook::fboss

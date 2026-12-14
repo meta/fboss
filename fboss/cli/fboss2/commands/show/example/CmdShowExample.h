@@ -25,6 +25,7 @@ namespace facebook::fboss {
  types
 */
 struct CmdShowExampleTraits : public ReadCommandTraits, public CliDocsExempt {
+  using Tags = CliTags<CliTag::System>;
   // The object type that the command accepts
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_PORT_LIST;

@@ -69,3 +69,21 @@ target_link_libraries(diag_shell_client
 )
 
 install(TARGETS diag_shell_client)
+
+if(BUILD_SAI_FAKE)
+  add_executable(diag_shell_test
+    fboss/util/oss/TestMain.cpp
+    fboss/agent/hw/sai/diag/tests/DiagShellTest.cpp
+  )
+  target_link_libraries(diag_shell_test
+    -Wl,--whole-archive
+    fake_sai
+    -Wl,--no-whole-archive
+    diag_shell
+    Folly::folly
+    ${GTEST}
+    ${LIBGMOCK_LIBRARIES}
+  )
+  gtest_discover_tests(diag_shell_test)
+endif()
+

@@ -118,10 +118,14 @@ class SaiFdbManager {
       folly::MacAddress,
       sai_fdb_entry_type_t type,
       std::optional<sai_uint32_t> metadata);
-  void removeFdbEntry(InterfaceID, folly::MacAddress);
+  void
+  removeFdbEntry(InterfaceID, folly::MacAddress, bool deleteHwEntry = false);
   // Process mac Table changes
   void addMac(const std::shared_ptr<MacEntry>& addedEntry);
-  void removeMac(const std::shared_ptr<MacEntry>& removedEntry, VlanID vlanId);
+  void removeMac(
+      const std::shared_ptr<MacEntry>& removedEntry,
+      VlanID vlanId,
+      bool deleteHwEntry);
   void changeMac(
       const std::shared_ptr<MacEntry>& oldEntry,
       const std::shared_ptr<MacEntry>& newEntry);

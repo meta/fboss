@@ -61,8 +61,8 @@ class Agera3PhyAsic : public HwAsic {
   }
   uint32_t getPacketBufferUnitSize() const override;
   uint32_t getPacketBufferDescriptorSize() const override;
-  AsicVendor getAsicVendor() const override {
-    return HwAsic::AsicVendor::ASIC_VENDOR_BCM;
+  cfg::AsicVendor getAsicVendor() const override {
+    return cfg::AsicVendor::ASIC_VENDOR_BCM;
   }
   uint32_t getMaxVariableWidthEcmpSize() const override;
   uint32_t getMaxEcmpSize() const override;

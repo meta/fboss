@@ -31,14 +31,18 @@ First-boot reporting:
     and verifies the disk image, before KIWI boots the installed system. When
     the installer command line includes fboss.distro.report.asset_id=<id> and
     fboss.distro.report.url=https://<endpoint>/<path>, it writes those
-    arguments into KIWI's /config.bootoptions for its kexec handoff. The hook
-    does not mount the target disk or write installed-system configuration.
+    arguments into KIWI's /config.bootoptions for its kexec handoff. It
+    keeps the handoff on one line; the reporter also accepts older multiline
+    command lines. The hook does not mount the target disk or write
+    installed-system configuration.
     No reporting URL is baked into the published image. The module does nothing
     if both arguments are absent.
 
     The URL must use HTTPS; its path is unrestricted and may include query parameters.
     It must have a non-empty authority and contain no unescaped whitespace or
     control characters. The reporter uses the supplied URL unchanged.
+    For now, curl uses -k because the image lacks the endpoint's CA trust.
+    HTTPS is still required, but the server certificate is not verified.
 
     Argument-transfer failures are logged as warnings and do not prevent the
     installer from booting the already verified image. The hook rejects raw

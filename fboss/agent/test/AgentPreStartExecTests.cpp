@@ -12,6 +12,7 @@
 #include "fboss/agent/FbossError.h"
 #include "fboss/lib/CommonFileUtils.h"
 
+#include <folly/FileUtil.h>
 #include <folly/logging/xlog.h>
 #include <cstdio>
 #include <filesystem>
@@ -310,6 +311,154 @@ class AgentPreStartExecTests : public ::testing::Test {
     }
   }
 
+  // netos.service.fboss_wedge_agent_init: shared setup + kmods, and no agent
+  // binary preparation (the init image ships no agent binaries).
+  void runNetOsInit(bool coldBoot) {
+    using ::testing::Return;
+    MockAgentCommandExecutor executor;
+    AgentPreStartExec exec;
+    auto netwhoami = std::make_unique<MockAgentNetWhoAmI>();
+
+    ON_CALL(*netwhoami, isBcmPlatform()).WillByDefault(Return(TestAttr::kBrcm));
+    ON_CALL(*netwhoami, isTajoPlatform())
+        .WillByDefault(Return(!TestAttr::kBrcm));
+    ON_CALL(*netwhoami, isChenabPlatform()).WillByDefault(Return(false));
+    ON_CALL(*netwhoami, isFdsw()).WillByDefault(Return(false));
+    ON_CALL(*netwhoami, isSdsw()).WillByDefault(Return(false));
+
+    // The init image has no agent binaries: selecting one would throw.
+    std::filesystem::remove_all(util_->getPackageDirectory());
+    createDirectory(util_->getPackageDirectory());
+    if (coldBoot) {
+      createDirectoryTree(util_->getWarmBootDir());
+      touchFile(util_->getColdBootOnceFile());
+    }
+
+    std::string kmodsInstaller = (TestAttr::kBrcm)
+        ? "/usr/local/bin/fboss_bcm_kmods"
+        : "/usr/local/bin/fboss_leaba_kmods";
+    EXPECT_CALL(
+        executor,
+        runCommand(
+            std::vector<std::string>{
+                kmodsInstaller,
+                "install",
+                "--sdk-upgrade",
+                getAsicSdkVersion(getSdkVersion())},
+            true))
+        .Times(1);
+
+    exec.run(
+        &executor,
+        std::move(netwhoami),
+        *util_,
+        std::make_unique<AgentConfig>(getConfig()),
+        /*cppWedgeAgentWrapper=*/true,
+        /*isNetOS=*/true,
+        /*switchIndex=*/0,
+        /*netosInit=*/true);
+
+    EXPECT_FALSE(
+        std::filesystem::exists(
+            util_->getPackageDirectory() + "/fboss_hw_agent"));
+    std::string marker;
+    ASSERT_TRUE(
+        folly::readFile(util_->getKmodsInstalledByInitFile().c_str(), marker));
+    EXPECT_EQ(marker, kmodsKey());
+    EXPECT_EQ(
+        std::filesystem::read_symlink(util_->getStartupConfig()).string(),
+        util_->getConfigDirectory() + "/current");
+    if (coldBoot) {
+      EXPECT_TRUE(checkFileExists(util_->getSwColdBootOnceFile()));
+      auto cfg = getConfig();
+      for (auto [id, info] :
+           *(cfg.sw()->switchSettings()->switchIdToSwitchInfo())) {
+        EXPECT_TRUE(checkFileExists(
+            util_->getHwColdBootOnceFile(info.switchIndex().value())));
+      }
+      EXPECT_FALSE(checkFileExists(util_->getColdBootOnceFile()));
+    }
+  }
+
+  // What netos.service.fboss_wedge_agent_init records for the test config.
+  std::string kmodsKey() {
+    auto version = getSdkVersion();
+    return version.asicSdk().value_or("") + "/" + version.saiSdk().value_or("");
+  }
+
+  // hw_agent_0 on a device that runs netos.service.fboss_wedge_agent_init:
+  // skips the kmods init installed for the same SDK, installs them otherwise,
+  // and leaves cold-boot-once to init.
+  void runNetOsHwAgent0AfterInit(bool sameSdk, bool coldBoot = false) {
+    using ::testing::Return;
+    MockAgentCommandExecutor executor;
+    AgentPreStartExec exec;
+    auto netwhoami = std::make_unique<MockAgentNetWhoAmI>();
+
+    ON_CALL(*netwhoami, isBcmPlatform()).WillByDefault(Return(TestAttr::kBrcm));
+    ON_CALL(*netwhoami, isTajoPlatform())
+        .WillByDefault(Return(!TestAttr::kBrcm));
+    ON_CALL(*netwhoami, isChenabPlatform()).WillByDefault(Return(false));
+    ON_CALL(*netwhoami, isBcmVoqPlatform()).WillByDefault(Return(false));
+    ON_CALL(*netwhoami, isFdsw()).WillByDefault(Return(false));
+    ON_CALL(*netwhoami, isSdsw()).WillByDefault(Return(false));
+
+    ON_CALL(*netwhoami, isSai()).WillByDefault(Return(TestAttr::kSai));
+    ON_CALL(*netwhoami, isBcmSaiPlatform())
+        .WillByDefault(Return(TestAttr::kBrcm && TestAttr::kSai));
+    ON_CALL(*netwhoami, isTajoSaiPlatform())
+        .WillByDefault(Return(!TestAttr::kBrcm));
+
+    createDirectoryTree(util_->getVolatileStateDir());
+    ASSERT_TRUE(
+        folly::writeFile(
+            sameSdk ? kmodsKey() : std::string("older_sdk/"),
+            util_->getKmodsInstalledByInitFile().c_str()));
+    if (coldBoot) {
+      createDirectoryTree(util_->getWarmBootDir());
+      touchFile(util_->getColdBootOnceFile());
+    }
+
+    std::string kmodsInstaller = (TestAttr::kBrcm)
+        ? "/usr/local/bin/fboss_bcm_kmods"
+        : "/usr/local/bin/fboss_leaba_kmods";
+    EXPECT_CALL(
+        executor,
+        runCommand(
+            std::vector<std::string>{
+                kmodsInstaller,
+                "install",
+                "--sdk-upgrade",
+                getAsicSdkVersion(getSdkVersion())},
+            true))
+        .Times(sameSdk ? 0 : 1);
+
+    exec.run(
+        &executor,
+        std::move(netwhoami),
+        *util_,
+        std::make_unique<AgentConfig>(getConfig()),
+        /*cppWedgeAgentWrapper=*/true,
+        /*isNetOS=*/true,
+        /*switchIndex=*/0);
+
+    auto agentSymLink = util_->getPackageDirectory() + "/fboss_hw_agent";
+    EXPECT_TRUE(std::filesystem::is_symlink(agentSymLink));
+    // The marker names the kmods now loaded, whoever installed them
+    std::string marker;
+    ASSERT_TRUE(
+        folly::readFile(util_->getKmodsInstalledByInitFile().c_str(), marker));
+    EXPECT_EQ(marker, kmodsKey());
+    EXPECT_EQ(checkFileExists(util_->getColdBootOnceFile()), coldBoot);
+    EXPECT_FALSE(checkFileExists(util_->getSwColdBootOnceFile()));
+    auto cfg = getConfig();
+    for (const auto& [_, info] :
+         *(cfg.sw()->switchSettings()->switchIdToSwitchInfo())) {
+      EXPECT_FALSE(checkFileExists(
+          util_->getHwColdBootOnceFile(info.switchIndex().value())));
+    }
+  }
+
   void runWithoutConfig(
       bool removeLiveConfig = false,
       bool removeDrainConfig = false) {
@@ -350,7 +499,9 @@ class AgentPreStartExecTests : public ::testing::Test {
   // A failing kmods install (e.g. fboss_leaba_kmods unable to load
   // libpython at boot) surfaces as a non-FbossError std::exception from
   // runCommand. It must propagate to the runner, which exits gracefully.
-  void runWithKmodsFailure() {
+  // With `initMarker`, the device runs init and hw_agent_0 installs another
+  // SDK's kmods: the failed install must leave a marker that matches no SDK.
+  void runWithKmodsFailure(bool initMarker = false) {
     using ::testing::Return;
     using ::testing::Throw;
     MockAgentCommandExecutor executor;
@@ -376,6 +527,13 @@ class AgentPreStartExecTests : public ::testing::Test {
                 kmodsInstaller, "install", "--sdk-upgrade", kmodVersion},
             true))
         .WillOnce(Throw(std::runtime_error("kmods install failed")));
+    if (initMarker) {
+      createDirectoryTree(util_->getVolatileStateDir());
+      ASSERT_TRUE(
+          folly::writeFile(
+              std::string("older_sdk/"),
+              util_->getKmodsInstalledByInitFile().c_str()));
+    }
 
     EXPECT_THROW(
         exec.run(
@@ -387,6 +545,13 @@ class AgentPreStartExecTests : public ::testing::Test {
             TestAttr::kNetOS,
             0),
         std::runtime_error);
+    if (initMarker) {
+      std::string marker;
+      ASSERT_TRUE(
+          folly::readFile(
+              util_->getKmodsInstalledByInitFile().c_str(), marker));
+      EXPECT_EQ(marker, "");
+    }
   }
 
  private:
@@ -539,6 +704,46 @@ TEST_F(
     MultiSwitchCppRefactorNetOsSaiBrcm,
     PreStartExecSecondarySwitchPreparesBinary) {
   runWithSwitchIndex(1);
+}
+
+TEST_F(MultiSwitchCppRefactorNetOsSaiBrcm, PreStartExecNetOsInit) {
+  runNetOsInit(false);
+}
+
+TEST_F(MultiSwitchCppRefactorNetOsSaiBrcm, PreStartExecNetOsInitColdBoot) {
+  runNetOsInit(true);
+}
+
+TEST_F(MultiSwitchCppRefactorNetOsSaiNoBrcm, PreStartExecNetOsInitColdBoot) {
+  runNetOsInit(true);
+}
+
+TEST_F(MultiSwitchCppRefactorNetOsSaiBrcm, PreStartExecHwAgent0SkipsInitKmods) {
+  runNetOsHwAgent0AfterInit(/*sameSdk=*/true);
+}
+
+TEST_F(
+    MultiSwitchCppRefactorNetOsSaiBrcm,
+    PreStartExecHwAgent0ReinstallsKmodsForNewSdk) {
+  runNetOsHwAgent0AfterInit(/*sameSdk=*/false);
+}
+
+TEST_F(
+    MultiSwitchCppRefactorNetOsSaiNoBrcm,
+    PreStartExecHwAgent0SkipsInitKmods) {
+  runNetOsHwAgent0AfterInit(/*sameSdk=*/true);
+}
+
+TEST_F(
+    MultiSwitchCppRefactorNetOsSaiBrcm,
+    PreStartExecHwAgent0FailedKmodsClearsInitMarker) {
+  runWithKmodsFailure(/*initMarker=*/true);
+}
+
+TEST_F(
+    MultiSwitchCppRefactorNetOsSaiBrcm,
+    PreStartExecHwAgent0LeavesColdBootOnceToInit) {
+  runNetOsHwAgent0AfterInit(/*sameSdk=*/true, /*coldBoot=*/true);
 }
 
 TEST_F(

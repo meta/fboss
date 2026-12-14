@@ -216,6 +216,8 @@ HwPortStats getInitedStats() {
       {}, // fabricLinkMonitoringDroppedPackets_
       {}, // fabricLinkMonitoringInvalidPayloadPackets_
       {}, // fabricLinkMonitoringNoPendingSeqNumPackets_
+      {}, // pgSharedWatermarkBytes_
+      {}, // pgHeadroomWatermarkBytes_
   };
 }
 

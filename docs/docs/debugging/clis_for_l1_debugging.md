@@ -8,7 +8,7 @@ keywords:
     - L1
     - debug
 oncall: fboss_oss
-sidebar_position: 2
+sidebar_position: 4
 ---
 # Introduction
 
@@ -19,6 +19,8 @@ This document enlists different commands that can be used on a FBOSS switch for 
 
 
 ## 1.1 fboss2 show interface "interface_name" phy
+
+Reference: [`fboss2 show interface phy`](./fboss2_commands.mdx#fboss2-show-interface-phy)
 
 This command can be used to see the following useful status’ of the ASIC (IPHY = Internal PHY/ASIC/NPU in the below output)
 
@@ -77,6 +79,8 @@ Note: If any diagnostic is not supported by an ASIC, its status is either report
 
 ## 1.2 fboss2 show transceiver "interface_name"
 
+Reference: [`fboss2 show transceiver`](./fboss2_commands.mdx#fboss2-show-transceiver)
+
 This command displays the vendor and DOM information about a transceiver. wedge_qsfp_util command can be used to see a more verbose version of this information.
 
 
@@ -92,6 +96,8 @@ This command displays the vendor and DOM information about a transceiver. wedge_
 
 
 ## 1.3 fboss2 show interface "interface_name" prbs "component" capabilities
+
+Reference: [`fboss2 show interface prbs capabilities`](./fboss2_commands.mdx#fboss2-show-interface-prbs-capabilities)
 
 This command displays the polynomials that each hardware component of an interface supports. A non-empty list of polynomials in front of a component means that other PRBS related FBOSS2 commands can be used to set PRBS and read stats on that component.
 
@@ -124,6 +130,8 @@ This command displays the polynomials that each hardware component of an interfa
 
 ## 1.4 fboss2 show interface "interface_name" prbs "component" state
 
+Reference: [`fboss2 show interface prbs state`](./fboss2_commands.mdx#fboss2-show-interface-prbs-state)
+
 This command displays the state of prbs on a given interface and hardware component
 
 
@@ -141,6 +149,8 @@ This command displays the state of prbs on a given interface and hardware compon
 
 
 ## 1.5 fboss2 show interface "interface_name" prbs "component" stats
+
+Reference: [`fboss2 show interface prbs stats`](./fboss2_commands.mdx#fboss2-show-interface-prbs-stats)
 
 This command displays PRBS statistics for a given interface and hardware component
 
@@ -161,6 +171,8 @@ Time Since Last Update: 0h 0m 8s
 
 
 ## 1.6 fboss2 set interface "interface_name" prbs "component" state "state"
+
+Reference: [`fboss2 set interface prbs state`](./fboss2_commands.mdx#fboss2-set-interface-prbs-state)
 
 This command can be used to enable PRBS on an interface
 
@@ -185,6 +197,8 @@ PRBS State set successfully
 
 ## 1.7 fboss2 clear interface "interface_name" prbs "component" stats
 
+Reference: [`fboss2 clear interface prbs stats`](./fboss2_commands.mdx#fboss2-clear-interface-prbs-stats)
+
 This command can be used to clear PRBS stats for an interface
 
 
@@ -196,6 +210,8 @@ Cleared PRBS stats on interfaces eth9/2/1, components TRANSCEIVER_LINE
 
 
 ## 1.8 fboss2 set port "interface_name" state disable|enable
+
+Reference: [`fboss2 set port state`](./fboss2_commands.mdx#fboss2-set-port-state)
 
 This command disables/enables the port on ASIC/NPU
 
@@ -212,6 +228,8 @@ Enabling port eth9/1/1
 
 ## 1.9 fboss2 show interface flaps
 
+Reference: [`fboss2 show interface flaps`](./fboss2_commands.mdx#fboss2-show-interface-flaps)
+
 This command shows the link flap count on all interfaces in various intervals
 
 
@@ -227,6 +245,8 @@ This command shows the link flap count on all interfaces in various intervals
 
 
 ## 1.10 fboss2 show interface counters fec line|system ber
+
+Reference: [`fboss2 show interface counters fec ber`](./fboss2_commands.mdx#fboss2-show-interface-counters-fec-ber)
 
 This command shows pre-FEC BER on all components for a link
 
@@ -248,6 +268,8 @@ This command shows pre-FEC BER on all components for a link
 
 
 ## 1.11 fboss2 show interface counters fec line|system uncorrectable
+
+Reference: [`fboss2 show interface counters fec uncorrectable`](./fboss2_commands.mdx#fboss2-show-interface-counters-fec-uncorrectable)
 
 This command shows FEC uncorrectable codewords on all components for a link
 

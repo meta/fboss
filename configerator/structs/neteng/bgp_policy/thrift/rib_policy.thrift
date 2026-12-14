@@ -227,6 +227,11 @@ struct TRouteAttributeUcmpAction {
   //   set, such that the total weight of the path set is equal to the
   //   configured weight.
   4: optional bool divide_weights_by_matching_path_count;
+
+  // Allow a weight of 0 to remove a nexthop before path selection, so it is
+  // not selected, programmed or advertised. Nothing is removed unless a
+  // nexthop with a nonzero weight remains.
+  5: optional bool allow_zero_weight_pruning;
 }
 
 /**

@@ -25,6 +25,7 @@ using namespace neteng::fboss::bgp::thrift;
 inline constexpr auto kBgpTableCommunityCmdName = "show_bgp_table_community";
 
 struct CmdShowBgpTableCommunityTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = CmdShowBgpTable;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_COMMUNITY_LIST;

@@ -598,7 +598,7 @@ class AgentNeighborResolutionOverFlowTest : public AgentNeighborResolutionTest {
     // so a shared MAC avoids exhausting L2 entries.
     auto hwAsic =
         checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
-    if (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+    if (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_TAJO) {
       uint64_t mac = (uint64_t(0x0200) << 32) | uint64_t(index + 1);
       return folly::MacAddress::fromHBO(mac);
     }

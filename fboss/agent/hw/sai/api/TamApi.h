@@ -77,16 +77,16 @@ struct SaiTamIntTraits {
       Attributes::IntPresenceType,
       Attributes::Inline,
       Attributes::EthTypeCodePoint,
-      Attributes::CsigSignalType>;
+      std::optional<Attributes::CsigSignalType>>;
   using CreateAttributes = std::tuple<
       Attributes::Type,
       Attributes::DeviceId,
       Attributes::IntPresenceType,
       Attributes::Inline,
       Attributes::EthTypeCodePoint,
-      Attributes::CsigSignalType,
+      std::optional<Attributes::CsigSignalType>,
       std::optional<Attributes::BwTimeInterval>,
-      Attributes::QuantBands,
+      std::optional<Attributes::QuantBands>,
       std::optional<Attributes::QuantBandId>,
       std::optional<Attributes::QuantBandUint64RangeList>,
       std::optional<Attributes::WideQuantBaseValue>,

@@ -112,7 +112,7 @@ void verifyArs(
           *cfg.switchingMode());
   EXPECT_EQ(switchingMode, mode);
   if (hw->getPlatform()->getAsic()->getAsicVendor() !=
-      HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+      cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     auto idleTime =
         arsApi.getAttribute(arsSaiId, SaiArsTraits::Attributes::IdleTime());
     EXPECT_EQ(*cfg.inactivityIntervalUsecs(), idleTime);
@@ -134,7 +134,7 @@ void verifyPortArsAttributes(
       portApi.getAttribute(portSaiId, SaiPortTraits::Attributes::ArsEnable());
   EXPECT_EQ(enable, arsEnable);
   if (hw->getPlatform()->getAsic()->getAsicVendor() !=
-      HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+      cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     auto portLoadScalingFactor = portApi.getAttribute(
         portSaiId, SaiPortTraits::Attributes::ArsPortLoadScalingFactor());
     EXPECT_EQ(*cfg.scalingFactor(), portLoadScalingFactor);
@@ -269,7 +269,7 @@ void runCint(TestEnsembleIf* ensemble, const std::string& cintStr) {
 
 void setEcmpMemberStatus(const TestEnsembleIf* ensemble) {
   auto asic = checkSameAndGetAsicForTesting(ensemble->getL3Asics());
-  if (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+  if (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_BCM) {
     return;
   }
   constexpr auto kSetEcmpMemberStatus = R"(

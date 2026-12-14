@@ -20,12 +20,12 @@ std::optional<sai_attr_id_t> SaiNextHopGroupTraits::Attributes::
 
 std::optional<sai_attr_id_t>
 SaiNextHopGroupTraits::Attributes::AttributeSplitHorizonEnable::operator()() {
-// 16.0 XGS also implements the attribute. The 14.x/15.x EA drops do not
-// implement it, so they stay excluded.
+// 15.4.1 GA and 16.0+ XGS also implement the attribute. 14.x and the 15.x EA
+// drops do not, so they stay excluded.
 #if (                                                                    \
     defined(BRCM_SAI_SDK_GTE_13_0) && !defined(BRCM_SAI_SDK_GTE_14_0) && \
     defined(BRCM_SAI_SDK_XGS)) ||                                        \
-    (defined(BRCM_SAI_SDK_XGS_GTE_16_0) && defined(BRCM_SAI_SDK_XGS))
+    defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
   return SAI_NEXT_HOP_GROUP_ATTR_SPLIT_HORIZON_ENABLE;
 #else
   return std::nullopt;

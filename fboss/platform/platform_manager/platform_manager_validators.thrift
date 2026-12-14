@@ -13,6 +13,7 @@ const list<string> ALLOWED_PMUNIT_NAMES = [
   "3V3_R",
   "BCB",
   "BMC",
+  "BMC20",
   "FAN",
   "FCB",
   "FCB_B",

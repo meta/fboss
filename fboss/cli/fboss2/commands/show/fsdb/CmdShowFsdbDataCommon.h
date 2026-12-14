@@ -22,6 +22,7 @@
 namespace facebook::fboss {
 
 struct CmdShowFsdbDataCommonTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::System>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_FSDB_PATH;
   using ObjectArgType = utils::FsdbPath;

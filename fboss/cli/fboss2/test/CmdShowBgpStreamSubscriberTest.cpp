@@ -52,11 +52,13 @@ TEST_F(CmdShowBgpStreamSubscriberTestFixture, queryClientPostPolicy) {
 
 TEST_F(CmdShowBgpStreamSubscriberTestFixture, wikiDocHooksSubscriber) {
   EXPECT_FALSE(CmdShowBgpStreamSubscriberTraits::description().empty());
-  // This level only echoes the subscriber id back; printOutput writes the
-  // "missing policy argument" hint straight to std::cout and takes no stream,
-  // so there is nothing renderable to assert beyond the model itself.
+  auto model = CmdShowBgpStreamSubscriber::sampleModel();
+  EXPECT_EQ(model, std::vector<std::string>{"1"});
+  std::stringstream ss;
+  CmdShowBgpStreamSubscriber().printOutput(model, ss);
   EXPECT_EQ(
-      CmdShowBgpStreamSubscriber::sampleModel(), std::vector<std::string>{"1"});
+      ss.str(),
+      "Missing policy argument: fboss2 show bgp stream subscriber 1 pre-policy/post-policy\n");
 }
 
 // The pre/post-policy samples render through printRoutesInformation, which

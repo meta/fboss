@@ -405,7 +405,8 @@ PortProfileChangeResult applyPortProfileChanges(
     cfg::SwitchConfig& config,
     const PlatformMapping& platformMapping,
     const std::vector<PortProfileRequest>& requests,
-    const PortProfileSupportMap& qsfpSupportedProfiles) {
+    const PortProfileSupportMap& qsfpSupportedProfiles,
+    cfg::InterfaceType interfaceType) {
   auto plan = planPortProfileChanges(
       config, platformMapping, requests, qsfpSupportedProfiles);
 
@@ -424,13 +425,22 @@ PortProfileChangeResult applyPortProfileChanges(
       continue;
     }
 
-    const auto vlanID = VlanID(allocateFreeVlanId(updatedConfig));
-    addRoutedPortToConfig(
-        updatedConfig,
-        &platformMapping,
-        request.portID,
-        request.profileID,
-        vlanID);
+    const auto id = allocateFreeInterfaceId(updatedConfig);
+    if (interfaceType == cfg::InterfaceType::PORT) {
+      addPortRouterInterfacePortToConfig(
+          updatedConfig,
+          &platformMapping,
+          request.portID,
+          request.profileID,
+          InterfaceID(id));
+    } else {
+      addRoutedPortToConfig(
+          updatedConfig,
+          &platformMapping,
+          request.portID,
+          request.profileID,
+          VlanID(id));
+    }
   }
   config = std::move(updatedConfig);
   return plan;
@@ -500,7 +510,7 @@ cfg::VlanPort createVlanPortConfig(PortID portID, VlanID vlanID) {
   return vlanPort;
 }
 
-int32_t allocateFreeVlanId(
+int32_t allocateFreeInterfaceId(
     const cfg::SwitchConfig& config,
     int32_t minId,
     int32_t maxId) {
@@ -517,23 +527,26 @@ int32_t allocateFreeVlanId(
     }
   }
   throw FbossError(
-      "No free vlan id available in range [", minId, ", ", maxId, "]");
+      "No free interface ID available in range [", minId, ", ", maxId, "]");
 }
 
-void addRoutedPortToConfig(
-    cfg::SwitchConfig& config,
+namespace {
+
+// Validates the inputs shared by the routed-port helpers: a non-null mapping,
+// a port not yet in the config, and a non-zero VLAN/interface ID not used by
+// any VLAN or interface.
+void checkRoutedPortCanBeAdded(
+    const cfg::SwitchConfig& config,
     const PlatformMapping* platformMapping,
     PortID id,
-    cfg::PortProfileID profileID,
-    VlanID vlanID) {
+    int32_t vlanOrInterfaceID) {
   if (!platformMapping) {
     throw FbossError("Platform mapping must not be null");
   }
-  const auto numericPortID = static_cast<int32_t>(id);
-  const auto numericVlanID = static_cast<int32_t>(vlanID);
-  if (numericVlanID == 0) {
-    throw FbossError("VLAN ID 0 is reserved");
+  if (vlanOrInterfaceID == 0) {
+    throw FbossError("VLAN/interface ID 0 is reserved");
   }
+  const auto numericPortID = static_cast<int32_t>(id);
   if (std::any_of(
           config.ports()->begin(),
           config.ports()->end(),
@@ -545,26 +558,57 @@ void addRoutedPortToConfig(
   if (std::any_of(
           config.vlans()->begin(),
           config.vlans()->end(),
-          [numericVlanID](const auto& vlan) {
-            return *vlan.id() == numericVlanID;
+          [vlanOrInterfaceID](const auto& vlan) {
+            return *vlan.id() == vlanOrInterfaceID;
           }) ||
       std::any_of(
           config.interfaces()->begin(),
           config.interfaces()->end(),
-          [numericVlanID](const auto& intf) {
-            return *intf.intfID() == numericVlanID;
+          [vlanOrInterfaceID](const auto& intf) {
+            return *intf.intfID() == vlanOrInterfaceID;
           })) {
-    throw FbossError("VLAN/interface ID ", vlanID, " already exists in config");
+    throw FbossError(
+        "VLAN/interface ID ", vlanOrInterfaceID, " already exists in config");
   }
+}
+
+} // namespace
+
+void addRoutedPortToConfig(
+    cfg::SwitchConfig& config,
+    const PlatformMapping* platformMapping,
+    PortID id,
+    cfg::PortProfileID profileID,
+    VlanID vlanID) {
+  checkRoutedPortCanBeAdded(
+      config, platformMapping, id, static_cast<int32_t>(vlanID));
 
   auto port = createRoutedPortConfig(*platformMapping, id, profileID, vlanID);
   auto vlan = createVlanConfig(vlanID);
   auto vlanPort = createVlanPortConfig(id, vlanID);
-  auto intf = createVlanInterfaceConfig(InterfaceID(numericVlanID), vlanID);
+  auto intf = createVlanInterfaceConfig(
+      InterfaceID(static_cast<int32_t>(vlanID)), vlanID);
 
   config.ports()->push_back(std::move(port));
   config.vlans()->push_back(std::move(vlan));
   config.vlanPorts()->push_back(std::move(vlanPort));
+  config.interfaces()->push_back(std::move(intf));
+}
+
+void addPortRouterInterfacePortToConfig(
+    cfg::SwitchConfig& config,
+    const PlatformMapping* platformMapping,
+    PortID id,
+    cfg::PortProfileID profileID,
+    InterfaceID interfaceID) {
+  checkRoutedPortCanBeAdded(
+      config, platformMapping, id, static_cast<int32_t>(interfaceID));
+
+  auto port =
+      createRoutedPortConfig(*platformMapping, id, profileID, VlanID(0));
+  auto intf = createPortInterfaceConfig(interfaceID, id);
+
+  config.ports()->push_back(std::move(port));
   config.interfaces()->push_back(std::move(intf));
 }
 
@@ -589,7 +633,7 @@ int32_t addInterfacePortToConfig(
     const PlatformMapping* platformMapping,
     PortID id,
     cfg::PortProfileID profileID) {
-  const int32_t n = allocateFreeVlanId(config);
+  const int32_t n = allocateFreeInterfaceId(config);
   addInterfacePortToConfig(config, platformMapping, id, profileID, VlanID(n));
 
   return n;
@@ -606,7 +650,7 @@ void removePortsFromConfig(
   //     which vlans lost a member.
   //  3. If pruneEmptyVlansAndInterfaces: drop each of those vlans that no
   //     surviving vlanPort still uses (except the default vlan), plus the VLAN
-  //     interface on each.
+  //     interface on each and the port-router interface of each removed port.
   if (portsToRemove.empty()) {
     return;
   }
@@ -677,11 +721,9 @@ void removePortsFromConfig(
           [&](const cfg::Vlan& v) { return vlansToRemove.count(*v.id()) > 0; }),
       vlans.end());
 
-  // Drop the VLAN interface sitting on each removed vlan. A port-router
-  // (PORT-type) interface is bound to a port via portID (its vlanID field is
-  // unset, defaulting to 0), so leave those untouched for now -- this helper
-  // only manages VLAN-style configs. TODO: prune port-router interfaces once
-  // platform support for them is verified.
+  // Drop the VLAN interface sitting on each removed vlan, and the port-router
+  // interface bound to each removed port. A port-router interface's vlanID is
+  // 0, so it must not be matched against the removed vlans.
   auto& interfaces = *config.interfaces();
   interfaces.erase(
       std::remove_if(
@@ -689,7 +731,7 @@ void removePortsFromConfig(
           interfaces.end(),
           [&](const cfg::Interface& i) {
             if (i.portID().has_value()) {
-              return false; // port-router interface: leave in place for now
+              return portsToRemove.count(PortID(*i.portID())) > 0;
             }
             return vlansToRemove.count(*i.vlanID()) > 0;
           }),

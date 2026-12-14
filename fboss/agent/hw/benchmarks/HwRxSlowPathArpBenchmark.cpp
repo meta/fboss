@@ -58,8 +58,7 @@ BENCHMARK(RxSlowPathArpBenchmark) {
     auto l3Asics = ensemble.getSw()->getHwAsicTable()->getL3Asics();
     auto asic = checkSameAndGetAsicForTesting(l3Asics);
 
-    auto config =
-        (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB)
+    auto config = (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_CHENAB)
         ? utility::oneL3IntfNPortConfig(
               ensemble.getSw()->getPlatformMapping(),
               asic,

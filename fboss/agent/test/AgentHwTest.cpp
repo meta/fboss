@@ -221,7 +221,7 @@ void AgentHwTest::learnL2EntryIfPending(
   // wait below would time out. Drop the BCM-only check once the fleet moves
   // off leaba 24.8.
   auto asic = hwAsicForPort(port);
-  if (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_BCM ||
+  if (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_BCM ||
       !asic->isSupported(HwAsic::Feature::PENDING_L2_ENTRY) ||
       utility::getFirstNodeIf(getProgrammedState()->getSwitchSettings())
               ->getL2LearningMode() != cfg::L2LearningMode::SOFTWARE) {

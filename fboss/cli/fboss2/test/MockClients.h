@@ -217,6 +217,11 @@ class MockFbossQsfpService
       void,
       setPortAdminState,
       (std::unique_ptr<std::string>, phy::PortComponent, bool));
+  MOCK_METHOD(
+      void,
+      getXphyRxLaneStatus,
+      ((std::map<phy::Side, phy::RxSideStatus>&),
+       std::unique_ptr<std::string>));
 };
 
 #ifdef IS_OSS

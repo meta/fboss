@@ -37,6 +37,11 @@ class MockPhyManager : public PhyManager {
   MOCK_METHOD2(initializeSlotPhys, void(PimID, bool));
   MOCK_METHOD0(getSystemContainer, MultiPimPlatformSystemContainer*());
   MOCK_METHOD0(getPimStartNum, int());
+  MOCK_METHOD(
+      (std::map<phy::Side, phy::RxSideStatus>),
+      getXphyRxLaneStatus,
+      (PortID),
+      (override));
 
   void setPortLanesForTest(
       const PortID& portId,

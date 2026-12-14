@@ -221,6 +221,10 @@ std::string AgentDirectoryUtil::getUndrainedFlag() const {
   return getVolatileStateDir() + "/UNDRAINED";
 }
 
+std::string AgentDirectoryUtil::getKmodsInstalledByInitFile() const {
+  return getVolatileStateDir() + "/kmods_installed_by_init";
+}
+
 std::string AgentDirectoryUtil::getStartupConfig() const {
   return getVolatileStateDir() + "/agent_startup_config";
 }

@@ -98,6 +98,10 @@
                         }
                     }
                 },
+                "raw_asic_config": {
+                    "type": ["string", "null"],
+                    "description": "Optional. File name of a raw, vendor-provided ASIC config in the platform's asic_config directory (or its facebook subdirectory). A variant with a raw ASIC config is not generated; fboss2 config gen agent reads the file according to config_type. Set to null in a variant to generate it despite a raw ASIC config in the defaults."
+                },
                 "port_config": {
                     "type": "object",
                     "description": "Front-panel port settings. Fields may be omitted in a variant when inherited from the platform defaults.",

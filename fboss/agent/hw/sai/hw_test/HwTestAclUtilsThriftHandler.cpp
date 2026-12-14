@@ -545,6 +545,32 @@ bool HwTestThriftHandler::isAclEntrySame(
     }
   }
 
+  if (auto word3 = swAcl->getDstIpV6Word3WithMask()) {
+    auto [dataGot, maskGot] =
+        SaiApiTable::getInstance()
+            ->aclApi()
+            .getAttribute(
+                aclEntryId, SaiAclEntryTraits::Attributes::FieldDstIpV6Word3())
+            .getDataAndMask();
+    if (dataGot != ipV6WordToAddress(word3->first, 3) ||
+        maskGot != ipV6WordToAddress(word3->second, 3)) {
+      return false;
+    }
+  }
+
+  if (auto word2 = swAcl->getDstIpV6Word2WithMask()) {
+    auto [dataGot, maskGot] =
+        SaiApiTable::getInstance()
+            ->aclApi()
+            .getAttribute(
+                aclEntryId, SaiAclEntryTraits::Attributes::FieldDstIpV6Word2())
+            .getDataAndMask();
+    if (dataGot != ipV6WordToAddress(word2->first, 2) ||
+        maskGot != ipV6WordToAddress(word2->second, 2)) {
+      return false;
+    }
+  }
+
   if (swAcl->getSrcPort()) {
     const auto& portManager =
         static_cast<const SaiSwitch*>(hwSwitch_)->managerTable()->portManager();

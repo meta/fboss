@@ -405,6 +405,14 @@ target_link_libraries(hw_switch_thrift_client_table
   thrift::rpc
 )
 
+add_library(csig_config
+  fboss/agent/CsigConfig.cpp
+)
+target_link_libraries(csig_config
+  fboss_error
+  switch_config_cpp2
+)
+
 add_library(core
   fboss/agent/AclNexthopHandler.cpp
   fboss/agent/ApplyThriftConfig.cpp
@@ -579,7 +587,7 @@ set(core_libs
   validate_state_update
 )
 
-target_link_libraries(core ${core_libs})
+target_link_libraries(core ${core_libs} csig_config)
 
 add_library(thrifthandler_utils
   fboss/agent/ThriftHandlerUtils.cpp

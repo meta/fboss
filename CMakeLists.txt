@@ -1080,6 +1080,7 @@ add_library(link_qsfp_test_port_info_utils
 )
 
 target_link_libraries(link_qsfp_test_port_info_utils
+  fmt::fmt
   link_qsfp_test_port_info_cpp2
   transceiver_cpp2
 )
@@ -1582,6 +1583,7 @@ set(FBOSS_MINIMAL_LIBRARY_TARGETS
 set(FBOSS_EXPORTED_TARGETS
   ${FBOSS_MINIMAL_LIBRARY_TARGETS}
   address_utils
+  config_loader thrift_config_utils config_control_cpp2
   switch_config_cpp2 ctrl_cpp2 common_cpp2 fboss_cpp2
   fboss_common_cpp2 fboss_error fboss_types
   network_address_cpp2 mpls_cpp2
@@ -1699,6 +1701,10 @@ else()
       DESTINATION include/fboss
       FILES_MATCHING PATTERN "*.h" PATTERN "*.tcc")
   endforeach()
+  install(
+    FILES ${CMAKE_SOURCE_DIR}/fboss/configs/platforms/generic/forwarding_stack/utils/ThriftConfigUtils.h
+    DESTINATION include/fboss/configs/platforms/generic/forwarding_stack/utils
+  )
   install(DIRECTORY ${CMAKE_BINARY_DIR}/fboss/
     DESTINATION include/fboss
     FILES_MATCHING PATTERN "*.h" PATTERN "*.tcc")
@@ -1907,6 +1913,7 @@ add_dependencies(fboss_fake_agent_test_targets
   sai_agent_scale_test-fake
   sai_invariant_agent_test-fake
   switch_test
+  diag_shell_test
 )
 
 if(BUILD_SAI_FAKE_BENCHMARKS)

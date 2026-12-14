@@ -89,7 +89,7 @@ TamManagerTestParams<AddrT> getParams() {
         {folly::IPAddressV4("10.0.0.111"), folly::IPAddressV4("10.0.55.111")},
         {folly::MacAddress("10:0:0:0:1:11"),
          folly::MacAddress("10:0:0:55:1:11")},
-        {PortID(6), PortID(7)},
+        {PortID(6), PortID(12)},
         {InterfaceID(1), InterfaceID(55)},
         {folly::IPAddressV4("10.0.10.100"), 31},
         {folly::IPAddressV4("10.0.0.0"), 16});
@@ -101,7 +101,7 @@ TamManagerTestParams<AddrT> getParams() {
          folly::IPAddressV6("2401:db00:2110:3055::0111")},
         {folly::MacAddress("10:0:0:0:1:11"),
          folly::MacAddress("10:0:0:55:1:11")},
-        {PortID(6), PortID(7)},
+        {PortID(6), PortID(12)},
         {InterfaceID(1), InterfaceID(55)},
         {folly::IPAddressV6("2401:db00:2110:10::1000"), 127},
         {folly::IPAddressV6("2401:db00:2110:10::0000"), 64});
@@ -599,7 +599,7 @@ TYPED_TEST(TamManagerTest, SkipResolutionWithStaticMirrorPort) {
   });
 }
 
-// Port 6 is on switch 0, port 7 on switch 1.
+// Port 6 is on switch 0, port 12 on switch 1.
 constexpr int64_t kNpu0PortIdMax = 6;
 
 // V4 only: V6 NDP TX still asserts a single switch.

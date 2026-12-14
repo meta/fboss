@@ -9,6 +9,8 @@
  */
 #pragma once
 
+#include <set>
+
 #include "fboss/agent/L2Entry.h"
 #include "fboss/agent/state/SwitchState.h"
 
@@ -58,6 +60,15 @@ class MacTableUtils {
   static bool isMacLimitErrorDisabled(
       const std::shared_ptr<SwitchState>& state,
       const PortDescriptor& port);
+
+  // VLANs the port is in; for an aggregate port, its member ports' VLANs.
+  static std::set<VlanID> getPortVlans(
+      const std::shared_ptr<SwitchState>& state,
+      const PortDescriptor& port);
+
+  // Physical ports error-disabled for exceeding their MAC limit
+  static int numMacLimitErrorDisabledPorts(
+      const std::shared_ptr<SwitchState>& state);
 
   // Port name and ID for logs; an aggregate port also lists its members.
   static std::string describePort(

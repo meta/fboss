@@ -132,6 +132,7 @@ cpp_library(
         "//fboss/agent:asic_utils",
         "//fboss/agent:fboss-error",
         "//fboss/agent/packet:ipproto",
+        "//fboss/agent/test:utils",
         "//thrift/lib/cpp/util:enum_utils",
     ],
     exported_deps = [
@@ -569,9 +570,11 @@ cpp_library(
         ":traffic_policy_utils",
         "//fboss/agent:hw_switch",
         "//fboss/agent:packet",
+        "//fboss/agent/hw/switch_asics:switch_asics",
         "//fboss/agent/hw/test:config_factory",
         "//fboss/agent/packet:packet_factory",
         "//fboss/agent/test:agent_ensemble",
+        "//fboss/agent/test:utils",
         "//fboss/lib:common_utils",
     ],
     exported_deps = [

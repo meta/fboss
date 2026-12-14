@@ -67,6 +67,61 @@ class SaiTracerTest : public ::testing::Test {
   }
 };
 
+TEST_F(SaiTracerTest, LogsEveryProfileEntryDuringInitialization) {
+  gflags::FlagSaver flags;
+  folly::test::TemporaryFile replayLog;
+  folly::SingletonVault::singleton()->destroyInstances();
+  folly::SingletonVault::singleton()->reenableInstances();
+  FLAGS_enable_replayer = true;
+  FLAGS_sai_log = replayLog.path().string();
+
+  static const auto keys = [] {
+    std::array<std::string, 40> result;
+    for (size_t i = 0; i < result.size(); ++i) {
+      result[i] = "profile_key_" + std::to_string(i);
+    }
+    result[0] = SAI_KEY_WARM_BOOT_READ_FILE;
+    result[1] = SAI_KEY_WARM_BOOT_WRITE_FILE;
+    return result;
+  }();
+  sai_service_method_table_t services{};
+  services.profile_get_next_value =
+      [](sai_switch_profile_id_t, const char** key, const char** value) {
+        static size_t next = keys.size();
+        if (!value) {
+          next = 0;
+          return 0;
+        }
+        if (next == keys.size()) {
+          return -1;
+        }
+        *key = keys[next++].c_str();
+        *value = "profile_value";
+        return 0;
+      };
+
+  const auto status = sai_api_initialize(0, &services);
+  folly::SingletonVault::singleton()->destroyInstances();
+  folly::SingletonVault::singleton()->reenableInstances();
+  ASSERT_EQ(status, SAI_STATUS_SUCCESS);
+
+  std::string trace;
+  ASSERT_TRUE(folly::readFile(replayLog.path().c_str(), trace));
+  for (size_t i = 0; i < keys.size(); ++i) {
+    const auto expectedValue =
+        i < 2 ? "profile_value_replayer" : "profile_value";
+    EXPECT_NE(
+        trace.find(
+            "kSaiProfileValues.emplace(\"" + keys[i] + "\",\"" + expectedValue +
+            "\")"),
+        std::string::npos)
+        << keys[i];
+  }
+  EXPECT_NE(
+      trace.find("sai_api_initialize(0, &kSaiServiceMethodTable)"),
+      std::string::npos);
+}
+
 // =====================================================================
 // logBulkCreateFn tests - replayer disabled (early return path)
 // =====================================================================

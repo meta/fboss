@@ -23,6 +23,7 @@
 #include "fboss/agent/test/utils/MirrorTestUtils.h"
 #include "fboss/agent/test/utils/OlympicTestUtils.h"
 #include "fboss/agent/test/utils/PacketSnooper.h"
+#include "fboss/agent/test/utils/UdfTestUtils.h"
 #include "fboss/agent/test/utils/VxlanTestUtils.h"
 
 namespace facebook::fboss {
@@ -326,6 +327,15 @@ class AgentVxlanTest : public AgentHwTest {
     cfg.loadBalancers()->push_back(utility::getEcmpFullHashConfig({asic}));
   }
 
+  // Adds the RoCE BTH destination queue pair, a UDF on UDP
+  // dport 4791 only, to the full hash fields.
+  void programQueuePairHashObject(cfg::SwitchConfig& cfg) {
+    auto ensemble = this->getAgentEnsemble();
+    auto asic = checkSameAndGetAsicForTesting(ensemble->getL3Asics());
+    cfg.udfConfig() = utility::addUdfHashConfig(asic->getAsicType());
+    cfg.loadBalancers()->push_back(utility::getEcmpFullUdfHashConfig({asic}));
+  }
+
   void applyHashConfig() {
     auto cfg = this->initialConfig(*this->getAgentEnsemble());
     programHashObject(cfg);
@@ -338,7 +348,8 @@ class AgentVxlanTest : public AgentHwTest {
       uint16_t srcPort,
       uint16_t dstPort,
       uint8_t trafficClass = 0,
-      uint8_t hopLimit = 64) {
+      uint8_t hopLimit = 64,
+      std::optional<std::vector<uint8_t>> payload = std::nullopt) {
     return utility::makeUDPTxPacket(
         this->getSw(),
         this->getVlanIDForTx(),
@@ -349,7 +360,8 @@ class AgentVxlanTest : public AgentHwTest {
         srcPort,
         dstPort,
         trafficClass,
-        hopLimit);
+        hopLimit,
+        std::move(payload));
   }
 
   int64_t innerPacketLength(const folly::IPAddressV6& dstIp) {
@@ -386,36 +398,122 @@ class AgentVxlanTest : public AgentHwTest {
     return packets;
   }
 
-  // Send numFlows flows to dst and return the per-port egress
-  // packet deltas once every flow has egressed.
-  std::map<PortID, int64_t> countEgressPackets(
+  // Load balance verification for the ECMP tests, following the
+  // utility::pumpTrafficAndVerifyLoadBalanced shape: pump many
+  // distinct flows in one burst, wait once at the end for all of
+  // them to egress, then check the spread. Pumping 10000 flows
+  // (the ECMP default count) keeps a 25% deviation bound
+  // meaningful; 64 flows cannot distinguish a skewed hash from
+  // sampling noise. Flows vary over a 100 x 100 grid of inner
+  // source addresses and source ports so the two hash fields vary
+  // independently. Waiting after each packet, as
+  // ensureSendPacketOutOfPort does, costs 2s per packet and must
+  // not come back here.
+  static constexpr int kLoadBalanceGridSize = 100;
+  static constexpr int kLoadBalanceFlowCount =
+      kLoadBalanceGridSize * kLoadBalanceGridSize;
+  static constexpr int kLoadBalanceDeviationPct = 25;
+
+  // Per-port egress deltas for one burst: packet counts and
+  // outBytes, both measured from before/after snapshots so
+  // background traffic cannot keep a clear-wait from finishing.
+  struct EgressDeltas {
+    std::map<PortID, int64_t> packets;
+    std::map<PortID, int64_t> bytes;
+  };
+
+  // Send the load balance flows out of ingressPort in one burst,
+  // with no per-packet wait, and return per-port deltas once all
+  // flows have egressed.
+  EgressDeltas sendLoadBalanceFlowsAndCountEgress(
       const folly::IPAddressV6& dst,
-      int numFlows,
       const std::vector<PortID>& ports,
-      std::optional<size_t> ingressIdx = std::nullopt,
-      std::map<PortID, int64_t>* egressBytes = nullptr) {
+      PortID ingressPort) {
     auto before = portStatsSnapshot(ports);
-    for (int i = 0; i < numFlows; ++i) {
-      auto packet = makeInnerPacket(
-          folly::IPAddressV6("100::" + std::to_string(10 + i)),
-          dst,
-          static_cast<uint16_t>(8000 + i),
-          8001);
-      if (ingressIdx.has_value()) {
-        this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-            std::move(packet), logicalPort(*ingressIdx));
+    for (int srcIdx = 0; srcIdx < kLoadBalanceGridSize; ++srcIdx) {
+      for (int sportIdx = 0; sportIdx < kLoadBalanceGridSize; ++sportIdx) {
+        auto packet = makeInnerPacket(
+            folly::IPAddressV6("100::" + std::to_string(10 + srcIdx)),
+            dst,
+            static_cast<uint16_t>(8000 + sportIdx),
+            8001);
+        getAgentEnsemble()->sendPacketAsync(
+            std::move(packet), PortDescriptor(ingressPort), std::nullopt);
+      }
+    }
+    auto packets = egressPacketDeltas(ports, before, kLoadBalanceFlowCount);
+    auto after = portStatsSnapshot(ports);
+    std::map<PortID, int64_t> bytes;
+    for (const auto& port : ports) {
+      bytes[port] = *after[port].outBytes_() - *before[port].outBytes_();
+    }
+    return {packets, bytes};
+  }
+
+  EgressDeltas sendDecapLoadBalanceFlowsAndCountEgress(
+      const std::vector<PortID>& ports,
+      PortID ingressPort,
+      int64_t& outerLen) {
+    auto before = portStatsSnapshot(ports);
+    outerLen = 0;
+    for (int srcIdx = 0; srcIdx < kLoadBalanceGridSize; ++srcIdx) {
+      for (int sportIdx = 0; sportIdx < kLoadBalanceGridSize; ++sportIdx) {
+        auto txPacket = utility::makeVxlanTxPacket(
+            utility::makeAllocator(this->getSw()),
+            this->getVlanIDForTx(),
+            kRemoteMac,
+            intfMac(),
+            kDecapRemoteVtep,
+            kDecapLocalVtep,
+            kVni,
+            kHostMac,
+            stationMac(),
+            folly::IPAddressV6("100::" + std::to_string(10 + srcIdx)),
+            kDecapInnerDstIp,
+            static_cast<uint16_t>(8000 + sportIdx),
+            8001);
+        outerLen =
+            static_cast<int64_t>(txPacket->buf()->computeChainDataLength());
+        getAgentEnsemble()->sendPacketAsync(
+            std::move(txPacket), PortDescriptor(ingressPort), std::nullopt);
+      }
+    }
+    auto packets = egressPacketDeltas(ports, before, kLoadBalanceFlowCount);
+    auto after = portStatsSnapshot(ports);
+    std::map<PortID, int64_t> bytes;
+    for (const auto& port : ports) {
+      bytes[port] = *after[port].outBytes_() - *before[port].outBytes_();
+    }
+    return {packets, bytes};
+  }
+
+  // Every packet must land on a member, and member egress must sit
+  // within 25% deviation, as in the ECMP load balance tests.
+  // Balance is judged on the burst deltas, not the absolute
+  // counters, so no stats are cleared or waited on.
+  void expectBalancedEgress(
+      const std::vector<PortID>& ports,
+      const std::set<int>& memberIdx,
+      const EgressDeltas& deltas) {
+    std::vector<PortID> memberPorts;
+    for (size_t i = 0; i < ports.size(); ++i) {
+      if (memberIdx.count(static_cast<int>(i))) {
+        EXPECT_GT(deltas.packets.at(ports[i]), 0)
+            << "expected underlay egress on port " << ports[i];
+        memberPorts.push_back(ports[i]);
       } else {
-        this->sendPacketSwitchedAsync(std::move(packet));
+        EXPECT_EQ(deltas.packets.at(ports[i]), 0)
+            << "unexpected underlay egress on port " << ports[i];
       }
     }
-    auto packets = egressPacketDeltas(ports, before, numFlows);
-    if (egressBytes) {
-      for (const auto& port : ports) {
-        auto after = getLatestPortStats(port);
-        (*egressBytes)[port] = *after.outBytes_() - *before[port].outBytes_();
-      }
+    std::map<PortID, HwPortStats> memberStats;
+    for (const auto& port : memberPorts) {
+      HwPortStats stats;
+      stats.outBytes_() = deltas.bytes.at(port);
+      memberStats[port] = stats;
     }
-    return packets;
+    EXPECT_TRUE(utility::isLoadBalanced(memberStats, kLoadBalanceDeviationPct))
+        << "egress not balanced within 25% across members";
   }
 
   PortID mirrorPort() const {
@@ -563,14 +661,13 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
     auto ports = firstNLogicalPorts(4);
     // Inject on a port outside the ECMP member set, so the
     // member counters see only encapped egress.
-    std::map<PortID, int64_t> egressBytes;
-    auto packets =
-        countEgressPackets(kOverlayDstEcmp, 64, ports, 4, &egressBytes);
+    auto deltas = sendLoadBalanceFlowsAndCountEgress(
+        kOverlayDstEcmp, ports, logicalPort(4));
     int64_t encappedLen = innerPacketLength(kOverlayDstEcmp) + kVxlanOverhead;
     for (const auto& port : ports) {
-      EXPECT_GT(packets[port], 0);
-      EXPECT_EQ(egressBytes[port], packets[port] * encappedLen);
+      EXPECT_EQ(deltas.bytes[port], deltas.packets[port] * encappedLen);
     }
+    expectBalancedEgress(ports, {0, 1, 2, 3}, deltas);
   }
 
   void setupUnderlayEcmp() {
@@ -588,10 +685,9 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
 
   void verifyUnderlayEcmp() {
     auto ports = firstNLogicalPorts(4);
-    auto packets = countEgressPackets(kOverlayDst, 64, ports, 4);
-    for (const auto& port : ports) {
-      EXPECT_GT(packets[port], 0);
-    }
+    auto deltas =
+        sendLoadBalanceFlowsAndCountEgress(kOverlayDst, ports, logicalPort(4));
+    expectBalancedEgress(ports, {0, 1, 2, 3}, deltas);
   }
 
   void setupUnderlayReresolution() {
@@ -612,16 +708,9 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
 
   void verifyUnderlayLb(const std::set<int>& memberIdx) {
     auto ports = firstNLogicalPorts(4);
-    auto packets = countEgressPackets(kOverlayDst, 64, ports, 4);
-    for (int i = 0; i < 4; ++i) {
-      if (memberIdx.count(i)) {
-        EXPECT_GT(packets[ports[i]], 0)
-            << "expected underlay egress on port " << ports[i];
-      } else {
-        EXPECT_EQ(packets[ports[i]], 0)
-            << "unexpected underlay egress on port " << ports[i];
-      }
-    }
+    auto deltas =
+        sendLoadBalanceFlowsAndCountEgress(kOverlayDst, ports, logicalPort(4));
+    expectBalancedEgress(ports, memberIdx, deltas);
   }
 
   void verifyUnderlayReresolution() {
@@ -654,7 +743,7 @@ TEST_F(AgentVxlanEncapTest, encapOnCorrectEgressPortPerVtep) {
 
 // host [overlay vrf] - local-vtep - tunnel [default vrf] - remote-vteps - hosts
 // (ports 0-3)
-TEST_F(AgentVxlanEncapTest, egressOverlayEcmp) {
+TEST_F(AgentVxlanEncapTest, encapOverlayEcmp) {
   auto setup = [this]() {
     applyHashConfig();
     setupOverlayEcmp();
@@ -704,27 +793,36 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
     verifyDecapToVrf(kVni, logicalPort(1), kTestVxlanRouterMac);
   }
 
-  void verifyDecapToVrf(
+  std::unique_ptr<TxPacket> makeDecapPacket(
+      const folly::IPAddressV6& outerDstIp,
       uint32_t vni,
-      PortID egressPort,
-      const folly::MacAddress& innerDstMac) {
-    auto txPacket = utility::makeVxlanTxPacket(
+      const folly::MacAddress& innerDstMac,
+      const folly::IPAddressV6& innerDstIp = kDecapInnerDstIp) {
+    return utility::makeVxlanTxPacket(
         utility::makeAllocator(this->getSw()),
         this->getVlanIDForTx(),
         kRemoteMac,
         intfMac(),
         kDecapRemoteVtep,
-        kDecapLocalVtep,
+        outerDstIp,
         vni,
         kHostMac,
         innerDstMac,
         kDecapInnerSrcIp,
-        kDecapInnerDstIp,
+        innerDstIp,
         8000,
         8001);
+  }
+
+  void verifyDecapToVrf(
+      uint32_t vni,
+      PortID egressPort,
+      const folly::MacAddress& innerDstMac,
+      std::optional<PortID> ingress = std::nullopt) {
+    auto txPacket = makeDecapPacket(kDecapLocalVtep, vni, innerDstMac);
     auto outerLen =
         static_cast<int64_t>(txPacket->buf()->computeChainDataLength());
-    auto ingressPort = logicalPort(0);
+    auto ingressPort = ingress.value_or(logicalPort(0));
     auto ingressBefore = getLatestPortStats(ingressPort);
     auto egressBefore = getLatestPortStats(egressPort);
     this->getAgentEnsemble()->ensureSendPacketOutOfPort(
@@ -761,38 +859,93 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
 
   void verifyDecapEcmp() {
     auto ports = logicalPorts({1, 2, 3, 4});
-    auto before = portStatsSnapshot(ports);
     int64_t outerLen = 0;
-    constexpr int kNumFlows = 64;
-    for (int i = 0; i < kNumFlows; ++i) {
-      auto txPacket = utility::makeVxlanTxPacket(
-          utility::makeAllocator(this->getSw()),
-          this->getVlanIDForTx(),
-          kRemoteMac,
-          intfMac(),
-          kDecapRemoteVtep,
-          kDecapLocalVtep,
-          kVni,
-          kHostMac,
-          stationMac(),
-          kDecapInnerSrcIp,
-          kDecapInnerDstIp,
-          static_cast<uint16_t>(8000 + i),
-          8001);
-      outerLen =
-          static_cast<int64_t>(txPacket->buf()->computeChainDataLength());
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(txPacket), logicalPort(0));
-    }
-    auto packets = egressPacketDeltas(ports, before, kNumFlows);
+    auto deltas = sendDecapLoadBalanceFlowsAndCountEgress(
+        ports, logicalPort(0), outerLen);
     int64_t innerLen = outerLen - kVxlanOverhead;
     for (auto port : ports) {
-      auto after = getLatestPortStats(port);
-      EXPECT_GT(packets[port], 0);
-      EXPECT_EQ(
-          *after.outBytes_() - *before[port].outBytes_(),
-          packets[port] * innerLen);
+      EXPECT_EQ(deltas.bytes[port], deltas.packets[port] * innerLen);
     }
+    expectBalancedEgress(ports, {0, 1, 2, 3}, deltas);
+  }
+
+  // The decap map holds only kVni and kVni2.
+  static constexpr uint32_t kUnmappedVni{10003};
+  // Not a local VTEP, outside every interface subnet, and no route.
+  static inline const folly::IPAddressV6 kUnknownOuterDstIp{"5000::6"};
+  // Outside every interface subnet, and routed only in the default VRF.
+  static inline const folly::IPAddressV6 kUnderlayOnlyPrefix{"5001::"};
+  static inline const folly::IPAddressV6 kUnderlayOnlyDstIp{"5001::6"};
+
+  void setupNoDecap() {
+    setupDecap();
+    auto nhops = resolvedNhops(1);
+    auto nhop = nhops.nhop(0);
+    addBgpRoute(
+        RouterID(0),
+        folly::IPAddress(kUnderlayOnlyPrefix),
+        64,
+        {plainNextHop(folly::IPAddress(nhop.ip), nhop.intf)},
+        underlayLevel());
+  }
+
+  void verifyNoDecap() {
+    auto underlayPort = logicalPort(0);
+    // Phase 1: the outer dst is the local VTEP, but the VNI is not in the
+    // decap map. The ASIC drops the packet and counts an ingress discard.
+    verifyIngressDrop(
+        makeDecapPacket(kDecapLocalVtep, kUnmappedVni, stationMac()),
+        underlayPort,
+        [](const HwPortStats& stats) { return *stats.inDiscards_(); });
+    // Phase 2: the outer dst is not a local VTEP and has no route. The
+    // default route drops the packet and counts a null route discard.
+    verifyIngressDrop(
+        makeDecapPacket(kUnknownOuterDstIp, kVni, stationMac()),
+        underlayPort,
+        [](const HwPortStats& stats) { return *stats.inDstNullDiscards_(); });
+    // Phases 3 to 6 send on a port in overlay VRF 1001. In combined ALPM mode
+    // the BRCM SAI adds a DROP default route to every non-default VRF, so a
+    // route miss in VRF 1001 counts a null route discard.
+    auto overlayPort = logicalPort(2);
+    // Phase 3: the outer dst is not a local VTEP, and only the default VRF
+    // has a route for it. The lookup is in VRF 1001, which has no route for
+    // it, so the packet is dropped.
+    verifyIngressDrop(
+        makeDecapPacket(kUnderlayOnlyDstIp, kVni, stationMac()),
+        overlayPort,
+        [](const HwPortStats& stats) { return *stats.inDstNullDiscards_(); });
+    // Phase 4: a valid decap packet with the VNI of VRF 1001. FBOSS programs
+    // the tunnel termination in the default VRF, but the termination still
+    // matches a packet that enters in VRF 1001 (measured on TH5 with BRCM SAI
+    // 16.x). The ASIC decaps the packet and routes the inner packet in
+    // VRF 1001 out port 1.
+    verifyDecapToVrf(kVni, logicalPort(1), stationMac(), overlayPort);
+    // Phase 5: as phase 4, but with the VNI of VRF 1002. The VNI, not the
+    // ingress port, selects the inner VRF: the inner packet is routed in
+    // VRF 1002 out port 5.
+    verifyDecapToVrf(kVni2, logicalPort(5), stationMac(), overlayPort);
+    // Phase 6: as phase 4, but only the default VRF has a route for the inner
+    // dst. The VNI selects VRF 1001 for the inner lookup, which misses, so the
+    // packet is dropped: there is no fallback to the default VRF.
+    verifyIngressDrop(
+        makeDecapPacket(
+            kDecapLocalVtep, kVni, stationMac(), kUnderlayOnlyDstIp),
+        overlayPort,
+        [](const HwPortStats& stats) { return *stats.inDstNullDiscards_(); });
+  }
+
+  template <typename DropCounterFn>
+  void verifyIngressDrop(
+      std::unique_ptr<TxPacket> txPacket,
+      PortID ingressPort,
+      DropCounterFn dropCounter) {
+    auto before = dropCounter(getLatestPortStats(ingressPort));
+    this->getAgentEnsemble()->ensureSendPacketOutOfPort(
+        std::move(txPacket), ingressPort);
+    WITH_RETRIES({
+      EXPECT_EVENTUALLY_GT(
+          dropCounter(getLatestPortStats(ingressPort)), before);
+    });
   }
 };
 
@@ -823,6 +976,18 @@ TEST_F(AgentVxlanDecapTest, decapWithVxlanRouterMac) {
   verifyAcrossWarmBoots(setup, verify);
 }
 
+// remote-vtep - tunnel [default vrf] - local-vtep - hosts [overlay vrfs]
+// Phases 1 and 2 send VXLAN packets on the underlay port, and phases 3 to 6
+// on a port in an overlay VRF. Phases 4 and 5 show that a VXLAN packet to
+// the local VTEP that enters on an overlay port is decapped and routed in
+// the VRF of its VNI. The other phases drop the packet at ingress.
+// verifyNoDecap explains each phase.
+TEST_F(AgentVxlanDecapTest, decapUnknownVniAndOuterDstIp) {
+  auto setup = [this]() { setupNoDecap(); };
+  auto verify = [this]() { verifyNoDecap(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
 class AgentVxlanSnoopTest : public AgentVxlanTest {
  protected:
   // Inner traffic ingresses on ports 4 and 5, one per overlay
@@ -830,6 +995,14 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
   static inline const VrfPorts kSnoopVrfPorts{
       {kOverlayVrf, {4}},
       {kOverlayVrf2, {5}}};
+
+  // The snooper count is the check here, so these tests skip the
+  // egress stats wait of ensureSendPacketOutOfPort, which costs
+  // 2 s per packet.
+  void sendPacketOutOfPortAsync(std::unique_ptr<TxPacket> pkt, PortID port) {
+    this->getAgentEnsemble()->sendPacketAsync(
+        std::move(pkt), PortDescriptor(port), std::nullopt);
+  }
 
   std::vector<ProductionFeature> getProductionFeaturesVerified()
       const override {
@@ -860,7 +1033,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
   void setupEncapSnoop() {
     bindVrfPorts(kSnoopVrfPorts);
     auto cfg = this->initialConfig(*this->getAgentEnsemble());
-    programHashObject(cfg);
+    programQueuePairHashObject(cfg);
     applyEgressMirror(cfg, {logicalPort(0)});
     addVxlanRoute(0, kRemoteVtep, kOverlayPrefix, stationMac(), kVni);
   }
@@ -912,8 +1085,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           kOverlayDst,
           static_cast<uint16_t>(8000 + i),
           8001);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(4));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
     }
     for (int i = 0; i < kNumFlows; ++i) {
       auto packet = makeInnerPacket(
@@ -921,8 +1093,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           kOverlayDst,
           static_cast<uint16_t>(9000 + i),
           8001);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(5));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(5));
     }
     int fromFirstVrf = 0;
     int fromSecondVrf = 0;
@@ -964,8 +1135,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           kOverlayDst,
           static_cast<uint16_t>(8000 + i),
           8001);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(4));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
     }
     std::set<uint16_t> sports;
     int captured = utility::verifySnoopedVxlanPackets(
@@ -997,8 +1167,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
       for (int i = 0; i < kNumRepeatPackets; ++i) {
         auto packet = makeInnerPacket(
             folly::IPAddressV6("100::10"), kOverlayDst, 8000, 8001);
-        this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-            std::move(packet), logicalPort(4));
+        sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
       }
       repeatCaptured = utility::verifySnoopedVxlanPackets(
           snooper,
@@ -1013,6 +1182,47 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
       EXPECT_EVENTUALLY_EQ(repeatCaptured, kNumRepeatPackets);
       EXPECT_EVENTUALLY_EQ(repeatSports.size(), 1);
     });
+
+    // Third phase: RoCE packets identical except for the BTH
+    // destination queue pair, which sits in the UDP payload outside
+    // the inner 5-tuple. The sport varies only because the hash
+    // object carries the queue pair UDF group. Filtering on the
+    // RoCE port skips leftovers from the earlier phases.
+    constexpr int kNumQueuePairs = 64;
+    for (int queuePair = 0; queuePair < kNumQueuePairs; ++queuePair) {
+      auto packet = makeInnerPacket(
+          folly::IPAddressV6("100::10"),
+          kOverlayDst,
+          8000,
+          utility::kUdfL4DstPort,
+          0,
+          64,
+          utility::makeRocePayload(
+              utility::kUdfRoceOpcodeAck,
+              utility::kRoceReserved,
+              std::nullopt,
+              queuePair));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
+    }
+    std::set<uint16_t> queuePairSports;
+    int queuePairCaptured = utility::verifySnoopedVxlanPackets(
+        snooper,
+        kNumQueuePairs,
+        [&](const utility::EthFrame&, const utility::VxlanPacket& vxlan) {
+          const auto& innerV6 = vxlan.innerFrame.v6PayLoad();
+          if (!innerV6.has_value() || !innerV6->udpPayload().has_value() ||
+              innerV6->udpPayload()->header().dstPort !=
+                  utility::kUdfL4DstPort) {
+            return false;
+          }
+          queuePairSports.insert(vxlan.udp.header().srcPort);
+          return true;
+        });
+    XLOG(INFO) << "UDP sport queue pair capture: " << queuePairCaptured
+               << " VXLAN packets, " << queuePairSports.size()
+               << " distinct source ports";
+    EXPECT_GT(queuePairCaptured, 0);
+    EXPECT_GE(queuePairSports.size(), 2);
   }
 
   void verifyUniformHeaderCopy(const folly::MacAddress& innerDstMac) {
@@ -1040,8 +1250,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           probe.dstPort,
           probe.trafficClass,
           probe.hopLimit);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(packet), logicalPort(4));
+      sendPacketOutOfPortAsync(std::move(packet), logicalPort(4));
     }
     int verified = utility::verifySnoopedVxlanPackets(
         snooper,
@@ -1139,8 +1348,7 @@ class AgentVxlanSnoopTest : public AgentVxlanTest {
           probe.outerTrafficClass,
           static_cast<uint8_t>((10 << 2) | 0x2),
           probe.outerHopLimit);
-      this->getAgentEnsemble()->ensureSendPacketOutOfPort(
-          std::move(txPacket), logicalPort(0));
+      sendPacketOutOfPortAsync(std::move(txPacket), logicalPort(0));
     }
     int verified = utility::verifySnoopedDecapPackets(
         snooper,

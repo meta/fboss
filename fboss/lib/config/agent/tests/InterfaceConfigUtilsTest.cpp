@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "fboss/agent/FbossError.h"
+#include "fboss/agent/hw/switch_asics/ChenabAsic.h"
 #include "fboss/agent/hw/switch_asics/P200Asic.h"
 #include "fboss/agent/hw/switch_asics/Qumran4DAsic.h"
 #include "fboss/agent/hw/switch_asics/Tomahawk5Asic.h"
@@ -68,6 +69,40 @@ TEST(InterfaceConfigUtilsTest, createVlanInterfaceConfigSetsBasicFields) {
   EXPECT_EQ(*intf.mtu(), 9000);
   EXPECT_FALSE(intf.mac().has_value());
   EXPECT_TRUE(intf.ipAddresses()->empty());
+}
+
+TEST(InterfaceConfigUtilsTest, createPortInterfaceConfigSetsBasicFields) {
+  const auto intf =
+      utility::createPortInterfaceConfig(InterfaceID(2001), PortID(9));
+
+  EXPECT_EQ(*intf.name(), "2001");
+  EXPECT_EQ(*intf.intfID(), 2001);
+  EXPECT_EQ(*intf.vlanID(), 0);
+  EXPECT_EQ(*intf.type(), cfg::InterfaceType::PORT);
+  ASSERT_TRUE(intf.portID().has_value());
+  EXPECT_EQ(*intf.portID(), 9);
+  EXPECT_EQ(*intf.routerID(), 0);
+  EXPECT_EQ(*intf.scope(), cfg::Scope::LOCAL);
+  EXPECT_EQ(*intf.mtu(), 9000);
+  EXPECT_FALSE(intf.mac().has_value());
+  EXPECT_TRUE(intf.ipAddresses()->empty());
+}
+
+TEST(
+    InterfaceConfigUtilsTest,
+    getDefaultInterfaceTypeSelectsPortOnlyForChenab) {
+  ChenabAsic chenab(
+      0, makeSwitchInfo(cfg::AsicType::ASIC_TYPE_CHENAB, cfg::SwitchType::NPU));
+  Tomahawk5Asic tomahawk5(
+      0,
+      makeSwitchInfo(cfg::AsicType::ASIC_TYPE_TOMAHAWK5, cfg::SwitchType::NPU));
+  P200Asic p200(
+      0, makeSwitchInfo(cfg::AsicType::ASIC_TYPE_P200, cfg::SwitchType::NPU));
+
+  EXPECT_EQ(utility::getDefaultInterfaceType(chenab), cfg::InterfaceType::PORT);
+  EXPECT_EQ(
+      utility::getDefaultInterfaceType(tomahawk5), cfg::InterfaceType::VLAN);
+  EXPECT_EQ(utility::getDefaultInterfaceType(p200), cfg::InterfaceType::VLAN);
 }
 
 TEST(

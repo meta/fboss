@@ -795,7 +795,11 @@ const std::vector<sai_stat_id_t>& SaiPortTraits::llrExtensionStats() {
 #if SAI_API_VERSION >= SAI_VERSION(1, 10, 3)
 std::optional<sai_attr_id_t>
 SaiPortTraits::Attributes::AttributeExtOperStatusLatch::operator()() {
+#if defined(BRCM_SAI_SDK_XGS_GTE_16_2)
+  return SAI_PORT_ATTR_EXT_OPER_STATUS_LATCH;
+#else
   return std::nullopt;
+#endif
 }
 #endif
 } // namespace facebook::fboss

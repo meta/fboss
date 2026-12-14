@@ -23,6 +23,7 @@ add_library(agent_ensemble_link_tests
   fboss/agent/test/link_tests/AgentEnsembleLinkDebounceTests.cpp
   fboss/agent/test/link_tests/AgentEnsembleLoopbackTest.cpp
   fboss/agent/test/link_tests/AgentEnsembleCbfcLinkTest.cpp
+  fboss/agent/test/link_tests/AgentEnsembleLlrLinkTest.cpp
   fboss/agent/test/link_tests/oss/TransceiverQuirks.cpp
 )
 

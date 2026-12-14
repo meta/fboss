@@ -318,6 +318,8 @@ struct AclEntryFields {
   41: optional switch_config.AclIpMatch dstIpWithMask;
   42: optional switch_config.AclIpV6WordMatch dstIpV6Word1WithMask;
   43: optional switch_config.AclIpV6WordMatch dstIpV6Word0WithMask;
+  46: optional switch_config.AclIpV6WordMatch dstIpV6Word3WithMask;
+  47: optional switch_config.AclIpV6WordMatch dstIpV6Word2WithMask;
 }
 
 struct NamedNextHopGroupAndID {
@@ -607,6 +609,7 @@ struct SwitchSettingsFields {
   66: optional string vxlanRouterMac;
   67: bool staticFdbEvictDynamic = false;
   68: optional i32 maxNeighborsPerPort;
+  69: optional switch_config.CsigConfig csigConfig;
 }
 
 struct RoutePrefix {

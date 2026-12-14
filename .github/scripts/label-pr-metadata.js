@@ -5,6 +5,9 @@ const fs = require('fs');
 const PROJECTS_PATH = '.github/pr-projects.json';
 const PROJECT_LABEL_PREFIX = 'project:';
 const PROJECT_LABEL_COLOR = '1d76db';
+const UNKNOWN_VENDOR_LABEL = 'unknown-vendor';
+const UNKNOWN_PROJECT_LABEL = 'unknown-project';
+const UNKNOWN_LABEL_COLOR = 'd93f0b';
 const WARNING_COMMENT_MARKER = '<!-- fboss-pr-metadata-warning -->';
 
 async function removeLabel(github, params) {
@@ -54,11 +57,39 @@ module.exports = async function labelPullRequestMetadata({
     const normalizedName = name.toLowerCase();
     return (
       validCompanies.includes(normalizedName) ||
-      normalizedName.startsWith(PROJECT_LABEL_PREFIX)
+      normalizedName.startsWith(PROJECT_LABEL_PREFIX) ||
+      normalizedName === UNKNOWN_VENDOR_LABEL ||
+      normalizedName === UNKNOWN_PROJECT_LABEL
     );
   };
 
   async function reconcileManagedLabels(desiredLabels) {
+    const labelsToCreate = [...desiredLabels].filter(
+      name => !validCompanies.includes(name),
+    );
+    if (labelsToCreate.length > 0) {
+      const repositoryLabels = await github.paginate(
+        github.rest.issues.listLabelsForRepo,
+        {owner, repo, per_page: 100},
+      );
+      for (const name of labelsToCreate) {
+        if (repositoryLabels.some(label => label.name.toLowerCase() === name)) {
+          continue;
+        }
+        const isProject = name.startsWith(PROJECT_LABEL_PREFIX);
+        await createLabel(github, {
+          owner,
+          repo,
+          name,
+          color: isProject ? PROJECT_LABEL_COLOR : UNKNOWN_LABEL_COLOR,
+          description: isProject
+            ? `FBOSS project: ${name.slice(PROJECT_LABEL_PREFIX.length)}`
+            : name === UNKNOWN_VENDOR_LABEL
+              ? 'Unrecognized vendor in the PR title'
+              : 'Unrecognized project in the PR title',
+        });
+      }
+    }
     const managedLabels = currentLabels.filter(({name}) =>
       isManagedLabel(name),
     );
@@ -71,6 +102,14 @@ module.exports = async function labelPullRequestMetadata({
           name,
         });
       }
+    }
+    if (desiredLabels.size > 0) {
+      await github.rest.issues.addLabels({
+        owner,
+        repo,
+        issue_number: issueNumber,
+        labels: [...desiredLabels],
+      });
     }
   }
 
@@ -139,55 +178,34 @@ module.exports = async function labelPullRequestMetadata({
 
   const company = match[1].trim().toLowerCase();
   const project = match[2].trim().toLowerCase();
-  if (!validCompanies.includes(company)) {
-    await reconcileManagedLabels(new Set());
-    core.warning(`Company name "${match[1].trim()}" is not recognized.`);
+  const knownCompany = validCompanies.includes(company);
+  const knownProject = validProjects.has(project);
+  if (!knownCompany || !knownProject) {
+    const desiredLabels = new Set(knownCompany ? [company] : []);
+    const problems = [];
+    if (!knownCompany) {
+      desiredLabels.add(UNKNOWN_VENDOR_LABEL);
+      problems.push('company');
+      core.warning(`Company name "${match[1].trim()}" is not recognized.`);
+    }
+    if (!knownProject) {
+      desiredLabels.add(UNKNOWN_PROJECT_LABEL);
+      problems.push('project');
+      core.warning(
+        `Project name "${match[2].trim()}" is not recognized. ` +
+          `See supported companies and projects: ${configUrl}.`,
+      );
+    }
+    await reconcileManagedLabels(desiredLabels);
     await reconcileWarningComment(
-      'the company name in your PR title is not recognized.',
-    );
-    return;
-  }
-  if (!validProjects.has(project)) {
-    await reconcileManagedLabels(new Set([company]));
-    await github.rest.issues.addLabels({
-      owner,
-      repo,
-      issue_number: issueNumber,
-      labels: [company],
-    });
-    core.warning(
-      `Project name "${match[2].trim()}" is not recognized. ` +
-        `See supported companies and projects: ${configUrl}.`,
-    );
-    await reconcileWarningComment(
-      'the project name in your PR title is not recognized.',
+      `the ${problems.join(' and ')} ${problems.length === 1 ? 'name' : 'names'} ` +
+        `in your PR title ${problems.length === 1 ? 'is' : 'are'} not recognized.`,
     );
     return;
   }
 
   const projectLabel = `${PROJECT_LABEL_PREFIX}${project}`;
-  const repositoryLabels = await github.paginate(
-    github.rest.issues.listLabelsForRepo,
-    {owner, repo, per_page: 100},
-  );
-  if (!repositoryLabels.some(({name}) => name.toLowerCase() === projectLabel)) {
-    await createLabel(github, {
-      owner,
-      repo,
-      name: projectLabel,
-      color: PROJECT_LABEL_COLOR,
-      description: `FBOSS project: ${project}`,
-    });
-  }
-
   await reconcileManagedLabels(new Set([company, projectLabel]));
-
-  await github.rest.issues.addLabels({
-    owner,
-    repo,
-    issue_number: issueNumber,
-    labels: [company, projectLabel],
-  });
   core.info(`Added labels "${company}" and "${projectLabel}".`);
   await reconcileWarningComment(null);
 };

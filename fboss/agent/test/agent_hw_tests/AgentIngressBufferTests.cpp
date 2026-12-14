@@ -83,7 +83,7 @@ std::vector<cfg::PortPgConfig> getPortPgConfig(
     }
     pgConfig.minLimitBytes() =
         (kPgMinLimitCells + queueId + deltaValue) * mmuCellBytes;
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       pgConfig.resumeBytes() =
           (kPgResumeCells + queueId + deltaValue) * mmuCellBytes;
     } else {

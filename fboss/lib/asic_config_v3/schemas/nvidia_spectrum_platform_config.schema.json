@@ -1,0 +1,63 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/meta/fboss/blob/main/fboss/lib/asic_config_v3/schemas/nvidia_spectrum_platform_config.schema.json",
+    "title": "NVIDIA Spectrum Platform Config",
+    "description": "Per-platform configuration of an NVIDIA Spectrum platform. The ASIC config is not generated: each variant names a raw, vendor-provided ASIC config file, such as the SDK XML, which fboss2 config gen agent copies unchanged into AsicConfig.common.",
+    "type": "object",
+    "required": ["platform_name", "vendor", "asic", "variants"],
+    "additionalProperties": false,
+    "properties": {
+        "platform_name": {
+            "type": "string",
+            "description": "Platform identifier. Must match the platform directory name under fboss/configs/platforms/<system_vendor>/."
+        },
+        "vendor": {
+            "const": "nvidia",
+            "description": "ASIC vendor identifier."
+        },
+        "asic": {
+            "type": "string",
+            "enum": ["spectrum4", "spectrum6"],
+            "description": "ASIC identifier: spectrum4 is ASIC_TYPE_CHENAB and spectrum6 is ASIC_TYPE_CHENAB2."
+        },
+        "defaults": {
+            "$ref": "#/$defs/variant",
+            "description": "Fields inherited by every variant. A variant's fields override these."
+        },
+        "variants": {
+            "type": "object",
+            "description": "Named configuration variants for this platform.",
+            "minProperties": 1,
+            "propertyNames": {
+                "minLength": 1
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/variant"
+            }
+        }
+    },
+    "$defs": {
+        "variant": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "asic_config_params": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "config_type": {
+                            "type": "string",
+                            "enum": ["KEY_VALUE_CONFIG", "JSON_CONFIG", "YAML_CONFIG"],
+                            "description": "Selects how the raw ASIC config file becomes the AsicConfigEntry: KEY_VALUE_CONFIG uses it as the config map entry keyed by the file name; JSON_CONFIG and YAML_CONFIG use its contents as jsonConfig or yamlConfig."
+                        }
+                    }
+                },
+                "raw_asic_config": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*$",
+                    "description": "File name of the raw ASIC config in this platform's asic_config directory (or its facebook subdirectory), for example minipack3n.xml."
+                }
+            }
+        }
+    }
+}

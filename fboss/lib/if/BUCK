@@ -1,5 +1,7 @@
 load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+load("@fbcode_macros//build_defs:cpp_unittest.bzl", "cpp_unittest")
 load("@fbcode_macros//build_defs:thrift_library.bzl", "thrift_library")
+load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
 
 oncall("fboss_agent_push")
 
@@ -100,6 +102,7 @@ cpp_library(
         "LinkQsfpTestPortInfoUtils.h",
     ],
     deps = [
+        "fbsource//third-party/fmt:fmt",
         ":link_qsfp_test_port_info-cpp2-types",
         "//common/fbwhoami:fb_who_am_i",
         "//fboss/qsfp_service/if:transceiver-cpp2-types",
@@ -107,6 +110,17 @@ cpp_library(
         "//thrift/lib/cpp/util:enum_utils",
     ],
     exported_deps = [],
+)
+
+cpp_unittest(
+    name = "link_qsfp_test_port_info_utils_test",
+    srcs = ["facebook/tests/LinkQsfpTestPortInfoUtilsTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        ":link_qsfp_test_port_info-cpp2-types",
+        ":link_qsfp_test_port_info_utils",
+        "//fboss/qsfp_service/if:transceiver-cpp2-types",
+    ],
 )
 
 thrift_library(

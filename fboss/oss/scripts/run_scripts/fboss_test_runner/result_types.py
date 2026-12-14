@@ -39,6 +39,7 @@ class GtestResult:
     duration_ms: int
     # Exact name emitted by --list_tests and accepted by --filter.
     filter_name: str | None = None
+    message: str = ""
 
     @property
     def mapped_status(self) -> str:
@@ -76,6 +77,8 @@ class RunOutcome:
 
     console_output: str
     results: list[GtestResult]
+    # A graceful warmboot exit can precede gtest's completion line.
+    warmboot_prepared: bool = False
 
 
 @dataclass

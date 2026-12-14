@@ -22,6 +22,7 @@ namespace facebook::fboss {
 using namespace neteng::fboss::bgp::thrift;
 
 struct CmdShowBgpStreamSubscriberTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_PEERID_LIST;
@@ -56,10 +57,9 @@ class CmdShowBgpStreamSubscriber : public CmdHandler<
     return {"1"};
   }
 
-  void printOutput(RetType& peerIds) {
+  void printOutput(const RetType& peerIds, std::ostream& out = std::cout) {
     if (!peerIds.empty()) {
-      std::cout
-          << fmt::format(
+      out << fmt::format(
                  "Missing policy argument: fboss2 show bgp stream subscriber {} pre-policy/post-policy",
                  peerIds[0])
           << std::endl;

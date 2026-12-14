@@ -205,7 +205,7 @@ void setupBufferPoolConfig(
   cfg::BufferPoolConfig poolConfig;
   // provide small shared buffer size
   // idea is to hit the limit and trigger XOFF (PFC)
-  if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     // Round up the configured buffer size to the nearest multiple of unit size
     auto unit = asic->getPacketBufferUnitSize();
     auto roundUp = [unit](int size) {

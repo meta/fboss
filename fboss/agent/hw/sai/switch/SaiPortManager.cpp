@@ -4619,7 +4619,8 @@ SaiPortManager::ExtOperStatusLatchWarmBootState
 SaiPortManager::snapshotExtOperStatusLatch() {
   ExtOperStatusLatchWarmBootState baseline;
   for (const auto& [portId, portHandle] : handles_) {
-    if (!portHandle || !portHandle->port) {
+    if (!portHandle || !portHandle->port ||
+        getPortType(portId) != cfg::PortType::INTERFACE_PORT) {
       continue;
     }
     auto status = getExtOperStatusLatch(portHandle->port->adapterKey());
@@ -4638,7 +4639,8 @@ void SaiPortManager::updateExtOperStatusLatchAfterWarmBoot(
 
   for (const auto& [portId, preWarmBootStatus] : baseline) {
     const auto* portHandle = getPortHandle(portId);
-    if (!portHandle || !portHandle->port) {
+    if (!portHandle || !portHandle->port ||
+        getPortType(portId) != cfg::PortType::INTERFACE_PORT) {
       continue;
     }
     const auto postWarmBootStatus =

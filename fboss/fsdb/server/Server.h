@@ -36,11 +36,17 @@ std::shared_ptr<ServiceHandler> createThriftHandler(
 
 std::shared_ptr<apache::thrift::ThriftServer> createThriftServer(
     std::shared_ptr<FsdbConfig> fsdbConfig,
-    std::shared_ptr<ServiceHandler> handler);
+    std::shared_ptr<ServiceHandler> handler,
+    std::shared_ptr<apache::thrift::AsyncProcessorFactory> processor);
+
+// Used by the Meta listener after choosing whether to expose ConfigControl.
+std::shared_ptr<apache::thrift::AsyncProcessorFactory> createThriftProcessor(
+    std::shared_ptr<ServiceHandler> handler,
+    bool serveConfigControl);
 
 void startThriftServer(
-    std::shared_ptr<apache::thrift::ThriftServer> server,
-    std::shared_ptr<ServiceHandler> handler);
+    std::shared_ptr<FsdbConfig> fsdbConfig,
+    bool enableConfigControl);
 
 std::shared_ptr<FsdbConfig> parseConfig(int argc, char** argv);
 

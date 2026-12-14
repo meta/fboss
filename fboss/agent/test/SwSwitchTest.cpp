@@ -127,6 +127,52 @@ TEST_F(SwSwitchTest, PhyInfoLinkFlapCountFromLinkScanCallbacks) {
       linkStateFlapCount);
 }
 
+TEST_F(SwSwitchTest, PhyInfoInErrorsFromHwPortStats) {
+  const PortID portId{1};
+  phy::PhyInfo phyInfo;
+  phyInfo.state() = phy::PhyState();
+  phyInfo.state()->name() = "port1";
+  phyInfo.stats() = phy::PhyStats();
+  ON_CALL(*getMockHw(sw), updateAllPhyInfoImpl())
+      .WillByDefault(Return(std::map<PortID, phy::PhyInfo>{{portId, phyInfo}}));
+  constexpr int64_t kInErrors = 1234;
+  HwPortStats hwPortStats;
+  hwPortStats.inErrors_() = kInErrors;
+  ON_CALL(*getMockHw(sw), getPortStats())
+      .WillByDefault(Return(
+          folly::F14FastMap<std::string, HwPortStats>{{"port1", hwPortStats}}));
+
+  sw->updateStats();
+
+  std::vector<PortID> portIds{portId};
+  auto phyInfos = sw->getIPhyInfo(portIds);
+  ASSERT_EQ(phyInfos.size(), 1);
+  EXPECT_EQ(phyInfos.at(portId).stats()->inErrors().value(), kInErrors);
+  auto agentStats = sw->fillFsdbStats();
+  EXPECT_EQ(agentStats.phyStats()->at("port1").inErrors().value(), kInErrors);
+}
+
+TEST_F(SwSwitchTest, PhyInfoInErrorsUnsetWhenUninitialized) {
+  const PortID portId{1};
+  phy::PhyInfo phyInfo;
+  phyInfo.state() = phy::PhyState();
+  phyInfo.state()->name() = "port1";
+  phyInfo.stats() = phy::PhyStats();
+  ON_CALL(*getMockHw(sw), updateAllPhyInfoImpl())
+      .WillByDefault(Return(std::map<PortID, phy::PhyInfo>{{portId, phyInfo}}));
+  ON_CALL(*getMockHw(sw), getPortStats())
+      .WillByDefault(Return(
+          folly::F14FastMap<std::string, HwPortStats>{
+              {"port1", HwPortStats{}}}));
+
+  sw->updateStats();
+
+  std::vector<PortID> portIds{portId};
+  auto phyInfos = sw->getIPhyInfo(portIds);
+  ASSERT_EQ(phyInfos.size(), 1);
+  EXPECT_FALSE(phyInfos.at(portId).stats()->inErrors().has_value());
+}
+
 ACTION(ThrowException) {
   throw std::exception();
 }

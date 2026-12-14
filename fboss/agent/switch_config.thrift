@@ -589,6 +589,8 @@ enum AclLookupClassPort {
   CLASS_PORT_UNCONSTRAINED = 0,
   CLASS_PORT_RESTRICTED = 1,
   CLASS_PORT_BLOCKED = 2,
+  CLASS_PORT_TENANT = 3,
+  CLASS_PORT_QUARANTINE = 4,
 }
 
 enum PacketLookupResultType {
@@ -783,6 +785,15 @@ struct AclEntry {
    */
   43: optional AclIpV6WordMatch dstIpV6Word1WithMask;
   44: optional AclIpV6WordMatch dstIpV6Word0WithMask;
+
+  /*
+   * dstIpV6Word3WithMask matches destination IPv6 bits 127:96, and
+   * dstIpV6Word2WithMask matches bits 95:64, with the same word layout as
+   * dstIpV6Word3 and dstIpV6Word2. Cannot be combined with dstIp,
+   * dstIpWithMask, dstIpV6Word3 or dstIpV6Word2.
+   */
+  47: optional AclIpV6WordMatch dstIpV6Word3WithMask;
+  48: optional AclIpV6WordMatch dstIpV6Word2WithMask;
 }
 
 enum AclTableActionType {
@@ -1924,6 +1935,16 @@ enum AsicType {
   ASIC_TYPE_P200 = 26,
 }
 
+enum AsicVendor {
+  ASIC_VENDOR_BCM = 1,
+  ASIC_VENDOR_TAJO = 2,
+  ASIC_VENDOR_CREDO = 3,
+  ASIC_VENDOR_MARVELL = 4,
+  ASIC_VENDOR_CHENAB = 5,
+  ASIC_VENDOR_MOCK = 6,
+  ASIC_VENDOR_FAKE = 7,
+}
+
 /**
  * The configuration for an interface
  */
@@ -2387,7 +2408,10 @@ struct SwitchSettings {
   // MAC OUIs used by meta for VM purpose.
   // When queue-per-host is enabled, MACs matching any OUI from this list could get any queue.
   17: list<string> metaMacOuis = [];
-  18: optional bool needL2EntryForNeighbor;
+  // Deprecated: the agent does not use this switch-wide setting.
+  // Resolved neighbors on VLAN interfaces need a companion L2 entry;
+  // those on PORT and SYSTEM_PORT interfaces do not.
+  18: optional bool needL2EntryForNeighbor_DEPRECATED;
   // Once the SRAM free buffers fall below this threshold,
   // specified as a percent of total SRAM buffers, send XOFF.
   19: optional byte sramGlobalFreePercentXoffThreshold;

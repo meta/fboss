@@ -31,9 +31,11 @@ using AclStatGetFunc = std::function<int64_t(
 
 std::string kDefaultAclTable();
 
-std::string kTtldAclTable();
-
 std::string kIpv6AclTable();
+
+// Q4D/J4 keep IPv6 entries in a dedicated IPv6 table: the default table is
+// IPv4 only there.
+std::string getIpv6AclTableName(const HwAsic& asic);
 
 cfg::AclEntry* addAclEntry(
     cfg::SwitchConfig* cfg,
@@ -115,11 +117,6 @@ cfg::AclTable* addAclTable(
     const std::vector<cfg::AclTableActionType>& actionTypes,
     const std::vector<cfg::AclTableQualifier>& qualifiers,
     const std::vector<std::string>& udfGroups = {});
-
-cfg::AclTable* addTtldAclTable(
-    cfg::SwitchConfig* cfg,
-    cfg::AclStage aclStage,
-    const int aclTablePriority);
 
 cfg::AclTable* getAclTable(
     cfg::SwitchConfig& cfg,
@@ -217,8 +214,6 @@ cfg::AclTableGroup* FOLLY_NULLABLE
 getAclTableGroup(cfg::SwitchConfig& config, cfg::AclStage aclStage);
 
 void setupDefaultAclTableGroups(cfg::SwitchConfig& config);
-
-void setupDefaultPostLookupIngressAclTableGroup(cfg::SwitchConfig& config);
 
 void setupDefaultIngressAclTableGroup(cfg::SwitchConfig& config);
 

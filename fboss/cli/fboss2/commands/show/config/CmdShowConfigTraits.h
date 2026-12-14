@@ -17,6 +17,7 @@
 namespace facebook::fboss {
 
 struct CmdShowConfigTraits : public ReadCommandTraits, public CliDocsExempt {
+  using Tags = CliTags<CliTag::System>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
@@ -25,6 +26,7 @@ struct CmdShowConfigTraits : public ReadCommandTraits, public CliDocsExempt {
 
 struct CmdShowConfigVersionTraits : public ReadCommandTraits,
                                     public CliDocsExempt {
+  using Tags = CliTags<CliTag::System>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
@@ -33,6 +35,7 @@ struct CmdShowConfigVersionTraits : public ReadCommandTraits,
 
 struct CmdShowConfigDynamicTraits : public ReadCommandTraits,
                                     public CliDocsExempt {
+  using Tags = CliTags<CliTag::System>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

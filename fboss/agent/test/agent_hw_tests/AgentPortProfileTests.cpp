@@ -57,8 +57,7 @@ class AgentPortProfileTest : public AgentHwTest {
   static bool programProfileInInitialConfig(const AgentEnsemble& ensemble) {
     auto l3Asics = ensemble.getHwAsicTable()->getL3Asics();
     return !l3Asics.empty() &&
-        l3Asics.front()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+        l3Asics.front()->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB;
   }
 
   cfg::SwitchConfig initialConfig(

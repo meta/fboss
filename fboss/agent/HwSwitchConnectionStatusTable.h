@@ -8,7 +8,12 @@
  *
  */
 #pragma once
+#include <atomic>
+#include <condition_variable>
+#include <functional>
 #include <memory>
+#include <mutex>
+#include <set>
 #include <string>
 
 #include "fboss/agent/types.h"
@@ -19,9 +24,19 @@ class SwSwitch;
 
 class HwSwitchConnectionStatusTable {
  public:
-  explicit HwSwitchConnectionStatusTable(SwSwitch* sw) : sw_(sw) {}
+  // Called, instead of exiting for cold boot, when the last HwSwitch
+  // disconnects and every HwSwitch sent a graceful exit notification first.
+  // Returns false if it did not start an exit, in which case SwSwitch exits
+  // for cold boot as before. The default sends SIGTERM to this process once
+  // SwSwitch is configured, which runs the sw agent's regular graceful exit.
+  using ExitForWarmBootFn = std::function<bool()>;
+  explicit HwSwitchConnectionStatusTable(
+      SwSwitch* sw,
+      ExitForWarmBootFn exitForWarmBoot = nullptr);
   void connected(SwitchID switchId);
-  bool disconnected(SwitchID switchId);
+  // gracefulExit: the HwSwitch sent a graceful exit notification, i.e. it is
+  // being stopped for warm boot rather than having crashed.
+  bool disconnected(SwitchID switchId, bool gracefulExit = false);
   // Blocks until at least numSwitches are connected. One is enough for a
   // caller that just needs somewhere to send to. A caller that fans an update
   // out to every switch has to ask for all of them, because a switch that has
@@ -30,12 +45,26 @@ class HwSwitchConnectionStatusTable {
   bool waitUntilHwSwitchConnected(size_t numSwitches = 1);
   void cancelWait();
   int getConnectionStatus(SwitchID switchId);
+  // Whether SwSwitch is exiting for warm boot because every HwSwitch exited
+  // gracefully. The sw agent then exits non-zero, so that its service manager
+  // restarts it through its restart policy instead of treating it as stopped.
+  bool exitingForWarmBootAfterGracefulHwExits() const {
+    return exitingForWarmBootAfterGracefulHwExits_;
+  }
 
  private:
+  bool exitForWarmBootOnSigTerm();
+  [[noreturn]] void exitForColdBoot();
+
   std::set<SwitchID> connectedSwitches_;
+  // Switches whose last disconnect was not preceded by a graceful exit
+  // notification and that have not reconnected since.
+  std::set<SwitchID> ungracefullyDisconnectedSwitches_;
   std::condition_variable hwSwitchConnectedCV_;
   std::mutex hwSwitchConnectedMutex_;
   bool connectionWaitCancelled_{false};
   SwSwitch* sw_;
+  ExitForWarmBootFn exitForWarmBoot_;
+  std::atomic<bool> exitingForWarmBootAfterGracefulHwExits_{false};
 };
 } // namespace facebook::fboss

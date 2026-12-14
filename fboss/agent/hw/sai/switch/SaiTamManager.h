@@ -84,6 +84,7 @@ class SaiTamManager {
 
   void addMirrorOnDropReport(const std::shared_ptr<MirrorOnDropReport>& report);
 
+  void programCsig(const std::optional<cfg::CsigConfig>& config);
   void clearCsig();
 #if SAI_API_VERSION >= SAI_VERSION(1, 18, 1) && !defined(CHENAB_SAI_SDK)
   void programCsigProfiles(

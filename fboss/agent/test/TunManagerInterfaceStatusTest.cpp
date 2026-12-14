@@ -26,7 +26,7 @@
 
 #include <folly/ScopeGuard.h>
 #include <folly/logging/LoggerDB.h>
-#include <folly/logging/test/TestLogHandler.h>
+#include <folly/logging/testing/TestLogHandler.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 

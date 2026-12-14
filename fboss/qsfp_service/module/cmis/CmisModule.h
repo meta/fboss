@@ -902,9 +902,11 @@ class CmisModule : public QsfpModule {
    * workaround for ZR modules where the PCS alignment marker
    * mode, when in termination mode, could cause misalignment and the
    * port does not come up. (only PCS errors are seen, no FEC errors).
-   * This will be removed from the code once we get a FW fix.
+   * This will be removed from the code after 10.40.21 roll out is complete.
    */
   void setPcsToAmTransparent();
+
+  void setCustomTunableSettings();
 
   /*
    * Read the datapath latched flags for each port and OR them into
@@ -1082,6 +1084,8 @@ class CmisModule : public QsfpModule {
       std::optional<uint8_t> bank = std::nullopt);
 
  private:
+  friend class MockCmisModule;
+
   // no copy or assignment
   CmisModule(CmisModule const&) = delete;
   CmisModule& operator=(CmisModule const&) = delete;
@@ -1489,6 +1493,13 @@ class CmisModule : public QsfpModule {
       bool mediaSupported);
   // Drops the precoding read from a (re)discovered or reset module
   void clearPrecodingStateLocked();
+  // Whether the precoding the module reports for the port's active datapath
+  // matches its request. Reads the precoding through GET_Precoding, which also
+  // updates precodingOperationalState_. Lanes the module doesn't report are in
+  // sync, and modules without precoding support are always in sync.
+  bool isPortPrecodingInSyncLocked(
+      const std::string& portName,
+      uint8_t startHostLane);
 
   void clearTransceiverPrbsStats(const std::string& portName, phy::Side side)
       override;

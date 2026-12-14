@@ -297,6 +297,7 @@ cpp_library(
         "AgentPortBoundIngressAclTests.cpp",
         "AgentPortLedTests.cpp",
         "AgentPortProfileTests.cpp",
+        "AgentPortVlanMoveTests.cpp",
         "AgentPortlessInterfaceScopeTests.cpp",
         "AgentPrbsTests.cpp",
         "AgentQueuePerHostL2Tests.cpp",
@@ -396,7 +397,9 @@ cpp_library(
         "//fboss/agent/if:hw_ctrl-cpp2-clients",
         "//fboss/agent/packet:ether_type",
         "//fboss/agent/packet:ipproto",
+        "//fboss/agent/packet:sampled_packet_decoder",
         "//fboss/agent/packet:sflow_structs",
+        "//fboss/agent/packet/bcm:dnx_mod_header",
         "//fboss/agent/packet/bcm:xgs_psamp_mod",
         "//fboss/agent/packet/tajo:tajo_punt_header",
         "//fboss/agent/platforms/common:platform_mapping",
@@ -502,7 +505,7 @@ cpp_library(
 
 cpp_library(
     name = "agent_mirror_on_drop_stateful_test_src",
-    srcs = ["AgentMirrorOnDropStatefulTests.cpp"],
+    srcs = ["facebook/AgentMirrorOnDropStatefulTests.cpp"],
     # @lint-ignore BUCKLINT: retain gtest registrations from this library
     link_whole = True,
     deps = [

@@ -77,6 +77,12 @@ std::shared_ptr<SwitchState> MacTableManager::learnMac(
         state, l2Entry, L2EntryUpdateType::L2_ENTRY_UPDATE_TYPE_ADD);
   };
   const auto& port = l2Entry.getPort();
+  // The port may have left the VLAN after the HW learnt the MAC.
+  if (!MacTableUtils::getPortVlans(state, port).contains(l2Entry.getVlanID())) {
+    XLOG_EVERY_MS(DBG2, 5000)
+        << "Ignoring learn of " << l2Entry.str() << ": port is not in the VLAN";
+    return nullptr;
+  }
   if (MacTableUtils::isMacLimitErrorDisabled(state, port)) {
     sw->stats()->l2LearnPortLimitDrop();
     return nullptr;

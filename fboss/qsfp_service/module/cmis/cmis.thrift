@@ -378,4 +378,7 @@ enum CmisField {
   // Page 3Bh (banked per data path), Bytes 195-196: Latched host Tx/Rx alarms
   //   Bit 2: LOA, Bit 1: RF, Bit 0: LF
   DP_HOST_TX_RX_FLAGS = 478,
+
+  DATAPATH_HOST_CONFIG = 479,
+  RX_INGRESS_FREQ_TRACKING = 480,
 }

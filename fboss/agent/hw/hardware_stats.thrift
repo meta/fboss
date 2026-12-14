@@ -260,6 +260,10 @@ struct HwPortStats {
   123: optional i64 fabricLinkMonitoringDroppedPackets_;
   124: optional i64 fabricLinkMonitoringInvalidPayloadPackets_;
   125: optional i64 fabricLinkMonitoringNoPendingSeqNumPackets_;
+
+  // Ingress buffer watermarks in bytes, keyed by priority group ID.
+  126: map<i16, i64> pgSharedWatermarkBytes_ = {};
+  127: map<i16, i64> pgHeadroomWatermarkBytes_ = {};
 }
 
 struct HwSysPortStats {

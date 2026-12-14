@@ -37,6 +37,7 @@ cpp_library(
         "AgentEnsembleLinkDebounceTests.cpp",
         "AgentEnsembleLinkSanityTests.cpp",
         "AgentEnsembleLinkTest.cpp",
+        "AgentEnsembleLlrLinkTest.cpp",
         "AgentEnsembleLoopbackTest.cpp",
         "AgentEnsembleMacLearningTests.cpp",
         "AgentEnsembleOpenBmcUpgradeTests.cpp",

@@ -35,6 +35,11 @@
             "profileID": 38,
             "hasTransceiver": true
         },
+        "eth1/13/1": {
+            "neighbor": "eth1/7/1",
+            "profileID": 39,
+            "hasTransceiver": true
+        },
         "eth1/14/1": {
             "neighbor": "eth1/10/1",
             "profileID": 23,
@@ -358,6 +363,11 @@
         "eth1/65/1": {
             "neighbor": "eth1/65/1",
             "profileID": 23,
+            "hasTransceiver": true
+        },
+        "eth1/7/1": {
+            "neighbor": "eth1/13/1",
+            "profileID": 39,
             "hasTransceiver": true
         }
       },

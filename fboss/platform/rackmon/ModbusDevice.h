@@ -1,4 +1,4 @@
-// Copyright 2021-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #pragma once
 #include <nlohmann/json.hpp>
 #include <ctime>
@@ -39,27 +39,6 @@ struct ModbusRegisterFilter {
 
 class ModbusDevice;
 
-class ModbusSpecialHandler : public SpecialHandlerInfo {
-  uint8_t deviceAddress_;
-  time_t lastHandleTime_ = 0;
-  bool handled_ = false;
-  bool canHandle() {
-    if (period == -1) {
-      return !handled_;
-    }
-    return getTime() > (lastHandleTime_ + period);
-  }
-
-  virtual time_t getTime() {
-    return std::time(nullptr);
-  }
-
- public:
-  ModbusSpecialHandler(uint8_t deviceAddress) : deviceAddress_(deviceAddress) {}
-  virtual ~ModbusSpecialHandler() = default;
-  void handle(ModbusDevice& dev);
-};
-
 // Generic Device information
 struct ModbusDeviceInfo {
   uint8_t deviceAddress = 0;
@@ -96,7 +75,8 @@ class ModbusDevice {
   ModbusDeviceRawData info_;
   std::vector<RegisterStoreSpan> reloadPlan_{};
   mutable std::shared_mutex infoMutex_{};
-  std::vector<ModbusSpecialHandler> specialHandlers_{};
+  time_t lastTimeRefresh_{};
+  std::optional<TimeSyncConfig> timeSync_{};
   bool setBaudEnabled_ = true;
   const RegisterMap& registerMap_;
   std::atomic<bool> singleShotReload_{true};
@@ -109,6 +89,7 @@ class ModbusDevice {
   void forceReloadRegister(RegisterStore& registerStore, time_t reloadTime);
   void forceReloadPlan();
   bool reloadRegisterSpan(RegisterStoreSpan& span, bool singleShot);
+  void syncDeviceTime();
 
  protected:
   virtual time_t getCurrentTime() {
@@ -125,6 +106,10 @@ class ModbusDevice {
 
   virtual void
   command(Msg& req, Msg& resp, ModbusTime timeout = ModbusTime::zero());
+
+  Modbus& getInterface() const {
+    return interface_;
+  }
 
   uint8_t getDeviceAddress() const {
     return info_.deviceAddress;
@@ -162,6 +147,7 @@ class ModbusDevice {
   void reloadAllRegisters();
 
   bool isActive() const {
+    std::shared_lock lk(infoMutex_);
     return info_.mode == ModbusDeviceMode::ACTIVE;
   }
 

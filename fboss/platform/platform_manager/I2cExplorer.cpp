@@ -6,6 +6,7 @@
 #include <folly/FileUtil.h>
 #include <folly/String.h>
 #include <folly/logging/xlog.h>
+#include <algorithm>
 #include <filesystem>
 #include <stdexcept>
 
@@ -29,6 +30,10 @@ const std::map<std::string, int> kAmdAcpiPathToBusIndex = {
     {R"(\_SB_.I2CC)", 2},
     {R"(\_SB_.I2CD)", 3},
 };
+
+// On AMD, CPU_BUS@4 is PIIX4 SMBus port 0.
+const re2::RE2 kAmdPiix4AdapterRegex{"SMBus PIIX4 adapter port 0 at .*"};
+constexpr auto kAmdPiix4CpuBusName = "CPU_BUS@4";
 
 std::string getI2cAdapterName(const fs::path& busPath) {
   auto nameFile = busPath / "name";
@@ -110,8 +115,15 @@ std::map<std::string, uint16_t> I2cExplorer::resolveAmdCpuBusNums(
   // /sys/devices/platform/AMDI0010:*.
   //   \_SB_.I2CA → CPU_BUS@1
   //   \_SB_.I2CB → CPU_BUS@0
+  // PIIX4 SMBus port 0 is identified by adapter name under
+  // /sys/bus/i2c/devices.
   const auto platformRoot = fs::path("/sys/devices/platform");
+  const auto i2cDeviceRoot = fs::path("/sys/bus/i2c/devices");
   constexpr int maxRetries = 10;
+  const bool wantsPiix4 = std::find(
+                              i2cAdaptersFromCpu.begin(),
+                              i2cAdaptersFromCpu.end(),
+                              kAmdPiix4CpuBusName) != i2cAdaptersFromCpu.end();
 
   std::map<std::string, uint16_t> busNums;
 
@@ -159,6 +171,21 @@ std::map<std::string, uint16_t> I2cExplorer::resolveAmdCpuBusNums(
           busNums[virtualName] = busNum;
           break;
         }
+      }
+    }
+
+    if (wantsPiix4) {
+      for (const auto& dirEntry : fs::directory_iterator(i2cDeviceRoot)) {
+        if (!re2::RE2::FullMatch(
+                dirEntry.path().filename().string(), kI2cBusNameRegex) ||
+            !re2::RE2::FullMatch(
+                getI2cAdapterName(dirEntry.path()), kAmdPiix4AdapterRegex)) {
+          continue;
+        }
+        auto busNum = extractBusNumFromPath(dirEntry.path());
+        XLOG(INFO) << fmt::format(
+            "Resolved {} -> i2c-{}", kAmdPiix4CpuBusName, busNum);
+        busNums[kAmdPiix4CpuBusName] = busNum;
       }
     }
 

@@ -430,6 +430,19 @@ class AgentIpInIpEncapTunnelTest : public AgentHwTest {
     setupRouteToPort(ports[1], folly::IPAddressV6(kEncapDstIp), 64);
     // Default route → port 2 (non-encap egress)
     setupRouteToPort(ports[2], folly::IPAddressV6(), 0);
+    utility::EcmpSetupTargetedPorts6 ecmpHelper{getProgrammedState()};
+    const auto nextHop = ecmpHelper.nhop(PortDescriptor(ports[2]));
+    auto wrapper = getSw()->getRouteUpdater();
+    wrapper.addRoute(
+        RouterID(0),
+        folly::IPAddressV4(),
+        0,
+        ClientID::BGPD,
+        RouteNextHopEntry(
+            RouteNextHopSet{
+                ResolvedNextHop(nextHop.ip, nextHop.intf, ECMP_WEIGHT)},
+            AdminDistance::EBGP));
+    wrapper.program();
   }
 
   std::unique_ptr<TxPacket> makeTcpPacket(

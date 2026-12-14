@@ -990,7 +990,8 @@ class SwSwitch : public HwSwitchCallback {
 
   bool resolveArpHelper(
       const std::shared_ptr<Interface>& intf,
-      const folly::IPAddressV4& target);
+      const folly::IPAddressV4& target,
+      PortID ingressPort);
 
   bool sendNdpSolicitationHelper(
       std::shared_ptr<Interface> intf,
@@ -999,7 +1000,8 @@ class SwSwitch : public HwSwitchCallback {
 
   bool resolveNdpHelper(
       const std::shared_ptr<Interface>& intf,
-      const folly::IPAddressV6& target);
+      const folly::IPAddressV6& target,
+      PortID ingressPort);
 
   TeFlowStats getTeFlowStats();
 
@@ -1062,8 +1064,6 @@ class SwSwitch : public HwSwitchCallback {
 
   // used by tests to avoid having to reload config from disk
   void setConfig(std::unique_ptr<AgentConfig> config);
-
-  bool needL2EntryForNeighbor_DEPRECATED() const;
 
   SwSwitchWarmBootHelper* getWarmBootHelper() {
     return swSwitchWarmbootHelper_.get();

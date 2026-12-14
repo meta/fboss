@@ -197,13 +197,11 @@ RouterInterfaceSaiId SaiRouterInterfaceManager::addOrUpdatePortRouterInterface(
         static_cast<uint32_t>(swInterface->getMtu()));
   }
 
-  // SAI has no LAG specific router interface type: a router interface over an
-  // aggregate port is a port router interface whose PortId is a LAG object id.
-  SaiPortRouterInterfaceTraits::Attributes::PortId portIdAttribute =
-      swInterface->getType() == cfg::InterfaceType::SYSTEM_PORT
-      ? getSystemPortId(swInterface)
-      : (swInterface->getAggregatePortIDf() ? getAggregatePortId(swInterface)
-                                            : getPortId(swInterface));
+  const auto portDescriptorSaiId = getPortDescriptorSaiId(swInterface);
+  CHECK(portDescriptorSaiId.has_value())
+      << "A port must exist for port router interface " << swInterface->getID();
+  SaiPortRouterInterfaceTraits::Attributes::PortId portIdAttribute{
+      portDescriptorSaiId->intID()};
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 9, 0)
   // SAI_ROUTER_INTERFACE_ATTR_ADMIN_MPLS_STATE defaults to false, so MPLS must
@@ -250,6 +248,7 @@ RouterInterfaceSaiId SaiRouterInterfaceManager::addOrUpdatePortRouterInterface(
     portRouterInterfaceHandle->toMeRoutes = std::move(toMeRoutes);
   }
 
+  addSaiPortDescriptorToInterfaceID(*portDescriptorSaiId, swInterface->getID());
   handles_[swInterface->getID()] = std::move(portRouterInterfaceHandle);
 
   // Initialize stats if needed.
@@ -265,12 +264,47 @@ RouterInterfaceSaiId SaiRouterInterfaceManager::addOrUpdatePortRouterInterface(
   return portRouterInterface->adapterKey();
 }
 
+void SaiRouterInterfaceManager::addSaiPortDescriptorToInterfaceID(
+    const PortDescriptorSaiId& port,
+    InterfaceID id) {
+  auto [itr, inserted] = saiPortDescriptorToInterfaceID_.emplace(port, id);
+  if (!inserted) {
+    throw FbossError(
+        "SAI port descriptor ",
+        port.str(),
+        " already maps to interface ",
+        itr->second);
+  }
+}
+
+void SaiRouterInterfaceManager::removeSaiPortDescriptorToInterfaceID(
+    const PortDescriptorSaiId& port,
+    InterfaceID id) {
+  const auto itr = saiPortDescriptorToInterfaceID_.find(port);
+  if (itr != saiPortDescriptorToInterfaceID_.end() && itr->second == id) {
+    saiPortDescriptorToInterfaceID_.erase(itr);
+  }
+}
+
+std::optional<InterfaceID>
+SaiRouterInterfaceManager::getInterfaceIDForPortDescriptorIf(
+    const PortDescriptorSaiId& port) const {
+  const auto itr = saiPortDescriptorToInterfaceID_.find(port);
+  if (itr == saiPortDescriptorToInterfaceID_.end()) {
+    return std::nullopt;
+  }
+  return itr->second;
+}
+
 void SaiRouterInterfaceManager::removeRouterInterface(
     const std::shared_ptr<Interface>& swInterface) {
   auto swId = swInterface->getID();
   auto itr = handles_.find(swId);
   if (itr == handles_.end()) {
     throw FbossError("Failed to remove non-existent router interface: ", swId);
+  }
+  if (const auto port = getPortDescriptorSaiId(swInterface)) {
+    removeSaiPortDescriptorToInterfaceID(*port, swId);
   }
   handles_.erase(itr);
 }
@@ -348,6 +382,9 @@ void SaiRouterInterfaceManager::changeRouterInterface(
     }
     return;
   }
+  if (const auto oldPort = getPortDescriptorSaiId(oldInterface)) {
+    removeSaiPortDescriptorToInterfaceID(*oldPort, swId);
+  }
   addOrUpdateRouterInterface(newInterface, isLocal, newVrf);
 }
 
@@ -389,8 +426,7 @@ SaiRouterInterfaceManager::getRouterInterfaceHandleImpl(
   return itr->second.get();
 }
 
-SaiPortRouterInterfaceTraits::Attributes::PortId
-SaiRouterInterfaceManager::getSystemPortId(
+SystemPortSaiId SaiRouterInterfaceManager::getSystemPortId(
     const std::shared_ptr<Interface>& swInterface) {
   CHECK(swInterface->getType() == cfg::InterfaceType::SYSTEM_PORT);
   // compute the system port sai id for this router interface
@@ -402,12 +438,10 @@ SaiRouterInterfaceManager::getSystemPortId(
         "Failed to add router interface: no sai system port for ID ",
         swSystemPortId);
   }
-  return SaiPortRouterInterfaceTraits::Attributes::PortId{
-      saiSystemPortHandle->systemPort->adapterKey()};
+  return saiSystemPortHandle->systemPort->adapterKey();
 }
 
-SaiPortRouterInterfaceTraits::Attributes::PortId
-SaiRouterInterfaceManager::getPortId(
+PortSaiId SaiRouterInterfaceManager::getPortId(
     const std::shared_ptr<Interface>& swInterface) {
   CHECK(swInterface->getType() == cfg::InterfaceType::PORT);
   PortID portID(swInterface->getPortID());
@@ -415,12 +449,10 @@ SaiRouterInterfaceManager::getPortId(
   if (!portHandle) {
     throw FbossError("Failed to add router interface: no sai port ID ", portID);
   }
-  return SaiPortRouterInterfaceTraits::Attributes::PortId{
-      portHandle->port->adapterKey()};
+  return portHandle->port->adapterKey();
 }
 
-SaiPortRouterInterfaceTraits::Attributes::PortId
-SaiRouterInterfaceManager::getAggregatePortId(
+LagSaiId SaiRouterInterfaceManager::getAggregatePortId(
     const std::shared_ptr<Interface>& swInterface) {
   CHECK(swInterface->getType() == cfg::InterfaceType::PORT);
   AggregatePortID aggregatePortID(swInterface->getAggregatePortID());
@@ -430,39 +462,25 @@ SaiRouterInterfaceManager::getAggregatePortId(
         "Failed to add router interface: no sai lag for aggregate port ",
         aggregatePortID);
   }
-  return SaiPortRouterInterfaceTraits::Attributes::PortId{
-      lagHandle->lag->adapterKey()};
+  return lagHandle->lag->adapterKey();
 }
 
-std::optional<InterfaceID>
-SaiRouterInterfaceManager::getRouterPortInterfaceIDIf(PortID port) const {
-  auto portHandle = managerTable_->portManager().getPortHandle(port);
-  if (!portHandle) {
-    return std::nullopt;
+std::optional<PortDescriptorSaiId>
+SaiRouterInterfaceManager::getPortDescriptorSaiId(
+    const std::shared_ptr<Interface>& swInterface) {
+  const auto type = swInterface->getType();
+  switch (type) {
+    case cfg::InterfaceType::VLAN:
+      return std::nullopt;
+    case cfg::InterfaceType::PORT:
+      if (swInterface->getAggregatePortIDf()) {
+        return PortDescriptorSaiId(getAggregatePortId(swInterface));
+      }
+      return PortDescriptorSaiId(getPortId(swInterface));
+    case cfg::InterfaceType::SYSTEM_PORT:
+      return PortDescriptorSaiId(getSystemPortId(swInterface));
   }
-  return getRouterPortInterfaceIDIf(portHandle->port->adapterKey());
-}
-
-std::optional<InterfaceID>
-SaiRouterInterfaceManager::getRouterPortInterfaceIDIf(PortSaiId port) const {
-  auto itr =
-      std::find_if(handles_.begin(), handles_.end(), [port](const auto& entry) {
-        const auto& intfHandle = entry.second;
-        if (intfHandle->type() != cfg::InterfaceType::PORT) {
-          return false;
-        }
-        auto intf = intfHandle->getPortRouterInterface();
-        auto attributes = intf->attributes();
-        return std::get<SaiPortRouterInterfaceTraits::Attributes::PortId>(
-                   attributes)
-                   .value() == port;
-      });
-
-  if (itr == handles_.end()) {
-    return std::nullopt;
-  }
-
-  return itr->first;
+  throw FbossError("Unknown interface type: ", type);
 }
 
 void SaiRouterInterfaceManager::updateStats() {

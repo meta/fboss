@@ -334,6 +334,8 @@ void PortStats::setAccessPolicyState(
     case cfg::AclLookupClassPort::CLASS_PORT_UNCONSTRAINED:
     case cfg::AclLookupClassPort::CLASS_PORT_RESTRICTED:
     case cfg::AclLookupClassPort::CLASS_PORT_BLOCKED:
+    case cfg::AclLookupClassPort::CLASS_PORT_TENANT:
+    case cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE:
       state = accessPolicyState;
       break;
   }

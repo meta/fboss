@@ -286,7 +286,7 @@ void configureMaxMacEntriesViaPacketIn(AgentEnsemble* ensemble) {
 void configureMaxMacEntries(AgentEnsemble* ensemble) {
   auto asic = checkSameAndGetAsic(
       ensemble->getHwAsicTable()->getL3Asics(), FLAGS_switch_id_for_testing);
-  if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     return;
   }
   // TH3 had existing slowness of l2 callbacks. To exercise the callback path,

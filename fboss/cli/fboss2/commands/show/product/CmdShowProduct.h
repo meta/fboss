@@ -18,6 +18,7 @@
 namespace facebook::fboss {
 
 struct CmdShowProductTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Platform>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

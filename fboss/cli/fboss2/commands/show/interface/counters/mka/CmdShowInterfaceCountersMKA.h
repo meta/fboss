@@ -18,6 +18,7 @@ namespace facebook::fboss {
 
 struct CmdShowInterfaceCountersMKATraits : public ReadCommandTraits,
                                            public CliDocsExempt {
+  using Tags = CliTags<CliTag::Phy>;
   using ParentCmd = CmdShowInterfaceCounters;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

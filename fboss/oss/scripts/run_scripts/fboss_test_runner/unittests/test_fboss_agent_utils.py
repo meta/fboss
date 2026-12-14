@@ -286,6 +286,26 @@ class TestSetupHwAgentService(unittest.TestCase):
             self.assertNotIn(flag, written)
         self.assertNotIn("--sai_log", written)
 
+    @patch("fboss_test_runner.services.fboss_agent_utils.subprocess.run")
+    @patch("fboss_test_runner.services.service_utils.subprocess.run")
+    @patch("fboss_test_runner.services.service_utils.os.path.exists", return_value=True)
+    def test_hw_agent_unit_has_no_memory_cap(
+        self, mock_exists, mock_svc_run, mock_agent_run
+    ):
+        mock_svc_run.return_value = _mock_run(0)
+        mock_agent_run.return_value = _mock_run(0)
+        m = mock_open()
+        with patch("builtins.open", m):
+            _setup_hw_agent_service(
+                switch_indexes=[0],
+                fboss_agent_config_path="/etc/coop/agent.conf",
+                hw_agent_service_bin_path="/opt/fboss/bin/fboss_hw_agent-sai_impl",
+            )
+
+        written = _written_content(m)
+        self.assertIn("ExecStart=", written)
+        self.assertNotIn("MemoryMax", written)
+
 
 if __name__ == "__main__":
     unittest.main()

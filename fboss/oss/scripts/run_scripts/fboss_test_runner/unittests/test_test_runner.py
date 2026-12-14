@@ -1,8 +1,8 @@
 # Copyright Meta Platforms, Inc. and affiliates.
 # @noautodeps
 """Tests for TestRunner orchestration: _run_test, _run_tests, and related
-end-to-end execution paths (gtest output post-processing, synthesize-OK
-fallback for early-exit binaries, warmboot loop, timeout handling, config
+end-to-end execution paths (gtest output post-processing, warmboot preparation
+and verification, timeout handling, config
 backup, filter merging), plus the load_from_file helper consumed
 by _get_tests_to_run via args.filter_file."""
 
@@ -15,7 +15,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from fboss_test_runner.errors import TestRunnerUsageError
-from fboss_test_runner.result_types import GtestResult, GtestStatus, RunOutcome
+from fboss_test_runner.result_types import (
+    compute_exit_code,
+    GtestResult,
+    GtestStatus,
+    RunOutcome,
+)
 from fboss_test_runner.runners.utils import load_from_file
 from fboss_test_runner.tier_selection import TestCapability, TestTier
 
@@ -231,8 +236,7 @@ class TestTierFilterComposition:
 
 
 class TestRunTestGtestFallback:
-    """Tests for _run_test gtest output post-processing (prefix injection,
-    synthesize-OK fallback for empty output)."""
+    """Tests for matching GTest completion and boot phase names."""
 
     @patch("subprocess.check_output")
     def test_preserves_skipped_does_not_synthesize_ok(
@@ -258,25 +262,93 @@ class TestRunTestGtestFallback:
         assert result.status != GtestStatus.OK
 
     @patch("subprocess.check_output")
-    def test_synthesize_ok_when_no_gtest_line(
-        self, mock_check_output, runner, mock_args
+    @pytest.mark.parametrize("output", [b"", b"[ RUN      ] HwFooTest.Bar\n"])
+    @pytest.mark.parametrize("setup_warmboot", [False, True])
+    def test_missing_completion_is_failed(
+        self, mock_check_output, runner, mock_args, output, setup_warmboot
     ):
-        """Fallback path still works: empty output (e.g. --setup-for-warmboot early
-        exit) should still synthesize an OK result so the test isn't lost from
-        the summary."""
-        mock_check_output.return_value = b""
+        mock_check_output.return_value = output
         with patch.object(runner, "args", new=mock_args, create=True):
             outcome = runner._run_test(
                 conf_file="dummy.conf",
                 test_prefix="warm_boot.",
                 test_to_run="HwFooTest.Bar",
-                setup_warmboot=True,
+                setup_warmboot=setup_warmboot,
             )
         assert len(outcome.results) == 1
         result = outcome.results[0]
-        assert result.status == GtestStatus.OK
+        assert result.status == GtestStatus.FAILED
         assert result.test_name == "warm_boot.HwFooTest.Bar"
         assert result.filter_name == "HwFooTest.Bar"
+        assert "No matching GTest completion" in outcome.console_output
+
+    @patch("subprocess.check_output")
+    def test_other_test_completion_cannot_pass_requested_test(
+        self, mock_check_output, runner, mock_args
+    ):
+        mock_check_output.return_value = b"[       OK ] OtherTest.Passed (1 ms)\n"
+        with patch.object(runner, "args", new=mock_args):
+            outcome = runner._run_test(
+                "dummy.conf", "cold_boot.", "HwFooTest.Bar", False
+            )
+        assert outcome.results[0].test_name == "cold_boot.HwFooTest.Bar"
+        assert outcome.results[0].status == GtestStatus.FAILED
+        assert "OtherTest.Passed" in outcome.console_output
+
+    @patch("subprocess.check_output")
+    def test_matching_completion_passes(self, mock_check_output, runner, mock_args):
+        mock_check_output.return_value = b"[       OK ] HwFooTest.Bar (1 ms)\n"
+        with patch.object(runner, "args", new=mock_args):
+            outcome = runner._run_test(
+                "dummy.conf", "cold_boot.", "HwFooTest.Bar", True
+            )
+        assert outcome.results[0].status == GtestStatus.OK
+
+    def test_warmboot_preparation_is_not_a_pass(self, runner, mock_args, tmp_path):
+        check_file = tmp_path / "can_warm_boot"
+        check_file.write_text("stale")
+
+        def prepare(*_args, **_kwargs):
+            assert not check_file.exists()
+            check_file.write_text("prepared")
+            return b"[ RUN      ] HwFooTest.Bar\n"
+
+        with (
+            patch.object(runner, "args", new=mock_args),
+            patch("subprocess.check_output", side_effect=prepare),
+        ):
+            outcome = runner._run_test("c", "cold_boot.", "HwFooTest.Bar", True)
+        assert outcome.warmboot_prepared
+        assert outcome.results == []
+        assert "awaiting verification" in outcome.console_output
+
+    @pytest.mark.parametrize(
+        "output,refresh_marker",
+        [
+            (b"[ RUN      ] HwFooTest.Bar\n", False),
+            (b"", True),
+            (b"[ RUN      ] OtherTest.Bar\n", True),
+            (b"[ RUN      ] HwFooTest.Bar\ntest.cpp:1: Failure\n", True),
+        ],
+    )
+    def test_unverified_warmboot_preparation_is_failed(
+        self, runner, mock_args, tmp_path, output, refresh_marker
+    ):
+        check_file = tmp_path / "can_warm_boot"
+        check_file.write_text("stale")
+
+        def prepare(*_args, **_kwargs):
+            if refresh_marker:
+                check_file.write_text("prepared")
+            return output
+
+        with (
+            patch.object(runner, "args", new=mock_args),
+            patch("subprocess.check_output", side_effect=prepare),
+        ):
+            outcome = runner._run_test("c", "cold_boot.", "HwFooTest.Bar", True)
+        assert not outcome.warmboot_prepared
+        assert outcome.results[0].status == GtestStatus.FAILED
 
 
 class TestRunTestTimeout:
@@ -327,6 +399,112 @@ class TestRunTestsWarmboot:
         conf = tmp_path / "test.conf"
         conf.write_text("")
         return str(conf)
+
+    @pytest.mark.parametrize("iterations", [1, 3])
+    @pytest.mark.parametrize(
+        "verification",
+        [b"[ OK ] HwT.t (1 ms)\n", b"[ FAILED ] HwT.t (1 ms)\n", b"[ RUN ] HwT.t\n"],
+    )
+    def test_preparation_requires_a_completed_verification(
+        self, runner, mock_args, tmp_path, monkeypatch, iterations, verification
+    ):
+        monkeypatch.chdir(tmp_path)
+        check_file = tmp_path / "can_warm_boot"
+        args = self._make_args(mock_args, coldboot_only=False)
+        args.num_warmboot_iterations = iterations
+        runner.args = args
+        conf = self._make_conf(tmp_path)
+
+        def run(cmd, **_kwargs):
+            if runner.WARMBOOT_SETUP_OPTION in cmd:
+                assert not check_file.exists()
+                check_file.touch()
+                return b"[ RUN ] HwT.t\n"
+            return verification
+
+        with (
+            patch("subprocess.check_output", side_effect=run) as execute,
+            patch.object(runner, "_setup_coldboot_test"),
+            patch.object(runner, "_setup_warmboot_test") as warm_setup,
+            patch.object(runner, "_run_test_guarded", wraps=runner._run_test),
+        ):
+            results = runner._run_tests(["HwT.t"], conf, args)
+        assert execute.call_count == iterations + 1
+        assert warm_setup.call_count == iterations
+        assert len(results) == 1
+        assert results[0].test_name == (
+            "warm_boot.HwT.t" if iterations == 1 else "warm_boot.2.HwT.t"
+        )
+        passed = verification.startswith(b"[ OK ]")
+        assert results[0].status == (GtestStatus.OK if passed else GtestStatus.FAILED)
+        assert compute_exit_code(results) == (0 if passed else 1)
+        output = tmp_path / "results.json"
+        runner._print_output_summary(results, str(output))
+        assert [r["status"] for r in json.loads(output.read_text())] == [
+            "PASSED" if passed else "FAILED"
+        ]
+
+    def test_preparation_without_verification_cannot_succeed(
+        self, runner, mock_args, tmp_path
+    ):
+        args = self._make_args(mock_args, coldboot_only=False)
+        conf = self._make_conf(tmp_path)
+        prepared = RunOutcome("prepared", [], warmboot_prepared=True)
+        with (
+            patch.object(runner, "_run_test_guarded", return_value=prepared),
+            patch.object(runner, "_setup_coldboot_test"),
+            patch.object(runner, "_setup_warmboot_test") as warm_setup,
+        ):
+            results = runner._run_tests(["HwT.t"], conf, args)
+        warm_setup.assert_not_called()
+        assert results[0].status == GtestStatus.FAILED
+        assert compute_exit_code(results) == 1
+
+    def test_missing_marker_stops_incomplete_warmboot_iterations(
+        self, runner, mock_args, tmp_path
+    ):
+        check_file = tmp_path / "can_warm_boot"
+        check_file.touch()
+        args = self._make_args(mock_args, coldboot_only=False)
+        args.num_warmboot_iterations = 3
+        conf = self._make_conf(tmp_path)
+
+        def outcome(_config, prefix, test, _setup, _log_path):
+            if prefix.startswith("warm_boot."):
+                check_file.unlink()
+            return RunOutcome("", [GtestResult(prefix + test, GtestStatus.OK, 1)])
+
+        with (
+            patch.object(runner, "_run_test_guarded", side_effect=outcome) as run,
+            patch.object(runner, "_setup_coldboot_test"),
+            patch.object(runner, "_setup_warmboot_test"),
+        ):
+            results = runner._run_tests(["HwT.t"], conf, args)
+        assert run.call_count == 2
+        assert results[-1].status == GtestStatus.FAILED
+        assert compute_exit_code(results) == 1
+
+    @pytest.mark.parametrize(
+        "status", [GtestStatus.FAILED, GtestStatus.TIMEOUT, GtestStatus.SKIPPED]
+    )
+    def test_nonpassing_coldboot_does_not_run_warmboot(
+        self, runner, mock_args, tmp_path, status
+    ):
+        check_file = tmp_path / "can_warm_boot"
+        check_file.touch()
+        runner._get_warmboot_check_file = lambda: str(check_file)
+        args = self._make_args(mock_args, coldboot_only=False)
+        conf = self._make_conf(tmp_path)
+        outcome = RunOutcome("", [GtestResult("cold_boot.HwT.t", status, 1)])
+        with (
+            patch.object(runner, "_run_test_guarded", return_value=outcome) as run,
+            patch.object(runner, "_setup_coldboot_test"),
+            patch.object(runner, "_setup_warmboot_test") as warm_setup,
+        ):
+            results = runner._run_tests(["HwT.t"], conf, args)
+        assert run.call_count == 1
+        warm_setup.assert_not_called()
+        assert results == outcome.results
 
     def test_warmboot_runs_both_phases_when_check_file_present(
         self, runner, mock_args, tmp_path
@@ -766,6 +944,27 @@ class TestCrashDetection:
     _MOD = "fboss_test_runner.runners.test_runner"
 
     _OLD_CORE = "/var/lib/systemd/coredump/core.fboss_sw_agent.0.x.9.9.zst"
+
+    def test_service_crash_invalidates_warmboot_preparation(self, runner):
+        prepared = RunOutcome("prepared", [], warmboot_prepared=True)
+        with (
+            patch.object(runner, "_run_test", return_value=prepared),
+            patch(f"{self._MOD}.list_core_dumps", return_value=set()),
+            patch(
+                f"{self._MOD}.find_unclean_unit_exits",
+                return_value=[
+                    "hw_agent.service main process dumped core (status=6/ABRT)"
+                ],
+            ),
+        ):
+            outcome = runner._run_test_guarded("c", "cold_boot.", "HwT.t", True)
+        assert not outcome.warmboot_prepared
+        assert outcome.results[0].status == GtestStatus.FAILED
+        assert compute_exit_code(outcome.results) == 1
+        assert (
+            outcome.results[0].message
+            == "hw_agent.service main process dumped core (status=6/ABRT)"
+        )
 
     def _reason(self, runner, exits, cores, summaries=None):
         """Run one guarded test and return the crash reason handed to

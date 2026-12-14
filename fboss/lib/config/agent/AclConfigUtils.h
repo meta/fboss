@@ -42,6 +42,15 @@ void addDefaultAclTable(
 // Returns true when ACL table groups are supported and should be enabled.
 bool setupDefaultAclTableGroups(cfg::SwitchConfig& config, const HwAsic& asic);
 
+// Adds an ingress ACL table group holding only an empty default ACL table, with
+// no ASIC-specific qualifiers, actions or additional tables. The agent uses the
+// ASIC's default qualifiers for a table that declares none. Existing groups are
+// preserved, and any flat ingress ACLs are moved into the default table.
+// Returns true when ACL table groups are supported and should be enabled.
+bool setupEmptyDefaultAclTableGroup(
+    cfg::SwitchConfig& config,
+    const HwAsic& asic);
+
 // Adds an ACL entry directly to the default table for the requested stage.
 // The table group must already have been created by
 // setupDefaultAclTableGroups(). This avoids using the legacy flat ACL list as

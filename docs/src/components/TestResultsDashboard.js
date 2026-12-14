@@ -352,7 +352,7 @@ export default function TestResultsDashboard({sections, generatedAt, summary = [
   const selected = populations.find(s => s.id === origin) || populations[0];
 
   useEffect(() => {
-    setStale(Boolean(generatedAt) && Date.now() - Date.parse(generatedAt) > 2 * 24 * 60 * 60 * 1000);
+    setStale(Boolean(generatedAt) && Date.now() - Date.parse(generatedAt) > 4 * 24 * 60 * 60 * 1000);
   }, [generatedAt]);
 
   if (!selected) return <p>No results available.</p>;
@@ -362,7 +362,7 @@ export default function TestResultsDashboard({sections, generatedAt, summary = [
       <p>OSS and internal builds are reported separately. These are the latest results per test case and configuration, not qualification of every build or SDK.</p>
       <p style={{fontSize: '0.85rem', color: 'var(--ifm-color-emphasis-600)'}}>
         {generatedAt ? <>Snapshot generated <ResultDate value={generatedAt} />.</> : 'Snapshot date was not recorded.'}
-        {stale ? ' This snapshot is more than two days old.' : ''}
+        {stale ? ' This snapshot is more than four days old.' : ''}
       </p>
       <nav aria-label="Result origins" style={{display: 'flex', flexWrap: 'wrap', gap: '0.6rem', margin: '1.5rem 0'}}>
         {populations.map(s => (

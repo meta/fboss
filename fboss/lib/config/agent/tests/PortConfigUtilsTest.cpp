@@ -14,6 +14,7 @@
 #include "fboss/agent/gen-cpp2/platform_config_types.h"
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 #include "fboss/agent/platforms/common/PlatformMapping.h"
+#include "fboss/lib/config/agent/InterfaceConfigUtils.h"
 #include "fboss/lib/config/agent/PortConfigUtils.h"
 
 namespace facebook::fboss {
@@ -589,7 +590,7 @@ TEST(PortConfigUtilsTest, createVlanPortConfigSetsBasicFields) {
   EXPECT_FALSE(*vlanPort.emitTags());
 }
 
-TEST(PortConfigUtilsTest, allocateFreeVlanIdSkipsVlanAndInterfaceIds) {
+TEST(PortConfigUtilsTest, allocateFreeInterfaceIdSkipsVlanAndInterfaceIds) {
   cfg::SwitchConfig config;
   cfg::Vlan vlan2001;
   vlan2001.id() = 2001;
@@ -600,25 +601,26 @@ TEST(PortConfigUtilsTest, allocateFreeVlanIdSkipsVlanAndInterfaceIds) {
   intf.intfID() = 2002;
   config.interfaces() = {intf};
 
-  EXPECT_EQ(utility::allocateFreeVlanId(config), 2004);
+  EXPECT_EQ(utility::allocateFreeInterfaceId(config), 2004);
 }
 
-TEST(PortConfigUtilsTest, allocateFreeVlanIdReturnsNextAfterSingleVlan) {
+TEST(PortConfigUtilsTest, allocateFreeInterfaceIdReturnsNextAfterSingleVlan) {
   cfg::SwitchConfig config;
   cfg::Vlan vlan2001;
   vlan2001.id() = 2001;
   config.vlans() = {vlan2001};
 
-  EXPECT_EQ(utility::allocateFreeVlanId(config), 2002);
+  EXPECT_EQ(utility::allocateFreeInterfaceId(config), 2002);
 }
 
-TEST(PortConfigUtilsTest, allocateFreeVlanIdThrowsWhenExhausted) {
+TEST(PortConfigUtilsTest, allocateFreeInterfaceIdThrowsWhenExhausted) {
   cfg::SwitchConfig config;
   cfg::Vlan vlan;
   vlan.id() = 2001;
   config.vlans() = {vlan};
 
-  EXPECT_THROW(utility::allocateFreeVlanId(config, 2001, 2001), FbossError);
+  EXPECT_THROW(
+      utility::allocateFreeInterfaceId(config, 2001, 2001), FbossError);
 }
 
 TEST(PortConfigUtilsTest, addInterfacePortToConfigAppendsAllEntities) {
@@ -702,6 +704,72 @@ TEST(PortConfigUtilsTest, addInterfacePortToConfigRejectsReservedVlan) {
           VlanID(0)),
       FbossError);
   EXPECT_EQ(config, cfg::SwitchConfig());
+}
+
+TEST(PortConfigUtilsTest, addPortRouterInterfacePortToConfigAddsNoVlan) {
+  const auto mapping = makeMapping();
+  cfg::SwitchConfig config;
+
+  utility::addPortRouterInterfacePortToConfig(
+      config,
+      &mapping,
+      kPortId,
+      cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+      InterfaceID(2001));
+
+  ASSERT_EQ(config.ports()->size(), 1);
+  const auto& port = config.ports()->at(0);
+  EXPECT_TRUE(*port.routable());
+  EXPECT_EQ(*port.parserType(), cfg::ParserType::L3);
+  EXPECT_EQ(*port.ingressVlan(), 0);
+  EXPECT_EQ(PortID(*port.logicalID()), kPortId);
+  EXPECT_TRUE(config.vlans()->empty());
+  EXPECT_TRUE(config.vlanPorts()->empty());
+  EXPECT_EQ(
+      *config.interfaces(),
+      std::vector<cfg::Interface>{
+          utility::createPortInterfaceConfig(InterfaceID(2001), kPortId)});
+}
+
+TEST(PortConfigUtilsTest, addPortRouterInterfacePortToConfigRejectsUsedId) {
+  const auto mapping = makeMapping();
+  cfg::SwitchConfig config;
+  config.interfaces() = {
+      utility::createVlanInterfaceConfig(InterfaceID(2001), VlanID(2001))};
+  const auto original = config;
+
+  EXPECT_THROW(
+      utility::addPortRouterInterfacePortToConfig(
+          config,
+          &mapping,
+          kPortId,
+          cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+          InterfaceID(2001)),
+      FbossError);
+  EXPECT_EQ(config, original);
+}
+
+TEST(PortConfigUtilsTest, applyPortProfilesCreatesPortRouterInterfaces) {
+  const auto mapping = makeIndependentProfileMapping();
+  cfg::SwitchConfig config;
+
+  utility::applyPortProfileChanges(
+      config,
+      mapping,
+      {{.portName = "eth1/2/1",
+        .profileID = cfg::PortProfileID::PROFILE_400G_8_PAM4_RS544X2N}},
+      {},
+      cfg::InterfaceType::PORT);
+
+  ASSERT_EQ(config.ports()->size(), 1);
+  EXPECT_EQ(*config.ports()->at(0).logicalID(), 2);
+  EXPECT_EQ(*config.ports()->at(0).ingressVlan(), 0);
+  EXPECT_TRUE(config.vlans()->empty());
+  EXPECT_TRUE(config.vlanPorts()->empty());
+  EXPECT_EQ(
+      *config.interfaces(),
+      std::vector<cfg::Interface>{utility::createPortInterfaceConfig(
+          InterfaceID(utility::kInterfaceVlanIdMin), PortID(2))});
 }
 
 namespace {
@@ -808,32 +876,30 @@ TEST(RemovePortsFromConfigTest, keepsDefaultVlanEvenWhenEmptied) {
   EXPECT_EQ(config, expected);
 }
 
-// VLAN-only for now: port-router (PORT-type) interfaces bind to a port via
-// portID, not a vlan (their vlanID defaults to 0), so removePortsFromConfig
-// leaves them untouched -- both on a surviving port and (for now) on the
-// removed port. Full port-router cleanup is deferred until platform support is
-// verified. This guards against the vlan-survival check erroneously erasing an
-// L3 interface whose vlanID reads as 0.
-TEST(RemovePortsFromConfigTest, leavesPortRouterInterfacesUntouched) {
+// Port-router (PORT-type) interfaces bind to a port via portID and have
+// vlanID 0, so the removed port's interface is dropped by portID while the
+// surviving port's interface and the default vlan's interface are kept.
+TEST(RemovePortsFromConfigTest, prunesPortRouterInterfaceOfRemovedPort) {
   cfg::SwitchConfig config;
   config.defaultVlan() = 1;
-  config.ports() = {makePort(1, 1), makePort(2, 2)}; // port 2 removed
-  config.vlans() = {makeVlan(1), makeVlan(2)};
-  config.vlanPorts() = {makeVlanPort(1, 1), makeVlanPort(2, 2)};
-  cfg::Interface portIntf1; // port-router interface on surviving port 1
-  portIntf1.intfID() = 101;
-  portIntf1.portID() = 1;
-  cfg::Interface portIntf2; // port-router interface on removed port 2
-  portIntf2.intfID() = 102;
-  portIntf2.portID() = 2;
-  config.interfaces() = {portIntf1, portIntf2};
+  config.ports() = {makePort(1, 0), makePort(2, 0)}; // port 2 removed
+  config.vlans() = {makeVlan(1)};
+  config.interfaces() = {
+      makeVlanIntf(10, 1),
+      utility::createPortInterfaceConfig(InterfaceID(2001), PortID(1)),
+      utility::createPortInterfaceConfig(InterfaceID(2002), PortID(2))};
 
   utility::removePortsFromConfig(config, {PortID(2)});
 
-  // Both port-router interfaces remain (not pruned by the vlan-survival check).
-  ASSERT_EQ(config.interfaces()->size(), 2);
-  EXPECT_EQ(*config.interfaces()->at(0).intfID(), 101);
-  EXPECT_EQ(*config.interfaces()->at(1).intfID(), 102);
+  cfg::SwitchConfig expected;
+  expected.defaultVlan() = 1;
+  expected.ports() = {makePort(1, 0)};
+  expected.vlans() = {makeVlan(1)};
+  expected.interfaces() = {
+      makeVlanIntf(10, 1),
+      utility::createPortInterfaceConfig(InterfaceID(2001), PortID(1))};
+
+  EXPECT_EQ(config, expected);
 }
 
 // An empty subsumed set leaves the config untouched.

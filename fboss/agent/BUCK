@@ -649,7 +649,6 @@ cpp_library(
         ":asic_utils",
         ":fboss-error",
         ":fsdb_helper",
-        ":switch_config-cpp2-serialization",
         ":switch_config-cpp2-types",
         ":switchid_scope_resolver",
         "//common/network:util",
@@ -669,12 +668,9 @@ cpp_library(
         ":agent_features",
         ":fboss-types",
         ":hwswitch_matcher",
-        ":switch_state-cpp2-serialization",
         ":switch_state-cpp2-types",
-        "//fboss/agent/if:ctrl-cpp2-serialization",
         "//fboss/agent/if:ctrl-cpp2-types",
         "//fboss/agent/state:state",
-        "//fboss/fsdb/if:fsdb_oper-cpp2-serialization",
         "//fboss/fsdb/if:fsdb_oper-cpp2-types",
         "//thrift/lib/cpp2/protocol:protocol",
     ],
@@ -797,6 +793,7 @@ cpp_library(
         ":buffer_utils",
         ":constants",
         ":core",
+        ":csig_config",
         ":fboss-error",
         ":loadbalancer_utils",
         ":pfc_utils",
@@ -1449,6 +1446,8 @@ cpp_library(
         "ndp/IPv6RouteAdvertiser.h",
     ],
     deps = [
+        ":csig_config",
+        "//fboss/agent/hw:hardware_stats-cpp2-types",
         "//fboss/agent/if:mpls-cpp2-serialization",
         "//fboss/agent/lldp:lldp_structs-cpp2-serialization",
         "//fboss/fsdb/if:fsdb_oper-cpp2-serialization",
@@ -1792,6 +1791,14 @@ cpp_library(
         "fbsource//xplat/folly/logging:logging",
         "//fboss/agent/if:fboss-cpp2-serialization",
     ],
+)
+
+cpp_library(
+    name = "csig_config",
+    srcs = ["CsigConfig.cpp"],
+    headers = ["CsigConfig.h"],
+    deps = [":fboss-error"],
+    exported_deps = [":switch_config-cpp2-types"],
 )
 
 cpp_library(
@@ -2599,6 +2606,8 @@ cpp_library(
         "facebook/AgentPreStartConfig.h",
     ],
     deps = [
+        "fbsource//xplat/folly:conv",
+        "fbsource//xplat/folly:file_util",
         "fbsource//xplat/folly/logging:logging",
         ":agent_command_executor",
         ":agent_netwhoami",
@@ -2889,7 +2898,13 @@ cpp_library(
 
 export_file(name = "ApplyThriftConfig.cpp")
 
+export_file(name = "CsigConfig.cpp")
+
+export_file(name = "LookupClassUpdater.cpp")
+
 export_file(name = "Main.cpp")
+
+export_file(name = "ValidateStateUpdate.cpp")
 
 export_file(name = "agent_stats.thrift")
 

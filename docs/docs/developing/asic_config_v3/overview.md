@@ -14,17 +14,19 @@ by a generic generator shared by all platforms of an ASIC family. As a result,
 adding support for a new platform on an existing ASIC family requires no code
 changes.
 
-Two ASIC families are currently supported, each with its own generator and
-output format:
+Three ASIC families are currently supported. The Broadcom families each have
+their own generator and output format; NVIDIA Spectrum platforms use a
+vendor-provided file instead of a generator:
 
 | Family | Generator | Output format | Output file |
 |---|---|---|---|
 | [Broadcom XGS](./broadcom_xgs.md) | `BroadcomXgsGenerator` | Multi-document YAML with typed tables such as `PC_PM_CORE`, `PC_PORT`, and `global` | `<variant>.yml` |
 | [Broadcom DNX](./broadcom_dnx.md) | `BroadcomDnxGenerator` | Flat SOC property key/value pairs in the JSON representation of the thrift `AsicConfig` struct | `<variant>.json` |
+| [NVIDIA Spectrum](./nvidia_spectrum.md) | None | Vendor-provided SDK XML, used unchanged | None |
 
-The two ASIC families share the same framework. Platform discovery, variants,
-schema validation, wiring data from `platform_mapping_v2`, and conditional
-settings all work the same way in both. The ASIC families differ in how
+The two Broadcom ASIC families share the same framework. Platform discovery,
+variants, schema validation, wiring data from `platform_mapping_v2`, and
+conditional settings all work the same way in both. The ASIC families differ in how
 settings are layered and in the structure of the output. The
 [Broadcom XGS](./broadcom_xgs.md) and [Broadcom DNX](./broadcom_dnx.md)
 pages describe these differences, and the [Examples](./examples.md) page

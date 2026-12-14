@@ -10,3 +10,16 @@ add_library(icecube800bc_platform_mapping
 target_link_libraries(icecube800bc_platform_mapping
   platform_mapping
 )
+
+add_executable(icecube800bc_platform_mapping_test
+  fboss/agent/platforms/common/icecube800bc/tests/Icecube800bcPlatformMappingTest.cpp
+)
+
+target_link_libraries(icecube800bc_platform_mapping_test
+  icecube800bc_platform_mapping
+  Folly::folly
+  ${GTEST}
+  ${LIBGMOCK_LIBRARIES}
+)
+
+gtest_discover_tests(icecube800bc_platform_mapping_test)

@@ -56,10 +56,15 @@ constexpr std::string_view kRawPlatformMappingFileName =
     "raw_platform_mapping.json";
 constexpr std::string_view kSaiUserDefinedTrapArg = "sai_user_defined_trap";
 
-struct GeneratedAsicConfigFile {
+constexpr std::string_view kRawAsicConfigKey = "raw_asic_config";
+
+struct AsicConfigFile {
   fs::path path;
   cfg::AsicConfigType configType;
   std::vector<fs::path> internalInputs;
+  // A vendor-provided file named by raw_asic_config instead of a generated
+  // artifact.
+  bool isRaw{false};
 };
 
 bool isCommandLineArgEnabled(
@@ -115,6 +120,36 @@ std::optional<std::string> getConfigTypeName(
   return params["config_type"].asString();
 }
 
+// Returns the raw ASIC config file name of a variant: the variant's own
+// raw_asic_config, else the defaults' one. A null value means generated.
+std::optional<std::string> getRawAsicConfigFileName(
+    const folly::dynamic& metadata,
+    const folly::dynamic& variant,
+    const fs::path& metadataPath) {
+  const folly::dynamic* value = nullptr;
+  if (metadata.count("defaults") && metadata["defaults"].isObject() &&
+      metadata["defaults"].count(kRawAsicConfigKey)) {
+    value = &metadata["defaults"][kRawAsicConfigKey];
+  }
+  if (variant.isObject() && variant.count(kRawAsicConfigKey)) {
+    value = &variant[kRawAsicConfigKey];
+  }
+  if (value == nullptr || value->isNull()) {
+    return std::nullopt;
+  }
+  const auto fileName = value->isString() ? value->asString() : std::string();
+  const fs::path component{fileName};
+  if (component.empty() || component.has_parent_path() || component == "." ||
+      component == "..") {
+    throw FbossError(
+        kRawAsicConfigKey,
+        " in ",
+        metadataPath.string(),
+        " must be a plain file name");
+  }
+  return fileName;
+}
+
 std::string_view getGeneratedFileExtension(cfg::AsicConfigType configType) {
   switch (configType) {
     case cfg::AsicConfigType::KEY_VALUE_CONFIG:
@@ -128,7 +163,7 @@ std::string_view getGeneratedFileExtension(cfg::AsicConfigType configType) {
   throw FbossError("Unknown ASIC config type");
 }
 
-GeneratedAsicConfigFile resolveGeneratedAsicConfig(
+AsicConfigFile resolveAsicConfig(
     const PlatformConfigDirectory& platformDirectory,
     std::string_view platform,
     std::string_view asicConfigVariant,
@@ -211,6 +246,24 @@ GeneratedAsicConfigFile resolveGeneratedAsicConfig(
         metadataPath.string());
   }
 
+  if (const auto rawFileName = getRawAsicConfigFileName(
+          metadata, metadata["variants"][variantName], metadataPath)) {
+    auto rawFile = findConfigFile(asicConfigDirectory, *rawFileName);
+    if (!rawFile) {
+      throw FbossError(
+          "Raw ASIC config does not exist: ",
+          (asicConfigDirectory / *rawFileName).string());
+    }
+    if (rawFile->isInternal) {
+      internalInputs.push_back(rawFile->path);
+    }
+    return {
+        .path = std::move(rawFile->path),
+        .configType = configType,
+        .internalInputs = std::move(internalInputs),
+        .isRaw = true};
+  }
+
   auto fileName = variantName;
   fileName += getGeneratedFileExtension(configType);
   const auto generatedDirectory = asicConfigDirectory / "generated";
@@ -271,15 +324,20 @@ cfg::AsicConfigEntry loadJsonConfig(
   return common;
 }
 
-cfg::ChipConfig loadAsicConfig(const GeneratedAsicConfigFile& generatedFile) {
-  const auto contents = readFile(generatedFile.path);
+cfg::ChipConfig loadAsicConfig(const AsicConfigFile& asicConfigFile) {
+  const auto contents = readFile(asicConfigFile.path);
   cfg::AsicConfigEntry common;
-  switch (generatedFile.configType) {
+  switch (asicConfigFile.configType) {
     case cfg::AsicConfigType::KEY_VALUE_CONFIG:
-      common.set_config(loadKeyValueConfig(contents, generatedFile.path));
+      if (asicConfigFile.isRaw) {
+        common.set_config(
+            {{asicConfigFile.path.filename().string(), contents}});
+      } else {
+        common.set_config(loadKeyValueConfig(contents, asicConfigFile.path));
+      }
       break;
     case cfg::AsicConfigType::JSON_CONFIG:
-      common = loadJsonConfig(contents, generatedFile.path);
+      common = loadJsonConfig(contents, asicConfigFile.path);
       break;
     case cfg::AsicConfigType::YAML_CONFIG:
       common.set_yamlConfig(contents);
@@ -376,24 +434,6 @@ std::pair<fs::path, PlatformDescriptor> resolvePlatformDescriptor(
   return findPlatformDescriptorByDiscovery(platformDirectory, platform);
 }
 
-std::unique_ptr<HwAsic> generateHwAsic(
-    const cfg::SwitchSettings& switchSettings) {
-  if (switchSettings.switchIdToSwitchInfo()->empty()) {
-    throw FbossError("Switch settings do not contain switch information");
-  }
-  // Even for multiple NPU platforms, we should only have one AsicType
-  const auto& [switchId, switchInfo] =
-      *switchSettings.switchIdToSwitchInfo()->begin();
-  auto asicSwitchInfo = switchInfo;
-  // HwAsic stores a per-switch MAC because runtime packet handling uses it and
-  // the constructor enfoces it. For config generation, we only need
-  // HwAsic::isSupported() and ASIC type/vendor methods. The MAC is not relevant
-  // to config generation.
-  constexpr std::string_view kMockAsicMac = "02:00:00:00:00:01";
-  asicSwitchInfo.switchMac() = kMockAsicMac;
-  return HwAsic::makeAsic(switchId, asicSwitchInfo, std::nullopt, std::nullopt);
-}
-
 void addDefaultProfilePortGraph(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
@@ -429,6 +469,7 @@ void addDefaultProfilePortGraph(
   const auto portProfiles =
       utility::getSafeProfileIDs(platformMapping, supportedPortGroups, options);
 
+  const auto interfaceType = utility::getDefaultInterfaceType(asic);
   auto interfaceVlanID = utility::kInterfaceVlanIdMin;
   auto managementVlanID = utility::kManagementVlanIdMax;
   for (const auto& [portID, profileID] : portProfiles) {
@@ -446,8 +487,17 @@ void addDefaultProfilePortGraph(
       // Allocate regular interface VLANs upward from the low end.
       vlanID = interfaceVlanID++;
     }
-    utility::addRoutedPortToConfig(
-        switchConfig, &platformMapping, portID, profileID, VlanID(vlanID));
+    if (interfaceType == cfg::InterfaceType::PORT) {
+      utility::addPortRouterInterfacePortToConfig(
+          switchConfig,
+          &platformMapping,
+          portID,
+          profileID,
+          InterfaceID(vlanID));
+    } else {
+      utility::addRoutedPortToConfig(
+          switchConfig, &platformMapping, portID, profileID, VlanID(vlanID));
+    }
     if (portType == cfg::PortType::MANAGEMENT_PORT) {
       // Keep the management L3 interface logically up independently of the
       // physical port state, matching the established COOP configuration.
@@ -524,6 +574,9 @@ void enableTopologyPort(
         switchConfig.interfaces()->begin(),
         switchConfig.interfaces()->end(),
         [&](const auto& interface) {
+          if (interface.portID().has_value()) {
+            return *interface.portID() == static_cast<int32_t>(portID);
+          }
           return *interface.vlanID() == *portIt->ingressVlan();
         });
     if (managementInterface == switchConfig.interfaces()->end()) {
@@ -571,14 +624,26 @@ std::string generateAgentConfigContents(
         inputs.internalInputs.front().string(),
         "; move the declaration to forwarding_stack/facebook/");
   }
+  auto switchSettings =
+      generateSwitchSettings(inputs.platformDescriptor, inputs.platformCPUType);
+  const auto asic = generateHwAsic(switchSettings);
+  // TODO(@joseph5wu) Only update the l2LearningMode for `default` profile. Once
+  // FBOSS Agent team finishes migrating test config to use Software mode for
+  // TH4/5/6, we can remove the profile limitation here
+  if (inputs.profile == ConfigProfileType::DEFAULT) {
+    switchSettings.l2LearningMode() = asic->getDefaultL2LearningMode();
+  }
   auto defaultCommandLineArgs = generateFeatureDefaultCommandArgs(
       fbossRoot,
       ServiceType::AGENT,
       getProfileName(inputs.profile),
       *inputs.platformDescriptor.asicType(),
+      asic->getAsicVendor(),
       *inputs.platformDescriptor.platformType(),
       explicitFeatures);
-  auto switchConfig = generateSwitchConfig(inputs, defaultCommandLineArgs);
+  auto switchConfig =
+      generateSwitchConfig(inputs, *asic, defaultCommandLineArgs);
+  switchConfig.switchSettings() = std::move(switchSettings);
   auto config = assembleAgentConfig(
       std::move(defaultCommandLineArgs),
       std::move(switchConfig),
@@ -588,10 +653,82 @@ std::string generateAgentConfigContents(
 
 } // namespace
 
+bool subsumes(
+    const PlatformMapping& platformMapping,
+    PortID controllingPort,
+    cfg::PortProfileID profile,
+    PortID portID) {
+  const auto subsumedPorts =
+      platformMapping.getSubsumedPorts(controllingPort, profile);
+  return std::find(subsumedPorts.begin(), subsumedPorts.end(), portID) !=
+      subsumedPorts.end();
+}
+
+// A topology endpoint can be a subport whose controlling port is not in the
+// topology, for example when a lab topology drops one link of a breakout pair.
+// If the controlling port's configured profile subsumes that endpoint, move
+// the controlling port to the endpoint's profile so the endpoint gets its
+// lanes. The controlling port remains disabled with the other non-topology
+// ports.
+void addControllingPortRequests(
+    const cfg::SwitchConfig& switchConfig,
+    const PlatformMapping& platformMapping,
+    const std::map<PortID, LinkTopologyEndpoint>& endpoints,
+    std::vector<utility::PortProfileRequest>& requests) {
+  std::set<PortID> narrowedControllingPorts;
+  for (const auto& [portID, endpoint] : endpoints) {
+    const auto controllingPort = PortID(
+        *platformMapping.getPlatformPort(portID).mapping()->controllingPort());
+    if (controllingPort == portID || endpoints.contains(controllingPort) ||
+        narrowedControllingPorts.contains(controllingPort)) {
+      continue;
+    }
+    const auto configuredControllingPort = std::find_if(
+        switchConfig.ports()->begin(),
+        switchConfig.ports()->end(),
+        [controllingPort](const auto& port) {
+          return *port.logicalID() == static_cast<int32_t>(controllingPort);
+        });
+    if (configuredControllingPort == switchConfig.ports()->end() ||
+        !subsumes(
+            platformMapping,
+            controllingPort,
+            *configuredControllingPort->profileID(),
+            portID)) {
+      continue;
+    }
+
+    const auto controllingName =
+        platformMapping.getPortNameByPortId(controllingPort)
+            .value_or(std::to_string(static_cast<uint32_t>(controllingPort)));
+    const auto& supportedProfiles =
+        *platformMapping.getPlatformPort(controllingPort).supportedProfiles();
+    if (!supportedProfiles.contains(endpoint.profile) ||
+        subsumes(platformMapping, controllingPort, endpoint.profile, portID)) {
+      throw FbossError(
+          "Link topology endpoint ",
+          endpoint.portName,
+          " requires its controlling port ",
+          controllingName,
+          " to leave it unsubsumed, but ",
+          controllingName,
+          " cannot use profile ",
+          apache::thrift::util::enumNameSafe(endpoint.profile),
+          " without subsuming it. Add ",
+          controllingName,
+          " to the link topology.");
+    }
+    requests.push_back(
+        {.portName = controllingName, .profileID = endpoint.profile});
+    narrowedControllingPorts.insert(controllingPort);
+  }
+}
+
 void applyLinkTopology(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
-    const LinkTopology& topology) {
+    const LinkTopology& topology,
+    cfg::InterfaceType interfaceType) {
   // Resolve every named endpoint before mutating the config so invalid or
   // ambiguous platform mappings fail without partially applying the topology.
   const auto endpoints =
@@ -602,8 +739,10 @@ void applyLinkTopology(
     requests.push_back(
         {.portName = endpoint.portName, .profileID = endpoint.profile});
   }
-  const auto result =
-      utility::applyPortProfileChanges(switchConfig, platformMapping, requests);
+  addControllingPortRequests(
+      switchConfig, platformMapping, endpoints, requests);
+  const auto result = utility::applyPortProfileChanges(
+      switchConfig, platformMapping, requests, {}, interfaceType);
   // Profile changes can collapse a breakout group. Remove the subsumed ports
   // and their dependent VLAN/interface state before enabling the final graph.
   if (!result.subsumedPorts.empty()) {
@@ -714,7 +853,7 @@ fs::path findGeneratedAsicConfig(
     std::string_view asicConfigVariant) {
   const auto platformDirectory =
       findPlatformConfigDirectory(fbossRoot, platform);
-  return resolveGeneratedAsicConfig(
+  return resolveAsicConfig(
              platformDirectory,
              platform,
              normalizeAsicConfigVariant(
@@ -792,7 +931,7 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
     }
     linkTopology = loadLinkTopologyCsv(linkTopologyFile.path);
   }
-  const auto asicConfig = resolveGeneratedAsicConfig(
+  const auto asicConfig = resolveAsicConfig(
       platformDirectory,
       platform,
       normalizedAsicConfigVariant,
@@ -820,6 +959,29 @@ ResolvedAgentConfigInputs resolveAgentConfigInputs(
   };
 }
 
+std::unique_ptr<HwAsic> generateHwAsic(
+    const cfg::SwitchSettings& switchSettings) {
+  if (switchSettings.switchIdToSwitchInfo()->empty()) {
+    throw FbossError("Switch settings do not contain switch information");
+  }
+  // Even for multiple NPU platforms, we should only have one AsicType
+  const auto& [switchId, switchInfo] =
+      *switchSettings.switchIdToSwitchInfo()->begin();
+  auto asicSwitchInfo = switchInfo;
+  // HwAsic stores a per-switch MAC because runtime packet handling uses it and
+  // the constructor enfoces it. For config generation, we only need
+  // HwAsic::isSupported() and ASIC type/vendor methods. The MAC is not relevant
+  // to config generation.
+  constexpr std::string_view kMockAsicMac = "02:00:00:00:00:01";
+  asicSwitchInfo.switchMac() = kMockAsicMac;
+  auto asic =
+      HwAsic::makeAsic(switchId, asicSwitchInfo, std::nullopt, std::nullopt);
+  if (!asic) {
+    throw FbossError("Unable to construct HwAsic from switch settings");
+  }
+  return asic;
+}
+
 cfg::SwitchSettings generateSwitchSettings(
     const PlatformDescriptor& platformDescriptor,
     std::optional<PlatformCPUType> platformCPUType) {
@@ -843,46 +1005,38 @@ cfg::SwitchSettings generateSwitchSettings(
 
 cfg::SwitchConfig generateSwitchConfig(
     const ResolvedAgentConfigInputs& inputs,
+    const HwAsic& asic,
     const std::map<std::string, std::string>& defaultCommandLineArgs) {
-  auto switchSettings =
-      generateSwitchSettings(inputs.platformDescriptor, inputs.platformCPUType);
-  auto asic = generateHwAsic(switchSettings);
-  if (!asic) {
-    throw FbossError("Unable to construct HwAsic from switch settings");
-  }
-  // TODO(@joseph5wu) Only update the l2LearningMode for `default` profile. Once
-  // FBOSS Agent team finishes migrating test config to use Software mode for
-  // TH4/5/6, we can remove the profile limitation here
-  if (inputs.profile == ConfigProfileType::DEFAULT) {
-    switchSettings.l2LearningMode() = asic->getDefaultL2LearningMode();
-  }
-
   cfg::SwitchConfig switchConfig;
-  switchConfig.switchSettings() = std::move(switchSettings);
-  utility::setupDefaultAclTableGroups(switchConfig, *asic);
 
   // DEFAULT and LINK_TEST are standalone service configurations, so they need
-  // a usable port graph and control-plane policy. HW_TEST and BENCHMARK remain
-  // intentionally minimal because their test fixtures construct the required
-  // switch state.
+  // the ASIC's ACL tables, a usable port graph and control-plane policy.
+  // HW_TEST and BENCHMARK remain intentionally minimal because their test
+  // fixtures construct the required switch state, including their ACL tables.
   if (inputs.profile == ConfigProfileType::DEFAULT ||
       inputs.profile == ConfigProfileType::LINK_TEST) {
-    utility::addDefaultCpuQueueConfig(switchConfig, *asic);
+    utility::setupDefaultAclTableGroups(switchConfig, asic);
+    utility::addDefaultCpuQueueConfig(switchConfig, asic);
     utility::addDefaultCpuTrafficPolicyConfig(
         switchConfig,
-        *asic,
+        asic,
         isCommandLineArgEnabled(
             defaultCommandLineArgs, kSaiUserDefinedTrapArg));
-    addDefaultProfilePortGraph(switchConfig, *inputs.platformMapping, *asic);
+    addDefaultProfilePortGraph(switchConfig, *inputs.platformMapping, asic);
 
     if (inputs.linkTopology) {
       applyLinkTopology(
-          switchConfig, *inputs.platformMapping, *inputs.linkTopology);
+          switchConfig,
+          *inputs.platformMapping,
+          *inputs.linkTopology,
+          utility::getDefaultInterfaceType(asic));
     }
     // Link tests derive ECMP next hops from non-link-local interface addresses.
     if (inputs.profile == ConfigProfileType::LINK_TEST) {
       assignLinkTestInterfaceIpAddresses(switchConfig);
     }
+  } else {
+    utility::setupEmptyDefaultAclTableGroup(switchConfig, asic);
   }
   return switchConfig;
 }

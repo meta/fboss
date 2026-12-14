@@ -31,7 +31,7 @@ static VlanID kVlanB(55);
 static InterfaceID kInterfaceA(1);
 static InterfaceID kInterfaceB(55);
 static PortID kPortIDA(1);
-static PortID kPortIDB(11);
+static PortID kPortIDB(12);
 
 HwSwitchMatcher scope() {
   return HwSwitchMatcher{std::unordered_set<SwitchID>{SwitchID(0)}};

@@ -2,7 +2,8 @@
   "defaultCommandLineArgs": {
     "firmware_upgrade_on_coldboot": "true",
     "firmware_upgrade_on_tcvr_insert": "true",
-    "firmware_upgrade_supported": "true"
+    "firmware_upgrade_supported": "true",
+    "max_concurrent_evb_fw_upgrade": "8"
   },
   "transceiverConfigOverrides": [
     
@@ -299,7 +300,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -307,7 +308,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -339,7 +340,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -443,7 +444,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -451,7 +452,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -459,7 +460,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -523,7 +524,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -531,7 +532,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -539,7 +540,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -547,7 +548,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -571,7 +572,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -579,7 +580,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -587,7 +588,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -595,7 +596,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -855,7 +856,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "86.247"
+              "version": "86.252"
             }
           ]
       },
@@ -879,7 +880,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "86.247"
+              "version": "86.252"
             }
           ]
       },
@@ -887,7 +888,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -895,7 +896,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -903,7 +904,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -911,7 +912,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -919,7 +920,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       }

@@ -28,6 +28,7 @@ inline const std::string kFb303CountersServiceOpt = "--service";
 inline const std::string kFb303CountersRegexOpt = "--regex";
 
 struct CmdShowFb303CountersTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::System>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

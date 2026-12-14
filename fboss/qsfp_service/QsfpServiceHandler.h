@@ -264,6 +264,10 @@ class QsfpServiceHandler
   void getPortInfo(std::string& out, std::unique_ptr<std::string> portName)
       override;
 
+  void getXphyRxLaneStatus(
+      std::map<phy::Side, phy::RxSideStatus>& out,
+      std::unique_ptr<std::string> portName) override;
+
   void setPortLoopbackState(
       std::unique_ptr<std::string> portName,
       phy::PortComponent component,

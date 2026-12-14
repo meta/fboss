@@ -156,7 +156,6 @@ add_library(agent_hw_test_src
   fboss/agent/test/agent_hw_tests/AgentMacLearningAndNeighborResolutionTests.cpp
   fboss/agent/test/agent_hw_tests/AgentMirrorOnDropDnxTests.cpp
   fboss/agent/test/agent_hw_tests/AgentMirrorOnDropSrv6Tests.cpp
-  fboss/agent/test/agent_hw_tests/AgentMirrorOnDropStatefulTests.cpp
   fboss/agent/test/agent_hw_tests/AgentMirrorOnDropStatelessTest.cpp
   fboss/agent/test/agent_hw_tests/AgentMirrorOnDropStatelessTests.cpp
   fboss/agent/test/agent_hw_tests/AgentMirrorOnDropTajoImpl.cpp
@@ -184,6 +183,7 @@ add_library(agent_hw_test_src
   fboss/agent/test/agent_hw_tests/AgentPortBandWidthTests.cpp
   fboss/agent/test/agent_hw_tests/AgentPortLedTests.cpp
   fboss/agent/test/agent_hw_tests/AgentPortProfileTests.cpp
+  fboss/agent/test/agent_hw_tests/AgentPortVlanMoveTests.cpp
   fboss/agent/test/agent_hw_tests/AgentPortlessInterfaceScopeTests.cpp
   fboss/agent/hw/test/HwTestPortUtils.cpp
   fboss/agent/test/agent_hw_tests/AgentPrbsTests.cpp
@@ -201,6 +201,7 @@ add_library(agent_hw_test_src
   fboss/agent/test/agent_hw_tests/AgentTrunkTests.cpp
   fboss/agent/test/agent_hw_tests/AgentTunnelMgrTests.cpp
   fboss/agent/test/agent_hw_tests/AgentVrfTests.cpp
+  fboss/agent/test/agent_hw_tests/AgentVxlanTests.cpp
   fboss/agent/test/agent_hw_tests/AgentVxlanScaleTests.cpp
   fboss/agent/test/agent_hw_tests/AgentRxReasonTests.cpp
   fboss/agent/test/agent_hw_tests/AgentRouteScaleTests.cpp
@@ -294,6 +295,8 @@ target_link_libraries(agent_hw_test_src
   sflow_shim_utils
   udf_test_utils
   pktutil
+  dnx_mod_header
+  sampled_packet_decoder
   xgs_psamp_mod
   mirror_test_utils
   dsf_config_utils

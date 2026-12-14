@@ -40,7 +40,7 @@ TEST(SwitchSettingsConfigUtilsTest, GeneratesSingleNpuSwitchSettings) {
       genNpuSwitchSettingsConfig(cfg::AsicType::ASIC_TYPE_TOMAHAWK5);
 
   EXPECT_EQ(*switchSettings.switchType(), cfg::SwitchType::NPU);
-  EXPECT_TRUE(*switchSettings.needL2EntryForNeighbor());
+  EXPECT_TRUE(*switchSettings.needL2EntryForNeighbor_DEPRECATED());
   const auto& switchInfos = *switchSettings.switchIdToSwitchInfo();
   ASSERT_EQ(switchInfos.size(), 1);
   const auto& switchInfo = switchInfos.at(0);

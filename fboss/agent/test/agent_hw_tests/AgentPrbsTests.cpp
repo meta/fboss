@@ -46,7 +46,7 @@ class AgentPrbsTest : public AgentHwTest {
   uint16_t getPrbsPolynomial() const {
     auto switchId = getCurrentSwitchIdForTesting();
     auto asic = hwAsicForSwitch(switchId);
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       return kPrbsPolynomial31;
     }
     return kPrbsPolynomial;

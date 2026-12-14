@@ -18,6 +18,10 @@
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/platforms/sai/SaiPlatform.h"
 
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1) && !defined(CHENAB_SAI_SDK)
+#include "fboss/agent/hw/sai/api/SaiObjectApi.h"
+#endif
+
 #if defined(BRCM_SAI_SDK_DNX) || defined(BRCM_SAI_SDK_XGS)
 #include <experimental/saiportextensions.h>
 #endif
@@ -135,7 +139,7 @@ std::optional<SaiPortTraits::Attributes::SystemPortId> getSystemPortId(
     const SaiPlatform* platform,
     PortID portId) {
   if (platform->getAsic()->getAsicVendor() ==
-      HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+      cfg::AsicVendor::ASIC_VENDOR_TAJO) {
     return std::optional<SaiPortTraits::Attributes::SystemPortId>{
         portId + platform->getAsic()->getSflowPortIDOffset()};
   }
@@ -490,7 +494,7 @@ PortSaiId SaiPortManager::addPortImpl(const std::shared_ptr<Port>& swPort) {
   if (asicPrbs.enabled().value()) {
     initAsicPrbsStats(swPort);
     if (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+        cfg::AsicVendor::ASIC_VENDOR_BCM) {
       // linkscan is disabled after enabling PRBS on bcm platforms, thus need to
       // trigger port link state update from FBOSS
       platform_->getHwSwitch()->syncPortLinkState(swPort->getID());
@@ -525,6 +529,24 @@ void SaiPortManager::changePortImpl(
   }
   SaiPortTraits::CreateAttributes oldAttributes = attributesFromSwPort(oldPort);
   SaiPortTraits::CreateAttributes newAttributes = attributesFromSwPort(newPort);
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+  auto& deletion =
+      std::get<std::optional<SaiPortTraits::Attributes::IntDelete>>(
+          newAttributes);
+  if (!deletion &&
+      std::get<std::optional<SaiPortTraits::Attributes::IntDelete>>(
+          oldAttributes)) {
+    deletion = false;
+  }
+  auto& metadata =
+      std::get<std::optional<SaiPortTraits::Attributes::IntMetadata>>(
+          newAttributes);
+  if (!metadata &&
+      std::get<std::optional<SaiPortTraits::Attributes::IntMetadata>>(
+          oldAttributes)) {
+    metadata = 0;
+  }
+#endif
 
   if (createOnlyAttributeChanged(oldAttributes, newAttributes)) {
     XLOG(DBG2) << "Create only attribute (e.g. lane, speed etc.) changed for "
@@ -627,7 +649,7 @@ void SaiPortManager::changePortImpl(
     if (newAsicPrbsEnabled) {
       initAsicPrbsStats(newPort);
       if (platform_->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+          cfg::AsicVendor::ASIC_VENDOR_BCM) {
         // linkscan is disabled after enabling PRBS on bcm platforms, thus need
         // to trigger port link state update from FBOSS
         platform_->getHwSwitch()->syncPortLinkState(newPort->getID());
@@ -1044,7 +1066,7 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
       auto flowletCfgPtr = swPort->getPortFlowletConfig().value();
       arsEnable = true;
       if (platform_->getAsic()->getAsicVendor() !=
-          HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+          cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
         arsPortLoadScalingFactor = flowletCfgPtr->getScalingFactor();
         arsPortLoadPastWeight = flowletCfgPtr->getLoadWeight();
         if (platform_->getAsic()->isSupported(
@@ -1174,21 +1196,65 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
     linkScanMode = linkScanModeAttribute(*mode);
   }
 
-  if ((swPort->getCsigTagAction() || swPort->getCsigLinkLocator()) &&
+  const auto csigAction = swPort->getCsigTagAction();
+  const auto csigLocator = swPort->getCsigLinkLocator();
+  const bool csigConfigured = csigAction || csigLocator;
+  if (csigConfigured &&
       !platform_->getAsic()->isSupported(HwAsic::Feature::CSIG)) {
     throw FbossError(
-        "CSIG is not supported on this ASIC/SDK; cannot apply to port ",
-        swPort->getID());
+        "CSIG is not supported on this ASIC/SDK; port ", swPort->getID());
   }
-  // cfg::CsigTagAction values match sai_port_csig_tag_action_t.
+  if (csigAction && *csigAction != cfg::CsigTagAction::PASSTHROUGH &&
+      *csigAction != cfg::CsigTagAction::STRIP &&
+      *csigAction != cfg::CsigTagAction::UPDATE) {
+    throw FbossError("Invalid CSIG tag action; port ", swPort->getID());
+  }
+  if (csigLocator && (*csigLocator < 0 || *csigLocator > 0x7f)) {
+    throw FbossError("CSIG link locator must be 0-127; port ", swPort->getID());
+  }
   std::optional<SaiPortTraits::Attributes::CsigTagAction> csigTagAction;
-  if (const auto action = swPort->getCsigTagAction()) {
-    csigTagAction = static_cast<sai_int32_t>(*action);
-  }
   std::optional<SaiPortTraits::Attributes::CsigLinkLocator> csigLinkLocator;
-  if (const auto linkLocator = swPort->getCsigLinkLocator()) {
-    csigLinkLocator = static_cast<sai_uint8_t>(*linkLocator);
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+  std::optional<SaiPortTraits::Attributes::IntDelete> intDelete;
+  std::optional<SaiPortTraits::Attributes::IntMetadata> intMetadata;
+#endif
+  const bool legacyCsig = csigConfigured &&
+      SaiPortTraits::Attributes::AttributeCsigTagActionWrapper{}().has_value();
+  if (legacyCsig && csigAction) {
+    csigTagAction = static_cast<sai_int32_t>(*csigAction);
   }
+  if (legacyCsig && csigLocator) {
+    csigLinkLocator = static_cast<sai_uint8_t>(*csigLocator);
+  }
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1) && !defined(CHENAB_SAI_SDK)
+  if (!legacyCsig && csigAction) {
+    const bool strip = *csigAction == cfg::CsigTagAction::STRIP;
+    const auto capability = getAttributeCapability(
+        managerTable_->switchManager().getSwitchSaiId(),
+        SAI_OBJECT_TYPE_PORT,
+        SAI_PORT_ATTR_INT_DELETE);
+    if (capability.set_implemented) {
+      intDelete = strip;
+    } else if (strip) {
+      throw FbossError("CSIG strip is unsupported; port ", swPort->getID());
+    }
+  }
+  if (!legacyCsig && csigLocator) {
+    const auto capability = getAttributeCapability(
+        managerTable_->switchManager().getSwitchSaiId(),
+        SAI_OBJECT_TYPE_PORT,
+        SAI_PORT_ATTR_INT_METADATA);
+    if (!capability.set_implemented) {
+      throw FbossError("CSIG metadata is unsupported; port ", swPort->getID());
+    }
+    intMetadata = static_cast<sai_uint16_t>(*csigLocator);
+  }
+#else
+  if (!legacyCsig && csigConfigured) {
+    throw FbossError(
+        "Standard CSIG port attributes are unsupported by this SDK");
+  }
+#endif
 
   if (basicAttributeOnly) {
     return SaiPortTraits::CreateAttributes{
@@ -1513,8 +1579,8 @@ SaiPortTraits::CreateAttributes SaiPortManager::attributesFromSwPort(
       csigTagAction,
       csigLinkLocator,
 #if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
-      std::nullopt, // IntDelete
-      std::nullopt, // IntMetadata
+      intDelete,
+      intMetadata,
 #endif
   };
 }
@@ -2085,7 +2151,7 @@ SaiPortManager::serdesAttributesFromSwPinConfigs(
           txPost3.push_back(zeroPreemphasis ? 0 : *tx->post3());
           txPre2.push_back(zeroPreemphasis ? 0 : *tx->pre2());
           if (platform_->getAsic()->getAsicVendor() ==
-              HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+              cfg::AsicVendor::ASIC_VENDOR_TAJO) {
             if (auto lutMode = tx->lutMode()) {
               txLutMode.push_back(zeroPreemphasis ? 0 : *lutMode);
             }
@@ -2244,7 +2310,7 @@ SaiPortManager::serdesAttributesFromSwPinConfigs(
     setTxRxAttr(attrs, SaiPortSerdesTraits::Attributes::TxFirPost3{}, txPost3);
 
     if (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+        cfg::AsicVendor::ASIC_VENDOR_TAJO) {
       setTxRxAttr(
           attrs, SaiPortSerdesTraits::Attributes::TxLutMode{}, txLutMode);
     }
@@ -2379,7 +2445,7 @@ SaiPortManager::serdesAttributesFromSwPinConfigs(
 
   if (numExpectedRxLanes &&
       platform_->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+          cfg::AsicVendor::ASIC_VENDOR_TAJO) {
     setTxRxAttr(
         attrs, SaiPortSerdesTraits::Attributes::RxCtleCode{}, rxCtleCode);
 

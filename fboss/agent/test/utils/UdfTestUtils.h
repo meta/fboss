@@ -29,8 +29,11 @@ cfg::UdfConfig addUdfHashConfig(cfg::AsicType asicType);
 cfg::UdfConfig addUdfAclConfig(int udfType = kUdfOffsetBthOpcode);
 cfg::UdfConfig addUdfHashAclConfig(cfg::AsicType asicType);
 
-// UDF table shared by the VXLAN RoCE ACLs: opcode, inner UDP
-// destination port, and BTH reserved byte, in that order.
+// UDF table shared by the VXLAN RoCE flowlet ACLs: write-immediate
+// opcode, inner UDP destination port, and BTH reserved bit, in that order.
 std::vector<cfg::AclUdfEntry> vxlanRoceUdfTableEntries();
+// UDF table for the VXLAN RoCE ACK ACL: ACK opcode and inner UDP
+// destination port, in that order.
+std::vector<cfg::AclUdfEntry> vxlanRoceAckUdfTableEntries();
 
 } // namespace facebook::fboss::utility

@@ -11,6 +11,9 @@ Both print a per-variant comparison table and a summary counting BYTE_MATCH,
 SEMANTIC_MATCH, GENERATED_ONLY and CONTENT_MISMATCH variants. GENERATED_ONLY
 means no legacy or materialized reference exists, so validation is limited to
 ensuring that freshly generated output matches the checked-in v3 artifact.
+A variant's ``raw_asic_config`` file is compared like a generated file, except
+that a KEY_VALUE_CONFIG file is compared byte for byte with the synced
+reference of the same file name.
 Note that a bare ``python3 -m ...`` invocation does not work: the generators
 import thrift-python modules that only exist once buck or cmake has run
 codegen.
@@ -22,6 +25,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 from enum import Enum
 from typing import Any, cast, ClassVar, NamedTuple, Optional
@@ -39,6 +43,7 @@ from fboss.lib.asic_config_v3.gen import (
     get_output_dir,
     get_output_filename,
     get_output_files,
+    get_raw_asic_config,
 )
 from fboss.lib.asic_config_v3.generators.broadcom_xgs_generator import (
     BroadcomXgsGenerator,
@@ -48,6 +53,7 @@ from fboss.lib.asic_config_v3.paths import (
     discover_platforms,
     DiscoveredPlatform,
     INTERNAL_SUBDIR,
+    resolve_input,
     ResolvedInput,
 )
 from fboss.lib.asic_config_v3.registry import AsicConfigRegistry, load_registry
@@ -115,7 +121,17 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
     _MATERIALIZED_REFERENCE_SUFFIX = ".agent.materialized_JSON"
     _MATERIALIZED_REFERENCE_LINK_TEST_SUFFIX = ".materialized_JSON"
     _MATERIALIZED_YAML_PATH = ("platform", "chip", "asicConfig", "common", "yamlConfig")
+    # A JSON_CONFIG reference is a serialized thrift AsicConfig whose SDK
+    # document is the string at this path.
+    _JSON_CONFIG_PATH = ("common", "jsonConfig")
     _MAX_DIFF_LINES = 200
+    _SIGNED_SOURCE_HEADER_END = "*/\n"
+    # A raw JSON or YAML ASIC config is compared like a generated artifact with
+    # this extension; any other raw ASIC config is compared byte for byte.
+    _RAW_ASIC_CONFIG_EXTENSIONS: ClassVar[dict[str, str]] = {
+        "JSON_CONFIG": ".json",
+        "YAML_CONFIG": ".yml",
+    }
     _registry: ClassVar[AsicConfigRegistry | None] = None
 
     def _get_registry(self) -> AsicConfigRegistry:
@@ -144,6 +160,11 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         if not isinstance(value, str):
             raise ValueError(f"Materialized config {path} has a non-string YAML config")
         return value
+
+    def _is_json_config(self, platform_config: dict[str, Any], variant: str) -> bool:
+        variant_config = resolve_variant_config(platform_config, variant)
+        config_type = variant_config.get("asic_config_params", {}).get("config_type")
+        return config_type == "JSON_CONFIG"
 
     def _materialized_reference_path(
         self, platform: str, variant: str, platform_config: dict[str, Any]
@@ -174,6 +195,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         variant: str,
         output_filename: str,
         internal: bool = False,
+        json_config: bool = False,
     ) -> tuple[str, str]:
         if materialized_relative_path:
             materialized_path = os.path.join(
@@ -195,7 +217,24 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         synced_relative_path = os.path.join(synced_dir, reference_filename)
         synced_path = os.path.join(paths.fboss_root, synced_relative_path)
         with open(synced_path, encoding="utf-8") as f:
-            return synced_relative_path, f.read()
+            contents = f.read()
+        if json_config:
+            contents = self._json_config_payload(synced_relative_path, contents)
+        return synced_relative_path, contents
+
+    def _json_config_payload(self, path: str, contents: str) -> str:
+        """Return the SDK JSON document of a serialized JSON_CONFIG AsicConfig."""
+        value: Any = json.loads(contents)
+        for key in self._JSON_CONFIG_PATH:
+            if not isinstance(value, dict) or key not in value:
+                raise ValueError(
+                    f"JSON_CONFIG reference {path} does not contain "
+                    f"{'.'.join(self._JSON_CONFIG_PATH)}"
+                )
+            value = value[key]
+        if not isinstance(value, str):
+            raise ValueError(f"JSON_CONFIG reference {path} has a non-string config")
+        return value
 
     def _canonicalize_yaml_node(self, node: Any) -> tuple[Any, ...]:
         """Ignore mapping order while preserving YAML structure and scalar types."""
@@ -459,9 +498,30 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 stale_generated_files=stale_generated_files,
             )
 
-        output_filename = common_filename
-        generated = generated_files[output_filename]
+        return self._verify_against_reference(
+            paths,
+            platform,
+            variant,
+            platform_config,
+            common_filename,
+            generated_files[common_filename],
+            generated_output.internal,
+            stale_generated_files,
+        )
 
+    def _verify_against_reference(
+        self,
+        paths: AsicConfigPaths,
+        platform: str,
+        variant: str,
+        platform_config: dict[str, Any],
+        output_filename: str,
+        contents: str,
+        internal: bool,
+        stale_generated_files: tuple[str, ...],
+    ) -> VariantVerification:
+        """Compare a variant's complete ASIC config with its reference."""
+        display_variant = variant or "<default>"
         materialized_relative_path = self._materialized_reference_path(
             platform, variant, platform_config
         )
@@ -472,7 +532,8 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 platform,
                 variant,
                 output_filename,
-                generated_output.internal,
+                internal,
+                self._is_json_config(platform_config, variant),
             )
         except FileNotFoundError as error:
             missing_reference = str(error.filename)
@@ -500,7 +561,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             )
 
         try:
-            result = self._compare(generated, reference)
+            result = self._compare(contents, reference)
         except yaml.YAMLError as error:
             return VariantVerification(
                 ComparisonRecord(platform, variant, reference_path, "PARSE_ERROR"),
@@ -510,11 +571,105 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
 
         record = ComparisonRecord(platform, variant, reference_path, result.value)
         mismatch = (
-            ContentMismatch(record, generated, reference)
+            ContentMismatch(record, contents, reference)
             if result is ComparisonResult.CONTENT_MISMATCH
             else None
         )
         return VariantVerification(record, mismatch, stale_generated_files)
+
+    def _strip_signed_source_header(self, contents: str) -> str:
+        """Remove the header that the Configerator sync adds to a synced file."""
+        if contents.startswith("/**"):
+            end = contents.find(self._SIGNED_SOURCE_HEADER_END)
+            if end != -1 and "@generated SignedSource" in contents[:end]:
+                return contents[end + len(self._SIGNED_SOURCE_HEADER_END) :]
+        return contents
+
+    def _verify_raw_asic_config(
+        self,
+        paths: AsicConfigPaths,
+        platform: str,
+        variant: str,
+        discovered: DiscoveredPlatform,
+    ) -> Optional[VariantVerification]:
+        """Compare a variant's raw ASIC config with its reference.
+
+        Returns None for a generated variant. A JSON or YAML raw config is
+        compared like a generated one; any other raw config is compared byte
+        for byte with the synced reference of the same file name.
+        """
+        try:
+            raw_file = get_raw_asic_config(discovered, variant)
+        except (ValueError, FileNotFoundError) as error:
+            return VariantVerification(
+                ComparisonRecord(
+                    platform, variant, "<not compared>", "RAW_ASIC_CONFIG_ERROR"
+                ),
+                error=f"{platform}/{variant or '<default>'}: {error}",
+            )
+        if raw_file is None:
+            return None
+
+        with open(raw_file.path, encoding="utf-8") as f:
+            contents = f.read()
+        config_type = (
+            resolve_variant_config(discovered.config, variant)
+            .get("asic_config_params", {})
+            .get("config_type")
+        )
+        extension = self._RAW_ASIC_CONFIG_EXTENSIONS.get(config_type)
+        if extension is not None:
+            return self._verify_against_reference(
+                paths,
+                platform,
+                variant,
+                discovered.config,
+                get_output_filename(variant, extension),
+                contents,
+                raw_file.internal or discovered.config_input.internal,
+                (),
+            )
+
+        return self._compare_with_synced_file(
+            paths, platform, variant, os.path.basename(raw_file.path), contents
+        )
+
+    def _compare_with_synced_file(
+        self,
+        paths: AsicConfigPaths,
+        platform: str,
+        variant: str,
+        file_name: str,
+        contents: str,
+    ) -> VariantVerification:
+        """Compare contents byte for byte with the synced file of the same name."""
+        synced_dir = os.path.join(paths.fboss_root, self._SYNCED_ASIC_CONFIG_DIR)
+        reference_input = resolve_input(synced_dir, file_name)
+        if reference_input is None:
+            return VariantVerification(
+                ComparisonRecord(
+                    platform,
+                    variant,
+                    os.path.join(self._SYNCED_ASIC_CONFIG_DIR, file_name),
+                    ComparisonResult.GENERATED_ONLY.value,
+                )
+            )
+
+        reference_path = os.path.relpath(reference_input.path, paths.fboss_root)
+        with open(reference_input.path, encoding="utf-8") as f:
+            reference = self._strip_signed_source_header(f.read())
+        result = (
+            ComparisonResult.BYTE_MATCH
+            if contents == reference
+            else ComparisonResult.CONTENT_MISMATCH
+        )
+        record = ComparisonRecord(platform, variant, reference_path, result.value)
+        mismatch = (
+            ContentMismatch(record, contents, reference)
+            if result is ComparisonResult.CONTENT_MISMATCH
+            else None
+        )
+        return VariantVerification(record, mismatch)
 
     def _collect_verification_results(
         self,
@@ -528,14 +683,18 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
 
         for platform, discovered in sorted(discover_platforms(paths).items()):
             for variant in discovered.config.get("variants", {}):
-                generated_variant = (
-                    generated_configs[platform][variant]
-                    if generated_configs is not None
-                    else None
+                verification = self._verify_raw_asic_config(
+                    paths, platform, variant, discovered
                 )
-                verification = self._verify_variant(
-                    paths, platform, variant, discovered, generated_variant
-                )
+                if verification is None:
+                    generated_variant = (
+                        generated_configs[platform][variant]
+                        if generated_configs is not None
+                        else None
+                    )
+                    verification = self._verify_variant(
+                        paths, platform, variant, discovered, generated_variant
+                    )
                 records.append(verification.record)
                 if verification.mismatch:
                     mismatches.append(verification.mismatch)
@@ -608,6 +767,50 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             self._compare("key: first\n", "key: second\n"),
             ComparisonResult.CONTENT_MISMATCH,
         )
+
+    def test_json_config_reference_compares_sdk_document(self) -> None:
+        sdk: dict[str, Any] = {"devices": [{"id": 1, "enabled": True}], "board-rev": 4}
+        with tempfile.TemporaryDirectory() as root:
+            paths = AsicConfigPaths.from_root(root)
+            synced_dir = os.path.join(root, self._SYNCED_ASIC_CONFIG_DIR, "facebook")
+            os.makedirs(synced_dir)
+            with open(
+                os.path.join(synced_dir, "platform_rbb.materialized_JSON"), "w"
+            ) as f:
+                json.dump({"common": {"jsonConfig": json.dumps(sdk)}}, f)
+
+            path, reference = self._read_reference(
+                paths,
+                None,
+                "platform",
+                "rbb",
+                "rbb.json",
+                internal=True,
+                json_config=True,
+            )
+
+        self.assertEqual(
+            path,
+            os.path.join(
+                self._SYNCED_ASIC_CONFIG_DIR,
+                "facebook",
+                "platform_rbb.materialized_JSON",
+            ),
+        )
+        self.assertEqual(
+            self._compare(json.dumps(sdk, indent=2, sort_keys=True), reference),
+            ComparisonResult.SEMANTIC_MATCH,
+        )
+        sdk["devices"][0]["enabled"] = 1
+        self.assertEqual(
+            self._compare(json.dumps(sdk), reference), ComparisonResult.CONTENT_MISMATCH
+        )
+
+    def test_json_config_reference_requires_sdk_document(self) -> None:
+        for contents in ({"common": {}}, {"common": {"jsonConfig": {}}}):
+            with self.subTest(contents=contents):
+                with self.assertRaisesRegex(ValueError, "JSON_CONFIG reference"):
+                    self._json_config_payload("reference", json.dumps(contents))
 
     def test_output_file_contract(self) -> None:
         self.assertEqual(
@@ -687,6 +890,98 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         for key in differing_keys:
             self.assertEqual(npu0[key][:4], npu1[key][:4])
             self.assertNotEqual(npu0[key][4:], npu1[key][4:])
+
+    def _write_raw_platform(
+        self,
+        fboss_root: str,
+        config_type: str,
+        file_name: str,
+        contents: str,
+        reference: tuple[str, str] | None = None,
+    ) -> AsicConfigPaths:
+        """Write a platform with a raw ASIC config and an optional reference.
+
+        ``reference`` is a (path relative to the synced directory, contents) pair.
+        """
+        paths = AsicConfigPaths.from_root(fboss_root)
+        component_dir = os.path.join(
+            paths.platforms_dir, "vendor", "platform", "asic_config"
+        )
+        os.makedirs(component_dir)
+        with open(os.path.join(component_dir, "asic_config.json"), "w") as f:
+            json.dump(
+                {
+                    "platform_name": "platform",
+                    "vendor": "nvidia",
+                    "asic": "spectrum4",
+                    "defaults": {
+                        "asic_config_params": {"config_type": config_type},
+                        "raw_asic_config": file_name,
+                    },
+                    "variants": {"default": {}},
+                },
+                f,
+            )
+        with open(os.path.join(component_dir, file_name), "w") as f:
+            f.write(contents)
+        if reference is not None:
+            reference_path = os.path.join(
+                fboss_root, self._SYNCED_ASIC_CONFIG_DIR, reference[0]
+            )
+            os.makedirs(os.path.dirname(reference_path), exist_ok=True)
+            with open(reference_path, "w") as f:
+                f.write(reference[1])
+        return paths
+
+    def test_key_value_raw_config_mismatch_fails(self) -> None:
+        signed_header = "/**\n * @generated SignedSource<<0123>>\n */\n"
+        reference_name = os.path.join(INTERNAL_SUBDIR, "platform.xml")
+        with tempfile.TemporaryDirectory() as root:
+            paths = self._write_raw_platform(
+                root,
+                "KEY_VALUE_CONFIG",
+                "platform.xml",
+                "<root/>\n",
+                (reference_name, signed_header + "<root>\n</root>\n"),
+            )
+
+            results = self._collect_verification_results(paths, {"platform": {}})
+
+        record = ComparisonRecord(
+            "platform",
+            "default",
+            os.path.join(self._SYNCED_ASIC_CONFIG_DIR, reference_name),
+            ComparisonResult.CONTENT_MISMATCH.value,
+        )
+        self.assertEqual(results.records, [record])
+        self.assertEqual(
+            results.mismatches,
+            [ContentMismatch(record, "<root/>\n", "<root>\n</root>\n")],
+        )
+
+    def test_yaml_raw_config_compares_like_generated_config(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            paths = self._write_raw_platform(
+                root,
+                "YAML_CONFIG",
+                "vendor.yml",
+                "first: 1\nsecond: 2\n",
+                ("platform.yml", "second: 2\nfirst: 1\n"),
+            )
+
+            results = self._collect_verification_results(paths, {"platform": {}})
+
+        self.assertEqual(
+            results.records,
+            [
+                ComparisonRecord(
+                    "platform",
+                    "default",
+                    os.path.join(self._SYNCED_ASIC_CONFIG_DIR, "platform.yml"),
+                    ComparisonResult.SEMANTIC_MATCH.value,
+                )
+            ],
+        )
 
     def test_content_mismatch_is_listed_and_fails(self) -> None:
         record = ComparisonRecord(

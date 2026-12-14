@@ -16,3 +16,14 @@ cpp_unittest(
         "//fboss/agent/packet/bcm:xgs_psamp_mod",
     ],
 )
+
+cpp_unittest(
+    name = "dnx_mod_header_test",
+    srcs = ["DnxModHeaderTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/io:iobuf",
+        "//fboss/agent/packet:hdr_parse_error",
+        "//fboss/agent/packet/bcm:dnx_mod_header",
+    ],
+)

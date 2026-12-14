@@ -179,8 +179,8 @@ class FakeAsic : public HwAsic {
   std::optional<uint32_t> getMaxArpTableSize() const override {
     return 8192;
   }
-  AsicVendor getAsicVendor() const override {
-    return HwAsic::AsicVendor::ASIC_VENDOR_FAKE;
+  cfg::AsicVendor getAsicVendor() const override {
+    return cfg::AsicVendor::ASIC_VENDOR_FAKE;
   }
   uint32_t getMaxVariableWidthEcmpSize() const override {
     return 128;

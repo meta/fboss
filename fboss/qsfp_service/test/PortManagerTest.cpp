@@ -1611,4 +1611,30 @@ TEST_F(PortManagerTest, getSdkStateWithoutPhyManagerThrows) {
   EXPECT_THROW(portManager_->getSdkState("sdk_dump"), FbossError);
 }
 
+TEST_F(PortManagerTest, getXphyRxLaneStatusWithoutPhyManagerThrows) {
+  EXPECT_THROW(portManager_->getXphyRxLaneStatus("eth1/1/1"), FbossError);
+}
+
+TEST_F(PortManagerTest, getXphyRxLaneStatusInvalidPortThrows) {
+  initManagers(1, 4, true);
+  EXPECT_THROW(portManager_->getXphyRxLaneStatus("invalid_port"), FbossError);
+}
+
+TEST_F(PortManagerTest, getXphyRxLaneStatus) {
+  initManagers(1, 4, true);
+  phy::RxLaneStatus lane;
+  lane.lane() = 0;
+  lane.signalDetectLive() = true;
+  lane.cdrLockLive() = false;
+  phy::RxSideStatus line;
+  line.linkUp() = false;
+  line.lanes() = {{0, lane}};
+  const std::map<phy::Side, phy::RxSideStatus> expected{
+      {phy::Side::LINE, line}, {phy::Side::SYSTEM, phy::RxSideStatus{}}};
+  EXPECT_CALL(*phyManager_, getXphyRxLaneStatus(PortID(1)))
+      .WillOnce(::testing::Return(expected));
+
+  EXPECT_EQ(portManager_->getXphyRxLaneStatus("eth1/1/1"), expected);
+}
+
 } // namespace facebook::fboss

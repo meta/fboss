@@ -190,7 +190,7 @@ void injectFecError(
     const HwSwitch* hw,
     bool injectCorrectable) {
   if (hw->getPlatform()->getAsic()->getAsicVendor() !=
-      HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+      cfg::AsicVendor::ASIC_VENDOR_BCM) {
     throw FbossError("FEC error injection only supported on BCM ASICs");
   }
   auto asicType = hw->getPlatform()->getAsic()->getAsicType();

@@ -20,6 +20,7 @@
 namespace facebook::fboss {
 
 struct CmdShowTeFlowTraits : public ReadCommandTraits, public CliDocsExempt {
+  using Tags = CliTags<CliTag::Forwarding>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_IPV6_LIST;
   using ObjectArgType = std::vector<std::string>;

@@ -220,6 +220,28 @@ void checkSwHwAclMatch(
     EXPECT_EQ(maskGot, ipV6WordToAddress(word0->second, 0));
   }
 
+  if (auto word3 = swAcl->getDstIpV6Word3WithMask()) {
+    auto [dataGot, maskGot] =
+        SaiApiTable::getInstance()
+            ->aclApi()
+            .getAttribute(
+                aclEntryId, SaiAclEntryTraits::Attributes::FieldDstIpV6Word3())
+            .getDataAndMask();
+    EXPECT_EQ(dataGot, ipV6WordToAddress(word3->first, 3));
+    EXPECT_EQ(maskGot, ipV6WordToAddress(word3->second, 3));
+  }
+
+  if (auto word2 = swAcl->getDstIpV6Word2WithMask()) {
+    auto [dataGot, maskGot] =
+        SaiApiTable::getInstance()
+            ->aclApi()
+            .getAttribute(
+                aclEntryId, SaiAclEntryTraits::Attributes::FieldDstIpV6Word2())
+            .getDataAndMask();
+    EXPECT_EQ(dataGot, ipV6WordToAddress(word2->first, 2));
+    EXPECT_EQ(maskGot, ipV6WordToAddress(word2->second, 2));
+  }
+
   if (swAcl->getSrcPort()) {
     const auto& portManager =
         static_cast<const SaiSwitch*>(hw)->managerTable()->portManager();

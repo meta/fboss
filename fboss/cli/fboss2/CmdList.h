@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <concepts>
 #include <functional>
+#include <ostream>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -19,6 +21,7 @@
 
 #include <CLI/App.hpp>
 
+#include "fboss/cli/fboss2/CliTags.h"
 #include "fboss/cli/fboss2/CmdGlobalOptions.h"
 #include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
 
@@ -33,16 +36,28 @@ enum class CliReadWriteMode {
   CLI_MODE_READ,
 };
 
+// Reaches a command's CLI reference docs without knowing its type. Null
+// members mean the command does not provide that piece.
+struct CliDocAccessors {
+  std::string_view (*description)() = nullptr;
+  std::span<const CliTag> (*tags)() = nullptr;
+  void (*renderSample)(std::ostream&) = nullptr;
+};
+
 struct CommandRunner {
   void (*run)();
   CliReadWriteMode mode;
   bool documented;
+  CliDocAccessors docs;
 };
 
 class CommandHandlerFn {
  public:
   /* implicit */ CommandHandlerFn(const CommandRunner& runner)
-      : fn_{runner.run}, mode_{runner.mode}, documented_{runner.documented} {}
+      : fn_{runner.run},
+        mode_{runner.mode},
+        documented_{runner.documented},
+        docs_{runner.docs} {}
 
   template <typename F>
     requires(
@@ -59,11 +74,15 @@ class CommandHandlerFn {
   bool documented() const {
     return documented_;
   }
+  const CliDocAccessors& docs() const {
+    return docs_;
+  }
 
  private:
   std::function<void()> fn_;
   CliReadWriteMode mode_{CliReadWriteMode::CLI_MODE_WRITE};
   bool documented_{false};
+  CliDocAccessors docs_;
 };
 
 using ValidFilterHandlerFn = std::function<ValidFilterMapType()>;
@@ -441,7 +460,8 @@ void helpCommandHandler();
 inline constexpr CommandRunner kHelpCommandRunner{
     &helpCommandHandler,
     CliReadWriteMode::CLI_MODE_READ,
-    false /*documented*/};
+    false /*documented*/,
+    CliDocAccessors{}};
 
 template <typename T>
 ValidFilterMapType validFilterHandler() {

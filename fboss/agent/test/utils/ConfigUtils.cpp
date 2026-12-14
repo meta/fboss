@@ -140,7 +140,7 @@ int getSysPortIdsAllocated(
 }
 
 cfg::InterfaceType getInterfaceType(const HwAsic& asic) {
-  if (asic.getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB ||
+  if (asic.getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB ||
       asic.getAsicType() == cfg::AsicType::ASIC_TYPE_P200 ||
       asic.getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWKULTRA1) {
     return cfg::InterfaceType::PORT;
@@ -701,10 +701,13 @@ cfg::SwitchConfig multiplePortsPerIntfConfig(
                           cfg::Scope scope,
                           std::optional<int32_t> port = std::nullopt) {
     auto i = config.interfaces()->size();
-    auto intf = type == cfg::InterfaceType::VLAN
-        ? createVlanInterfaceConfig(InterfaceID(intfId), VlanID(vlanId))
-        : cfg::Interface{};
-    if (type != cfg::InterfaceType::VLAN) {
+    cfg::Interface intf;
+    if (type == cfg::InterfaceType::VLAN) {
+      intf = createVlanInterfaceConfig(InterfaceID(intfId), VlanID(vlanId));
+    } else if (type == cfg::InterfaceType::PORT) {
+      CHECK(port.has_value());
+      intf = createPortInterfaceConfig(InterfaceID(intfId), PortID(*port));
+    } else {
       intf.name() = folly::to<std::string>(intfId);
       intf.intfID() = intfId;
       intf.vlanID() = vlanId;
@@ -715,10 +718,6 @@ cfg::SwitchConfig multiplePortsPerIntfConfig(
     }
     if (setMac) {
       intf.mac() = getLocalCpuMacStr();
-    }
-    if (type == cfg::InterfaceType::PORT) {
-      CHECK(port.has_value());
-      intf.portID() = *port;
     }
     if (hasSubnet) {
       if (subnets) {
@@ -1084,11 +1083,11 @@ cfg::SwitchConfig genPortVlanCfg(
     // TODO(daiweix): Determine whether and how P200 should configure a
     // default VLAN interface.
     auto defaultVlanId =
-        (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB)
+        (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_CHENAB)
         ? kDefaultVlanId4094
         : kDefaultVlanId1;
     auto defaultVlan = createVlanConfig(VlanID(defaultVlanId));
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       // Only Chenab adds a RIF on the default VLAN (below). Setting intfID
       // without that interface leaves the portless default VLAN claiming a
       // RIF that does not exist, and SwitchIdScopeResolver then has no way to
@@ -1103,7 +1102,7 @@ cfg::SwitchConfig genPortVlanCfg(
       config.vlanPorts()->push_back(
           createVlanPortConfig(vlanPortPair.first, vlanPortPair.second));
     }
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB ||
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB ||
         asic->getAsicType() == cfg::AsicType::ASIC_TYPE_P200) {
       /*
        * TODO(pshaikh): Chenab-Hack pipeline lookup for traffic injected by cpu

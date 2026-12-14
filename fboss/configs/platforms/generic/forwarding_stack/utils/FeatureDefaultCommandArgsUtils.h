@@ -35,15 +35,16 @@ FeatureDefaultCommandArgsConfig loadFeatureDefaultCommandArgsConfig(
     ServiceType serviceType);
 
 // Combines defaults for profile with every automatically enabled feature whose
-// configured profile, ASIC, and platform conditions all match. A missing ASIC
-// does not match an ASIC condition. Features named in explicitFeatures are
-// enabled regardless of their autoEnableWhen conditions, including
-// explicit-only features; unknown names are rejected. Conflicting argument
-// values are rejected.
+// configured profile, ASIC type, ASIC vendor, and platform conditions all
+// match. A missing ASIC type or vendor does not match a condition on it.
+// Features named in explicitFeatures are enabled regardless of their
+// autoEnableWhen conditions, including explicit-only features; unknown names
+// are rejected. Conflicting argument values are rejected.
 std::map<std::string, std::string> resolveFeatureDefaultCommandArgs(
     const FeatureDefaultCommandArgsConfig& config,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
+    std::optional<cfg::AsicVendor> asicVendor,
     PlatformType platformType,
     const std::set<std::string>& explicitFeatures = {});
 
@@ -54,6 +55,7 @@ std::map<std::string, std::string> generateFeatureDefaultCommandArgs(
     ServiceType serviceType,
     std::string_view profile,
     std::optional<cfg::AsicType> asicType,
+    std::optional<cfg::AsicVendor> asicVendor,
     PlatformType platformType,
     const std::set<std::string>& explicitFeatures = {});
 

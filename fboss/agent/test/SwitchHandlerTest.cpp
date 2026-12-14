@@ -11,6 +11,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include "fboss/agent/AgentFeatures.h"
+#include "fboss/agent/HwSwitchConnectionStatusTable.h"
 #include "fboss/agent/MultiHwSwitchHandler.h"
 #include "fboss/agent/MultiSwitchThriftHandler.h"
 #include "fboss/agent/SwSwitch.h"
@@ -19,6 +21,7 @@
 #include "fboss/agent/test/CounterCache.h"
 #include "fboss/agent/test/HwTestHandle.h"
 #include "fboss/agent/test/TestUtils.h"
+#include "fboss/lib/CommonFileUtils.h"
 #include "fboss/lib/CommonUtils.h"
 
 #include <gflags/gflags.h>
@@ -1134,4 +1137,113 @@ TEST_F(SwSwitchHandlerTest, everyWaiterWakesWhenTheLastSwitchConnects) {
     waiter.join();
   }
   EXPECT_EQ(woken.load(), kWaiters);
+}
+
+// The warm boot exit is off by default; these tests turn it on.
+class SwSwitchHandlerWarmBootExitTest : public SwSwitchHandlerTest {
+ public:
+  void SetUp() override {
+    SwSwitchHandlerTest::SetUp();
+    FLAGS_warm_boot_on_all_hw_agents_graceful_exit = true;
+  }
+
+ private:
+  gflags::FlagSaver flagSaver_;
+};
+
+TEST_F(
+    SwSwitchHandlerWarmBootExitTest,
+    allHwSwitchesExitGracefullyExitsForWarmBoot) {
+  int warmBootExits{0};
+  HwSwitchConnectionStatusTable table(sw_.get(), [&warmBootExits] {
+    ++warmBootExits;
+    return true;
+  });
+  table.connected(SwitchID(1));
+  table.connected(SwitchID(2));
+  EXPECT_TRUE(table.disconnected(SwitchID(1), true /* gracefulExit */));
+  EXPECT_EQ(warmBootExits, 0);
+  EXPECT_FALSE(table.exitingForWarmBootAfterGracefulHwExits());
+  EXPECT_TRUE(table.disconnected(SwitchID(2), true /* gracefulExit */));
+  EXPECT_EQ(warmBootExits, 1);
+  EXPECT_TRUE(table.exitingForWarmBootAfterGracefulHwExits());
+  EXPECT_FALSE(checkFileExists(agentDirUtil_->getSwColdBootOnceFile()));
+  EXPECT_FALSE(checkFileExists(agentDirUtil_->getHwColdBootOnceFile(0)));
+  EXPECT_FALSE(checkFileExists(agentDirUtil_->getHwColdBootOnceFile(1)));
+  // The stream loss that follows a graceful exit is not a second disconnect
+  EXPECT_FALSE(table.disconnected(SwitchID(2)));
+  EXPECT_EQ(warmBootExits, 1);
+}
+
+TEST_F(SwSwitchHandlerWarmBootExitTest, reconnectAfterCrashAllowsWarmBootExit) {
+  int warmBootExits{0};
+  HwSwitchConnectionStatusTable table(sw_.get(), [&warmBootExits] {
+    ++warmBootExits;
+    return true;
+  });
+  table.connected(SwitchID(1));
+  table.connected(SwitchID(2));
+  // switch 1 crashes and comes back
+  EXPECT_TRUE(table.disconnected(SwitchID(1)));
+  table.connected(SwitchID(1));
+  EXPECT_TRUE(table.disconnected(SwitchID(1), true /* gracefulExit */));
+  EXPECT_TRUE(table.disconnected(SwitchID(2), true /* gracefulExit */));
+  EXPECT_EQ(warmBootExits, 1);
+}
+
+using SwSwitchHandlerDeathTest = SwSwitchHandlerTest;
+using SwSwitchHandlerWarmBootExitDeathTest = SwSwitchHandlerWarmBootExitTest;
+
+namespace {
+// exitForColdBoot() calls std::exit(EXIT_SUCCESS), but static destructors of
+// the test binary can abort in the forked child, so only the log matters.
+bool exitedAnyHow(int /* status */) {
+  return true;
+}
+} // namespace
+
+TEST_F(SwSwitchHandlerWarmBootExitDeathTest, crashedHwSwitchExitsForColdBoot) {
+  int warmBootExits{0};
+  HwSwitchConnectionStatusTable table(sw_.get(), [&warmBootExits] {
+    ++warmBootExits;
+    return true;
+  });
+  table.connected(SwitchID(1));
+  table.connected(SwitchID(2));
+  // switch 1 crashed, switch 2 is then stopped gracefully
+  EXPECT_TRUE(table.disconnected(SwitchID(1)));
+  EXPECT_EXIT(
+      table.disconnected(SwitchID(2), true /* gracefulExit */),
+      exitedAnyHow,
+      "Created SW cold boot marker");
+  EXPECT_EQ(warmBootExits, 0);
+}
+
+TEST_F(
+    SwSwitchHandlerWarmBootExitDeathTest,
+    warmBootExitNotStartedExitsForColdBoot) {
+  HwSwitchConnectionStatusTable table(sw_.get(), [] { return false; });
+  table.connected(SwitchID(1));
+  table.connected(SwitchID(2));
+  EXPECT_TRUE(table.disconnected(SwitchID(1), true /* gracefulExit */));
+  EXPECT_EXIT(
+      table.disconnected(SwitchID(2), true /* gracefulExit */),
+      exitedAnyHow,
+      "Created SW cold boot marker");
+}
+
+TEST_F(SwSwitchHandlerDeathTest, warmBootExitOffByDefaultExitsForColdBoot) {
+  int warmBootExits{0};
+  HwSwitchConnectionStatusTable table(sw_.get(), [&warmBootExits] {
+    ++warmBootExits;
+    return true;
+  });
+  table.connected(SwitchID(1));
+  table.connected(SwitchID(2));
+  EXPECT_TRUE(table.disconnected(SwitchID(1), true /* gracefulExit */));
+  EXPECT_EXIT(
+      table.disconnected(SwitchID(2), true /* gracefulExit */),
+      exitedAnyHow,
+      "Created SW cold boot marker");
+  EXPECT_EQ(warmBootExits, 0);
 }

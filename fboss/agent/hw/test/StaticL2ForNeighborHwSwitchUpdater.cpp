@@ -79,13 +79,19 @@ void StaticL2ForNeighborHwSwitchUpdater::pruneMacEntryForNeighbor(
 void StaticL2ForNeighborHwSwitchUpdater::ensureMacEntryIfNeighborExists(
     VlanID vlan,
     const std::shared_ptr<MacEntry>& macEntry) {
-  auto mac = macEntry->getMac();
-  auto newState = MacTableUtils::updateOrAddStaticEntryIfNbrExists(
-      hwSwitchEnsemble_->getProgrammedState(), vlan, mac);
-  hwSwitchEnsemble_->applyNewState(newState);
-}
+  const auto state = hwSwitchEnsemble_->getProgrammedState();
+  const auto vlanNode = state->getVlans()->getNodeIf(vlan);
+  const auto intf = vlanNode
+      ? state->getInterfaces()->getNodeIf(vlanNode->getInterfaceID())
+      : nullptr;
+  if (!intf || !intf->needL2EntryForNeighbor() || intf->getVlanID() != vlan) {
+    return;
+  }
 
-bool StaticL2ForNeighborHwSwitchUpdater::needL2EntryForNeighbor() const {
-  return hwSwitchEnsemble_->getHwSwitch()->needL2EntryForNeighbor_DEPRECATED();
+  auto newState = MacTableUtils::updateOrAddStaticEntryIfNbrExists(
+      state, vlan, macEntry->getMac());
+  if (newState != state) {
+    hwSwitchEnsemble_->applyNewState(newState);
+  }
 }
 } // namespace facebook::fboss

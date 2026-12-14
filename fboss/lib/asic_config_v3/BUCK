@@ -71,6 +71,7 @@ python_library(
     deps = [
         ":broadcom_dnx_generator",
         ":broadcom_xgs_generator",
+        "//fboss/lib/asic_config_v3/generators/facebook:cisco_s1_generator",
     ],
 )
 

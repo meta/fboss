@@ -344,6 +344,9 @@ class TransceiverManager {
 
   std::string getPortInfo(std::string portName);
 
+  std::map<phy::Side, phy::RxSideStatus> getXphyRxLaneStatus(
+      const std::string& portName);
+
   void setPortLoopbackState(
       std::string /* portName */,
       phy::PortComponent /* component */,

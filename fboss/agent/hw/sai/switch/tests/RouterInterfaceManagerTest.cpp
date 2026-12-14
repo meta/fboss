@@ -180,7 +180,13 @@ TEST_F(RouterInterfaceManagerTest, addPortRouterInterface) {
     applyNewState(state);
     checkPortRouterInterface(
         swInterface->getID(), sysPort1, swInterface->getMac(), !isRemote);
+    auto& rifManager = saiManagerTable->routerInterfaceManager();
+    const PortDescriptorSaiId port{sysPort1};
+    EXPECT_EQ(
+        rifManager.getInterfaceIDForPortDescriptorIf(port),
+        swInterface->getID());
     applyNewState(origState);
+    EXPECT_EQ(rifManager.getInterfaceIDForPortDescriptorIf(port), std::nullopt);
   };
   test(false /*local*/);
   test(true /*remote*/);
@@ -669,6 +675,14 @@ TEST_F(RouterInterfaceManagerTest, changePortRifToAggregatePortRif) {
   auto portIdGot = saiApiTable->routerInterfaceApi().getAttribute(
       portSaiId, SaiPortRouterInterfaceTraits::Attributes::PortId{});
   EXPECT_NE(portIdGot, static_cast<sai_object_id_t>(lagSaiId));
+  const PortDescriptorSaiId oldPort{PortSaiId(portIdGot)};
+  const PortDescriptorSaiId newPort{lagSaiId};
+  auto& rifManager = saiManagerTable->routerInterfaceManager();
+  EXPECT_EQ(
+      rifManager.getInterfaceIDForPortDescriptorIf(oldPort),
+      portInterface->getID());
+  EXPECT_EQ(
+      rifManager.getInterfaceIDForPortDescriptorIf(newPort), std::nullopt);
 
   // ... then rebind the same interface to the aggregate port.
   auto aggInterface =
@@ -683,6 +697,15 @@ TEST_F(RouterInterfaceManagerTest, changePortRifToAggregatePortRif) {
   portIdGot = saiApiTable->routerInterfaceApi().getAttribute(
       handle->adapterKey(), SaiPortRouterInterfaceTraits::Attributes::PortId{});
   EXPECT_EQ(portIdGot, static_cast<sai_object_id_t>(lagSaiId));
+  EXPECT_EQ(
+      rifManager.getInterfaceIDForPortDescriptorIf(oldPort), std::nullopt);
+  EXPECT_EQ(
+      rifManager.getInterfaceIDForPortDescriptorIf(newPort),
+      aggInterface->getID());
+
+  rifManager.removeLocalRouterInterface(aggInterface);
+  EXPECT_EQ(
+      rifManager.getInterfaceIDForPortDescriptorIf(newPort), std::nullopt);
 }
 
 TEST_F(RouterInterfaceManagerTest, changeAggregatePortRifToPortRif) {
@@ -820,6 +843,27 @@ TEST_F(RouterInterfaceManagerVrfTest, moveRouterInterfaceByInterfaceVrfMap) {
   state->getInterfaceVrfs()->modify(&state)->removeNode(InterfaceID(0));
   applyNewState(state);
   EXPECT_EQ(rifVirtualRouterId(InterfaceID(0)), virtualRouterId(RouterID(0)));
+}
+
+TEST_F(RouterInterfaceManagerVrfTest, portBindingSurvivesVrfMove) {
+  const auto intf = makeInterface(testInterfaces[0], cfg::InterfaceType::PORT);
+  const auto id = intf->getID();
+  auto& manager = saiManagerTable->routerInterfaceManager();
+  const auto rif = manager.addLocalRouterInterface(intf, makeInterfaceVrfs());
+  const auto saiPort = saiApiTable->routerInterfaceApi().getAttribute(
+      rif, SaiPortRouterInterfaceTraits::Attributes::PortId{});
+  const PortDescriptorSaiId port{PortSaiId(saiPort)};
+  manager.changeLocalRouterInterface(
+      intf, intf, makeInterfaceVrfs({{id, RouterID(1001)}}));
+  EXPECT_EQ(manager.getInterfaceIDForPortDescriptorIf(port), id);
+  EXPECT_EQ(rifVirtualRouterId(id), virtualRouterId(RouterID(1001)));
+
+  EXPECT_THROW(
+      manager.changeLocalRouterInterface(
+          intf, intf, makeInterfaceVrfs({{id, RouterID(2002)}})),
+      FbossError);
+  EXPECT_EQ(manager.getInterfaceIDForPortDescriptorIf(port), id);
+  EXPECT_EQ(rifVirtualRouterId(id), virtualRouterId(RouterID(1001)));
 }
 
 TEST_F(RouterInterfaceManagerVrfTest, moveRouterInterfaceToMissingVrf) {

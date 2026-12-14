@@ -102,8 +102,6 @@ class MultiHwSwitchHandler {
 
   std::vector<PortID> getSwitchReachability(SwitchID switchId);
 
-  bool needL2EntryForNeighbor_DEPRECATED(const cfg::SwitchConfig* config) const;
-
   // For test purpose
   std::map<SwitchID, HwSwitchHandler*> getHwSwitchHandlers() const;
 
@@ -135,6 +133,9 @@ class MultiHwSwitchHandler {
   }
 
   bool isHwSwitchConnected(const SwitchID& switchId);
+  bool exitingForWarmBootAfterGracefulHwExits() const {
+    return connectionStatusTable_.exitingForWarmBootAfterGracefulHwExits();
+  }
   void fillHwAgentConnectionStatus(AgentStats& agentStats);
 
   state::SwitchState reconstructSwitchState(SwitchID id);

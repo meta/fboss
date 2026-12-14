@@ -254,16 +254,6 @@ std::vector<PortID> MultiHwSwitchHandler::getSwitchReachability(
   return hwSwitchSyncers_.begin()->second->getSwitchReachability(switchId);
 }
 
-bool MultiHwSwitchHandler::needL2EntryForNeighbor_DEPRECATED(
-    const cfg::SwitchConfig* config) const {
-  for (auto& entry : hwSwitchSyncers_) {
-    if (entry.second->needL2EntryForNeighbor_DEPRECATED(config)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 bool MultiHwSwitchHandler::isHwSwitchConnected(const SwitchID& switchId) {
   // for monolithic mode, we always return true, as we are not using
   // connectionStatusTable_ in this case
@@ -415,7 +405,7 @@ void MultiHwSwitchHandler::notifyHwSwitchDisconnected(
     throw FbossError("No hw switch syncer for switch id: ", switchId);
   }
 
-  if (connectionStatusTable_.disconnected(SwitchID(switchId))) {
+  if (connectionStatusTable_.disconnected(SwitchID(switchId), gracefulExit)) {
     // cancel any pending long poll request
     iter->second->notifyHwSwitchDisconnected();
     if (!gracefulExit) {

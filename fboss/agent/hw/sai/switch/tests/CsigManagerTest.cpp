@@ -39,17 +39,17 @@ class CsigManagerTest : public ManagerTestBase {
     std::get<A::Inline>(attrs) = true;
     std::get<A::EthTypeCodePoint>(attrs) =
         type == SAI_TAM_INT_TYPE_CSIG_COMPACT ? 0x9900 : 0x9901;
-    std::get<A::CsigSignalType>(attrs) = signal;
+    std::get<std::optional<A::CsigSignalType>>(attrs) = signal;
     if (signal == SAI_CSIG_SIGNAL_TYPE_ABW ||
         signal == SAI_CSIG_SIGNAL_TYPE_ABWC) {
       std::get<std::optional<A::BwTimeInterval>>(attrs) = 128;
     }
     if (type == SAI_TAM_INT_TYPE_CSIG_COMPACT) {
-      std::get<A::QuantBands>(attrs) = 1;
+      std::get<std::optional<A::QuantBands>>(attrs) = 1;
       std::get<std::optional<A::QuantBandUint64RangeList>>(attrs) =
           std::vector<sai_u64_range_t>{{0, 1000}};
     } else {
-      std::get<A::QuantBands>(attrs) = 1048576;
+      std::get<std::optional<A::QuantBands>>(attrs) = 1048576;
       std::get<std::optional<A::WideQuantBaseValue>>(attrs) = 0;
       std::get<std::optional<A::WideQuantStepValue>>(attrs) = 1024;
     }
@@ -64,9 +64,10 @@ class CsigManagerTest : public ManagerTestBase {
   }
 
   void reloadWithRecoveredBindings() {
+    const auto hostKeys = saiStore->adapterKeys2AdapterHostKeysFollyDynamic();
     saiStore->exitForWarmBoot();
     saiManagerTable->tamManager().gracefulExit();
-    saiStore->reload();
+    saiStore->reload(nullptr, &hostKeys);
   }
 };
 
@@ -144,7 +145,7 @@ TEST_F(CsigManagerTest, CompactProfile) {
   using A = SaiTamIntTraits::Attributes;
   auto attrs = profile(SAI_TAM_INT_TYPE_CSIG_COMPACT);
   std::get<std::optional<A::BwTimeInterval>>(attrs) = 256;
-  std::get<A::QuantBands>(attrs) = 2;
+  std::get<std::optional<A::QuantBands>>(attrs) = 2;
   std::get<std::optional<A::QuantBandId>>(attrs) =
       std::vector<sai_uint16_t>{7, 3};
   std::get<std::optional<A::QuantBandUint64RangeList>>(attrs) =
@@ -376,8 +377,15 @@ TEST_F(CsigManagerTest, SignalsShareBandwidthTimer) {
       .maxCsigTimers = 1;
   saiManagerTable->tamManager().programCsigProfiles({compact, relative}, true);
   ASSERT_EQ(saiManagerTable->tamManager().getCsigHandle()->profiles.size(), 2);
+  const auto compactId =
+      saiManagerTable->tamManager().getCsigHandle()->profiles[0]->adapterKey();
   const auto id =
       saiManagerTable->tamManager().getCsigHandle()->profiles[1]->adapterKey();
+  EXPECT_NE(compactId, id);
+  EXPECT_EQ(
+      saiApiTable->tamApi().getAttribute(
+          compactId, SaiTamIntTraits::Attributes::CsigSignalType{}),
+      SAI_CSIG_SIGNAL_TYPE_ABW);
   EXPECT_EQ(
       saiApiTable->tamApi().getAttribute(
           id, SaiTamIntTraits::Attributes::CsigSignalType{}),
@@ -390,9 +398,7 @@ TEST_F(CsigManagerTest, WarmbootReload) {
   manager.programCsigProfiles({attrs}, true);
   const auto id = manager.getCsigHandle()->profiles[0]->adapterKey();
   const auto tam = manager.getCsigHandle()->tam->adapterKey();
-  saiStore->exitForWarmBoot();
-  manager.gracefulExit();
-  saiStore->reload();
+  reloadWithRecoveredBindings();
   manager.programCsigProfiles({attrs}, true);
   EXPECT_EQ(manager.getCsigHandle()->profiles[0]->adapterKey(), id);
   EXPECT_EQ(manager.getCsigHandle()->tam->adapterKey(), tam);

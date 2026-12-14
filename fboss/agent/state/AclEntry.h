@@ -200,6 +200,24 @@ class AclEntry : public ThriftStructNode<AclEntry, state::AclEntryFields> {
     setIpV6WordWithMask<switch_state_tags::dstIpV6Word0WithMask>(match);
   }
 
+  // Returns {value, mask}
+  std::optional<std::pair<uint32_t, uint32_t>> getDstIpV6Word3WithMask() const {
+    return getIpV6WordWithMask<switch_state_tags::dstIpV6Word3WithMask>();
+  }
+
+  void setDstIpV6Word3WithMask(const cfg::AclIpV6WordMatch& match) {
+    setIpV6WordWithMask<switch_state_tags::dstIpV6Word3WithMask>(match);
+  }
+
+  // Returns {value, mask}
+  std::optional<std::pair<uint32_t, uint32_t>> getDstIpV6Word2WithMask() const {
+    return getIpV6WordWithMask<switch_state_tags::dstIpV6Word2WithMask>();
+  }
+
+  void setDstIpV6Word2WithMask(const cfg::AclIpV6WordMatch& match) {
+    setIpV6WordWithMask<switch_state_tags::dstIpV6Word2WithMask>(match);
+  }
+
   // Returns {ip, mask}
   std::optional<std::pair<folly::IPAddress, folly::IPAddress>>
   getDstIpWithMask() const {
@@ -566,7 +584,8 @@ class AclEntry : public ThriftStructNode<AclEntry, state::AclEntryFields> {
         getRoceMask() || getUdfTable() || getTrafficClass() ||
         getNextHopGroupId() || getDstIpV6Word3() || getDstIpV6Word2() ||
         getLookupClassPort() || getMplsLabel0Ttl() || getDstIpWithMask() ||
-        getDstIpV6Word1WithMask() || getDstIpV6Word0WithMask();
+        getDstIpV6Word1WithMask() || getDstIpV6Word0WithMask() ||
+        getDstIpV6Word3WithMask() || getDstIpV6Word2WithMask();
   }
 
   std::set<cfg::AclTableQualifier> getRequiredAclTableQualifiers() const;

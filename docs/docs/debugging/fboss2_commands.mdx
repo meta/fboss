@@ -1,0 +1,29 @@
+---
+id: fboss2_commands
+title: fboss2 commands
+description: Reference for every fboss2 command, generated from the fboss2 source
+keywords:
+    - FBOSS
+    - OSS
+    - CLI
+oncall: fboss_oss
+sidebar_position: 2
+---
+
+import Reference from './_generated/fboss2_commands.md';
+
+Reference for the `fboss2` commands: `show`, `clear`, `set` and the other operational verbs. Configuration commands (`config` and `delete`, `fboss2-dev` only) are on the [fboss2-dev config commands](./fboss2_dev_config.mdx) page.
+
+This page is generated from the fboss2 source every week. Each command lists its usage; documented commands also have a description and a sample of their output, rendered from canned data by the command's own printer.
+
+Commands are grouped by area:
+
+- **Forwarding**: routes, next hops, ACLs, neighbors (ARP, NDP, MAC), mirrors and the DSF fabric.
+- **PHY**: ports, interfaces, transceivers, FEC, PRBS, LLDP and other link-layer state.
+- **BGP**: the BGP daemon and its RIB.
+- **Platform**: environment sensors, fans, temperatures and hardware inventory.
+- **System**: agent and service state, FSDB, running config and versions.
+
+A command that belongs to more than one area is listed under its main area, with the others shown as **Also tagged**. Most `show` commands also accept `--fmt json` for scripting.
+
+<Reference />

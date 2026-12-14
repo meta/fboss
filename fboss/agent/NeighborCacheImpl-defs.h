@@ -13,6 +13,7 @@
 #include <folly/logging/xlog.h>
 #include <list>
 #include <type_traits>
+#include <utility>
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/ArpHandler.h"
 #include "fboss/agent/EncapIndexAllocator.h"
@@ -25,7 +26,9 @@
 #include "fboss/agent/StaticL2ForNeighborSwSwitchUpdater.h"
 #include "fboss/agent/SwitchIdScopeResolver.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
+#include "fboss/agent/state/AggregatePort.h"
 #include "fboss/agent/state/NeighborEntry.h"
+#include "fboss/agent/state/Port.h"
 #include "fboss/agent/state/SwitchState.h"
 #include "fboss/agent/state/Vlan.h"
 #include "fboss/agent/types.h"
@@ -63,6 +66,41 @@ bool checkVlanAndIntf(
   }
 
   return true;
+}
+
+// Rejects writes queued for a port that has since left the interface.
+inline bool isPortOnIntf(
+    const std::shared_ptr<SwitchState>& state,
+    const PortDescriptor& port,
+    InterfaceID intfID) {
+  std::vector<int32_t> intfIDs;
+  switch (port.type()) {
+    case PortDescriptor::PortType::PHYSICAL: {
+      if (port.phyPortID() == PortID(0)) {
+        // Pending entries point to the CPU port
+        return true;
+      }
+      auto physicalPort = state->getPorts()->getNodeIf(port.phyPortID());
+      if (!physicalPort) {
+        return false;
+      }
+      intfIDs = physicalPort->getInterfaceIDs();
+      break;
+    }
+    case PortDescriptor::PortType::AGGREGATE: {
+      auto aggPort = state->getAggregatePorts()->getNodeIf(port.aggPortID());
+      if (!aggPort) {
+        return false;
+      }
+      intfIDs = aggPort->getInterfaceIDs()->toThrift();
+      break;
+    }
+    case PortDescriptor::PortType::SYSTEM_PORT:
+      return true;
+  }
+  return std::find(
+             intfIDs.begin(), intfIDs.end(), static_cast<int32_t>(intfID)) !=
+      intfIDs.end();
 }
 
 inline cfg::PortDescriptor getNeighborPortDescriptor(
@@ -170,8 +208,7 @@ SwSwitch::StateUpdateFn NeighborCacheImpl<NTable>::getUpdateFnToProgramEntry(
   auto updateFn = [sw = sw_,
                    fields,
                    switchType,
-                   intfID = intfID_,
-                   needL2EntryForNeighbor = needL2EntryForNeighbor_](
+                   intfID = intfID_](
                       const std::shared_ptr<SwitchState>& state) mutable
       -> std::shared_ptr<SwitchState> {
     InterfaceID interfaceID;
@@ -182,7 +219,6 @@ SwSwitch::StateUpdateFn NeighborCacheImpl<NTable>::getUpdateFnToProgramEntry(
       // intf is no longer valid.
       return nullptr;
     }
-
     auto isAggregatePort = fields.port.isAggregatePort();
     auto switchId = isAggregatePort
         ? sw->getScopeResolver()->scope(state, fields.port).switchId()
@@ -200,6 +236,12 @@ SwSwitch::StateUpdateFn NeighborCacheImpl<NTable>::getUpdateFnToProgramEntry(
       systemPortID = SystemPortID(interfaceID);
     } else {
       interfaceID = intfID;
+    }
+    if (!ncachehelpers::isPortOnIntf(state, fields.port, interfaceID)) {
+      XLOG_EVERY_MS(DBG2, 5000)
+          << "Not programming neighbor " << fields.ip << " on interface "
+          << interfaceID << ": " << fields.port.str() << " is not on it";
+      return nullptr;
     }
 
     auto newState = state->clone();
@@ -263,8 +305,7 @@ SwSwitch::StateUpdateFn NeighborCacheImpl<NTable>::getUpdateFnToProgramEntry(
         intfNew, sw->getScopeResolver()->scope(intfNew, newState));
 
     auto newNode = intfNew->getTable<NTable>()->getEntryIf(fields.ip);
-    if (needL2EntryForNeighbor &&
-        intfNew->getType() == cfg::InterfaceType::VLAN) {
+    if (intfNew->needL2EntryForNeighbor()) {
       auto vlanID = intfNew->getVlanID();
       if (ncachehelpers::isReachable(newNode) &&
           exceedsMacLimit(sw, state, fields.port, vlanID, fields.mac)) {
@@ -356,8 +397,7 @@ NeighborCacheImpl<NTable>::getUpdateFnToProgramPendingEntry(
                    port,
                    force,
                    switchType,
-                   intfID = intfID_,
-                   needL2EntryForNeighbor = needL2EntryForNeighbor_](
+                   intfID = intfID_](
                       const std::shared_ptr<SwitchState>& state)
       -> std::shared_ptr<SwitchState> {
     if (!ncachehelpers::checkVlanAndIntf<NTable>(
@@ -365,7 +405,6 @@ NeighborCacheImpl<NTable>::getUpdateFnToProgramPendingEntry(
       // intf is no longer valid.
       return nullptr;
     }
-
     InterfaceID interfaceID;
 
     if (switchType == cfg::SwitchType::VOQ) {
@@ -374,6 +413,12 @@ NeighborCacheImpl<NTable>::getUpdateFnToProgramPendingEntry(
       interfaceID = state->getInterfaceIDForPort(port);
     } else {
       interfaceID = intfID;
+    }
+    if (!ncachehelpers::isPortOnIntf(state, port, interfaceID)) {
+      XLOG_EVERY_MS(DBG2, 5000) << "Not programming pending neighbor "
+                                << fields.ip << " on interface " << interfaceID
+                                << ": " << port.str() << " is not on it";
+      return nullptr;
     }
 
     auto newState = state->clone();
@@ -423,8 +468,7 @@ NeighborCacheImpl<NTable>::getUpdateFnToProgramPendingEntry(
         intfNew, sw->getScopeResolver()->scope(intfNew, newState));
 
     // Remove MAC for existing entry
-    if (needL2EntryForNeighbor &&
-        intfNew->getType() == cfg::InterfaceType::VLAN && node &&
+    if (intfNew->needL2EntryForNeighbor() && node &&
         ncachehelpers::isReachable(node)) {
       newState = StaticL2ForNeighborSwSwitchUpdater::pruneMacEntry(
           newState, intfNew->getVlanID(), node);
@@ -520,7 +564,7 @@ void NeighborCacheImpl<NTable>::setExistingEntry(
 
     if (programEntry(entryCopy.get())) {
       // update the cache entry with the new fields if hw update succeeds
-      entry->updateFields(EntryFields(ip, mac, port, intfID_));
+      updateEntryFields(entry, EntryFields(ip, mac, port, intfID_));
       entry->updateState(state);
     } else {
       XLOG(ERR) << "Failed to set Existing entry: " << ip.str();
@@ -595,7 +639,7 @@ NeighborCacheEntry<NTable>* NeighborCacheImpl<NTable>::addOrUpdateEntryInternal(
   if (entry) {
     auto changed = !entry->fieldsMatch(fields);
     if (changed) {
-      entry->updateFields(fields);
+      updateEntryFields(entry, fields);
     }
     entry->updateState(state);
     return changed ? entry : nullptr;
@@ -715,12 +759,36 @@ bool NeighborCacheImpl<NTable>::setPendingEntry(
       NeighborEntryState::INCOMPLETE,
       state::NeighborEntryType::DYNAMIC_ENTRY);
 
-  if (entry && !programPendingEntry(entry, port, force)) {
+  if (entry && !programPendingEntry(entry, std::move(port), force)) {
     XLOG(ERR) << "Failed to program pending entry: " << ip.str();
     removeEntry(ip);
     return false;
   }
   return entry != nullptr;
+}
+
+template <typename NTable>
+bool NeighborCacheImpl<NTable>::setPuntPendingEntry(
+    AddressType ip,
+    PortID ingressPort) {
+  if (getCacheEntry(ip)) {
+    return false;
+  }
+  if (FLAGS_max_punt_pending_neighbor_entries_per_port > 0 &&
+      ingressPortToNumPuntPendingEntries_[ingressPort] >=
+          FLAGS_max_punt_pending_neighbor_entries_per_port) {
+    sw_->stats()->pendingNeighborLimitDrop();
+    return false;
+  }
+  if (!setPendingEntry(ip, PortDescriptor(PortID(0)))) {
+    return false;
+  }
+  ++ingressPortToNumPuntPendingEntries_[ingressPort];
+  puntPendingIpToIngressPort_[ip] = ingressPort;
+  if (FLAGS_max_punt_neighbor_probes > 0) {
+    getCacheEntry(ip)->limitProbes(FLAGS_max_punt_neighbor_probes);
+  }
+  return true;
 }
 
 template <typename NTable>
@@ -772,11 +840,32 @@ void NeighborCacheImpl<NTable>::setCacheEntry(std::shared_ptr<Entry> entry) {
 }
 
 template <typename NTable>
+void NeighborCacheImpl<NTable>::updateEntryFields(
+    Entry* entry,
+    const EntryFields& fields) {
+  entry->updateFields(fields);
+  if (!entry->isPending()) {
+    releasePuntPendingEntry(entry->getIP());
+  }
+}
+
+template <typename NTable>
+void NeighborCacheImpl<NTable>::releasePuntPendingEntry(AddressType ip) {
+  auto it = puntPendingIpToIngressPort_.find(ip);
+  if (it == puntPendingIpToIngressPort_.end()) {
+    return;
+  }
+  --ingressPortToNumPuntPendingEntries_[it->second];
+  puntPendingIpToIngressPort_.erase(it);
+}
+
+template <typename NTable>
 bool NeighborCacheImpl<NTable>::removeEntry(AddressType ip) {
   auto it = entries_.find(ip);
   if (it == entries_.end()) {
     return false;
   }
+  releasePuntPendingEntry(ip);
 
   entries_.erase(it);
 
@@ -817,10 +906,8 @@ void NeighborCacheImpl<NTable>::flushEntry(AddressType ip, bool* flushed) {
     return;
   }
 
-  auto needL2EntryForNeighbor = needL2EntryForNeighbor_;
-
   // flush from SwitchState
-  auto updateFn = [ip, flushed, needL2EntryForNeighbor, intfID = intfID_](
+  auto updateFn = [ip, flushed, intfID = intfID_](
                       const std::shared_ptr<SwitchState>& state)
       -> std::shared_ptr<SwitchState> {
     std::shared_ptr<SwitchState> newState{state};
@@ -829,8 +916,7 @@ void NeighborCacheImpl<NTable>::flushEntry(AddressType ip, bool* flushed) {
     bool flushedEntry = flushEntryFromSwitchState(&newState, ip, intf);
 
     auto oldEntry = intf->getNeighborTable<NTable>()->getNodeIf(ip.str());
-    if (needL2EntryForNeighbor && oldEntry &&
-        intf->getType() == cfg::InterfaceType::VLAN &&
+    if (intf->needL2EntryForNeighbor() && oldEntry &&
         ncachehelpers::isReachable(oldEntry)) {
       newState = StaticL2ForNeighborSwSwitchUpdater::pruneMacEntry(
           newState, intf->getVlanID(), oldEntry);
@@ -911,8 +997,24 @@ void NeighborCacheImpl<NTable>::portFlushEntries(PortDescriptor port) {
 }
 
 template <typename NTable>
+void NeighborCacheImpl<NTable>::removeEntriesOnPort(
+    const PortDescriptor& port) {
+  std::vector<AddressType> entriesToRemove;
+  for (const auto& item : entries_) {
+    if (item.second->getPort() == port) {
+      entriesToRemove.push_back(item.first);
+    }
+  }
+  for (const auto& ip : entriesToRemove) {
+    removeEntry(ip);
+  }
+}
+
+template <typename NTable>
 void NeighborCacheImpl<NTable>::clearEntries() {
   entries_.clear();
+  puntPendingIpToIngressPort_.clear();
+  ingressPortToNumPuntPendingEntries_.clear();
 }
 
 template <typename NTable>

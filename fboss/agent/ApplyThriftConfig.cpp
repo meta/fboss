@@ -8,6 +8,7 @@
  *
  */
 #include "fboss/agent/ApplyThriftConfig.h"
+#include "fboss/agent/CsigConfig.h"
 
 #include <fboss/thrift_cow/nodes/ThriftMapNode-inl.h>
 #include <fmt/format.h>
@@ -183,6 +184,58 @@ void checkAclIpV6WordMatch(
         " sets bits outside mask ",
         fmt::format("{:#x}", mask));
   }
+}
+
+template <typename NTable>
+bool removeNeighborsOnPorts(
+    Interface* intf,
+    const std::set<PortDescriptor>& ports) {
+  auto table = intf->getTable<NTable>();
+  auto entries = table->toThrift();
+  for (const auto& [ip, entry] : std::as_const(*table)) {
+    if (ports.contains(entry->getPort())) {
+      entries.erase(ip);
+    }
+  }
+  if (entries.size() == table->size()) {
+    return false;
+  }
+  intf->setNeighborTable<NTable>(std::move(entries));
+  return true;
+}
+
+// Only ports and aggregate ports present in both states.
+std::map<VlanID, std::set<PortDescriptor>> getPortsRemovedFromVlans(
+    const std::shared_ptr<SwitchState>& oldState,
+    const std::shared_ptr<SwitchState>& newState) {
+  std::vector<PortDescriptor> ports;
+  for (const auto& portMap : std::as_const(*oldState->getPorts())) {
+    for (const auto& idAndPort : std::as_const(*portMap.second)) {
+      auto portID = idAndPort.second->getID();
+      if (newState->getPorts()->getNodeIf(portID)) {
+        ports.emplace_back(portID);
+      }
+    }
+  }
+  for (const auto& aggPortMap : std::as_const(*oldState->getAggregatePorts())) {
+    for (const auto& idAndAggPort : std::as_const(*aggPortMap.second)) {
+      auto aggPortID = idAndAggPort.second->getID();
+      if (newState->getAggregatePorts()->getNodeIf(aggPortID)) {
+        ports.emplace_back(aggPortID);
+      }
+    }
+  }
+
+  std::map<VlanID, std::set<PortDescriptor>> removed;
+  for (const auto& port : ports) {
+    auto newVlans = MacTableUtils::getPortVlans(newState, port);
+    for (const auto& vlanId : MacTableUtils::getPortVlans(oldState, port)) {
+      if (!newVlans.contains(vlanId)) {
+        removed[vlanId].insert(port);
+      }
+    }
+  }
+  return removed;
 }
 
 // ECMP resource manager re-modes existing backup group routes' overrides
@@ -854,6 +907,7 @@ class ThriftConfigApplier {
   flat_map<VlanID, Vlan::MemberPorts> vlanPorts_;
   flat_map<VlanID, InterfaceInfo> vlanInterfaces_;
   flat_map<PortID, std::vector<int32_t>> port2InterfaceId_;
+  std::map<VlanID, std::set<PortDescriptor>> portsRemovedFromVlans_;
 };
 
 shared_ptr<SwitchState> ThriftConfigApplier::run() {
@@ -1050,6 +1104,8 @@ shared_ptr<SwitchState> ThriftConfigApplier::run() {
       changed = true;
     }
   }
+
+  portsRemovedFromVlans_ = getPortsRemovedFromVlans(orig_, new_);
 
   {
     auto newIntfs = updateInterfaces();
@@ -3035,6 +3091,11 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
     const shared_ptr<Port>& orig,
     const cfg::Port* portConf,
     const shared_ptr<TransceiverSpec>& transceiver) {
+  auto csigTagAction = portConf->csigTagAction().to_optional();
+  if (auto csig = cfg_->csig()) {
+    csigTagAction = *csig->tagAction();
+  }
+
   CHECK_EQ(orig->getID(), PortID(*portConf->logicalID()));
 
   if (portConf->linkTraining().value_or(false) &&
@@ -3739,7 +3800,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
       portConf->rxPrecoding().has_value() ==
           orig->getRxPrecoding().has_value() &&
       portConf->linkScanMode().to_optional() == orig->getLinkScanMode() &&
-      portConf->csigTagAction().to_optional() == orig->getCsigTagAction() &&
+      csigTagAction == orig->getCsigTagAction() &&
       portConf->csigLinkLocator().to_optional() == orig->getCsigLinkLocator() &&
       portConf->ingressAclTableName().to_optional() ==
           orig->getIngressAclTableName() &&
@@ -3876,7 +3937,7 @@ shared_ptr<Port> ThriftConfigApplier::updatePort(
     newPort->setRxPrecoding(std::nullopt);
   }
   newPort->setLinkScanMode(portConf->linkScanMode().to_optional());
-  newPort->setCsigTagAction(portConf->csigTagAction().to_optional());
+  newPort->setCsigTagAction(csigTagAction);
   if (auto lm = portConf->csigLinkLocator().to_optional();
       lm.has_value() && (*lm < 0 || *lm > 0x7f)) {
     throw FbossError(
@@ -4199,6 +4260,9 @@ shared_ptr<VlanMap> ThriftConfigApplier::updateVlans() {
   if (new_ && orig_) {
     vlanToPortMap =
         getMapOfVlanToPortsNeedingMacClear(new_->getPorts(), orig_->getPorts());
+  }
+  for (const auto& [vlanID, ports] : portsRemovedFromVlans_) {
+    vlanToPortMap[vlanID].insert(ports.begin(), ports.end());
   }
   // Process all supplied VLAN configs
   size_t numExistingProcessed = 0;
@@ -5233,6 +5297,20 @@ void ThriftConfigApplier::checkAcl(const cfg::AclEntry* config) const {
       checkAclIpV6WordMatch("dstIpV6Word0WithMask", *word0);
     }
   }
+  if (config->dstIpV6Word3WithMask() || config->dstIpV6Word2WithMask()) {
+    if (config->dstIp() || config->dstIpWithMask() || config->dstIpV6Word3() ||
+        config->dstIpV6Word2()) {
+      throw FbossError(
+          "dstIpV6Word3WithMask and dstIpV6Word2WithMask cannot be combined "
+          "with dstIp, dstIpWithMask, dstIpV6Word3 or dstIpV6Word2");
+    }
+    if (auto word3 = config->dstIpV6Word3WithMask()) {
+      checkAclIpV6WordMatch("dstIpV6Word3WithMask", *word3);
+    }
+    if (auto word2 = config->dstIpV6Word2WithMask()) {
+      checkAclIpV6WordMatch("dstIpV6Word2WithMask", *word2);
+    }
+  }
   if (config->icmpCode() && !config->icmpType()) {
     throw FbossError("icmp type must be set when icmp code is set");
   }
@@ -5340,6 +5418,12 @@ shared_ptr<AclEntry> ThriftConfigApplier::createAcl(
   }
   if (auto word0 = config->dstIpV6Word0WithMask()) {
     newAcl->setDstIpV6Word0WithMask(*word0);
+  }
+  if (auto word3 = config->dstIpV6Word3WithMask()) {
+    newAcl->setDstIpV6Word3WithMask(*word3);
+  }
+  if (auto word2 = config->dstIpV6Word2WithMask()) {
+    newAcl->setDstIpV6Word2WithMask(*word2);
   }
   if (auto proto = config->proto()) {
     newAcl->setProto(*proto);
@@ -5708,6 +5792,19 @@ shared_ptr<Interface> ThriftConfigApplier::updateInterface(
   bool changed_neighbor_table =
       updateNeighborResponseTablesForIntfs(newIntf.get(), addrs);
   bool changed_dhcp_overrides = updateDhcpOverrides(newIntf.get(), config);
+  // Same update as removing their MACs in updateVlans(), else the neighbors'
+  // static MACs get re-added.
+  bool removedNeighbors = false;
+  if (orig->getType() == cfg::InterfaceType::VLAN) {
+    if (auto it = portsRemovedFromVlans_.find(orig->getVlanID());
+        it != portsRemovedFromVlans_.end()) {
+      bool removedArp =
+          removeNeighborsOnPorts<ArpTable>(newIntf.get(), it->second);
+      bool removedNdp =
+          removeNeighborsOnPorts<NdpTable>(newIntf.get(), it->second);
+      removedNeighbors = removedArp || removedNdp;
+    }
+  }
   std::optional<PortID> cfgPort{};
   if (auto portID = config->portID()) {
     cfgPort = PortID(*portID);
@@ -5743,7 +5840,7 @@ shared_ptr<Interface> ThriftConfigApplier::updateInterface(
       orig->isStateSyncDisabled() == *config->isStateSyncDisabled() &&
       orig->getType() == *config->type() && oldDhcpV4Relay == newDhcpV4Relay &&
       oldDhcpV6Relay == newDhcpV6Relay && !changed_neighbor_table &&
-      !changed_dhcp_overrides && !changedDesiredPeer) {
+      !changed_dhcp_overrides && !changedDesiredPeer && !removedNeighbors) {
     // No change
     return nullptr;
   }
@@ -6957,6 +7054,15 @@ shared_ptr<SwitchSettings> ThriftConfigApplier::updateSwitchSettings(
           std::move(newFlowletSwitchingConfig));
       switchSettingsChange = true;
     }
+  }
+
+  const auto newCsigConfig = cfg_->csig().to_optional();
+  if (newCsigConfig) {
+    validateCsigConfig(*newCsigConfig);
+  }
+  if (newCsigConfig != origSwitchSettings->getCsigConfig()) {
+    newSwitchSettings->setCsigConfig(newCsigConfig);
+    switchSettingsChange = true;
   }
 
   std::optional<std::string> newFirmwarePath;

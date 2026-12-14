@@ -1209,7 +1209,7 @@ class AgentErspanIngressSamplingTest
         XLOG(INFO) << PktUtil::hexDump(buf.value().get());
         auto ensemble = this->getAgentEnsemble();
         auto asic = checkSameAndGetAsicForTesting(ensemble->getL3Asics());
-        if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
           // Bytes before the GRE header: outer Ethernet (14) + outer IPv4 (20)
           // or IPv6 (40). Assumes untagged Ethernet and no IPv4 options, which
           // the mirror packets this test generates satisfy.

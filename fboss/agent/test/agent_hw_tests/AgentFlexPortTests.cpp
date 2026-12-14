@@ -172,7 +172,7 @@ class AgentFlexPortTest : public AgentHwTest {
     // VCO. Force all interface ports to 100G so PM ports share VCO11,
     // leaving a slot free.
     auto asic = ensemble.getL3Asics().front();
-    if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_BCM &&
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_BCM &&
         asic->getSwitchType() == cfg::SwitchType::NPU) {
       auto platformMapping = ensemble.getPlatformMapping();
       auto supportsAddRemovePort =
@@ -208,12 +208,12 @@ class AgentFlexPortTest : public AgentHwTest {
       const std::string& configName) {
     auto asicVendor = getAgentEnsemble()->getL3Asics().front()->getAsicVendor();
     if (flexMode == FlexPortMode::ONEX400G) {
-      if (asicVendor == HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+      if (asicVendor == cfg::AsicVendor::ASIC_VENDOR_BCM) {
         XLOG(DBG2)
             << "ONEX400G flex port not supported on BCM platforms, skipping";
         return;
       }
-    } else if (asicVendor != HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+    } else if (asicVendor != cfg::AsicVendor::ASIC_VENDOR_BCM) {
       XLOG(DBG2) << "Flex port tests only supported on BCM platforms, skipping";
       return;
     }
@@ -244,7 +244,7 @@ class AgentFlexPortTest : public AgentHwTest {
       auto pm = getAgentEnsemble()->getPlatformMapping();
       auto supportsAddRemove = getAgentEnsemble()->supportsAddRemovePort();
       cfg::SwitchConfig cfg;
-      if (asic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_BCM &&
+      if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_BCM &&
           asic->getSwitchType() == cfg::SwitchType::NPU) {
         cfg = utility::oneL3IntfNPortConfig(
             pm, asic, allPortsinGroup, supportsAddRemove);

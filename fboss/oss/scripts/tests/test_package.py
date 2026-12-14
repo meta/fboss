@@ -26,6 +26,41 @@ from fboss.oss.scripts import package
 class PackageTest(unittest.TestCase):
     @mock.patch.object(package, "get_forwarding_stack_config_paths", return_value={})
     @mock.patch.object(package, "get_platform_descriptor_paths", return_value={})
+    def test_forwarding_archive_contains_cisco_runtime(
+        self, *_mocks: mock.MagicMock
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            sdk = root / "sdk"
+            sdk.mkdir()
+            for name in ("libsai_impl.so", "libhld_g2ll.so", "libprotobuf.so.32"):
+                (sdk / name).write_bytes(name.encode())
+            (sdk / "res").mkdir()
+            (sdk / "res/firmware.bin").write_bytes(b"firmware")
+            staged = root / "installed/sai_impl_staging-test"
+            staged.mkdir(parents=True)
+            (staged / "lib").symlink_to(sdk, target_is_directory=True)
+            (staged / "res").symlink_to(sdk / "res", target_is_directory=True)
+
+            production, _ = package._build_target("forwarding-stack", root)
+            runtime = {
+                source: target
+                for source, target in production.items()
+                if source.exists()
+                and (source.is_relative_to(staged) or source == sdk / "res")
+            }
+            archive_path = root / "runtime.tar"
+            package.write_tar(str(archive_path), runtime)
+            with tarfile.open(archive_path) as archive:
+                self.assertIn("lib/libhld_g2ll.so", archive.getnames())
+                self.assertIn("lib/libprotobuf.so.32", archive.getnames())
+                resource = archive.extractfile("share/npu_sdk/res/firmware.bin")
+                assert resource is not None
+                self.assertEqual(resource.read(), b"firmware")
+                self.assertTrue(archive.getmember("share/npu_sdk/res").isdir())
+
+    @mock.patch.object(package, "get_forwarding_stack_config_paths", return_value={})
+    @mock.patch.object(package, "get_platform_descriptor_paths", return_value={})
     @mock.patch.object(package, "_find_getdeps_libs", return_value={})
     def test_forwarding_package_includes_npu_sdk_utils(
         self,

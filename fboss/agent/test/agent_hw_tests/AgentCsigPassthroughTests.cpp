@@ -197,7 +197,7 @@ class AgentCsigPassthroughTest : public AgentHwTest {
 
   void verifyPassthrough() {
     const auto* asic = hwAsicForPort(loopPort());
-    if (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_BCM) {
+    if (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_BCM) {
       throw FbossError("CSIG passthrough CINT setup requires a Broadcom ASIC");
     }
     const auto asicType = asic->getAsicType();

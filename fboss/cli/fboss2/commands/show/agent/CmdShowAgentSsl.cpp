@@ -33,6 +33,8 @@ std::string CmdShowAgentSsl::sslTypeToString(
       return "PERMITTED (allow plaintext & encrypted clients)";
     case SSLType::REQUIRED:
       return "REQUIRED (allow encrypted clients only)";
+    case SSLType::REQUIRED_EXCEPT_LOOPBACK:
+      return "REQUIRED_EXCEPT_LOOPBACK (allow plaintext connections from clients on the same device)";
     default:
       return "UNKNOWN - unexpected value of SSLType";
   }

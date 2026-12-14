@@ -20,6 +20,7 @@
 namespace facebook::fboss {
 
 struct CmdShowDsfSubscriptionTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   using ParentCmd = CmdShowDsf;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

@@ -20,6 +20,18 @@ cfg::Interface createVlanInterfaceConfig(
     InterfaceID interfaceID,
     VlanID vlanID);
 
+// Create a port-router interface, bound to portID instead of a VLAN.
+cfg::Interface createPortInterfaceConfig(
+    InterfaceID interfaceID,
+    PortID portID);
+
+// Interface type for the front-panel router interfaces of a generated config.
+// Chenab (NVIDIA Spectrum) configs bind router interfaces to ports and keep
+// only the default VLAN; other ASICs use one VLAN interface per port. This is
+// separate from the HW test utility getInterfaceType(), which also selects
+// PORT for ASICs whose production configs still use VLAN interfaces.
+cfg::InterfaceType getDefaultInterfaceType(const HwAsic& asic);
+
 // Add the portless fbossLoopback0 VLAN interface and its backing VLAN for an
 // NPU. Classic VLAN-RIF NPUs use VLAN/interface 10. NPUs whose pipeline
 // requires a VLAN RIF over the adapter-owned default VLAN use interface 10 on

@@ -26,6 +26,7 @@ inline constexpr auto kBgpTableMoreSpecificsCmdName =
     "show_bgp_table_more-specifics";
 
 struct CmdShowBgpTableMoreSpecificsTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = CmdShowBgpTable;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_IP_LIST;

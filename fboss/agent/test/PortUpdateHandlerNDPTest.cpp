@@ -480,7 +480,7 @@ TEST_F(PortUpdateHandlerNDPTest, SlowRetriesOnlyForDesiredPeer) {
   };
 
   sw_->getNeighborUpdater()
-      ->resolveNdpForIntf(InterfaceID(INTERFACE_ID), nonPeer)
+      ->resolveNdpForIntf(InterfaceID(INTERFACE_ID), nonPeer, PortID(PORT_ID))
       .get();
   EXPECT_TRUE(inCache(nonPeer));
 

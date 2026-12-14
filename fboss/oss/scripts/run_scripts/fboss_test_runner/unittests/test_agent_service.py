@@ -63,6 +63,19 @@ class TestServiceUnitEnvironment:
         assert "BASE_OUTPUT_DIR" not in unit
         assert "ExecStart=true" in unit.splitlines()
 
+    def test_memory_max_set_by_default(self):
+        unit = service_utils.build_unit_file_content("test", "true", "test")
+
+        assert "MemoryMax=3.75G" in unit.splitlines()
+
+    def test_memory_max_omitted_when_none(self):
+        unit = service_utils.build_unit_file_content(
+            "test", "true", "test", memory_max=None
+        )
+
+        assert "MemoryMax" not in unit
+        assert "MemorySwapMax=0" in unit.splitlines()
+
 
 class TestCleanupHwAgentService:
     def test_stops_all_three_service_variants_and_pkills(self):

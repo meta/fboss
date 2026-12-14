@@ -54,6 +54,7 @@ enum SSLType {
   DISABLED = 0,
   PERMITTED = 1,
   REQUIRED = 2,
+  REQUIRED_EXCEPT_LOOPBACK = 3,
 }
 
 enum PortLedExternalState {

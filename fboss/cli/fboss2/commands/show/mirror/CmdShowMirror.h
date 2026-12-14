@@ -25,6 +25,7 @@ namespace facebook::fboss {
 using utils::Table;
 
 struct CmdShowMirrorTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Forwarding>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_MIRROR_LIST;
   using ObjectArgType = utils::MirrorList;

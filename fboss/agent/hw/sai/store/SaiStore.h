@@ -80,6 +80,12 @@ struct AdapterHostKeyWarmbootRecoverable<SaiSrv6TunnelTraits>
     : std::false_type {};
 #endif
 
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+// brcm returns ABW on readback when PASSTHROUGH omits the signal.
+template <>
+struct AdapterHostKeyWarmbootRecoverable<SaiTamIntTraits> : std::false_type {};
+#endif
+
 #if defined(BRCM_SAI_SDK_XGS_AND_DNX)
 template <>
 struct AdapterHostKeyWarmbootRecoverable<SaiWredTraits> : std::false_type {};

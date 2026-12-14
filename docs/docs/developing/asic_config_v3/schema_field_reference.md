@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 6
 ---
 
 # Schema Field Reference
@@ -64,6 +64,7 @@ following fields.
 | `preamble_file` | XGS. Path, relative to the `asic_config_v3` directory, of a preamble file prepended to the generated YAML. Honored only when the ASIC declares `preamble_support: true`. |
 | `platform_mapping_name` | Overrides the `platform_mapping_v2` directory consulted for lane-map and polarity data. Defaults to `platform_name`. Useful when several variants share one `asic_config.json` but consume sibling platform mapping directories. |
 | `ctr_eflex_config` | XGS. Variant-level override of the ASIC's `ctr_eflex_config` (enhanced flex counter) pass-through block. When present, it replaces the ASIC-level value in its entirety. |
+| `raw_asic_config` | File name of a raw, vendor-provided ASIC config in the platform's `asic_config/` directory. A variant with a raw ASIC config is not generated. Set it to `null` in a variant to generate that variant despite a raw ASIC config in `defaults`. See [NVIDIA Spectrum](./nvidia_spectrum.md). |
 
 ### `asic_config_params`
 

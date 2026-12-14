@@ -93,7 +93,8 @@ void NeighborUpdaterNoopImpl::sentNeighborSolicitationForIntf(
 
 void NeighborUpdaterNoopImpl::resolveNdpForIntf(
     InterfaceID /*intfID*/,
-    IPAddressV6 /*ip*/) {}
+    IPAddressV6 /*ip*/,
+    PortID /*ingressPort*/) {}
 
 void NeighborUpdaterNoopImpl::receivedNdpMineForIntf(
     InterfaceID /*intfID*/,
@@ -135,7 +136,8 @@ void NeighborUpdaterNoopImpl::sentArpRequestForIntf(
 
 void NeighborUpdaterNoopImpl::resolveArpForIntf(
     InterfaceID /*intfID*/,
-    IPAddressV4 /*ip*/) {}
+    IPAddressV4 /*ip*/,
+    PortID /*ingressPort*/) {}
 
 void NeighborUpdaterNoopImpl::receivedArpMineForIntf(
     InterfaceID /*intfID*/,
@@ -210,6 +212,10 @@ void NeighborUpdaterNoopImpl::interfaceAdded(
 void NeighborUpdaterNoopImpl::interfaceRemoved(InterfaceID intfID) {}
 
 void NeighborUpdaterNoopImpl::interfaceVrfChanged(InterfaceID intfID) {}
+
+void NeighborUpdaterNoopImpl::portRemovedFromInterfaces(
+    const PortDescriptor& /*port*/,
+    const std::vector<InterfaceID>& /*intfIDs*/) {}
 uint32_t NeighborUpdaterNoopImpl::getProbesLeft(
     const InterfaceID& /*intfID*/,
     const folly::IPAddressV6& /*ip*/) {

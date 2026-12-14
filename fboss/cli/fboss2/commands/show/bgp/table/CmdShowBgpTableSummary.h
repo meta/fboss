@@ -36,6 +36,7 @@ using neteng::fboss::bgp_attr::TBgpAfi;
 inline constexpr auto kBgpTableSummaryCmdName = "show_bgp_table_summary";
 
 struct CmdShowBgpTableSummaryTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

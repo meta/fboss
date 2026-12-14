@@ -19,6 +19,10 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
+#include <utility>
+#include <vector>
+
 using namespace facebook::fboss;
 
 namespace {
@@ -125,6 +129,16 @@ TEST(SaiSdkVersionTest, mplsTtl1TrapFollowsGaBoundary) {
       asicWithSaiSdk("sai").isSupported(HwAsic::Feature::SAI_MPLS_TTL_1_TRAP));
 }
 
+TEST(SaiSdkVersionTest, csigRequiresSaiTamIntSdk) {
+  EXPECT_FALSE(
+      asicWithSaiSdk("14.2.0.0_odp").isSupported(HwAsic::Feature::CSIG));
+  EXPECT_FALSE(
+      asicWithSaiSdk("15.4_ea_odp").isSupported(HwAsic::Feature::CSIG));
+  EXPECT_TRUE(
+      asicWithSaiSdk("15.4.0.0_odp").isSupported(HwAsic::Feature::CSIG));
+  EXPECT_TRUE(asicWithSaiSdk("16.0_ea_odp").isSupported(HwAsic::Feature::CSIG));
+}
+
 TEST(SaiSdkVersionTest, yubaUsesPortTtlDecrementDisableOnMorganSdk) {
   YubaAsic yuba{0, npuSwitchInfo(), saiSdk("26.2.4210")};
   EXPECT_FALSE(
@@ -146,7 +160,7 @@ TEST(HwAsicFeatureTest, hwProtectionCountersDisabledOnTomahawk6Only) {
       HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS));
 }
 
-TEST(HwAsicFeatureTest, portLatchStatusIsLimitedToYuba) {
+TEST(HwAsicFeatureTest, portLatchStatusOffOnUnsupportedPlatforms) {
   EbroAsic ebro{0, npuSwitchInfo()};
   EXPECT_FALSE(ebro.isSupported(HwAsic::Feature::PORT_LATCH_STATUS));
 
@@ -164,6 +178,25 @@ TEST(HwAsicFeatureTest, portLatchStatusIsLimitedToYuba) {
 
   Tomahawk6Asic tomahawk6{0, npuSwitchInfo()};
   EXPECT_FALSE(tomahawk6.isSupported(HwAsic::Feature::PORT_LATCH_STATUS));
+}
+
+TEST(SaiSdkVersionTest, portLatchStatusRequiresBroadcom162) {
+  const auto feature = HwAsic::Feature::PORT_LATCH_STATUS;
+  for (const auto& [version, supported] :
+       std::vector<std::pair<std::string, bool>>{
+           {"15.4.0.0_odp", false},
+           {"16.0_ea_odp", false},
+           {"16.2_ea_odp", false},
+           {"16.2.0.0_odp", true},
+           {"17.1.0.0_odp", true},
+           {"sai", false},
+           {"", false}}) {
+    SCOPED_TRACE(version);
+    Tomahawk5Asic tomahawk5{0, npuSwitchInfo(), saiSdk(version)};
+    Tomahawk6Asic tomahawk6{0, npuSwitchInfo(), saiSdk(version)};
+    EXPECT_EQ(tomahawk5.isSupported(feature), supported);
+    EXPECT_EQ(tomahawk6.isSupported(feature), supported);
+  }
 }
 
 TEST(HwAsicFeatureTest, pcsErrorCountersAreLimitedToYubaAndP200) {

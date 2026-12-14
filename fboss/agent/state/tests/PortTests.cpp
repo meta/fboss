@@ -1568,6 +1568,56 @@ TEST(Port, linkScanModeConfig) {
   EXPECT_FALSE(newPort->toThrift().linkScanMode().has_value());
 }
 
+TEST(Port, csigConfig) {
+  auto platform = createMockPlatform();
+  auto state = make_shared<SwitchState>();
+  registerPort(state, PortID(1), "port1", scope());
+
+  auto applyAndVerify = [&](std::optional<cfg::CsigTagAction> tagAction,
+                            std::optional<int16_t> locator) {
+    cfg::SwitchConfig config;
+    config.ports()->resize(1);
+    preparedMockPortConfig(
+        config.ports()[0], 1, "port1", cfg::PortState::DISABLED);
+    if (tagAction) {
+      config.csig().ensure().tagAction() = *tagAction;
+    }
+    if (locator) {
+      config.ports()[0].csigLinkLocator() = *locator;
+    }
+    if (auto newState = publishAndApplyConfig(state, &config, platform.get())) {
+      state = newState;
+    }
+    const auto port = state->getPorts()->getNodeIf(PortID(1));
+    ASSERT_NE(port, nullptr);
+    EXPECT_EQ(port->getCsigTagAction(), tagAction);
+    EXPECT_EQ(port->getCsigLinkLocator(), locator);
+  };
+
+  applyAndVerify(std::nullopt, std::nullopt);
+  applyAndVerify(cfg::CsigTagAction::UPDATE, 66);
+  applyAndVerify(cfg::CsigTagAction::STRIP, 66);
+  applyAndVerify(cfg::CsigTagAction::PASSTHROUGH, 66);
+  applyAndVerify(std::nullopt, std::nullopt);
+}
+
+TEST(Port, csigLegacyConfig) {
+  auto platform = createMockPlatform();
+  auto state = make_shared<SwitchState>();
+  registerPort(state, PortID(1), "port1", scope());
+  cfg::SwitchConfig config;
+  config.ports()->resize(1);
+  preparedMockPortConfig(
+      config.ports()[0], 1, "port1", cfg::PortState::DISABLED);
+  config.ports()[0].csigTagAction() = cfg::CsigTagAction::STRIP;
+  config.ports()[0].csigLinkLocator() = 66;
+
+  state = publishAndApplyConfig(state, &config, platform.get());
+  auto port = state->getPorts()->getNodeIf(PortID(1));
+  EXPECT_EQ(port->getCsigTagAction(), cfg::CsigTagAction::STRIP);
+  EXPECT_EQ(port->getCsigLinkLocator(), 66);
+}
+
 TEST(Port, userMetaDataConfig) {
   auto platform = createMockPlatform();
   auto state = make_shared<SwitchState>();

@@ -13,7 +13,7 @@ Diagnose link issues by analyzing wedge_agent, qsfp_service, and PHY snapshot lo
 
 ## Step 1: Gather Information
 
-Ask the user for:
+Take these from the request, and ask the user only for what is missing:
 1. **Link(s) to check** in format `<local_host>:<local_port>-<remote_host>:<remote_port>` (e.g., `switch-a.example.net:eth1/6/1-switch-b.example.net:eth1/48/1`). Multiple links can be provided.
 2. **Time range** — when did the issue occur? Accept natural language ("yesterday 6am to noon", "last 2 hours", "March 30 14:00 to 18:00").
 
@@ -23,6 +23,8 @@ Parse each link to extract:
 - Derive transceiver IDs: port `eth1/N/x` → transceiver ID = `N-1`
 
 ## Step 2: Fetch Logs
+
+If `facebook/fetch-logs.md` exists in your checkout, follow it instead of the rest of this step. It fetches both switches' logs directly, so the user runs nothing.
 
 Construct the `fetch_logs.sh` command for the user. Use the skill directory path for the script:
 
@@ -47,7 +49,7 @@ Routing) before the first run in a new environment.
 
 ## Step 3: Analyze
 
-When the user continues, load `references/analysis-patterns.md` and perform all analysis.
+Load `references/analysis-patterns.md` and perform all analysis, once the user continues if they ran `fetch_logs.sh`. For logs fetched through `facebook/fetch-logs.md`, read them as that file describes instead of running the scripts below. That file also lists the steps it cannot cover.
 
 ### 3a. Flap Timeline & Warmboot Correlation
 
@@ -122,6 +124,7 @@ which describes the same workflow in terms of settings you supply.
 
 | Need | Try first | Fallback |
 |------|-----------|----------|
+| Fetching logs without a user hand-off | `facebook/fetch-logs.md` | Step 2 (`fetch_logs.sh`) |
 | Config repo layout, environment settings | `facebook/config-pipeline.md` | `references/config-pipeline.md` |
 | Worked examples with real hostnames | `facebook/examples.md` | — (generic examples are inline above) |
 | Verified log strings, grep commands, analysis workflow | — | `references/analysis-patterns.md` |

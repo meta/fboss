@@ -21,6 +21,8 @@ namespace facebook::fboss::psamp {
 
 namespace {
 
+constexpr uint32_t kXgsPsampDataFixedBytes = 24;
+
 // Drop reason wire layout, per chip.
 //
 //   TH5  byte 0 ingress code, byte 1 MMU code, no egress slot. Zero means that
@@ -61,9 +63,10 @@ bool inDropReasonRange(uint8_t wireByte, uint8_t min, uint8_t max) {
   return wireByte >= min && wireByte <= max;
 }
 
-void deserializeDropReasonTh6(Cursor& cursor, XgsPsampData& data) {
-  const uint8_t wireByte = cursor.read<uint8_t>();
-  cursor.skip(1);
+// Decode the pipeline and code from the first TH6 reason byte. Preserve an
+// unmapped byte as evidence without assigning it to a pipeline.
+void deserializeDropReasonTh6(XgsPsampData& data) {
+  const uint8_t wireByte = data.dropReasonWireBytes[0];
   if (inDropReasonRange(
           wireByte, kTh6EgressDropReasonMin, kTh6EgressDropReasonMax)) {
     setDropReason(
@@ -78,21 +81,26 @@ void deserializeDropReasonTh6(Cursor& cursor, XgsPsampData& data) {
     setDropReason(
         data, DropPipeline::Ingress, wireByte - kTh6IngressDropReasonMin);
   } else {
+    data.unrecognizedDropReason = wireByte;
     XLOG_EVERY_N(WARNING, 1000) << fmt::format(
         "TH6 PSAMP: drop reason byte 0x{:02X} matches no pipeline range",
         wireByte);
   }
 }
 
+// Preserve both wire bytes and interpret their ASIC-specific pipeline encoding.
+// TH5 zero slots are absent; TH6 can encode a present reason whose code is
+// zero.
 void deserializeDropReason(
     Cursor& cursor,
     XgsPsampData& data,
     cfg::AsicType asicType) {
+  cursor.pull(data.dropReasonWireBytes.data(), data.dropReasonWireBytes.size());
   // NOLINTNEXTLINE(clang-diagnostic-switch-enum)
   switch (asicType) {
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK5: {
-      const uint8_t ingress = cursor.read<uint8_t>();
-      const uint8_t mmu = cursor.read<uint8_t>();
+      const uint8_t ingress = data.dropReasonWireBytes[0];
+      const uint8_t mmu = data.dropReasonWireBytes[1];
       if (ingress != 0) {
         setDropReason(data, DropPipeline::Ingress, ingress);
       }
@@ -102,7 +110,7 @@ void deserializeDropReason(
       return;
     }
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK6:
-      deserializeDropReasonTh6(cursor, data);
+      deserializeDropReasonTh6(data);
       return;
     default:
       throw HdrParseError(
@@ -157,13 +165,15 @@ XgsPsampTemplateHeader XgsPsampTemplateHeader::deserialize(
 }
 
 uint32_t XgsPsampData::size() const {
-  return static_cast<uint32_t>(24 + sampledPacketData.size());
+  return static_cast<uint32_t>(
+      kXgsPsampDataFixedBytes + sampledPacketData.size());
 }
 
 XgsPsampData XgsPsampData::deserialize(Cursor& cursor, cfg::AsicType asicType) {
-  if (cursor.totalLength() < 24) {
+  if (cursor.totalLength() < kXgsPsampDataFixedBytes) {
     throw HdrParseError(
-        "PSAMP data too small: need 24 bytes, have " +
+        "PSAMP data too small: need " +
+        std::to_string(kXgsPsampDataFixedBytes) + " bytes, have " +
         std::to_string(cursor.totalLength()));
   }
 
@@ -197,19 +207,40 @@ uint32_t XgsPsampModPacket::size() const {
   return ipfixHeader.size() + templateHeader.size() + data.size();
 }
 
+// Parse one bounded IPFIX/PSAMP report, requiring consistent report, set and
+// sample lengths. Advance to the next report only after successful validation;
+// a parse failure leaves the caller cursor unchanged.
 XgsPsampModPacket XgsPsampModPacket::deserialize(
     Cursor& cursor,
     cfg::AsicType asicType) {
+  Cursor next{cursor};
   XgsPsampModPacket pkt;
-  pkt.ipfixHeader = IpfixHeader::deserialize(cursor);
-  pkt.templateHeader = XgsPsampTemplateHeader::deserialize(cursor, asicType);
-  pkt.data = XgsPsampData::deserialize(cursor, asicType);
-  if (pkt.ipfixHeader.length != pkt.size()) {
+  pkt.ipfixHeader = IpfixHeader::deserialize(next);
+  const auto headerBytes = pkt.ipfixHeader.size();
+  const auto minimumLength =
+      headerBytes + pkt.templateHeader.size() + kXgsPsampDataFixedBytes;
+  if (pkt.ipfixHeader.length < minimumLength) {
+    throw HdrParseError("IPFIX MOD length smaller than fixed report headers");
+  }
+  const auto reportBytes = pkt.ipfixHeader.length - headerBytes;
+  if (!next.canAdvance(reportBytes)) {
+    throw HdrParseError("Truncated IPFIX MOD report");
+  }
+  Cursor report{next, reportBytes};
+  pkt.templateHeader = XgsPsampTemplateHeader::deserialize(report, asicType);
+  if (pkt.templateHeader.psampLength != reportBytes) {
+    throw HdrParseError(
+        "PSAMP set length differs from IPFIX MOD report length");
+  }
+  pkt.data = XgsPsampData::deserialize(report, asicType);
+  if (pkt.ipfixHeader.length != pkt.size() || report.totalLength() != 0) {
     throw HdrParseError(
         "IPFIX length mismatch: header says " +
         std::to_string(pkt.ipfixHeader.length) + " but actual size is " +
         std::to_string(pkt.size()));
   }
+  next.skip(reportBytes);
+  cursor = next;
   return pkt;
 }
 

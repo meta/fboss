@@ -18,6 +18,7 @@
 namespace facebook::fboss {
 
 struct CmdShowFlowletTraits : public ReadCommandTraits, public CliDocsExempt {
+  using Tags = CliTags<CliTag::Forwarding>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = utils::NoneArgType;

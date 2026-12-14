@@ -14,6 +14,7 @@
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/LockPolicy.h"
+#include "fboss/agent/MacTableUtils.h"
 #include "fboss/agent/Utils.h"
 #include "fboss/agent/ValidateStateUpdate.h"
 #include "fboss/agent/VoqUtils.h"
@@ -1252,13 +1253,17 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
         lockPolicy,
         &SaiNeighborManager::removeNeighbor<NdpEntry>);
 
-    processRemovedDelta(
-        vlanDelta.getMacDelta(),
-        managerTable_->fdbManager(),
-        lockPolicy,
-        &SaiFdbManager::removeMac,
-        (vlanDelta.getOld() ? vlanDelta.getOld() : vlanDelta.getNew())
-            ->getID());
+    auto vlanId =
+        (vlanDelta.getOld() ? vlanDelta.getOld() : vlanDelta.getNew())->getID();
+    DeltaFunctions::forEachRemoved(
+        vlanDelta.getMacDelta(), [&](const auto& macEntry) {
+          bool deleteHwEntry = !MacTableUtils::getPortVlans(
+                                    delta.newState(), macEntry->getPort())
+                                    .contains(vlanId);
+          [[maybe_unused]] const auto& lock = lockPolicy.lock();
+          managerTable_->fdbManager().removeMac(
+              macEntry, vlanId, deleteHwEntry);
+        });
   }
 
   // NOTE: Neighbor removals must be processed before changes/adds.
@@ -1282,6 +1287,13 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       };
   processRemovedNeighborDeltaForIntfs(delta.getIntfsDelta());
   processRemovedNeighborDeltaForIntfs(delta.getRemoteIntfsDelta());
+
+  // Remove tunnels before their underlay/overlay router interfaces.
+  processRemovedDelta(
+      delta.getIpTunnelsDelta(),
+      managerTable_->tunnelManager(),
+      lockPolicy,
+      &SaiTunnelManager::removeTunnel);
 
   // Port RIFs are created based on system port - therefore during removal, both
   // local and remote RIFs should be removed before system port removal.
@@ -1859,13 +1871,17 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       lockPolicy,
       &SaiTamManager::addMirrorOnDropReport);
 
-  processDelta(
+  processChangedDelta(
       delta.getIpTunnelsDelta(),
       managerTable_->tunnelManager(),
       lockPolicy,
-      &SaiTunnelManager::changeTunnel,
-      &SaiTunnelManager::addTunnel,
-      &SaiTunnelManager::removeTunnel);
+      &SaiTunnelManager::changeTunnel);
+
+  processAddedDelta(
+      delta.getIpTunnelsDelta(),
+      managerTable_->tunnelManager(),
+      lockPolicy,
+      &SaiTunnelManager::addTunnel);
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
   processDelta(
@@ -2168,6 +2184,11 @@ void SaiSwitch::processSwitchSettingsChangeSansDrainedEntryLocked(
     const std::lock_guard<std::mutex>& /*lock*/,
     const std::shared_ptr<SwitchSettings>& oldSwitchSettings,
     const std::shared_ptr<SwitchSettings>& newSwitchSettings) {
+  const auto oldCsig = oldSwitchSettings->getCsigConfig();
+  const auto newCsig = newSwitchSettings->getCsigConfig();
+  if (oldCsig != newCsig) {
+    managerTable_->tamManager().programCsig(newCsig);
+  }
   if (oldSwitchSettings->getL2LearningMode() !=
       newSwitchSettings->getL2LearningMode()) {
     XLOG(DBG3) << "Configuring L2LearningMode old: "
@@ -3510,12 +3531,18 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
           // will point to drop and next hop group will shrink.
           managerTable_->fdbManager().handleLinkDown(
               SaiPortDescriptor(swAggPort.value()));
-          if (!needL2EntryForNeighbor_DEPRECATED()) {
+          auto lagHandle =
+              managerTable_->lagManager().getLagHandle(swAggPort.value());
+          const PortDescriptorSaiId portDescriptor(
+              lagHandle->lag->adapterKey());
+          if (managerTable_->routerInterfaceManager()
+                  .getInterfaceIDForPortDescriptorIf(portDescriptor)) {
             // A neighbor on a port rif over an aggregate is keyed on the lag,
             // not on the member whose link went down, so the per member
             // notification below never matches it. With no fdb entries to fall
             // back on, this is the only thing that points its next hop at drop
             // and shrinks the next hop group.
+            XLOG(INFO) << "handleLinkDown: " << swAggPort.value();
             managerTable_->neighborManager().handleLinkDown(
                 SaiPortDescriptor(swAggPort.value()));
           }
@@ -3530,13 +3557,12 @@ void SaiSwitch::linkStateChangedCallbackBottomHalf(
         }
       }
       managerTable_->fdbManager().handleLinkDown(SaiPortDescriptor(swPortId));
-      if (!needL2EntryForNeighbor_DEPRECATED()) {
+      const PortDescriptorSaiId portDescriptor{
+          PortSaiId(operStatus[i].port_id)};
+      if (getSwitchType() == cfg::SwitchType::VOQ ||
+          managerTable_->routerInterfaceManager()
+              .getInterfaceIDForPortDescriptorIf(portDescriptor)) {
         XLOG(INFO) << "handleLinkDown: " << swPortId;
-        // On VOQ switches or for neighbors on port rif, there are not FDB
-        // entries. Rather we only have L3 ports which in turn are associated
-        // with RIFs or type (system) port. Neighbors then tied to these RIFs.
-        // So we need to directly signal Port RIF neighbors of a corresponding
-        // link going down.
         managerTable_->neighborManager().handleLinkDown(
             SaiPortDescriptor(swPortId));
       }

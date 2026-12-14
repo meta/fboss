@@ -72,6 +72,11 @@ def get_logged_attributes():
             attribute = match.group(3).strip()
             logged_attributes.add(f"{data_type}, {attribute}")
 
+    # VXLAN shares these SAI attribute IDs with IP-in-IP in TunnelApiTracer.
+    for attribute in ("EncapSrcIp", "EncapTtlMode", "EncapDscpMode"):
+        if f"IpInIpTunnel, {attribute}" in logged_attributes:
+            logged_attributes.add(f"VxlanTunnel, {attribute}")
+
     return logged_attributes
 
 

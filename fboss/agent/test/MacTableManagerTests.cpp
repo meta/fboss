@@ -258,6 +258,28 @@ TEST_F(MacTableManagerTest, MacLearnedCb) {
   verifyMacIsAdded();
 }
 
+TEST_F(MacTableManagerTest, LearnOnPortNotInVlanIgnored) {
+  const PortID otherVlanPort(11);
+  ASSERT_FALSE(
+      getSw()
+          ->getState()
+          ->getPorts()
+          ->getNode(otherVlanPort)
+          ->getVlans()
+          .count(kVlan()));
+
+  learnOnPort(PortDescriptor(otherVlanPort), {kMacAddress()});
+
+  EXPECT_EQ(
+      getSw()
+          ->getState()
+          ->getVlans()
+          ->getNode(kVlan())
+          ->getMacTable()
+          ->getMacIf(kMacAddress()),
+      nullptr);
+}
+
 TEST_F(MacTableManagerTest, SameMacLearnedCbTwice) {
   triggerMacLearnedCb();
   triggerMacLearnedCb();
@@ -370,6 +392,25 @@ TEST_F(MacTableManagerTest, MacLimitErrorDisablesPort) {
   EXPECT_EQ(macTable->getMacIf(kNbrStatic), nullptr);
   EXPECT_NE(macTable->getMacIf(kConfiguredStatic), nullptr);
   EXPECT_EQ(errorDisables() - errorDisablesBefore, 1);
+}
+
+TEST_F(MacTableManagerTest, MacLimitErrorDisabledPortsGauge) {
+  enablePortWithMacLimit(1);
+  triggerMacBulkLearnedCb(
+      {MacAddress("02:00:00:00:00:01"), MacAddress("02:00:00:00:00:02")});
+  ASSERT_TRUE(getPort()->hasError(PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED));
+  getSw()->updateStats();
+  EXPECT_EQ(getSw()->stats()->getL2LearnPortLimitErrorDisabledPorts(), 1);
+
+  // Re-enable clears the error
+  getSw()->updateStateBlocking("re-enable port", [this](const auto& state) {
+    auto newState = state->clone();
+    newState->getPorts()->getNodeIf(kPortID())->modify(&newState)->removeError(
+        PortError::ERROR_DISABLE_MAC_LIMIT_EXCEEDED);
+    return newState;
+  });
+  getSw()->updateStats();
+  EXPECT_EQ(getSw()->stats()->getL2LearnPortLimitErrorDisabledPorts(), 0);
 }
 
 TEST_F(MacTableManagerTest, MacLimitErrorDisablesAggregatePortMembers) {

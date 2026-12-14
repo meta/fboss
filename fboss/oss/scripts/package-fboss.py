@@ -391,6 +391,7 @@ class PackageFboss:
 
         self._copy_run_scripts(tmp_dir_name)
         self._copy_run_configs(tmp_dir_name)
+        self._copy_npu_sdk_resources(tmp_dir_name)
         self._copy_configs(tmp_dir_name)
         copy_platform_descriptors(
             pathlib.Path(self.get_fboss_subdirectory("fboss/configs/platforms")),
@@ -404,6 +405,22 @@ class PackageFboss:
         self._copy_unsupported_tests(tmp_dir_name)
         self._copy_production_features(tmp_dir_name)
         self._copy_completion_scripts(tmp_dir_name)
+
+    def _copy_npu_sdk_resources(self, tmp_dir_name: str) -> None:
+        if self.scratch_path is None:
+            return
+        sdk_dirs: list[str] = self._get_dir_for(
+            "sai_impl_staging-", PackageFboss.INSTALLED
+        )
+        if not sdk_dirs:
+            return
+        sdk_dir = max(sdk_dirs, key=os.path.getmtime)
+        resources = os.path.join(sdk_dir, "res")
+        if os.path.isdir(resources):
+            destination = os.path.join(
+                tmp_dir_name, PackageFboss.DATA, "npu_sdk", "res"
+            )
+            shutil.copytree(resources, destination, dirs_exist_ok=True)
 
     def _copy_npu_sdk_metadata(self, project_dir: str, tmp_dir_name: str) -> None:
         metadata_path = os.path.join(

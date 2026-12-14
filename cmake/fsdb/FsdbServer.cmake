@@ -20,6 +20,7 @@ add_library(fsdb_handler
 )
 
 target_link_libraries(fsdb_handler
+  config_loader
   fsdb_common_cpp2
   fsdb_config_cpp2
   fsdb_cpp2
@@ -40,6 +41,7 @@ add_library(fsdb_server
 )
 
 target_link_libraries(fsdb_server
+  config_control_flag
   fsdb_handler
   fsdb_utils
   fsdb_flags

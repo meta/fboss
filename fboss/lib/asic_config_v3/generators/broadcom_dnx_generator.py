@@ -196,5 +196,6 @@ class BroadcomDnxGenerator(BaseAsicConfigGenerator):
 
 def get_registration() -> VendorRegistration:
     return VendorRegistration(
-        asic_vendor="broadcom", generators={"jericho3": BroadcomDnxGenerator}
+        asic_vendor="broadcom",
+        generators={"jericho3": BroadcomDnxGenerator, "qumran4d": BroadcomDnxGenerator},
     )

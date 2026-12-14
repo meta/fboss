@@ -199,7 +199,7 @@ class AgentHwAclQualifierTest : public AgentHwTest {
     // P200 drops DA from the ACL key profile. G200 (YUBA) and G202X drop DA
     // from the IPv4/IPv6 ingress keys, so DA with IP-only fields is rejected.
     bool dstMacEnabled =
-        (asic->getAsicVendor() != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) &&
+        (asic->getAsicVendor() != cfg::AsicVendor::ASIC_VENDOR_CHENAB) &&
         (asic->getAsicType() != cfg::AsicType::ASIC_TYPE_P200) &&
         (asic->getAsicType() != cfg::AsicType::ASIC_TYPE_YUBA) &&
         (asic->getAsicType() != cfg::AsicType::ASIC_TYPE_G202X);
@@ -212,10 +212,10 @@ class AgentHwAclQualifierTest : public AgentHwTest {
                           .switchType()
                           .value();
     if (asic->getAsicVendor() !=
-            HwAsic::AsicVendor::ASIC_VENDOR_CHENAB && // no l2 lookup class in
-                                                      // chenab in ingress stage
-                                                      // L2 switching only on
-                                                      // NPU type switch
+            cfg::AsicVendor::ASIC_VENDOR_CHENAB && // no l2 lookup class in
+                                                   // chenab in ingress stage
+                                                   // L2 switching only on
+                                                   // NPU type switch
         asic->getAsicType() !=
             cfg::AsicType::ASIC_TYPE_TOMAHAWKULTRA1 && // no l2 lookup class in
                                                        // TU1 ingress stage
@@ -234,9 +234,9 @@ class AgentHwAclQualifierTest : public AgentHwTest {
     auto asicType = getAsicType(switchID);
     auto asicVendor = getAsicVendor(switchID);
     bool enableSrcIpQualifier =
-        (asicVendor != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
+        (asicVendor != cfg::AsicVendor::ASIC_VENDOR_CHENAB);
     bool enableEtherTypeQualifier =
-        (asicVendor == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
+        (asicVendor == cfg::AsicVendor::ASIC_VENDOR_CHENAB);
     cfg::Ttl ttl;
     std::tie(*ttl.value(), *ttl.mask()) = std::make_tuple(0x80, 0x80);
 
@@ -262,9 +262,9 @@ class AgentHwAclQualifierTest : public AgentHwTest {
     auto asicType = getAsicType(switchID);
     auto asicVendor = getAsicVendor(switchID);
     auto enableSrcIpQualifier =
-        (asicVendor != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
+        (asicVendor != cfg::AsicVendor::ASIC_VENDOR_CHENAB);
     bool enableEtherTypeQualifier =
-        (asicVendor == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
+        (asicVendor == cfg::AsicVendor::ASIC_VENDOR_CHENAB);
     cfg::Ttl ttl;
     std::tie(*ttl.value(), *ttl.mask()) = std::make_tuple(0x80, 0x80);
 
@@ -318,7 +318,7 @@ class AgentHwAclQualifierTest : public AgentHwTest {
           cfg::AclTableQualifier::OUTER_VLAN,
       };
 
-      if (getAsicVendor(switchID) != HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+      if (getAsicVendor(switchID) != cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
         defaultQualifiers.clear();
       }
       std::vector<cfg::AclTableActionType> actions = {};
@@ -403,7 +403,7 @@ class AgentHwAclQualifierTest : public AgentHwTest {
     return hwAsicForSwitch(switchID)->getAsicType();
   }
 
-  HwAsic::AsicVendor getAsicVendor(
+  cfg::AsicVendor getAsicVendor(
       const std::optional<SwitchID>& switchIDOpt = std::nullopt) {
     SwitchID switchID = resolveSwitchId(switchIDOpt);
     return hwAsicForSwitch(switchID)->getAsicVendor();
@@ -412,7 +412,7 @@ class AgentHwAclQualifierTest : public AgentHwTest {
   // Leaba maps FDB/ROUTE/NEIGHBOR_DST_USER_META onto a single CLASS_ID key
   // field, so an ACL entry can carry only one lookup class.
   void resetLookupClassL2IfExclusive(cfg::AclEntry* acl) {
-    if (getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_TAJO &&
+    if (getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_TAJO &&
         acl->lookupClassRoute().has_value()) {
       acl->lookupClassL2().reset();
     }
@@ -515,7 +515,7 @@ TEST_F(AgentHwAclQualifierTest, AclIcmp4Qualifiers) {
         utility::getAclEntry(state, "icmp4", FLAGS_enable_acl_table_group)
             ->toThrift();
 
-    if (getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       EXPECT_EQ(client->sync_getAclTableNumAclEntries("icmp_acl_table"), 1);
       EXPECT_TRUE(client->sync_isAclEntrySame(acl, "icmp_acl_table"));
     } else {
@@ -554,7 +554,7 @@ TEST_F(AgentHwAclQualifierTest, AclIcmp6Qualifiers) {
     auto acl =
         utility::getAclEntry(state, "icmp6", FLAGS_enable_acl_table_group)
             ->toThrift();
-    if (getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       EXPECT_EQ(client->sync_getAclTableNumAclEntries("icmp_acl_table"), 1);
       EXPECT_TRUE(client->sync_isAclEntrySame(acl, "icmp_acl_table"));
 
@@ -652,7 +652,7 @@ TEST_F(AgentHwAclQualifierTest, AclModifyQualifier) {
     auto state = getAgentEnsemble()->getProgrammedState();
     auto acl = utility::getAclEntry(state, "acl0", FLAGS_enable_acl_table_group)
                    ->toThrift();
-    if (getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       EXPECT_EQ(client->sync_getAclTableNumAclEntries("icmp_acl_table"), 1);
       EXPECT_TRUE(client->sync_isAclEntrySame(acl, "icmp_acl_table"));
     } else {
@@ -705,7 +705,7 @@ TEST_F(AgentHwAclQualifierTest, AclEmptyCodeIcmp) {
         utility::getAclEntry(state, "acl0", FLAGS_enable_acl_table_group);
     ASSERT_NE(acl, nullptr);
     auto aclThrift = acl->toThrift();
-    if (this->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+    if (this->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       EXPECT_TRUE(client->sync_isAclEntrySame(aclThrift, "icmp_acl_table"));
     } else {
       EXPECT_TRUE(

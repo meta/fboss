@@ -59,6 +59,7 @@
 #include "fboss/agent/HwSwitchThriftClientTable.h"
 #include "fboss/agent/MPLSHandler.h"
 #include "fboss/agent/MacTableManager.h"
+#include "fboss/agent/MacTableUtils.h"
 #include "fboss/agent/MirrorManager.h"
 #include "fboss/agent/MultiHwSwitchHandler.h"
 #include "fboss/agent/MultiSwitchFb303Stats.h"
@@ -88,6 +89,7 @@
 #include "fboss/agent/ValidateStateUpdate.h"
 #include "fboss/agent/capture/PcapPkt.h"
 #include "fboss/agent/capture/PktCaptureManager.h"
+#include "fboss/agent/hw/gen-cpp2/hardware_stats_constants.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/packet/EthHdr.h"
 #include "fboss/agent/packet/IPv4Hdr.h"
@@ -1147,6 +1149,12 @@ AgentStats SwSwitch::fillFsdbStats() {
         auto phyStats = phyInfo.stats().value();
         phyStats.linkFlapCount() =
             portStats(PortID(portID))->getLinkStateFlapCount();
+        if (auto hwPortIt = hwSwitchStats.hwPortStats()->find(portName);
+            hwPortIt != hwSwitchStats.hwPortStats()->end() &&
+            *hwPortIt->second.inErrors_() !=
+                hardware_stats_constants::STAT_UNINITIALIZED()) {
+          phyStats.inErrors() = *hwPortIt->second.inErrors_();
+        }
         agentStats.phyStats()->insert({portName, std::move(phyStats)});
       }
       agentStats.flowletStatsMap()->insert(
@@ -1272,6 +1280,9 @@ void SwSwitch::updateStats() {
   stats()->maxNumOfPhysicalHostsPerQueue(
       getLookupClassUpdater()->getMaxNumHostsPerQueue());
   stats()->fsdbPublishQueueLength(fsdbPublishQueueLength());
+  // From state, so it drops on re-enable and holds through warm boot
+  stats()->setL2LearnPortLimitErrorDisabledPorts(
+      MacTableUtils::numMacLimitErrorDisabledPorts(getState()));
 
   if (!isRunModeMultiSwitch()) {
     multiswitch::HwSwitchStats hwStats;
@@ -1323,6 +1334,11 @@ void SwSwitch::updateStats() {
         const auto& hwPortStats = pitr->second;
         auto portDrained = isPortDrained(state, port.get(), portSwitchId);
         portStat->inErrors(*hwPortStats.inErrors_(), portDrained, portActive);
+        if (auto phyIt = phyInfo.find(port->getID()); phyIt != phyInfo.end() &&
+            *hwPortStats.inErrors_() !=
+                hardware_stats_constants::STAT_UNINITIALIZED()) {
+          phyIt->second.stats()->inErrors() = *hwPortStats.inErrors_();
+        }
         portStat->fecUncorrectableErrors(
             *hwPortStats.fecUncorrectableErrors(), portDrained, portActive);
         portStat->linkDebounceRetriggers(
@@ -4421,11 +4437,12 @@ void SwSwitch::l2LearningUpdateReceived(
 
 bool SwSwitch::resolveArpHelper(
     const std::shared_ptr<Interface>& intf,
-    const folly::IPAddressV4& target) {
+    const folly::IPAddressV4& target,
+    PortID ingressPort) {
   if (getNeighborEntryForIPAndIntf<ArpEntry>(intf, target)) {
     return false;
   }
-  getNeighborUpdater()->resolveArpForIntf(intf->getID(), target);
+  getNeighborUpdater()->resolveArpForIntf(intf->getID(), target, ingressPort);
   return true;
 }
 
@@ -4453,11 +4470,12 @@ bool SwSwitch::sendNdpSolicitationHelper(
 
 bool SwSwitch::resolveNdpHelper(
     const std::shared_ptr<Interface>& intf,
-    const folly::IPAddressV6& target) {
+    const folly::IPAddressV6& target,
+    PortID ingressPort) {
   if (getNeighborEntryForIPAndIntf<NdpEntry>(intf, target)) {
     return false;
   }
-  getNeighborUpdater()->resolveNdpForIntf(intf->getID(), target);
+  getNeighborUpdater()->resolveNdpForIntf(intf->getID(), target, ingressPort);
   return true;
 }
 
@@ -4680,14 +4698,6 @@ void SwSwitch::setConfig(std::unique_ptr<AgentConfig> config) {
 void SwSwitch::setConfigImpl(std::unique_ptr<AgentConfig> config) {
   auto agentConfigLocked = agentConfig_.wlock();
   *agentConfigLocked = std::move(config);
-}
-
-bool SwSwitch::needL2EntryForNeighbor_DEPRECATED() const {
-  if (!isFullyConfigured()) {
-    return getHwSwitchHandler()->needL2EntryForNeighbor_DEPRECATED(nullptr);
-  }
-  const auto& config = getConfig();
-  return getHwSwitchHandler()->needL2EntryForNeighbor_DEPRECATED(&config);
 }
 
 void SwSwitch::updateHwSwitchStats(

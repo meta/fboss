@@ -37,7 +37,7 @@ void validateUdfConfig(
               saiUdfGroup->adapterKey(), SaiUdfGroupTraits::Attributes::Type{}),
           SAI_UDF_GROUP_TYPE_HASH);
       if (hw->getPlatform()->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+          cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
         EXPECT_EQ(
             udfApi.getAttribute(
                 saiUdfGroup->adapterKey(),
@@ -54,7 +54,7 @@ void validateUdfConfig(
       // Verify Udf attributes
       auto saiUdf = udfGroupIter->second->udfs[udfPacketMatcherName]->udf;
       if (hw->getPlatform()->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+          cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
         EXPECT_EQ(
             udfApi.getAttribute(
                 saiUdf->adapterKey(), SaiUdfTraits::Attributes::Offset{}),

@@ -19,6 +19,7 @@ class JsonReporter:
                 "test_name": result.filter_name or result.test_name,
                 "status": result.mapped_status,
                 "duration_ms": result.duration_ms,
+                **({"message": result.message} if result.message else {}),
             }
             for result in results
         ]

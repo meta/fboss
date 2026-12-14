@@ -1,13 +1,17 @@
-// Copyright 2021-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #pragma once
 #include <atomic>
+#include <map>
+#include <memory>
 #include <set>
 #include <shared_mutex>
 #include <thread>
 #include "DeviceLocationFilter.h"
 #include "DeviceLocationIterator.h"
+#include "InterfaceScanner.h"
 #include "Modbus.h"
 #include "ModbusDevice.h"
+#include "ModbusDeviceInventory.h"
 #include "PollThread.h"
 
 namespace rackmon {
@@ -18,75 +22,56 @@ struct ModbusDeviceFilter {
   bool contains(const ModbusDevice& dev) const;
 };
 
+struct InterfaceStatus {
+  // Whether rackmond is monitoring the interface (true) or it is paused
+  // (false).
+  bool monitoring = false;
+  // Unique addresses of the devices rackmond knows of on the interface.
+  std::vector<uint16_t> devices{};
+  bool operator==(const InterfaceStatus&) const = default;
+};
+void to_json(nlohmann::json& j, const InterfaceStatus& m);
+
 class Rackmon {
-  static constexpr int kScanNumRetry = 3;
-  static constexpr time_t kDormantMinInactiveTime = 300;
-  static constexpr ModbusTime kProbeTimeout = std::chrono::milliseconds(70);
   std::shared_mutex threadMutex_{};
-  std::shared_ptr<PollThread<Rackmon>> monitorThread_;
-  std::shared_ptr<PollThread<Rackmon>> scanThread_;
+  std::vector<std::unique_ptr<InterfaceScanner>> scanners_;
   // Has to be before defining active or dormant devices
   // to ensure users get destroyed before the interface.
-  std::vector<std::unique_ptr<Modbus>> interfaces_{};
-  RegisterMapDatabase registerMapDB_{};
+  std::vector<std::shared_ptr<Modbus>> interfaces_{};
 
-  mutable std::shared_mutex devicesMutex_{};
+  // Interval start() was last called with. New scanners poll at this rate,
+  // so an interface which starts scanning later keeps the cadence of the rest.
+  PollThreadTime interval_{std::chrono::minutes(3)};
 
-  // These devices discovered on actively monitored buses
-  std::map<DeviceLocation, std::unique_ptr<ModbusDevice>> devices_{};
+  void assertNotStarted(const std::string& error) const {
+    if (!scanners_.empty()) {
+      throw std::runtime_error(error);
+    }
+  }
 
-  std::unique_ptr<DeviceLocationIterator> nextDeviceToProbe_ = nullptr;
+  // Interface managed by rackmond with this name (its device path),
+  // or nullptr if there is none.
+  std::shared_ptr<Modbus> findInterface(const std::string& name) const;
 
-  // As an optimization, devices are normally scanned one by one
-  // This allows someone to initiate a forced full scan.
-  // This mimicks a restart of rackmond.
-  std::atomic<bool> reqForceScan_ = true;
+  // True if the named interface has a scanner running.
+  bool hasScanner(const std::string& name) const;
 
-  // Interval at which we will monitor all the discovered
-  // devices.
-  PollThreadTime monitorInterval_ = std::chrono::minutes(3);
+  // Start scanning the interface, unless it already has a scanner.
+  void addScanner(const std::shared_ptr<Modbus>& interface);
 
-  // Probe an interface for the presence of the address.
-  bool probe(DeviceLocation);
+  // Stop and join the scanner of the named interface, if it has one.
+  void removeScanner(const std::string& name);
 
   // --------- Private Methods --------
-
-  // probe dormant devices and return recovered devices.
-  std::vector<DeviceLocation> inspectDormant();
-  // Try and recover dormant devices.
-  void recoverDormant();
-
-  virtual time_t getTime() {
-    return std::time(nullptr);
-  }
-
-  bool isDeviceKnown(DeviceLocation);
-
-  // Monitor loop. Blocks forever as long as req_stop is true.
-  void monitor();
-
-  // Scan all possible devices. Skips active/dormant devices.
-  void fullScan();
-
-  // Scan loop. Blocks forever as long as req_stop is true.
-  void scan();
-
  protected:
-  // Return the device given location and optional port.
-  ModbusDevice& getModbusDevice(uint8_t addr, std::optional<uint8_t> port);
+  RegisterMapDatabase registerMapDB_{};
+  std::unique_ptr<ModbusDeviceInventory> deviceInventory_ =
+      std::make_unique<ModbusDeviceInventory>();
 
-  PollThread<Rackmon>& getScanThread() {
-    if (!scanThread_) {
-      throw std::runtime_error("Invalid scanThread state");
+  void triggerScanThreads() const {
+    for (const auto& st : scanners_) {
+      st->runDeviceScanner(false, false);
     }
-    return *scanThread_;
-  }
-
-  PollThread<Rackmon>& getMonitorThread() {
-    if (!monitorThread_) {
-      throw std::runtime_error("Invalid monitorThread state");
-    }
-    return *monitorThread_;
   }
 
   virtual std::unique_ptr<Modbus> makeInterface() {
@@ -111,15 +96,17 @@ class Rackmon {
   // done at any time, but this is a one time only.
   void load(const std::string& confPath, const std::string& regmapDir);
 
-  // Create a worker thread
-  virtual std::shared_ptr<PollThread<Rackmon>> makeThread(
-      std::function<void(Rackmon*)> func,
-      PollThreadTime interval);
-
   // Start the monitoring/scanning loops
   void start(PollThreadTime interval = std::chrono::minutes(3));
   // Stop the monitoring/scanning loops
   void stop(bool forceStop = true);
+
+  // Stop the monitoring/scanning loops of a single interface, leaving the
+  // rest of the interfaces polling. Returns false if rackmond does not
+  // manage an interface with that name, in which case nothing was paused.
+  bool pauseInterface(const std::string& name);
+  // Undo pauseInterface(). Returns false if the interface is not managed.
+  bool resumeInterface(const std::string& name);
 
   // Force rackmond to do a full scan on the next scan loop.
   void forceScan();
@@ -162,6 +149,10 @@ class Rackmon {
       std::vector<FileRecord>& records,
       ModbusTime timeout = ModbusTime::zero());
 
+  // Get the status of each interface managed by rackmond, keyed by its
+  // device path.
+  std::map<std::string, InterfaceStatus> getInterfaceStatus();
+
   // Get status of devices
   std::vector<ModbusDeviceInfo> listDevices() const;
 
@@ -178,6 +169,14 @@ class Rackmon {
   void reload(
       const ModbusDeviceFilter& devFilter,
       const ModbusRegisterFilter& regFilter);
+
+  // For interface-specific scanning and monitoring
+  void triggerMonitorThreads() {
+    std::shared_lock lk(threadMutex_);
+    for (const auto& st : scanners_) {
+      st->runRegisterMonitor();
+    }
+  }
 };
 
 } // namespace rackmon

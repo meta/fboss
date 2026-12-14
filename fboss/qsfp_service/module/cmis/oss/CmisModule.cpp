@@ -30,6 +30,8 @@ bool CmisModule::shouldRetryCdbFwInfo() const {
 
 void CmisModule::setPcsToAmTransparent() {}
 
+void CmisModule::setCustomTunableSettings() {}
+
 void CmisModule::setDatapathPcsCapability(
     DiagsCapability& /* diags */,
     bool /* tunableOptics */) {}

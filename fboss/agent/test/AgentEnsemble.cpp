@@ -1095,6 +1095,9 @@ std::optional<int64_t> AgentEnsemble::getFb303CounterIfExists(
 std::map<std::string, int64_t> AgentEnsemble::getFb303RegexCounters(
     const std::string& regex,
     const SwitchID& switchID) {
+  if (!getSw()->isRunModeMultiSwitch()) {
+    return facebook::fb303::fbData->getRegexCounters(regex);
+  }
   std::map<std::string, int64_t> counters;
 #ifndef IS_OSS
   auto client = getSw()->getHwSwitchThriftClientTable()->getClient(switchID);

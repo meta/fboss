@@ -55,7 +55,7 @@ bool HwTestThriftHandler::validateUdfConfig(
       auto offsetInBytes = utility::kUdfHashDstQueuePairStartOffsetInBytes;
       auto fieldSizeInBytes = utility::kUdfHashDstQueuePairFieldSizeInBytes;
       if (hwSwitch_->getPlatform()->getAsic()->getAsicVendor() ==
-          HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+          cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
         offsetInBytes = utility::kChenabUdfHashDstQueuePairStartOffsetInBytes;
         fieldSizeInBytes = utility::kChenabUdfHashDstQueuePairFieldSizeInBytes;
       }

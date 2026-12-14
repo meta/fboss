@@ -314,6 +314,7 @@ def get_vlan_aggregate_port_map(client) -> dict[str, str]:
 
 def label_forwarding_action_to_str(label_forwarding_action: MplsAction) -> str:
     if not label_forwarding_action:
+        # pyrefly: ignore [unreachable]
         return ""
     code = MplsActionCode(label_forwarding_action.action).name
     labels = ""

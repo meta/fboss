@@ -78,6 +78,11 @@ class NeighborCache {
     impl_->clearEntries();
   }
 
+  void removeEntriesOnPort(const PortDescriptor& port) {
+    std::lock_guard<std::mutex> g(cacheLock_);
+    impl_->removeEntriesOnPort(port);
+  }
+
   template <typename NeighborEntryThrift>
   std::list<NeighborEntryThrift> getCacheData() {
     std::lock_guard<std::mutex> g(cacheLock_);
@@ -149,6 +154,11 @@ class NeighborCache {
   bool setPendingEntry(AddressType ip, PortDescriptor port) {
     std::lock_guard<std::mutex> g(cacheLock_);
     return impl_->setPendingEntry(ip, port);
+  }
+
+  bool setPuntPendingEntry(AddressType ip, PortID ingressPort) {
+    std::lock_guard<std::mutex> g(cacheLock_);
+    return impl_->setPuntPendingEntry(ip, ingressPort);
   }
 
   void setExistingEntry(

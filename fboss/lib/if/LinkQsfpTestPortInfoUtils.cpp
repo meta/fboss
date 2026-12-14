@@ -1,6 +1,8 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 #include "fboss/lib/if/LinkQsfpTestPortInfoUtils.h"
 
+#include <fmt/core.h>
+
 #include "fboss/lib/if/gen-cpp2/link_qsfp_test_port_info_types.h"
 #include "fboss/qsfp_service/if/gen-cpp2/transceiver_types.h"
 
@@ -20,7 +22,11 @@ void populateTransceiverInfoFields(
       tcvrState.status()->fwStatus().has_value()) {
     const auto& fwStatus = *tcvrState.status()->fwStatus();
     if (fwStatus.version().has_value()) {
-      portInfo.fwVersion() = *fwStatus.version();
+      const auto& version = *fwStatus.version();
+      auto buildNumber = fwStatus.buildNumber();
+      portInfo.fwVersion() = buildNumber.has_value() && !version.empty()
+          ? fmt::format("{}.{}", version, *buildNumber)
+          : version;
     }
     if (fwStatus.dspFwVer().has_value()) {
       portInfo.dspFwVersion() = *fwStatus.dspFwVer();

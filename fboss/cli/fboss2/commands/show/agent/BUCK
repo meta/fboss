@@ -26,6 +26,6 @@ cpp_library(
         ":model-cpp2-types",
         "//fboss/agent/if:ctrl-cpp2-types",
         "//fboss/cli/fboss2:cmd-handler",
-        "//fboss/cli/fboss2:fboss2-lib",
+        "//fboss/cli/fboss2:fboss2-lib-core",
     ],
 )

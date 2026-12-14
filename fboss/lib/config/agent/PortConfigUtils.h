@@ -101,9 +101,10 @@ cfg::Port createInterfacePortConfig(
     VlanID ingressVlan);
 cfg::VlanPort createVlanPortConfig(PortID portID, VlanID vlanID);
 
-// Lowest-free vlan id in [minId, maxId] not used by any vlan id or any
-// interface intfID in config. Throws FbossError if none free.
-int32_t allocateFreeVlanId(
+// Lowest ID in [minId, maxId] not used by any vlan id or any interface intfID
+// in config, so it is free both as an interface ID and, for a VLAN routed port,
+// as the matching VLAN ID. Throws FbossError if none free.
+int32_t allocateFreeInterfaceId(
     const cfg::SwitchConfig& config,
     int32_t minId = kInterfaceVlanIdMin,
     int32_t maxId = kInterfaceVlanIdMax);
@@ -116,6 +117,16 @@ void addRoutedPortToConfig(
     PortID id,
     cfg::PortProfileID profileID,
     VlanID vlanID);
+
+// Append a routed interface or management port with a port-router
+// (cfg::InterfaceType::PORT) interface into an existing config. The port's
+// ingressVlan is 0 and no VLAN or vlanPort is added.
+void addPortRouterInterfacePortToConfig(
+    cfg::SwitchConfig& config,
+    const PlatformMapping* platformMapping,
+    PortID id,
+    cfg::PortProfileID profileID,
+    InterfaceID interfaceID);
 
 // Append a VLAN-style interface port into an existing config, using vlanID for
 // both the VLAN and interface ID.
@@ -148,8 +159,9 @@ struct PortProfileChangeResult {
 };
 
 // Applies a batch atomically. Existing ports have profile and speed updated,
-// missing routed ports are created with an allocated VLAN/interface, and
-// subsumed ports are returned for the caller to erase or disable as needed.
+// missing routed ports are created with an allocated interface ID (and, for
+// interfaceType VLAN, a VLAN of the same ID), and subsumed ports are returned
+// for the caller to erase or disable as needed.
 // Every requested profile must be supported by the platform mapping. A
 // non-empty entry in qsfpSupportedProfiles additionally constrains that port
 // to profiles supported by its transceiver; absent or empty entries fall back
@@ -158,18 +170,17 @@ PortProfileChangeResult applyPortProfileChanges(
     cfg::SwitchConfig& config,
     const PlatformMapping& platformMapping,
     const std::vector<PortProfileRequest>& requests,
-    const PortProfileSupportMap& qsfpSupportedProfiles = {});
+    const PortProfileSupportMap& qsfpSupportedProfiles = {},
+    cfg::InterfaceType interfaceType = cfg::InterfaceType::VLAN);
 
 // Removes `portsToRemove` from `config`. In Erase mode each port and its
 // vlanPort are dropped; in Disable mode each port is kept but set to DISABLED
 // (vlanPorts/vlans/interfaces untouched). When `pruneEmptyVlansAndInterfaces`
 // is set (Erase mode only), vlans left with no member vlanPort are dropped
 // along with the VLAN interface on each (originally-empty and default vlans are
-// preserved). Vlan membership is judged by vlanPorts, so tagged/multi-vlan
+// preserved), and the port-router (PORT-type) interface bound to each removed
+// port is dropped. Vlan membership is judged by vlanPorts, so tagged/multi-vlan
 // members are handled and no vlanPort is left pointing at a dropped vlan.
-// VLAN-style configs only: port-router (PORT-type) interfaces, which bind to a
-// port via portID rather than a vlan, are left untouched for now (TODO: prune
-// them once platform support is verified).
 void removePortsFromConfig(
     cfg::SwitchConfig& config,
     const std::set<PortID>& portsToRemove,

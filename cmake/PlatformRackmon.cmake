@@ -28,9 +28,11 @@ thrift_add_library(
 add_library(rackmon_lib
   fboss/platform/rackmon/RackmonThriftHandler.cpp
   fboss/platform/rackmon/Device.cpp
+  fboss/platform/rackmon/InterfaceScanner.cpp
   fboss/platform/rackmon/Modbus.cpp
   fboss/platform/rackmon/ModbusCmds.cpp
   fboss/platform/rackmon/ModbusDevice.cpp
+  fboss/platform/rackmon/ModbusDeviceInventory.cpp
   fboss/platform/rackmon/Msg.cpp
   fboss/platform/rackmon/Rackmon.cpp
   fboss/platform/rackmon/RackmonPlsManager.cpp

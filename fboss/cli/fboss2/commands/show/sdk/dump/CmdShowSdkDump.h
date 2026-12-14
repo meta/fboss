@@ -17,6 +17,7 @@ namespace facebook::fboss {
 
 struct CmdShowQsfpSdkDumpTraits : public ReadCommandTraits,
                                   public CliDocsExempt {
+  using Tags = CliTags<CliTag::System>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
@@ -35,6 +36,7 @@ class CmdShowQsfpSdkDump
 
 struct CmdShowAgentSdkDumpTraits : public ReadCommandTraits,
                                    public CliDocsExempt {
+  using Tags = CliTags<CliTag::System>;
   using ParentCmd = void;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;

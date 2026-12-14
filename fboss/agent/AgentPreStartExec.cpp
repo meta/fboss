@@ -14,6 +14,11 @@
 
 DEFINE_bool(netos, false, "Execute netos native environment");
 DEFINE_int32(switch_index, 0, "Applicable for hardware agent, switch index");
+DEFINE_bool(
+    netos_init,
+    false,
+    "NetOS Native only: run the shared host setup and kmod install done by "
+    "netos.service.fboss_wedge_agent_init, without preparing an agent binary");
 
 namespace facebook::fboss {
 
@@ -28,7 +33,8 @@ void AgentPreStartExec::run() {
       std::move(config),
       FLAGS_cpp_wedge_agent_wrapper,
       FLAGS_netos,
-      FLAGS_switch_index);
+      FLAGS_switch_index,
+      FLAGS_netos_init);
 }
 
 void AgentPreStartExec::run(
@@ -38,17 +44,21 @@ void AgentPreStartExec::run(
     std::unique_ptr<AgentConfig> config,
     bool cppWedgeAgentWrapper,
     bool isNetOS,
-    int switchIndex) {
+    int switchIndex,
+    bool netosInit) {
   auto mode = AgentConfig::getRunMode();
 
   XLOG(INFO) << "Agent pre start, cpp wrapper:" << cppWedgeAgentWrapper
-             << " netos:" << isNetOS << " switch index:" << switchIndex;
+             << " netos:" << isNetOS << " switch index:" << switchIndex
+             << " netos init:" << netosInit;
 
   if (cppWedgeAgentWrapper) {
     runAndRemoveScript(dirUtil.getPreStartShellScript());
     AgentPreStartConfig preStartConfig(
         std::move(whoami), config.get(), dirUtil);
-    if (isNetOS) {
+    if (isNetOS && netosInit) {
+      preStartConfig.runNetOsInit(executor);
+    } else if (isNetOS) {
       // runNetOs gates shared host setup vs per-container symlink by
       // switchIndex.
       preStartConfig.runNetOs(executor, switchIndex);

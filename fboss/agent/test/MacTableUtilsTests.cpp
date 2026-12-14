@@ -267,6 +267,15 @@ TEST_F(MacTableUtilsTest, ErrorDisablePortForMacLimit) {
       unchanged);
 }
 
+TEST_F(MacTableUtilsTest, NumMacLimitErrorDisabledPorts) {
+  auto state = stateWithPortMacs();
+  EXPECT_EQ(MacTableUtils::numMacLimitErrorDisabledPorts(state), 0);
+
+  state =
+      MacTableUtils::errorDisablePortForMacLimit(state, PortDescriptor(kPort1));
+  EXPECT_EQ(MacTableUtils::numMacLimitErrorDisabledPorts(state), 1);
+}
+
 TEST_F(MacTableUtilsTest, ErrorDisableAggregatePortForMacLimit) {
   const AggregatePortID kAggPort{1};
   auto state =

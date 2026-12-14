@@ -565,6 +565,14 @@ void resetBgpMnemonicCaches() {
   cache.communitySetMap.clear();
 }
 
+void loadEmptyBgpMnemonicCaches() {
+  auto& cache = getMnemonicCache();
+  cache.firstTimeRetreivingMnemonics = false;
+  cache.prefsMnemonics.clear();
+  cache.firstTimeGettingCommunities = false;
+  cache.communitySetMap.clear();
+}
+
 TIpPrefix sampleIpPrefix(const std::string& cidr) {
   const auto slash = cidr.find_last_of('/');
   const auto address = (slash == std::string::npos)

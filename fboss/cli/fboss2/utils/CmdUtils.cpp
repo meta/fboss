@@ -145,6 +145,10 @@ std::string getAclLookupClassPortStr(
       return "Restricted";
     case cfg::AclLookupClassPort::CLASS_PORT_BLOCKED:
       return "Blocked";
+    case cfg::AclLookupClassPort::CLASS_PORT_TENANT:
+      return "Tenant";
+    case cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE:
+      return "Quarantine";
   }
   return apache::thrift::util::enumNameSafe(*lookupClassPort);
 }

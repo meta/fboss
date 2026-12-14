@@ -213,13 +213,19 @@ void ManagedFdbEntry::update(const std::shared_ptr<MacEntry>& updated) {
 
 void SaiFdbManager::removeFdbEntry(
     InterfaceID interfaceId,
-    folly::MacAddress mac) {
+    folly::MacAddress mac,
+    bool deleteHwEntry) {
   XLOGF(INFO, "Remove fdb entry {}, {}", interfaceId, mac);
   auto key = PublisherKey<SaiFdbTraits>::custom_type{interfaceId, mac};
   auto fdbEntryItr = managedFdbEntries_.find(key);
   if (fdbEntryItr == managedFdbEntries_.end()) {
     XLOG(WARN) << "Attempted to remove non-existent FDB entry";
     return;
+  }
+  if (deleteHwEntry) {
+    if (auto fdbEntry = fdbEntryItr->second->getSaiObject()) {
+      fdbEntry->setSkipRemove(false);
+    }
   }
   auto portId = fdbEntryItr->second->getPortId();
   portToKeys_[portId].erase(key);
@@ -254,9 +260,10 @@ void SaiFdbManager::addMac(const std::shared_ptr<MacEntry>& macEntry) {
 
 void SaiFdbManager::removeMac(
     const std::shared_ptr<MacEntry>& macEntry,
-    VlanID vlanId) {
+    VlanID vlanId,
+    bool deleteHwEntry) {
   // Not the port's VLAN: the port may have moved to another VLAN already
-  removeFdbEntry(InterfaceID(vlanId), macEntry->getMac());
+  removeFdbEntry(InterfaceID(vlanId), macEntry->getMac(), deleteHwEntry);
 }
 
 void SaiFdbManager::changeMac(

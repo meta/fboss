@@ -257,6 +257,28 @@ TEST_F(PortUpdateHandlerTest, AccessPolicyStateChanged) {
       counters, "port1", cfg::AclLookupClassPort::CLASS_PORT_UNCONSTRAINED);
 }
 
+TEST_F(PortUpdateHandlerTest, AccessPolicyStateTenantAndQuarantine) {
+  CounterCache counters(sw);
+  portUpdateHandler->stateUpdated(*std::make_shared<StateDelta>(
+      std::make_shared<SwitchState>(), initState));
+
+  auto tenantState = stateWithUserMetaData(
+      initState, cfg::AclLookupClassPort::CLASS_PORT_TENANT);
+  portUpdateHandler->stateUpdated(
+      *std::make_shared<StateDelta>(initState, tenantState));
+  counters.update();
+  expectAccessPolicyState(
+      counters, "port1", cfg::AclLookupClassPort::CLASS_PORT_TENANT);
+
+  auto quarantineState = stateWithUserMetaData(
+      initState, cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+  portUpdateHandler->stateUpdated(
+      *std::make_shared<StateDelta>(tenantState, quarantineState));
+  counters.update();
+  expectAccessPolicyState(
+      counters, "port1", cfg::AclLookupClassPort::CLASS_PORT_QUARANTINE);
+}
+
 TEST_F(PortUpdateHandlerTest, AccessPolicyStateUnknownLookupClass) {
   CounterCache counters(sw);
   portUpdateHandler->stateUpdated(*std::make_shared<StateDelta>(

@@ -229,7 +229,7 @@ void addDefaultAclTable(
   // and acl stage and retire this check
   const auto asicType = asic.getAsicType();
   const auto isChenab =
-      asic.getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB;
+      asic.getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB;
 
   /* Create default ACL table similar to whats being done in Agent today */
   const auto defaultTableIndex = group->aclTables()->size();
@@ -374,6 +374,25 @@ bool setupDefaultAclTableGroups(cfg::SwitchConfig& config, const HwAsic& asic) {
   }
   setupDefaultIngressAclTableGroup(config, asic);
   setupDefaultPostLookupIngressAclTableGroup(config, asic);
+  return true;
+}
+
+bool setupEmptyDefaultAclTableGroup(
+    cfg::SwitchConfig& config,
+    const HwAsic& asic) {
+  if (!asic.isSupported(HwAsic::Feature::ACL_TABLE_GROUP)) {
+    return false;
+  }
+  if (getAclTableGroup(config, cfg::AclStage::INGRESS) ||
+      config.aclTableGroup()) {
+    return true;
+  }
+  auto& group = addAclTableGroup(
+      config, cfg::AclStage::INGRESS, kDefaultAclTableGroupName);
+  auto& table = addAclTable(
+      group, defaultIngressAclTableName(), 0 /* priority */, {}, {}, {});
+  table.aclEntries() = std::move(*config.acls());
+  config.acls() = {};
   return true;
 }
 

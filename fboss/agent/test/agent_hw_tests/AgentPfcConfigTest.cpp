@@ -267,7 +267,7 @@ class AgentPfcConfigTest : public AgentHwTest {
            "Verify PFC watchdog deadlock detection timer outside range with 1600msec"});
     } else if (
         getAgentEnsemble()->getL3Asics().front()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       // Chenab ASIC requires at minimum 200ms DLD/ 400ms DLR intervals
       wdParams.push_back(
           {200,
@@ -358,7 +358,7 @@ TEST_F(AgentPfcConfigTest, PfcRxTxCombinations) {
       // Asymmetric PFC (TX != RX) is unsupported on TAJO SDK platforms.
       if (rxEn != txEn &&
           getAgentEnsemble()->getL3Asics().front()->getAsicVendor() ==
-              HwAsic::AsicVendor::ASIC_VENDOR_TAJO) {
+              cfg::AsicVendor::ASIC_VENDOR_TAJO) {
         continue;
       }
       auto cfg = initialConfig(*getAgentEnsemble());
@@ -425,7 +425,7 @@ TEST_F(AgentPfcConfigTest, PfcWatchdogProgrammingSequence) {
     // All PFC WD configuration combinations to test
     std::vector<PfcWdTestConfigs> configTest;
     if (getAgentEnsemble()->getL3Asics().front()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       // Chenab ASIC requires at minimum 200ms DLD/ 400ms DLR intervals
       configTest.push_back(
           {200,
@@ -514,7 +514,7 @@ TEST_F(AgentPfcConfigTest, PfcWatchdogProgrammingSequence) {
     // PFC watchdog deadlock config on multiple ports
     auto portId2 = this->portIdsForTest()[1];
     if (getAgentEnsemble()->getL3Asics().front()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       // Chenab ASIC requires at minimum 200ms DLD/ 400ms DLR intervals
       setupPfcWdAndValidateProgramming(
           {200,

@@ -31,6 +31,7 @@ thrift_library(
 cpp_library(
     name = "cmd-list-header",
     headers = [
+        "CliTags.h",
         "CmdList.h",
     ],
     exported_deps = [
@@ -133,6 +134,7 @@ cpp_library(
         ":cmd-list-header",  # @manual
         ":cmd-subcommands",
         ":fboss2-lib",
+        ":fboss2-lib-core",
         "//fastcli:utils-cpp",
     ],
     exported_external_deps = [
@@ -432,7 +434,7 @@ cpp_library(
     # @autodeps-skip: CanonicalRibResolver.cpp is intentionally also compiled
     # into fboss2-routing-protocol; inferring that binary as this library's
     # provider would create a dependency cycle.
-    name = "fboss2-lib",
+    name = "fboss2-lib-core",
     srcs = [
         "CmdHandlerImplBgp.cpp",
         "CmdList.cpp",
@@ -627,6 +629,7 @@ cpp_library(
         "commands/show/interface/errors/CmdShowInterfaceErrors.cpp",
         "commands/show/interface/flaps/CmdShowInterfaceFlaps.cpp",
         "commands/show/interface/phy/CmdShowInterfacePhy.cpp",
+        "commands/show/interface/phy/rx_status/CmdShowInterfacePhyRxStatus.cpp",
         "commands/show/interface/phymap/CmdShowInterfacePhymap.cpp",
         "commands/show/interface/prbs/CmdShowInterfacePrbs.cpp",
         "commands/show/interface/prbs/capabilities/CmdShowInterfacePrbsCapabilities.cpp",
@@ -674,7 +677,6 @@ cpp_library(
         "commands/start/port/CmdStartPort.cpp",
         "commands/start/port/cable_length_measurement/CmdStartPortCableLengthMeasurement.cpp",
         "commands/stop/pcap/CmdStopPcap.cpp",
-        "facebook/CmdList.cpp",
         "facebook/CmdStreamHandler.cpp",
         "utils/CmdClientUtils.cpp",
         "utils/CmdUtils.cpp",
@@ -866,6 +868,7 @@ cpp_library(
         "commands/show/interface/errors/CmdShowInterfaceErrors.h",
         "commands/show/interface/flaps/CmdShowInterfaceFlaps.h",
         "commands/show/interface/phy/CmdShowInterfacePhy.h",
+        "commands/show/interface/phy/rx_status/CmdShowInterfacePhyRxStatus.h",
         "commands/show/interface/phymap/CmdShowInterfacePhymap.h",
         "commands/show/interface/prbs/CmdShowInterfacePrbs.h",
         "commands/show/interface/prbs/capabilities/CmdShowInterfacePrbsCapabilities.h",
@@ -1048,6 +1051,7 @@ cpp_library(
         "//fboss/cli/fboss2/commands/show/interface/errors:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/flaps:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/phy:model-cpp2-types",
+        "//fboss/cli/fboss2/commands/show/interface/phy/rx_status:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/phymap:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/prbs/capabilities:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/prbs/state:model-cpp2-types",
@@ -1112,6 +1116,7 @@ cpp_library(
         "//neteng/fboss/drain/local_drainer/server:thrift-cpp2-clients",
         "//neteng/netwhoami/lib/cpp:client",
         "//neteng/netwhoami/lib/cpp:recover",
+        "//neteng/netwhoami/lib/cpp:scope",
         "//nettools/ebb/platform/if:TeSrv6Agent-cpp2-services",
         "//nettools/skynet/if:query-cpp2-types",
         "//nettools/skynet/if:skynet_structs-cpp2-types",
@@ -1184,7 +1189,6 @@ cpp_library(
         "fbsource//xplat/folly/logging:logging",
         ":fboss2-config-file-utils",
         "//fboss/agent:fboss-error",
-        "//fboss/agent/hw/switch_asics:switch_asics",
         "//fboss/configs/platforms/generic/forwarding_stack/utils:config_generation_utils",
         "//fboss/lib/config:fboss_agent_config_utils",
         "//fboss/lib/config:fboss_config_utils",
@@ -1195,12 +1199,86 @@ cpp_library(
     ],
     exported_deps = [
         "//fboss/agent:agent_config-cpp2-types",
+        "//fboss/agent/hw/switch_asics:switch_asics",
         "//fboss/agent/platforms/common:platform_mapping",
         "//fboss/configs/platforms/generic/forwarding_stack:config_generation-cpp2-types",
         "//fboss/configs/platforms/generic/forwarding_stack/utils:config_generation_utils",
         "//fboss/lib/if:fboss_common-cpp2-types",
         "//fboss/lib/platforms:platform_descriptor_thrift-cpp2-types",
     ],
+)
+
+cpp_library(
+    name = "cmd-list-facebook-base",
+    srcs = [
+        "facebook/CmdList.cpp",
+    ],
+    deps = [
+        ":commands-show-bgp",
+        ":fboss2-lib-core",
+    ],
+)
+
+cpp_library(
+    name = "fboss2-lib",
+    exported_deps = [
+        ":cmd-list-facebook-base",
+        ":fboss2-lib-core",
+    ],
+)
+
+cpp_library(
+    name = "cmd-list-oss",
+    srcs = [
+        "oss/CmdList.cpp",
+        "oss/CmdListImpl.cpp",
+    ],
+    deps = [
+        ":commands-show-bgp",
+        ":fboss2-lib-core",
+    ],
+)
+
+cpp_library(
+    name = "fboss2-docgen-lib",
+    srcs = [
+        "facebook/docgen/CliDocCollector.cpp",
+        "facebook/docgen/CliDocGen.cpp",
+        "facebook/docgen/CliDocRender.cpp",
+    ],
+    headers = [
+        "facebook/docgen/CliDocCollector.h",
+        "facebook/docgen/CliDocGen.h",
+        "facebook/docgen/CliDocRender.h",
+    ],
+    # kBaseAdditionalCommandTree() is defined by whichever tree library the
+    # final binary links (cmd-list-oss for the generator), so this library
+    # links statically and leaves the symbol to the binary.
+    preferred_linkage = "static",
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:string",
+        ":cli-parser-utils",
+        ":cmd-common-utils",
+        ":cmd-subcommands",
+        ":fboss2-config-lib",  # @manual
+    ],
+    exported_deps = [
+        ":fboss2-lib-core",
+    ],
+)
+
+cpp_binary(
+    name = "fboss2-docgen",
+    srcs = [
+        "facebook/docgen/CliDocGenMain.cpp",
+    ],
+    deps = [
+        "fbsource//xplat/folly/init:init",
+        ":cmd-list-oss",  # @manual
+        ":fboss2-docgen-lib",
+    ],
+    external_deps = ["gflags"],
 )
 
 cpp_binary(
@@ -1215,6 +1293,7 @@ cpp_binary(
         ":cmd-init-utils",
         ":cmd-list-header",
         ":fboss2-lib",  # @manual
+        ":fboss2-lib-core",
     ],
     external_deps = [
         "CLI11",
@@ -1239,6 +1318,7 @@ cpp_binary(
         ":cmd-init-utils",
         ":cmd-list-header",
         ":fboss2-lib",  # @manual
+        ":fboss2-lib-core",
     ],
     external_deps = [
         "CLI11",
@@ -1645,7 +1725,7 @@ cpp_library(
         ":cli_metadata-cpp2-types",
         ":cmd-common-utils",
         ":cmd-handler",
-        ":fboss2-lib",
+        ":fboss2-lib-core",
         "//common/network/if:if-cpp2-serialization",
         "//common/network/if:if-cpp2-types",
         "//configerator/structs/neteng/bgp_policy/thrift:bgp_policy-cpp2-serialization",
@@ -1694,6 +1774,7 @@ cpp_binary(
         ":cmd-list-header",
         ":fboss2-config-lib",  # @manual
         ":fboss2-lib",
+        ":fboss2-lib-core",
     ],
     external_deps = [
         "CLI11",

@@ -433,6 +433,7 @@ static const QsfpFieldInfo<CmisField, CmisPages>::QsfpFieldMap cmisFields = {
     {CmisField::PAGE_UPPER35H, {CmisPages::PAGE35, 128, 128}},
     // Page 38h - Data Path Host Interface Configuration
     {CmisField::PAGE_UPPER38H, {CmisPages::PAGE38, 128, 128}},
+    {CmisField::DATAPATH_HOST_CONFIG, {CmisPages::PAGE38, 136, 1}},
     // Page 38h, Byte 137 - Consequent Action control
     // Bits 7-4 (rxConsAct), Bits 3-0 (txConsAct)
     {CmisField::CONS_ACT_CONTROL, {CmisPages::PAGE38, 137, 1}},
@@ -449,6 +450,7 @@ static const QsfpFieldInfo<CmisField, CmisPages>::QsfpFieldMap cmisFields = {
     {CmisField::HOST_LANE_PROV_AD, {CmisPages::PAGE45, 129, 1}},
     // Page C0h, Byte 131 - Host Lane Ethernet Control
     {CmisField::HOST_LANE_ETH_CTRL, {CmisPages::PAGEC0, 131, 1}},
+    {CmisField::RX_INGRESS_FREQ_TRACKING, {CmisPages::PAGEC0, 157, 1}},
 };
 
 CmisField laneToAppSelField(const std::set<uint8_t>& lanes) {
@@ -2672,6 +2674,42 @@ void CmisModule::enablePrecodingLocked(
   startPrecodingReadbackLocked(settings);
 }
 
+bool CmisModule::isPortPrecodingInSyncLocked(
+    const std::string& portName,
+    uint8_t startHostLane) {
+  if (!present_ ||
+      (!isPrecodingSupported(phy::Side::SYSTEM) &&
+       !isPrecodingSupported(phy::Side::LINE))) {
+    return true;
+  }
+  readPrecodingLanesLocked();
+  const uint8_t bank = laneToBank(startHostLane);
+  AllLaneConfig activeConfig{};
+  readCmisField(
+      CmisField::ACTIVE_CTRL_ALL_LANES, activeConfig.data(), false, bank);
+  const auto portPlan =
+      getPrecodingPlan(bank, activeConfig, {{startHostLane, portName}});
+  if (portPlan.empty()) {
+    return true;
+  }
+
+  const auto& plan = portPlan.begin()->second;
+  // A direction is in sync if the port's lanes are all enabled when requested
+  // and all disabled otherwise. Lanes the module didn't report, which include
+  // the lanes of the sides it can't override, are left out.
+  auto inSync =
+      [](const PrecodingLanes& lanes, uint8_t portLanes, bool requested) {
+        if ((lanes.known & portLanes) != portLanes) {
+          return true;
+        }
+        return (lanes.enabled & portLanes) == (requested ? portLanes : 0);
+      };
+  return inSync(precodingLanes_.hostTx, plan.hostLanes, plan.request.hostTx) &&
+      inSync(precodingLanes_.hostRx, plan.hostLanes, plan.request.hostRx) &&
+      inSync(precodingLanes_.mediaTx, plan.mediaLanes, plan.request.mediaTx) &&
+      inSync(precodingLanes_.mediaRx, plan.mediaLanes, plan.request.mediaRx);
+}
+
 void CmisModule::clearPrecodingStateLocked() {
   precodingLanes_ = ModulePrecodingLanes();
   precodingOperationalState_ = link::PrecodingPorts();
@@ -4058,7 +4096,7 @@ uint8_t CmisModule::getCurrentAppSelCode(uint8_t startHostLane) const {
  * capability based on module capabilities and speed requirements. Returns
  * the full ApplicationAdvertisingField if a suitable application is found,
  * or std::nullopt if no matching application is available or if the current
- * config already matches.
+ * config and the port's precoding already match.
  */
 std::optional<CmisModule::ApplicationAdvertisingField>
 CmisModule::getAppSelCodeForSpeed(
@@ -4134,6 +4172,12 @@ CmisModule::getAppSelCodeForSpeed(
     // than interface codes since a module can advertise the same interface
     // code in more than one application.
     if (capability->ApSelCode == currentApplicationSel) {
+      if (!isPortPrecodingInSyncLocked(portName, startHostLane)) {
+        QSFP_LOG(INFO, this) << fmt::format(
+            "currentApplicationSel {:#x} matches but precoding doesn't, reprogramming",
+            currentApplicationSel);
+        return *capability;
+      }
       QSFP_LOG(INFO, this) << fmt::format(
           "Speed matches: currentApplicationSel {:#x}. Doing nothing",
           currentApplicationSel);
@@ -4201,7 +4245,8 @@ void CmisModule::setApplicationCodeLocked(
     auto& dpState = portDatapathStates_[state.portName];
     auto& initTimers = dpState.initTimers;
     if (currentAppSelCode == newAppSelCode &&
-        (initTimers.progStartTimer.time_since_epoch().count() == 0)) {
+        (initTimers.progStartTimer.time_since_epoch().count() == 0) &&
+        isPortPrecodingInSyncLocked(state.portName, state.startHostLane)) {
       QSFP_LOG(INFO, this)
           << "AppSel codes for tunable optics are matching, skipping programming";
       return;
@@ -5041,6 +5086,7 @@ bool CmisModule::ensureTransceiverReadyLocked(bool hasTunableOpticsConfig) {
   if (isTunableOptics()) {
     QSFP_LOG(INFO, this) << fmt::format(
         "Optics is tunable {}", getNameString());
+    setCustomTunableSettings();
     // Deactivate all the datapath lane before putting into the high power mode
     // for shutting down the laser
     if (!dataPathProgram(

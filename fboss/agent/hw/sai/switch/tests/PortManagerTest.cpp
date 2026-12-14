@@ -300,6 +300,31 @@ TEST_F(PortManagerTest, snapshotExtOperStatusLatchCapturesPreWarmBootState) {
   EXPECT_FALSE(fakePort.portExtOperStatusLatch.changed);
 }
 
+TEST_F(PortManagerTest, snapshotExtOperStatusLatchSkipsManagementPorts) {
+  auto interfacePort = makePort(p0);
+  auto managementPort = makePort(p1);
+  managementPort->setPortType(cfg::PortType::MANAGEMENT_PORT);
+  auto& portManager = saiManagerTable->portManager();
+  portManager.addPort(interfacePort);
+  portManager.addPort(managementPort);
+
+  const auto* managementHandle =
+      portManager.getPortHandle(managementPort->getID());
+  ASSERT_NE(managementHandle, nullptr);
+  auto& fakeManagementPort = FakeSai::getInstance()->portManager.get(
+      managementHandle->port->adapterKey());
+  fakeManagementPort.portExtOperStatusLatch = {true, true};
+
+  const auto baseline = portManager.snapshotExtOperStatusLatch();
+  ASSERT_EQ(baseline.size(), 1);
+  EXPECT_TRUE(baseline.contains(interfacePort->getID()));
+  EXPECT_TRUE(fakeManagementPort.portExtOperStatusLatch.changed);
+
+  portManager.updateExtOperStatusLatchAfterWarmBoot(
+      {{managementPort->getID(), {true, false}}});
+  EXPECT_TRUE(fakeManagementPort.portExtOperStatusLatch.changed);
+}
+
 TEST_F(
     PortManagerTest,
     warmBootFlapCounterNotCreatedWhenPortLatchStatusUnsupported) {
@@ -1667,3 +1692,77 @@ TEST_F(PortManagerTest, ignoresUnsetAuxiliarySerdesAttributesOnWarmBoot) {
 }
 #endif
 } // namespace facebook::fboss
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 18, 1)
+TEST_F(PortManagerTest, CsigUnsupportedIntDelete) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  FakeSai::getInstance()->csigCapabilities.intDelete = false;
+  EXPECT_THROW(saiManagerTable->portManager().addPort(port), FbossError);
+  EXPECT_EQ(
+      saiManagerTable->portManager().getPortHandle(port->getID()), nullptr);
+}
+
+TEST_F(PortManagerTest, CsigUnsupportedIntMetadata) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::UPDATE);
+  port->setCsigLinkLocator(127);
+  FakeSai::getInstance()->csigCapabilities.intMetadata = false;
+  EXPECT_THROW(saiManagerTable->portManager().addPort(port), FbossError);
+  EXPECT_EQ(
+      saiManagerTable->portManager().getPortHandle(port->getID()), nullptr);
+}
+
+TEST_F(PortManagerTest, CsigStandardIntSettings) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  port->setCsigLinkLocator(127);
+  saiManagerTable->portManager().addPort(port);
+  const auto* handle =
+      saiManagerTable->portManager().getPortHandle(port->getID());
+  ASSERT_NE(handle, nullptr);
+  const auto id = handle->port->adapterKey();
+  EXPECT_TRUE(saiApiTable->portApi().getAttribute(
+      id, SaiPortTraits::Attributes::IntDelete{}));
+  EXPECT_EQ(
+      saiApiTable->portApi().getAttribute(
+          id, SaiPortTraits::Attributes::IntMetadata{}),
+      127);
+}
+
+TEST_F(PortManagerTest, CsigStripToPassthrough) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  saiManagerTable->portManager().addPort(port);
+  const auto* handle =
+      saiManagerTable->portManager().getPortHandle(port->getID());
+  ASSERT_NE(handle, nullptr);
+  const auto id = handle->port->adapterKey();
+  auto passthrough = port->clone();
+  passthrough->setCsigTagAction(cfg::CsigTagAction::PASSTHROUGH);
+  saiManagerTable->portManager().changePort(port, passthrough);
+  EXPECT_FALSE(saiApiTable->portApi().getAttribute(
+      id, SaiPortTraits::Attributes::IntDelete{}));
+}
+
+TEST_F(PortManagerTest, CsigClearsIntSettings) {
+  auto port = makePort(p0);
+  port->setCsigTagAction(cfg::CsigTagAction::STRIP);
+  port->setCsigLinkLocator(127);
+  saiManagerTable->portManager().addPort(port);
+  const auto* handle =
+      saiManagerTable->portManager().getPortHandle(port->getID());
+  ASSERT_NE(handle, nullptr);
+  const auto id = handle->port->adapterKey();
+  auto cleared = port->clone();
+  cleared->setCsigTagAction(std::nullopt);
+  cleared->setCsigLinkLocator(std::nullopt);
+  saiManagerTable->portManager().changePort(port, cleared);
+  EXPECT_FALSE(saiApiTable->portApi().getAttribute(
+      id, SaiPortTraits::Attributes::IntDelete{}));
+  EXPECT_EQ(
+      saiApiTable->portApi().getAttribute(
+          id, SaiPortTraits::Attributes::IntMetadata{}),
+      0);
+}
+#endif

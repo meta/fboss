@@ -1,6 +1,7 @@
 #include "fw_util_helpers.h"
 #include <folly/String.h>
 #include <folly/logging/xlog.h>
+#include <re2/re2.h>
 #include <cstdlib>
 #include <filesystem>
 #include <stdexcept>
@@ -97,6 +98,50 @@ std::string getGpioChip(const std::string& gpiochip) {
   gpioChipNumber = folly::trimWhitespace(gpioChipNumber).str();
   XLOG(INFO) << "Using GPIO: " << gpioChipNumber;
   return gpioChipNumber;
+}
+
+int parseLibgpiodMajorVersion(const std::string& versionOutput) {
+  static const re2::RE2 kVersionRegex(R"(libgpiod\)\s+v(\d+)\.)");
+  int majorVersion = 0;
+  if (!re2::RE2::PartialMatch(versionOutput, kVersionRegex, &majorVersion)) {
+    throw std::runtime_error(
+        "Failed to parse libgpiod version from: " + versionOutput);
+  }
+  return majorVersion;
+}
+
+int getLibgpiodMajorVersion(const std::string& toolPath) {
+  const std::vector<std::string> versionCmd = {toolPath, "--version"};
+  auto [exitStatus, versionOutput] = PlatformUtils().runCommand(versionCmd);
+  checkCmdStatus(versionCmd, exitStatus);
+  const int majorVersion = parseLibgpiodMajorVersion(versionOutput);
+  XLOG(INFO) << "Detected libgpiod major version " << majorVersion << " for "
+             << toolPath;
+  return majorVersion;
+}
+
+std::vector<std::string> buildGpiosetCmd(
+    int libgpiodMajorVersion,
+    const std::string& gpioChip,
+    const std::string& pin,
+    const std::string& value) {
+  const std::string lineValue = pin + "=" + value;
+  if (libgpiodMajorVersion < 2) {
+    return {"/usr/bin/gpioset", gpioChip, lineValue};
+  }
+  // libgpiod v2 holds the line until killed by default; "-t 0" sets the
+  // value and exits immediately, matching the v1 default "--mode=exit".
+  return {"/usr/bin/gpioset", "-c", gpioChip, "-t", "0", lineValue};
+}
+
+std::vector<std::string> buildGpiogetCmd(
+    int libgpiodMajorVersion,
+    const std::string& gpioChip,
+    const std::string& pin) {
+  if (libgpiodMajorVersion < 2) {
+    return {"/usr/bin/gpioget", gpioChip, pin};
+  }
+  return {"/usr/bin/gpioget", "-c", gpioChip, pin};
 }
 
 std::string toLower(std::string str) {

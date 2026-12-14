@@ -58,6 +58,7 @@ inline constexpr auto kBgpSummarySortBy = "--sort-by";
 inline constexpr auto kBgpSummaryCmdName = "show_bgp_summary";
 
 struct CmdShowBgpSummaryTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

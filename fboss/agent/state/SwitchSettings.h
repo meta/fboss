@@ -49,6 +49,21 @@ class SwitchSettings
   using BaseT = ThriftStructNode<SwitchSettings, state::SwitchSettingsFields>;
   using BaseT::modify;
 
+  std::optional<cfg::CsigConfig> getCsigConfig() const {
+    if (auto config = cref<switch_state_tags::csigConfig>()) {
+      return config->toThrift();
+    }
+    return std::nullopt;
+  }
+
+  void setCsigConfig(const std::optional<cfg::CsigConfig>& config) {
+    if (config) {
+      set<switch_state_tags::csigConfig>(*config);
+    } else {
+      ref<switch_state_tags::csigConfig>().reset();
+    }
+  }
+
   cfg::L2LearningMode getL2LearningMode() const {
     return cref<switch_state_tags::l2LearningMode>()->toThrift();
   }

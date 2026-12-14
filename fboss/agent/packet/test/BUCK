@@ -58,6 +58,16 @@ cpp_unittest(
 )
 
 cpp_unittest(
+    name = "sampled_packet_decoder_test",
+    srcs = ["SampledPacketDecoderTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/io:iobuf",
+        "//fboss/agent/packet:sampled_packet_decoder",
+    ],
+)
+
+cpp_unittest(
     name = "sflow_structs_test",
     srcs = [
         "SflowStructsExtTest.cpp",

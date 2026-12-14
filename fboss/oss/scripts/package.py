@@ -209,7 +209,10 @@ def _find_getdeps_libs(
         lib_name = LIB_NAME_OVERRIDES.get(pkg, pkg)
         matches = []
         for lib_dir in ("lib64", "lib"):
-            pattern = str(pkg_dir / lib_dir / f"lib{lib_name}*.so*")
+            library_pattern = (
+                "*.so*" if pkg == "sai_impl_staging" else f"lib{lib_name}*.so*"
+            )
+            pattern = str(pkg_dir / lib_dir / library_pattern)
             matches.extend(glob.glob(pattern))
         if matches:
             for path in matches:
@@ -244,6 +247,16 @@ def write_tar(filename: str, contents: Mapping[pathlib.Path, str]) -> None:
         tarinfo.type = tarfile.SYMTYPE
         tarinfo.linkname = "lib"
         tar.addfile(tarinfo)
+
+
+def _find_npu_sdk_resources(build_dir: pathlib.Path) -> dict[pathlib.Path, str]:
+    sdk_dir = _find_installed_pkg_dir(build_dir, "sai_impl_staging")
+    if sdk_dir is None:
+        return {}
+    resources = sdk_dir / "res"
+    if not resources.is_dir():
+        return {}
+    return {resources.resolve(): "share/npu_sdk/res"}
 
 
 def _find_installed_pkg_dir(build_dir: pathlib.Path, pkg: str) -> pathlib.Path | None:
@@ -400,6 +413,7 @@ def _build_target(target: str, build_dir: pathlib.Path):
     test_files.update(test_extras)
 
     if target in ("agent-benchmarks", "forwarding-stack"):
+        prod_files.update(_find_npu_sdk_resources(build_dir))
         metadata_path = build_dir / "build" / "fboss" / NPU_SDK_METADATA_FILENAME
         if metadata_path.is_file():
             if stat.S_IMODE(metadata_path.stat().st_mode) != 0o444:

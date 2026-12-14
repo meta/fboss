@@ -695,13 +695,18 @@ TEST_F(TamStoreTest, ReloadCsigInt) {
       std::nullopt,
       std::nullopt,
       false};
-  const auto id = saiApiTable->tamApi().create<SaiTamIntTraits>(attrs, 0);
   const auto key = tupleProjection<
       SaiTamIntTraits::CreateAttributes,
       SaiTamIntTraits::AdapterHostKey>(attrs);
   SaiStore store(0);
   store.reload();
-  auto object = store.get<SaiTamIntTraits>().get(key);
+  auto object = store.get<SaiTamIntTraits>().setObject(key, attrs);
+  const auto id = object->adapterKey();
+  const auto hostKeys = store.adapterKeys2AdapterHostKeysFollyDynamic();
+  store.exitForWarmBoot();
+  object.reset();
+  store.reload(nullptr, &hostKeys);
+  object = store.get<SaiTamIntTraits>().get(key);
   ASSERT_NE(object, nullptr);
   EXPECT_EQ(object->adapterKey(), id);
   const auto& ranges = std::get<std::optional<A::QuantBandUint64RangeList>>(

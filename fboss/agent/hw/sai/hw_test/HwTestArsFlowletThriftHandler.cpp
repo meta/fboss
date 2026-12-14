@@ -37,7 +37,7 @@ bool verifyArs(
     return false;
   }
   if (hw->getPlatform()->getAsic()->getAsicVendor() !=
-      HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+      cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     auto idleTime =
         arsApi.getAttribute(arsSaiId, SaiArsTraits::Attributes::IdleTime());
     if (*cfg.inactivityIntervalUsecs() != idleTime) {

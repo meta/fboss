@@ -31,6 +31,7 @@ using PortIdToInfo = std::map<int32_t, facebook::fboss::PortInfoThrift>;
 using PortNameToInfo = std::map<std::string, facebook::fboss::PortInfoThrift>;
 
 struct CmdShowPortTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Phy>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_PORT_LIST;
   using ObjectArgType = utils::PortList;

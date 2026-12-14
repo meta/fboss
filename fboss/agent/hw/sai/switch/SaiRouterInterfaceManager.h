@@ -25,8 +25,10 @@
 #include "folly/Overload.h"
 #include "folly/container/F14Map.h"
 
+#include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -148,9 +150,8 @@ class SaiRouterInterfaceManager {
   const SaiRouterInterfaceHandle* getRouterInterfaceHandle(
       const InterfaceID& swId) const;
 
-  std::optional<InterfaceID> getRouterPortInterfaceIDIf(PortID port) const;
-
-  std::optional<InterfaceID> getRouterPortInterfaceIDIf(PortSaiId port) const;
+  std::optional<InterfaceID> getInterfaceIDForPortDescriptorIf(
+      const PortDescriptorSaiId& port) const;
 
   void updateStats();
 
@@ -162,6 +163,12 @@ class SaiRouterInterfaceManager {
       const InterfaceID& intfID) const;
 
  private:
+  void addSaiPortDescriptorToInterfaceID(
+      const PortDescriptorSaiId& port,
+      InterfaceID id);
+  void removeSaiPortDescriptorToInterfaceID(
+      const PortDescriptorSaiId& port,
+      InterfaceID id);
   RouterInterfaceSaiId addRouterInterface(
       const std::shared_ptr<Interface>& swInterface,
       bool isLocal,
@@ -190,11 +197,11 @@ class SaiRouterInterfaceManager {
       RouterID vrf);
   SaiRouterInterfaceHandle* getRouterInterfaceHandleImpl(
       const InterfaceID& swId) const;
-  SaiPortRouterInterfaceTraits::Attributes::PortId getPortId(
+  std::optional<PortDescriptorSaiId> getPortDescriptorSaiId(
       const std::shared_ptr<Interface>& swInterface);
-  SaiPortRouterInterfaceTraits::Attributes::PortId getAggregatePortId(
-      const std::shared_ptr<Interface>& swInterface);
-  SaiPortRouterInterfaceTraits::Attributes::PortId getSystemPortId(
+  PortSaiId getPortId(const std::shared_ptr<Interface>& swInterface);
+  LagSaiId getAggregatePortId(const std::shared_ptr<Interface>& swInterface);
+  SystemPortSaiId getSystemPortId(
       const std::shared_ptr<Interface>& swInterface);
 
   SaiStore* saiStore_;
@@ -202,6 +209,7 @@ class SaiRouterInterfaceManager {
   const SaiPlatform* platform_;
   folly::F14FastMap<InterfaceID, std::unique_ptr<SaiRouterInterfaceHandle>>
       handles_;
+  std::map<PortDescriptorSaiId, InterfaceID> saiPortDescriptorToInterfaceID_;
   folly::F14FastMap<InterfaceID, std::unique_ptr<HwRouterInterfaceFb303Stats>>
       rifStats_;
 };

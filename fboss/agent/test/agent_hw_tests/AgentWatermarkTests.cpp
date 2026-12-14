@@ -193,14 +193,11 @@ class AgentWatermarkTest : public AgentHwTest {
   }
 
   bool gotExpectedDeviceWatermark(bool expectZero, SwitchID switchId) {
-    static constexpr char kFb303DeviceWatermarkCtr[] =
-        "buffer_watermark_device.p100.60";
     XLOG(DBG0) << "Expect zero watermark: " << std::boolalpha << expectZero
                << " switchId=" << switchId;
     bool watermarkAsExpected = false;
     uint64_t lastDeviceWatermarkBytes{0};
     bool sawSwitchWatermarkStats{false};
-    bool fb303DeviceCtrPresent{false};
     const auto switchIndex =
         getSw()->getSwitchInfoTable().getSwitchIndexFromSwitchId(switchId);
     WITH_RETRIES({
@@ -218,17 +215,6 @@ class AgentWatermarkTest : public AgentHwTest {
           (expectZero && (deviceWatermarkBytes <= minWatermarkBytes)) ||
           (!expectZero && (deviceWatermarkBytes > minWatermarkBytes));
       EXPECT_EVENTUALLY_TRUE(watermarkAsExpected);
-      if (!FLAGS_multi_switch) {
-        auto allCtrs = facebook::fb303::fbData->getCounters();
-        auto ctr = allCtrs.find(kFb303DeviceWatermarkCtr);
-        // We cant look for the exact value of the watermark counter,
-        // but make sure the device watermark counter is available.
-        fb303DeviceCtrPresent = (ctr != allCtrs.end());
-        EXPECT_EVENTUALLY_TRUE(ctr != allCtrs.end());
-        if (ctr != allCtrs.end()) {
-          XLOG(DBG0) << ctr->first << " : " << ctr->second;
-        }
-      }
     });
     if (!watermarkAsExpected) {
       XLOG(DBG2) << "Device watermark bytes check failed: switchId=" << switchId
@@ -238,12 +224,37 @@ class AgentWatermarkTest : public AgentHwTest {
                  << " lastDeviceWatermarkBytes=" << lastDeviceWatermarkBytes
                  << " sawSwitchWatermarkStats=" << std::boolalpha
                  << sawSwitchWatermarkStats;
-      if (!FLAGS_multi_switch) {
-        XLOG(DBG2) << "fb303 counter '" << kFb303DeviceWatermarkCtr
-                   << "' present=" << std::boolalpha << fb303DeviceCtrPresent;
-      }
     }
     return watermarkAsExpected;
+  }
+
+  void checkFb303DeviceWatermark([[maybe_unused]] SwitchID switchId) {
+#ifndef IS_OSS
+    static constexpr char kFb303DeviceWatermarkCtr[] =
+        "buffer_watermark_device.p100.60";
+    bool fb303DeviceCtrPresent{false};
+    try {
+      WITH_RETRIES({
+        auto allCtrs = getAgentEnsemble()->getFb303RegexCounters(
+            R"(^buffer_watermark_device\.p100\.60$)", switchId);
+        auto ctr = allCtrs.find(kFb303DeviceWatermarkCtr);
+        // We cant look for the exact value of the watermark counter,
+        // but make sure the device watermark counter is available.
+        fb303DeviceCtrPresent = (ctr != allCtrs.end());
+        EXPECT_EVENTUALLY_TRUE(ctr != allCtrs.end());
+        if (ctr != allCtrs.end()) {
+          XLOG(DBG0) << ctr->first << " : " << ctr->second;
+        }
+      });
+    } catch (const std::exception& ex) {
+      ADD_FAILURE() << "Failed to query device fb303 watermark: switchId="
+                    << switchId << " error=" << ex.what();
+    }
+    if (!fb303DeviceCtrPresent) {
+      XLOG(DBG2) << "fb303 counter '" << kFb303DeviceWatermarkCtr
+                 << "' not present: switchId=" << switchId;
+    }
+#endif
   }
 
   bool gotExpectedWatermark(
@@ -422,6 +433,7 @@ TEST_F(AgentWatermarkTest, VerifyDeviceWatermark) {
 
       // Assert zero watermark
       EXPECT_TRUE(gotExpectedDeviceWatermark(true, switchId));
+      checkFb303DeviceWatermark(switchId);
     }
   };
   verifyAcrossWarmBoots(setup, verify);

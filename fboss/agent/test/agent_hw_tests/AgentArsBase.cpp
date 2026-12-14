@@ -23,6 +23,7 @@
 #include "fboss/agent/test/utils/NetworkAITestUtils.h"
 #include "fboss/agent/test/utils/ScaleTestUtils.h"
 #include "fboss/agent/test/utils/UdfTestUtils.h"
+#include "fboss/agent/test/utils/VxlanTestUtils.h"
 #include "fboss/lib/CommonUtils.h"
 
 const std::string kSflowMirrorName = "sflow_mirror";
@@ -54,7 +55,7 @@ cfg::SwitchConfig AgentArsBase::initialConfig(
 
 bool AgentArsBase::isChenab(const AgentEnsemble& ensemble) const {
   auto hwAsic = checkSameAndGetAsicForTesting(ensemble.getL3Asics());
-  return (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB);
+  return (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB);
 }
 
 bool AgentArsBase::isTH3(const AgentEnsemble& ensemble) const {
@@ -90,6 +91,12 @@ std::string AgentArsBase::getAclName(AclType aclType) const {
       break;
     case AclType::ROCE_SPRAY_MISS:
       aclName = "test-roce-spray-miss";
+      break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      aclName = "test-udf-vxlan-acl";
+      break;
+    case AclType::UDF_ACK_VXLAN:
+      aclName = "test-udf-opcode-vxlan";
       break;
     default:
       break;
@@ -196,7 +203,7 @@ void AgentArsBase::generateApplyConfig(AclType aclType) {
   utility::addNetworkAIQueueConfig(
       &newCfg, streamType, cfg::QueueScheduling::STRICT_PRIORITY, hwAsic);
   utility::addNetworkAIQosMaps(newCfg, ensemble.getL3Asics());
-  if (hwAsic->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+  if (hwAsic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     utility::addCpuQueueConfig(newCfg, ensemble.getL3Asics(), ensemble.isSai());
   }
 
@@ -271,6 +278,38 @@ size_t AgentArsBase::sendRoceTraffic(
       nxtHdr);
 }
 
+size_t AgentArsBase::sendVxlanRoceTraffic(
+    const PortID& frontPanelEgrPort,
+    int roceOpcode,
+    const std::optional<std::vector<uint8_t>>& nxtHdr,
+    int packetCount,
+    int innerDestPort,
+    uint8_t reserved) {
+  auto vlanId = getVlanIDForTx();
+  auto intfMac =
+      getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
+  constexpr uint32_t kVni = 10001;
+  return utility::pumpVxlanRoCETraffic(
+      utility::getAllocatePktFn(getAgentEnsemble()),
+      utility::getSendPktFunc(getAgentEnsemble()),
+      intfMac,
+      vlanId,
+      frontPanelEgrPort,
+      folly::IPAddressV6(kRoceSrcIp),
+      folly::IPAddressV6(kRoceDstIp),
+      folly::IPAddressV6(kRoceSrcIp),
+      folly::IPAddressV6(kRoceDstIp),
+      kVni,
+      innerDestPort,
+      255,
+      std::nullopt,
+      packetCount,
+      static_cast<uint8_t>(roceOpcode),
+      reserved,
+      nxtHdr,
+      true /* sameDstQueue */);
+}
+
 auto AgentArsBase::verifyAclType(bool bumpOnHit, AclType aclType) {
   auto egressPort =
       helper_->ecmpPortDescriptorAt(kFrontPanelPortForTest).phyPortID();
@@ -289,6 +328,15 @@ auto AgentArsBase::verifyAclType(bool bumpOnHit, AclType aclType) {
     case AclType::UDF_ACK:
       sizeOfPacketSent =
           sendRoceTraffic(egressPort, utility::kUdfRoceOpcodeAck, aethHdr);
+      break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      rethHdr[15] = 0xFF; // non-zero sized packet
+      sizeOfPacketSent = sendVxlanRoceTraffic(
+          egressPort, utility::kUdfRoceOpcodeWriteImmediate, rethHdr);
+      break;
+    case AclType::UDF_ACK_VXLAN:
+      sizeOfPacketSent =
+          sendVxlanRoceTraffic(egressPort, utility::kUdfRoceOpcodeAck, aethHdr);
       break;
     case AclType::UDF_NAK:
       aethHdr[0] = 0x6a; // MSB bits 2 and 3 indicate NAK
@@ -360,6 +408,12 @@ void AgentArsBase::verifyAcl(AclType aclType) {
   switch (aclType) {
     case AclType::UDF_ACK:
       verifyAclType(true, AclType::UDF_ACK);
+      break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      verifyAclType(true, AclType::UDF_FLOWLET_VXLAN);
+      break;
+    case AclType::UDF_ACK_VXLAN:
+      verifyAclType(true, AclType::UDF_ACK_VXLAN);
       break;
     case AclType::UDF_NAK:
       verifyAclType(true, AclType::UDF_NAK);
@@ -483,6 +537,10 @@ void AgentArsBase::addRoceAcl(
         checkSameAndGetAsicForTesting(this->getAgentEnsemble()->getL3Asics());
     utility::addEtherTypeToAcl(asic, acl, cfg::EtherType::IPv6);
   }
+  if (aclName == getAclName(AclType::UDF_FLOWLET_VXLAN) ||
+      aclName == getAclName(AclType::UDF_ACK_VXLAN)) {
+    acl->l4DstPort() = utility::kVxlanUdpDstPort;
+  }
   if (aclName == getAclName(AclType::ECMP_HASH_CANCEL)) {
     // this is a catchall entry, so nothing to match on
     cfg::Ttl ttl;
@@ -490,7 +548,8 @@ void AgentArsBase::addRoceAcl(
     ttl.mask() = 0x0;
     acl->ttl() = ttl;
   }
-  if (aclName == getAclName(AclType::UDF_ACK)) {
+  if (aclName == getAclName(AclType::UDF_ACK) ||
+      aclName == getAclName(AclType::UDF_ACK_VXLAN)) {
     // set dscp value to 30 and send to queue 6
     utility::addAclDscpQueueAction(
         config, aclName, counterName, kDscp, kOutQueue);
@@ -513,6 +572,15 @@ std::vector<std::string> AgentArsBase::getUdfGroupsForAcl(
   switch (aclType) {
     case AclType::UDF_ACK:
       retUdfGroups.push_back(utility::kUdfAclRoceOpcodeGroupName);
+      break;
+    case AclType::UDF_FLOWLET_VXLAN:
+      retUdfGroups.push_back(utility::kUdfAclVxlanRoceOpcodeGroupName);
+      retUdfGroups.push_back(utility::kUdfAclVxlanInnerUdpDstPortGroupName);
+      retUdfGroups.push_back(utility::kUdfAclVxlanBthReservedGroupName);
+      break;
+    case AclType::UDF_ACK_VXLAN:
+      retUdfGroups.push_back(utility::kUdfAclVxlanRoceOpcodeGroupName);
+      retUdfGroups.push_back(utility::kUdfAclVxlanInnerUdpDstPortGroupName);
       break;
     case AclType::UDF_NAK: {
       retUdfGroups.push_back(utility::kUdfAclRoceOpcodeGroupName);
@@ -574,6 +642,39 @@ void AgentArsBase::addAclAndStat(
           std::nullopt,
           std::nullopt);
       break;
+    case AclType::UDF_FLOWLET_VXLAN: {
+      config->udfConfig() = utility::addUdfAclConfig(
+          utility::kUdfOffsetVxlanBthOpcode |
+          utility::kUdfOffsetVxlanInnerUdpDstPort |
+          utility::kUdfOffsetVxlanBthReserved);
+      auto udfTable = utility::vxlanRoceUdfTableEntries();
+      addRoceAcl(
+          config,
+          aclName,
+          counterName,
+          isSai,
+          std::nullopt,
+          std::nullopt,
+          std::nullopt,
+          std::nullopt,
+          std::move(udfTable));
+    } break;
+    case AclType::UDF_ACK_VXLAN: {
+      config->udfConfig() = utility::addUdfAclConfig(
+          utility::kUdfOffsetVxlanBthOpcode |
+          utility::kUdfOffsetVxlanInnerUdpDstPort);
+      auto udfTable = utility::vxlanRoceAckUdfTableEntries();
+      addRoceAcl(
+          config,
+          aclName,
+          counterName,
+          isSai,
+          std::nullopt,
+          std::nullopt,
+          std::nullopt,
+          std::nullopt,
+          std::move(udfTable));
+    } break;
     case AclType::UDF_NAK: {
       config->udfConfig() = utility::addUdfAclConfig(
           utility::kUdfOffsetBthOpcode | utility::kUdfOffsetAethSyndrome);

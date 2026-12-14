@@ -8082,14 +8082,6 @@
           "reason": "Transceiver type not supported."
         },
         {
-          "test_name_regex": "RefreshTransceiver_FR4_LPO_2x400G$",
-          "reason": "Transceiver type not supported."
-        },
-        {
-          "test_name_regex": "ReadRegister_FR4_LPO_2x400G$",
-          "reason": "Transceiver type not supported."
-        },
-        {
           "test_name_regex": "RefreshTransceiver_ZR_800G$",
           "reason": "Transceiver type not supported."
         },
@@ -9093,14 +9085,6 @@
         },
         {
           "test_name_regex": "ReadRegister_DR1_200G$",
-          "reason": "Transceiver type not supported."
-        },
-        {
-          "test_name_regex": "RefreshTransceiver_FR4_LPO_2x400G$",
-          "reason": "Transceiver type not supported."
-        },
-        {
-          "test_name_regex": "ReadRegister_FR4_LPO_2x400G$",
           "reason": "Transceiver type not supported."
         },
         {

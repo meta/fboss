@@ -39,11 +39,11 @@ const std::set<std::string> kUniversalIgnoredPaths{
     // Generated configs always set this legacy field to true to match
     // production, where COOP sets it for every SAI platform
     // (neteng/fboss/coop/configs/compilers/agent/common/switch_settings_config.py):
-    //   config.switchSettings.needL2EntryForNeighbor = isSai
+    //   config.switchSettings.needL2EntryForNeighbor_DEPRECATED = isSai
     // Benchmark and link test reference configs leave it unset. The agent
     // derives the behavior at runtime instead of reading this field
     // (T286888882).
-    "sw.switchSettings.needL2EntryForNeighbor"};
+    "sw.switchSettings.needL2EntryForNeighbor_DEPRECATED"};
 
 std::string frame(std::string_view type, std::string_view value) {
   return std::string(type) + std::to_string(value.size()) + ":" +

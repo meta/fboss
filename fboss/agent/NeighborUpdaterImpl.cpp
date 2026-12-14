@@ -206,9 +206,10 @@ void NeighborUpdaterImpl::sentNeighborSolicitationForIntf(
 
 void NeighborUpdaterImpl::resolveNdpForIntf(
     InterfaceID intfID,
-    IPAddressV6 ip) {
+    IPAddressV6 ip,
+    PortID ingressPort) {
   auto cache = getNdpCacheForIntf(intfID);
-  cache->resolve(ip);
+  cache->resolve(ip, ingressPort);
 }
 
 void NeighborUpdaterImpl::receivedNdpMineForIntf(
@@ -267,9 +268,10 @@ void NeighborUpdaterImpl::sentArpRequestForIntf(
 
 void NeighborUpdaterImpl::resolveArpForIntf(
     InterfaceID intfID,
-    IPAddressV4 ip) {
+    IPAddressV4 ip,
+    PortID ingressPort) {
   auto cache = getArpCacheForIntf(intfID);
-  cache->resolve(ip);
+  cache->resolve(ip, ingressPort);
 }
 
 void NeighborUpdaterImpl::receivedArpMineForIntf(
@@ -430,6 +432,20 @@ void NeighborUpdaterImpl::interfaceVrfChanged(InterfaceID intfID) {
   if (iter != intfCaches_.end()) {
     iter->second->arpCache->clearEntries();
     iter->second->ndpCache->clearEntries();
+  }
+}
+
+void NeighborUpdaterImpl::portRemovedFromInterfaces(
+    const PortDescriptor& port,
+    const std::vector<InterfaceID>& intfIDs) {
+  // The port's neighbors on these interfaces were removed from the switch
+  // state along with the port's move.
+  for (const auto& intfID : intfIDs) {
+    auto iter = intfCaches_.find(intfID);
+    if (iter != intfCaches_.end()) {
+      iter->second->arpCache->removeEntriesOnPort(port);
+      iter->second->ndpCache->removeEntriesOnPort(port);
+    }
   }
 }
 

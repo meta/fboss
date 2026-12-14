@@ -1,0 +1,9 @@
+{
+  "serviceToOptions": {
+    "AGENT": [
+      {
+        "profile": "DEFAULT"
+      }
+    ]
+  }
+}

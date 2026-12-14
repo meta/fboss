@@ -258,3 +258,45 @@ TEST_F(FwUtilHelpersTest, GetUpgradeToolBinaryPathNotFoundWithEnv) {
   unsetenv("script_dir");
   std::filesystem::remove_all(testDir);
 }
+
+TEST_F(FwUtilHelpersTest, ParseLibgpiodMajorVersionV1) {
+  EXPECT_EQ(
+      parseLibgpiodMajorVersion(
+          "gpioset (libgpiod) v1.6.3\nCopyright (C) 2017-2018 Bartosz Golaszewski\n"),
+      1);
+}
+
+TEST_F(FwUtilHelpersTest, ParseLibgpiodMajorVersionV2) {
+  EXPECT_EQ(
+      parseLibgpiodMajorVersion(
+          "gpioset (libgpiod) v2.1.3\nCopyright (C) 2017-2023 Bartosz Golaszewski\n"),
+      2);
+}
+
+TEST_F(FwUtilHelpersTest, ParseLibgpiodMajorVersionInvalid) {
+  EXPECT_THROW(parseLibgpiodMajorVersion("garbage"), std::runtime_error);
+}
+
+TEST_F(FwUtilHelpersTest, BuildGpiosetCmdV1) {
+  const std::vector<std::string> expected = {
+      "/usr/bin/gpioset", "gpiochip3", "66=1"};
+  EXPECT_EQ(buildGpiosetCmd(1, "gpiochip3", "66", "1"), expected);
+}
+
+TEST_F(FwUtilHelpersTest, BuildGpiosetCmdV2) {
+  const std::vector<std::string> expected = {
+      "/usr/bin/gpioset", "-c", "gpiochip3", "-t", "0", "66=1"};
+  EXPECT_EQ(buildGpiosetCmd(2, "gpiochip3", "66", "1"), expected);
+}
+
+TEST_F(FwUtilHelpersTest, BuildGpiogetCmdV1) {
+  const std::vector<std::string> expected = {
+      "/usr/bin/gpioget", "gpiochip3", "66"};
+  EXPECT_EQ(buildGpiogetCmd(1, "gpiochip3", "66"), expected);
+}
+
+TEST_F(FwUtilHelpersTest, BuildGpiogetCmdV2) {
+  const std::vector<std::string> expected = {
+      "/usr/bin/gpioget", "-c", "gpiochip3", "66"};
+  EXPECT_EQ(buildGpiogetCmd(2, "gpiochip3", "66"), expected);
+}

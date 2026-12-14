@@ -208,6 +208,9 @@ def _setup_hw_agent_service(
                 description="FBOSS HW Agent Service",
                 exec_start_cmd=hw_agent_service_cmd,
                 syslog_identifier=f"{hw_agent_service_name}{switch_index}",
+                # Route scale tests take the hw agent past 5G, and a capped
+                # unit is OOM-killed on warm boot.
+                memory_max=None,
             ),
         )
         service_utils.write_rsyslog_conf(service_full_name)

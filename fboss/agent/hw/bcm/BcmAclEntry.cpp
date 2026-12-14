@@ -165,6 +165,11 @@ void BcmAclEntry::createAclQualifiers() {
         "dstIpV6Word1WithMask and dstIpV6Word0WithMask are not supported on "
         "BcmSwitch");
   }
+  if (acl_->getDstIpV6Word3WithMask() || acl_->getDstIpV6Word2WithMask()) {
+    throw FbossError(
+        "dstIpV6Word3WithMask and dstIpV6Word2WithMask are not supported on "
+        "BcmSwitch");
+  }
   if (acl_->getTcpFlagsBitMap()) {
     rv = bcm_field_qualify_TcpControl(
         hw_->getUnit(), handle_, acl_->getTcpFlagsBitMap().value(), 0xFF);

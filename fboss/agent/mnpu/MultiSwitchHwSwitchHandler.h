@@ -52,9 +52,6 @@ class MultiSwitchHwSwitchHandler : public HwSwitchHandler {
 
   std::vector<PortID> getSwitchReachability(SwitchID switchId) const override;
 
-  bool needL2EntryForNeighbor_DEPRECATED(
-      const cfg::SwitchConfig* config) const override;
-
   multiswitch::StateOperDelta getNextStateOperDelta(
       std::unique_ptr<multiswitch::StateOperDelta> prevOperResult,
       int64_t lastUpdateSeqNum) override;

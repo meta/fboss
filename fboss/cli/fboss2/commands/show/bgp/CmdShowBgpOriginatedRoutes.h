@@ -23,6 +23,7 @@ inline constexpr auto kBgpOriginatedRoutesCmdName =
     "show_bgp_originated-routes";
 
 struct CmdShowBgpOriginatedRoutesTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

@@ -12,7 +12,7 @@ cpp_unittest(
     deps = [
         "fbsource//xplat/folly/logging:init",
         "fbsource//xplat/folly/logging:logging",
-        "fbsource//xplat/folly/logging/test:test_handler",
+        "fbsource//xplat/folly/logging/testing:test_handler",
         "//fboss/lib/link_snapshots:ring_buffer",
         "//fboss/lib/link_snapshots:snapshot_manager",
     ],

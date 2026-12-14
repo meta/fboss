@@ -1,4 +1,4 @@
-// Copyright 2021-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #include "RackmonPlsManager.h"
 #include <glog/logging.h>
 #include <gpiod.h>

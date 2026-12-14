@@ -13,3 +13,29 @@ cpp_unittest(
         "//fboss/fsdb/server:fsdb_oper_metadata_tracker",
     ],
 )
+
+cpp_unittest(
+    name = "fsdb_config_control_tests",
+    srcs = ["facebook/FsdbConfigControlTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/googletest:gmock",
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly/testing:test_util",
+        "//common/services/cpp:simple_thrift_aclchecker_handler",
+        "//fboss/agent:fboss-error",
+        "//fboss/fsdb/if:fsdb-cpp2-clients",
+        "//fboss/fsdb/server:fsdb_server",
+        "//fboss/lib/config_loader:config_control_flag",
+        "//fboss/lib/config_loader/if:config_control-cpp2-clients",
+        "//infrasec/authorization:acl_util",
+        "//security/ca/lib/test:X509CertTestHelper",
+        "//thrift/lib/cpp2:server",
+        "//thrift/lib/cpp2/protocol:protocol",
+        "//thrift/lib/cpp2/test:mocks",
+        "//thrift/lib/cpp2/util:util",
+    ],
+    external_deps = ["gflags"],
+)

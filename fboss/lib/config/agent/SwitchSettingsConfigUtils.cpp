@@ -101,7 +101,7 @@ cfg::SwitchSettings genNpuSwitchSettingsConfig(
     std::optional<PlatformCPUType> platformCPUType) {
   cfg::SwitchSettings switchSettings;
   switchSettings.switchType() = cfg::SwitchType::NPU;
-  switchSettings.needL2EntryForNeighbor() = true;
+  switchSettings.needL2EntryForNeighbor_DEPRECATED() = true;
 
   if (isLadakhOrLehPlatform(platformType)) {
     const auto cpuType = platformCPUType.value_or(PlatformCPUType::INTEL);

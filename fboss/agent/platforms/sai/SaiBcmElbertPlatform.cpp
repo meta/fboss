@@ -28,7 +28,12 @@ void SaiBcmElbertPlatform::setupAsic(
     const cfg::SwitchInfo& switchInfo,
     std::optional<HwAsic::FabricNodeRole> fabricNodeRole) {
   CHECK(!fabricNodeRole.has_value());
-  asic_ = std::make_unique<Tomahawk4Asic>(switchId, switchInfo);
+  std::optional<cfg::SdkVersion> sdkVersion;
+  auto agentConfig = config();
+  if (agentConfig->thrift.sw()->sdkVersion().has_value()) {
+    sdkVersion = agentConfig->thrift.sw()->sdkVersion().value();
+  }
+  asic_ = std::make_unique<Tomahawk4Asic>(switchId, switchInfo, sdkVersion);
 }
 HwAsic* SaiBcmElbertPlatform::getAsic() const {
   return asic_.get();

@@ -72,7 +72,7 @@ class AgentInPauseDiscardsCounterTest : public AgentHwTest {
                asicType == cfg::AsicType::ASIC_TYPE_P200 ||
                asicType == cfg::AsicType::ASIC_TYPE_YUBA ||
                asicType == cfg::AsicType::ASIC_TYPE_G202X ||
-               asicVendor == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB)
+               asicVendor == cfg::AsicVendor::ASIC_VENDOR_CHENAB)
           ? 0
           : 1;
       auto expectedDiscardsIncrement =

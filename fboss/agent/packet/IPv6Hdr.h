@@ -19,6 +19,7 @@
  */
 #include <folly/IPAddressV6.h>
 #include <folly/io/Cursor.h>
+#include <optional>
 #include <vector>
 #include "fboss/agent/packet/HdrParseError.h"
 #include "fboss/agent/packet/IPProto.h"
@@ -80,6 +81,18 @@ class IPv6Hdr {
    * headers.
    */
   explicit IPv6Hdr(folly::io::Cursor& cursor);
+  /*
+   * Decode only the fixed header fields, leaving the cursor at the first
+   * extension or transport header so callers can handle a partial capture.
+   */
+  static IPv6Hdr fromFixedHeader(folly::io::Cursor& cursor);
+  /*
+   * Determine the encoded extension's byte count using the IPv6 parser's
+   * length rules. Return nullopt when the next header is not an extension.
+   */
+  static std::optional<size_t> getExtensionHeaderLength(
+      uint8_t nextHeader,
+      uint8_t hdrExtLen);
   /*
    * destructor
    */
@@ -192,6 +205,7 @@ class IPv6Hdr {
 
  private:
   static uint32_t addrPartialCsum(const folly::IPAddressV6& addr);
+  void parseFixedHeader(folly::io::Cursor& cursor);
   void parseNextHeaderChain(folly::io::Cursor cursor);
 };
 

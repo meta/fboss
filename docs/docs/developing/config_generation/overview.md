@@ -26,7 +26,7 @@ The pages in this section are reference material:
   feature defaults.
 
 <!-- Diagram source: static/img/developing/config_generation/agent_config_generation_workflow.mmd
-     (Mermaid). Edit it at https://mermaid.live or draw.internalmeta.com, then export the PNG. -->
+     (Mermaid). Edit it at https://mermaid.live, then export the PNG. -->
 ![Platform mapping, ASIC config v3, manifest, link-topology, and shared policy inputs are assembled by fboss2 into four Agent configuration profiles.](/img/developing/config_generation/agent_config_generation_workflow.png)
 
 ## Ownership boundaries
@@ -49,7 +49,7 @@ A platform with declared configurations has this layout. The example is
 ```text
 fboss/configs/platforms/accton/wedge800bact/
 ├── platform_mapping/
-│   ├── wedge800bact_*.csv, wedge800bact_vendor_config.json
+│   ├── wedge800bact_*.csv
 │   └── generated/
 │       ├── platform_descriptor.json
 │       ├── platform_mapping.json

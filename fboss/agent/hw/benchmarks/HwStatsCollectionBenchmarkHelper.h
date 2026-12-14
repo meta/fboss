@@ -42,7 +42,7 @@ inline int statsCollectionBenchmarkIterations(const AgentEnsemble* ensemble) {
   if (ensemble->getSw()->getSwitchInfoTable().haveL3Switches() &&
       checkSameAndGetAsicForTesting(
           ensemble->getSw()->getHwAsicTable()->getL3Asics())
-              ->getAsicVendor() == HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+              ->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     // TODO(Chenab): 10'000 iterations take 30 minutes on Chenab. Debug this
     // slowness
     return 1000;

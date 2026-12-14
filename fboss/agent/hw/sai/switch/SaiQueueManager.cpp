@@ -261,7 +261,7 @@ void SaiQueueManager::changeQueueScheduler(
         SaiQueueTraits::Attributes::SchedulerProfileId(
             newScheduler ? newScheduler->adapterKey() : SAI_NULL_OBJECT_ID));
     if (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_CHENAB) {
+        cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
       // Signal to SAI to use non-hierarchial QoS by setting the parent
       // scheduler node to the port.
       std::optional<PortSaiId> portSaiId{};
@@ -517,7 +517,7 @@ SaiQueueManager::egressQueueNonWatermarkCounterIdsRead(int queueType) const {
    */
   if (((queueType == SAI_QUEUE_TYPE_MULTICAST) &&
        (platform_->getAsic()->getAsicVendor() ==
-        HwAsic::AsicVendor::ASIC_VENDOR_BCM)) ||
+        cfg::AsicVendor::ASIC_VENDOR_BCM)) ||
       !platform_->getAsic()->isSupported(HwAsic::Feature::SAI_ECN_WRED)) {
     return baseCounterIds;
   }

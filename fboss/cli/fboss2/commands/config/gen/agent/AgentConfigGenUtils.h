@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "fboss/agent/gen-cpp2/agent_config_types.h"
+#include "fboss/agent/hw/switch_asics/HwAsic.h"
 #include "fboss/agent/platforms/common/PlatformMapping.h"
 #include "fboss/cli/fboss2/commands/config/gen/ConfigGenerationUtils.h"
 #include "fboss/configs/platforms/generic/forwarding_stack/utils/LinkTopologyUtils.h"
@@ -116,18 +117,27 @@ cfg::SwitchSettings generateSwitchSettings(
     const PlatformDescriptor& platformDescriptor,
     std::optional<PlatformCPUType> platformCPUType = std::nullopt);
 
-// Constructs the switch section of an AgentConfig from resolved inputs and
-// command-line arguments that affect the generated switch configuration.
+// Constructs the HwAsic of the first switch in switchSettings. Config
+// generation uses it only for ASIC capability, type and vendor queries.
+std::unique_ptr<HwAsic> generateHwAsic(
+    const cfg::SwitchSettings& switchSettings);
+
+// Constructs the switch section of an AgentConfig, except switchSettings, from
+// resolved inputs, the platform's HwAsic and command-line arguments that affect
+// the generated switch configuration. The caller sets switchSettings.
 cfg::SwitchConfig generateSwitchConfig(
     const ResolvedAgentConfigInputs& inputs,
+    const HwAsic& asic,
     const std::map<std::string, std::string>& defaultCommandLineArgs = {});
 
 // Applies requested profiles and modeled LLDP peers, removes ports subsumed by
-// those profiles, and disables ports outside the topology.
+// those profiles, and disables ports outside the topology. Ports the topology
+// adds get router interfaces of interfaceType.
 void applyLinkTopology(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
-    const LinkTopology& topology);
+    const LinkTopology& topology,
+    cfg::InterfaceType interfaceType = cfg::InterfaceType::VLAN);
 
 // Assigns deterministic IPv4 and IPv6 subnets to link-test interfaces.
 void assignLinkTestInterfaceIpAddresses(cfg::SwitchConfig& switchConfig);

@@ -548,6 +548,14 @@ void QsfpServiceHandler::getPortInfo(
   }
 }
 
+void QsfpServiceHandler::getXphyRxLaneStatus(
+    std::map<phy::Side, phy::RxSideStatus>& out,
+    std::unique_ptr<std::string> portName) {
+  auto log = LOG_THRIFT_CALL(INFO, portName);
+  out = FLAGS_port_manager_mode ? portManager_->getXphyRxLaneStatus(*portName)
+                                : tcvrManager_->getXphyRxLaneStatus(*portName);
+}
+
 void QsfpServiceHandler::setPortLoopbackState(
     std::unique_ptr<std::string> portNameStr,
     phy::PortComponent component,

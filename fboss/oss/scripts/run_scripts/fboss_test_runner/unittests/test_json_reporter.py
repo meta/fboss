@@ -28,6 +28,7 @@ def test_writes_filterable_per_case_records(isolated_cwd):
             GtestStatus.FAILED,
             3400,
             filter_name="HwFooTest.Bar",
+            message="sensor_service.service dumped core",
         ),
         GtestResult(
             "warm_boot.2.HwFooTest.Bar",
@@ -52,6 +53,7 @@ def test_writes_filterable_per_case_records(isolated_cwd):
             "test_name": "HwFooTest.Bar",
             "status": "FAILED",
             "duration_ms": 3400,
+            "message": "sensor_service.service dumped core",
         },
         {
             "test_name": "HwFooTest.Bar",

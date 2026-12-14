@@ -63,7 +63,29 @@ size_t extensionHeaderLength(uint8_t nextHeader, uint8_t hdrExtLen) {
 
 } // namespace
 
+// Share extension recognition and length rules without consuming packet bytes.
+std::optional<size_t> IPv6Hdr::getExtensionHeaderLength(
+    uint8_t nextHeader,
+    uint8_t hdrExtLen) {
+  if (!isExtensionHeader(nextHeader)) {
+    return std::nullopt;
+  }
+  return extensionHeaderLength(nextHeader, hdrExtLen);
+}
+
 IPv6Hdr::IPv6Hdr(Cursor& cursor) {
+  parseFixedHeader(cursor);
+  parseNextHeaderChain(cursor);
+}
+
+// Retain fixed IPv6 fields without requiring captured extension headers.
+IPv6Hdr IPv6Hdr::fromFixedHeader(Cursor& cursor) {
+  IPv6Hdr header;
+  header.parseFixedHeader(cursor);
+  return header;
+}
+
+void IPv6Hdr::parseFixedHeader(Cursor& cursor) {
   try {
     uint8_t buf[16];
     cursor.pull(buf, 4);
@@ -82,7 +104,6 @@ IPv6Hdr::IPv6Hdr(Cursor& cursor) {
   } catch (const std::out_of_range&) {
     throw HdrParseError("IPv6 header too small");
   }
-  parseNextHeaderChain(cursor);
 }
 
 void IPv6Hdr::serialize(folly::io::RWPrivateCursor* cursor) const {

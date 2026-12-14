@@ -19,6 +19,7 @@ namespace facebook::fboss {
 
 // Traits for the "show config running bgp" command
 struct CmdShowConfigRunningBgpTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::Bgp>;
   static constexpr utils::ObjectArgTypeId ObjectArgTypeId =
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;

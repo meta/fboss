@@ -131,7 +131,7 @@ def build_unit_file_content(
     description: str,
     exec_start_cmd: str,
     syslog_identifier: str,
-    memory_max: str = "3.75G",
+    memory_max: str | None = "3.75G",
     tsan_options: str = "die_after_fork=0",
 ) -> str:
     library_path = os.environ.get("LD_LIBRARY_PATH") or "/opt/fboss/lib"
@@ -146,6 +146,7 @@ def build_unit_file_content(
     if base_output_dir := os.environ.get("BASE_OUTPUT_DIR"):
         environment.append(f"Environment=BASE_OUTPUT_DIR={base_output_dir}")
     environment_lines = "\n".join(environment)
+    memory_max_line = f"MemoryMax={memory_max}\n" if memory_max is not None else ""
 
     return f"""
 [Unit]
@@ -154,8 +155,7 @@ Description={description}
 [Service]
 LimitNOFILE=10000000
 LimitCORE=32G
-MemoryMax={memory_max}
-MemorySwapMax=0
+{memory_max_line}MemorySwapMax=0
 
 {environment_lines}
 ExecStart={exec_start_cmd}

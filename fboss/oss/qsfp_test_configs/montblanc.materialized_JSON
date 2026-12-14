@@ -157,11 +157,6 @@
         "profileID": 45
       },
       {
-        "aPortName": "eth1/56/1",
-        "zPortName": "eth1/57/1",
-        "profileID": 50
-      },
-      {
         "aPortName": "eth1/58/1",
         "zPortName": "eth1/59/1",
         "profileID": 38
@@ -190,6 +185,11 @@
         "aPortName": "eth1/65/1",
         "zPortName": "eth1/65/1",
         "profileID": 23
+      },
+      {
+        "aPortName": "eth1/7/1",
+        "zPortName": "eth1/13/1",
+        "profileID": 39
       }
     ],
     "qsfpServiceMemLimitBytes": 2500000000
@@ -416,7 +416,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -424,7 +424,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -456,7 +456,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.4"
             }
           ]
       },
@@ -560,7 +560,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -568,7 +568,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -576,7 +576,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.3"
+              "version": "3.6"
             }
           ]
       },
@@ -640,7 +640,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -648,7 +648,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -656,7 +656,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -664,7 +664,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "2.6"
+              "version": "2.7"
             }
           ]
       },
@@ -688,7 +688,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -696,7 +696,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -704,7 +704,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -712,7 +712,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "3.2"
+              "version": "3.5"
             }
           ]
       },
@@ -972,7 +972,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "86.247"
+              "version": "86.252"
             }
           ]
       },
@@ -996,7 +996,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "86.247"
+              "version": "86.252"
             }
           ]
       },
@@ -1004,7 +1004,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1012,7 +1012,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1020,7 +1020,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1028,7 +1028,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       },
@@ -1036,7 +1036,7 @@
           "versions": [
             {
               "fwType": 1,
-              "version": "27.248"
+              "version": "27.134"
             }
           ]
       }

@@ -17,7 +17,9 @@
 namespace facebook::fboss {
 namespace {
 
-struct FakeReadCmdTraits : public ReadCommandTraits, public CliDocsExempt {};
+struct FakeReadCmdTraits : public ReadCommandTraits,
+                           public CliDocsExempt,
+                           public CliTagsExempt {};
 struct FakeReadCmd {
   using Traits = FakeReadCmdTraits;
   void run() {}

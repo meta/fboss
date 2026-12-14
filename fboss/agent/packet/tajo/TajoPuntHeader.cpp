@@ -161,8 +161,8 @@ std::optional<ParsedTajoPuntHeader> tryParseWirePuntHeader(
   return out;
 }
 
-// The wire bitfield layout depends on compiler packing and byte order, so try
-// the SDK byte order (reversed) first and fall back to raw wire order.
+// Reverse the ASIC wire prefix into SDK bitfield order and retain the original
+// bytes. Return nullopt when the fixed prefix is incomplete or unrecognized.
 std::optional<ParsedTajoPuntHeader> tryParseWirePuntHeaderFromCursor(
     folly::io::Cursor cursor) {
   auto wireOrder = peekBytes(cursor, kTajoNplPuntHeaderBytes);
@@ -173,14 +173,18 @@ std::optional<ParsedTajoPuntHeader> tryParseWirePuntHeaderFromCursor(
   auto sdkOrder = wireOrder;
   std::reverse(sdkOrder.begin(), sdkOrder.end());
 
-  if (auto parsed = tryParseWirePuntHeader(sdkOrder)) {
-    return parsed;
+  auto parsed = tryParseWirePuntHeader(sdkOrder);
+  if (parsed) {
+    std::copy(wireOrder.begin(), wireOrder.end(), parsed->rawHeader.begin());
   }
-  return tryParseWirePuntHeader(wireOrder);
+  return parsed;
 }
 
 } // namespace
 
+// Decode or retain one full punt prefix without consuming its following sample.
+// Short captures return an unrecognized result with consumedBytes equal to
+// zero.
 ParsedTajoPuntHeader parseTajoPuntHeader(folly::io::Cursor& cursor) {
   if (auto parsed = tryParseWirePuntHeaderFromCursor(cursor)) {
     cursor.skip(parsed->consumedBytes);
@@ -194,6 +198,8 @@ ParsedTajoPuntHeader parseTajoPuntHeader(folly::io::Cursor& cursor) {
   if (!cursor.canAdvance(kTajoNplPuntHeaderBytes)) {
     return out;
   }
+  folly::io::Cursor wire{cursor};
+  wire.pull(out.rawHeader.data(), out.rawHeader.size());
   out.consumedBytes = static_cast<uint32_t>(kTajoNplPuntHeaderBytes);
   cursor.skip(kTajoNplPuntHeaderBytes);
   return out;

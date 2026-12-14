@@ -5251,6 +5251,103 @@ TEST_F(CmisTest, setPrecodingSendsNothingForUnsupportedSidesOnly) {
           .empty());
 }
 
+// The 200G port of a host precoding module that already runs the 200G AppSel,
+// so programming the port doesn't change its AppSel
+class CmisPrecodingSyncTest : public CmisTest {
+ public:
+  std::string portName() {
+    return *transceiverManager_->getPortNames(TransceiverID(0)).begin();
+  }
+
+  // Programs the port with the requested precoding while the module reports
+  // operationalHostTxLanes as its host Tx precoding lanes (valid only if
+  // operationalValid), and returns the SET_Precoding commands sent
+  std::vector<CdbCommand> programPort(
+      const PortPrecodingRequest& request,
+      uint8_t operationalHostTxLanes,
+      bool operationalValid = true) {
+    tcvrConfig_ = std::make_shared<const TransceiverConfig>(
+        TransceiverOverrides{},
+        std::map<std::string, std::string>{},
+        std::nullopt,
+        makePrecodingConfig({{portName(), request}}));
+    xcvr_ = overrideCmisModule<HostPrecodingTransceiver>(TransceiverID(0));
+    auto* impl = static_cast<HostPrecodingTransceiver*>(lastQsfpImpl());
+    impl->setCdbReply(
+        kCdbCmdGetPrecoding,
+        {static_cast<uint8_t>(
+             kCdbPrecodingHostOverrideSupportedMask |
+             (operationalValid ? kCdbPrecodingHostOperationalValidMask : 0)),
+         0,
+         operationalHostTxLanes,
+         0,
+         0,
+         0});
+    programSinglePort(xcvr_, portName(), cfg::PortSpeed::TWOHUNDREDG);
+    return setPrecodingCommands(impl->cdbCommands());
+  }
+
+  // Returns the port's precoding in the published operational state, if it's
+  // listed
+  std::optional<link::PrecodingState> operationalPrecoding() {
+    const auto tcvrState = *xcvr_->getTransceiverInfo().tcvrState();
+    auto settings = tcvrState.settings();
+    if (!settings || !settings->precodingOperationalState() ||
+        !settings->precodingOperationalState()->portPrecodingMap()) {
+      return std::nullopt;
+    }
+    const auto& portPrecodingMap =
+        *settings->precodingOperationalState()->portPrecodingMap();
+    auto portPrecoding = portPrecodingMap.find(portName());
+    if (portPrecoding == portPrecodingMap.end()) {
+      return std::nullopt;
+    }
+    return portPrecoding->second.tcvrPrecoding().to_optional();
+  }
+
+  MockCmisModule* xcvr_{nullptr};
+};
+
+TEST_F(CmisPrecodingSyncTest, reprogramsPortWithoutRequestedPrecoding) {
+  const auto setCommands = programPort({.hostTx = true}, 0x00);
+
+  ASSERT_EQ(setCommands.size(), 1);
+  // Host lanes 0-3 set to enable (01b) in Tx and disable (10b) in Rx
+  const std::vector<uint8_t> expectedLpl = {
+      0x55, 0x00, 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00};
+  EXPECT_EQ(setCommands[0].lpl, expectedLpl);
+  // The port's lanes aren't known until they are read back
+  EXPECT_EQ(operationalPrecoding(), std::nullopt);
+}
+
+TEST_F(CmisPrecodingSyncTest, skipsPortRunningRequestedPrecoding) {
+  EXPECT_TRUE(programPort({.hostTx = true}, 0x0F).empty());
+  EXPECT_EQ(operationalPrecoding(), toPrecodingState({.hostTx = true}));
+}
+
+TEST_F(CmisPrecodingSyncTest, reprogramsPortRunningPrecodingNotRequested) {
+  const auto setCommands = programPort({}, 0x0F);
+
+  ASSERT_EQ(setCommands.size(), 1);
+  // Host lanes 0-3 set to disable (10b) in Tx and Rx
+  const std::vector<uint8_t> expectedLpl = {
+      0xAA, 0x00, 0xAA, 0x00, 0x00, 0x00, 0x00, 0x00};
+  EXPECT_EQ(setCommands[0].lpl, expectedLpl);
+  EXPECT_EQ(operationalPrecoding(), std::nullopt);
+}
+
+// Without valid operational lanes the port is left alone and isn't listed in
+// the operational state.
+TEST_F(CmisPrecodingSyncTest, skipsPortWhenOperationalPrecodingNotValid) {
+  EXPECT_TRUE(programPort({.hostTx = true}, 0x00, false /* operationalValid */)
+                  .empty());
+  EXPECT_EQ(operationalPrecoding(), std::nullopt);
+}
+
+TEST_F(CmisPrecodingSyncTest, skipsPrecodingRequestedOnUnsupportedSide) {
+  EXPECT_TRUE(programPort({.mediaTx = true}, 0x00).empty());
+}
+
 TEST(CdbCommandBlockTest, precodingCapabilitiesAdvertisementRange) {
   CdbCommandBlock cdb;
   cdb.createCdbCmdPrecodingCapabilitiesAdvertisement();

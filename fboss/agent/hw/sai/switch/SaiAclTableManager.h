@@ -207,6 +207,9 @@ class SaiAclTableManager {
       const std::shared_ptr<AclTable>& oldAclTable,
       const std::shared_ptr<AclTable>& newAclTable,
       cfg::AclStage aclStage);
+  static bool warmBootAclTableAttributesMatch(
+      const SaiAclTableTraits::CreateAttributes& desired,
+      const SaiAclTableTraits::CreateAttributes& reloaded);
   void removeAclEntriesFromTable(const std::shared_ptr<AclTable>& aclTable);
   void addAclEntriesToTable(
       const std::shared_ptr<AclTable>& aclTable,

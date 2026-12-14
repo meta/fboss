@@ -25,6 +25,7 @@ namespace facebook::fboss {
 using utils::Table;
 
 struct CmdShowHwAgentStatusTraits : public ReadCommandTraits {
+  using Tags = CliTags<CliTag::System>;
   using RetType = cli::ShowHwAgentStatusModel;
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the

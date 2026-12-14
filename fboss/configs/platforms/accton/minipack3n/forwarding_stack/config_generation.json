@@ -1,0 +1,14 @@
+{
+  "serviceToOptions": {
+    "AGENT": [
+      {
+        "profile": "HW_TEST",
+        "asicConfigVariant": "default"
+      },
+      {
+        "profile": "BENCHMARK",
+        "asicConfigVariant": "default"
+      }
+    ]
+  }
+}

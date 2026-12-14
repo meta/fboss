@@ -155,6 +155,7 @@ target_link_libraries(sai_switch
   # allow unresolved-symbols here.
   -Wl,--unresolved-symbols=ignore-all
   core
+  csig_config
   hw_switch_fb303_stats
   hw_trunk_counters
   hw_fb303_stats

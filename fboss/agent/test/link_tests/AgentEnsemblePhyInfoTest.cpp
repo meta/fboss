@@ -165,6 +165,16 @@ void validatePhyInfo(
     }
   }
 
+  if (chipType == phy::DataPlanePhyChipType::IPHY) {
+    // Assert that input (CRC/FCS) errors didn't increase
+    auto prevInErrors = prevStats.inErrors();
+    auto currInErrors = currStats.inErrors();
+    EXPECT_TRUE(prevInErrors.has_value()) << "inErrors not set on iphy";
+    EXPECT_TRUE(currInErrors.has_value()) << "inErrors not set on iphy";
+    EXPECT_EQ(prevInErrors.value_or(-1), currInErrors.value_or(-1))
+        << "Input errors incremented";
+  }
+
   auto checkSideState = [](const phy::PhySideState& sideState) {
     // PMD checks
     for (const auto& lane : *sideState.pmd()->lanes()) {

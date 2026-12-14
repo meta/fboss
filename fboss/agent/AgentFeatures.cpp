@@ -174,6 +174,13 @@ DEFINE_bool(
     false,
     "Flag to indicate whether SwSwitch will crash if any hw switch connection is lost. This will be used in tests to ensure all hw agent running.");
 
+DEFINE_bool(
+    warm_boot_on_all_hw_agents_graceful_exit,
+    false,
+    "When every hw agent sends a graceful exit notification and then "
+    "disconnects, exit SwSwitch for warm boot (as on SIGTERM) instead of "
+    "writing cold boot markers.");
+
 // TODO: Need fix for the feature on single link configuration (CS00012375262)
 DEFINE_bool(
     enable_balanced_input_mode,
@@ -485,6 +492,19 @@ DEFINE_bool(
     "Mark a resolved desiredPeerAddressIPv6 neighbor pending once it exhausts "
     "its probes and enters slow retries, instead of keeping it programmed as "
     "reachable; requires ndp_static_neighbor");
+
+DEFINE_uint32(
+    max_punt_neighbor_probes,
+    3,
+    "Max probes for a neighbor entry created by a punted packet, "
+    "0 to use maxNeighborProbes");
+
+DEFINE_uint32(
+    max_punt_pending_neighbor_entries_per_port,
+    400,
+    "Max pending neighbor entries that punted packets from one ingress port "
+    "can create on an interface, 0 for no limit");
+
 DEFINE_bool(
     dsf_single_stage_r128_f40_e16_8k_sys_ports,
     false,

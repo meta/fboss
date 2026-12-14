@@ -40,6 +40,27 @@ cfg::Interface createVlanInterfaceConfig(
   return intf;
 }
 
+cfg::Interface createPortInterfaceConfig(
+    InterfaceID interfaceID,
+    PortID portID) {
+  cfg::Interface intf;
+  intf.name() = std::to_string(static_cast<int32_t>(interfaceID));
+  intf.intfID() = static_cast<int32_t>(interfaceID);
+  intf.vlanID() = 0;
+  intf.type() = cfg::InterfaceType::PORT;
+  intf.portID() = static_cast<int32_t>(portID);
+  intf.routerID() = 0;
+  intf.scope() = cfg::Scope::LOCAL;
+  intf.mtu() = kDefaultInterfaceMtu;
+  return intf;
+}
+
+cfg::InterfaceType getDefaultInterfaceType(const HwAsic& asic) {
+  return asic.getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB
+      ? cfg::InterfaceType::PORT
+      : cfg::InterfaceType::VLAN;
+}
+
 void addDefaultLoopbackInterface(
     cfg::SwitchConfig& config,
     const HwAsic& asic) {
