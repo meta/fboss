@@ -75,6 +75,7 @@ cpp_library(
     name = "core",
     srcs = [
         "Device.cpp",
+        "InterfaceScanner.cpp",
         "Modbus.cpp",
         "ModbusCmds.cpp",
         "ModbusDevice.cpp",
@@ -88,6 +89,7 @@ cpp_library(
         "Device.h",
         "DeviceLocationFilter.h",
         "DeviceLocationIterator.h",
+        "InterfaceScanner.h",
         "Log.h",
         "Modbus.h",
         "ModbusCmds.h",
