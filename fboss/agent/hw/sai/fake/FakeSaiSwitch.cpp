@@ -342,6 +342,9 @@ sai_status_t set_switch_attribute_fn(
     case SAI_SWITCH_ATTR_VXLAN_DEFAULT_ROUTER_MAC:
       sw.setVxlanDefaultRouterMac(attr->value.mac);
       break;
+    case SAI_SWITCH_ATTR_EXT_VXLAN_OVERLAY_MYMAC:
+      sw.setVxlanOverlayMyMac(attr->value.mac);
+      break;
     case SAI_SWITCH_ATTR_EXT_FAKE_CAPABILITY_EXTENSION:
       sw.setCapabilityExtension(
           attr->value.u32list.count == 0
@@ -708,6 +711,10 @@ sai_status_t get_switch_attribute_fn(
             sw.vxlanDefaultRouterMac().bytes(),
             6,
             std::begin(attr[i].value.mac));
+        break;
+      case SAI_SWITCH_ATTR_EXT_VXLAN_OVERLAY_MYMAC:
+        std::copy_n(
+            sw.vxlanOverlayMyMac().bytes(), 6, std::begin(attr[i].value.mac));
         break;
       case SAI_SWITCH_ATTR_EXT_FAKE_CAPABILITY_EXTENSION: {
         const auto& values = sw.getCapabilityExtension();

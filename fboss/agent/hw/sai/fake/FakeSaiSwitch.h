@@ -307,6 +307,15 @@ class FakeSwitch {
     return vxlanDefaultRouterMac_;
   }
 
+  void setVxlanOverlayMyMac(const sai_mac_t& mac) {
+    folly::ByteRange r(std::begin(mac), std::end(mac));
+    vxlanOverlayMyMac_ = folly::MacAddress::fromBinary(r);
+  }
+
+  folly::MacAddress vxlanOverlayMyMac() const {
+    return vxlanOverlayMyMac_;
+  }
+
   void setCapabilityExtension(std::vector<sai_uint32_t> values) {
     capabilityExtension_ = std::move(values);
   }
@@ -474,6 +483,7 @@ class FakeSwitch {
       cfg::switch_config_constants::kVxlanDefaultPort());
   std::vector<sai_object_id_t> tamObjectId_;
   folly::MacAddress vxlanDefaultRouterMac_;
+  folly::MacAddress vxlanOverlayMyMac_;
   std::vector<sai_uint32_t> capabilityExtension_;
   bool pfcMonitorEnable_{false};
   bool cablePropagationDelayMeasurement_{false};

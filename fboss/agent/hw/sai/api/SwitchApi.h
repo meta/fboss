@@ -967,6 +967,13 @@ struct SaiSwitchTraits {
         bool,
         AttributeStaticFdbReplaceDynamic,
         SaiBoolDefaultFalse>;
+    struct AttributeVxlanOverlayMyMac {
+      std::optional<sai_attr_id_t> operator()();
+    };
+    using VxlanOverlayMyMac = SaiExtensionAttribute<
+        folly::MacAddress,
+        AttributeVxlanOverlayMyMac,
+        SaiMacAddressDefault>;
 #if SAI_API_VERSION >= SAI_VERSION(1, 18, 0)
     using LinkUpDebounceTimeout = SaiAttribute<
         EnumType,
@@ -1119,6 +1126,7 @@ struct SaiSwitchTraits {
       ,
       std::optional<Attributes::VxlanDefaultPort>,
       std::optional<Attributes::VxlanDefaultRouterMac>,
+      std::optional<Attributes::VxlanOverlayMyMac>,
       std::optional<Attributes::UseTrapGroupForCsigRules>,
       std::optional<Attributes::StaticFdbReplaceDynamic>,
       std::optional<Attributes::CapabilityExtension>>;
@@ -1339,6 +1347,7 @@ SAI_ATTRIBUTE_NAME(Switch, PacketDropTypeIngressList)
 SAI_ATTRIBUTE_NAME(Switch, PacketDropTypeEgressList)
 SAI_ATTRIBUTE_NAME(Switch, DropReasonList)
 SAI_ATTRIBUTE_NAME(Switch, StaticFdbReplaceDynamic)
+SAI_ATTRIBUTE_NAME(Switch, VxlanOverlayMyMac)
 #if defined(BRCM_SAI_SDK_XGS_AND_DNX)
 SAI_ATTRIBUTE_NAME(Switch, LocalSystemPortIdRangeList)
 #endif

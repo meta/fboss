@@ -356,4 +356,38 @@ TEST_F(StaticFdbReplaceDynamicUnsupportedAsicTest, notSetWhenAsicUnsupported) {
   EXPECT_FALSE(staticFdbReplaceDynamic());
 }
 
+class VxlanRouterMacTest : public ManagerTestBase {
+ protected:
+  template <typename AttrT>
+  folly::MacAddress switchMac() const {
+    return SaiApiTable::getInstance()->switchApi().getAttribute(
+        saiManagerTable->switchManager().getSwitchSaiId(), AttrT{});
+  }
+
+  void setVxlanRouterMac(const folly::MacAddress& mac) {
+    auto newState = programmedState->clone();
+    utility::getFirstNodeIf(newState->getSwitchSettings())
+        ->modify(&newState)
+        ->setVxlanRouterMac(mac.toString());
+    applyNewState(newState);
+  }
+};
+
+TEST_F(VxlanRouterMacTest, overlayMyMacNotSetByDefault) {
+  EXPECT_EQ(
+      switchMac<SaiSwitchTraits::Attributes::VxlanOverlayMyMac>(),
+      folly::MacAddress{});
+}
+
+TEST_F(VxlanRouterMacTest, overlayMyMacFollowsVxlanRouterMac) {
+  for (const auto& mac :
+       {folly::MacAddress("02:00:00:00:00:05"),
+        folly::MacAddress("02:00:00:00:00:06")}) {
+    setVxlanRouterMac(mac);
+    EXPECT_EQ(
+        switchMac<SaiSwitchTraits::Attributes::VxlanDefaultRouterMac>(), mac);
+    EXPECT_EQ(switchMac<SaiSwitchTraits::Attributes::VxlanOverlayMyMac>(), mac);
+  }
+}
+
 } // namespace facebook::fboss

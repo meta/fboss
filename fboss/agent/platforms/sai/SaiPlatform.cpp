@@ -1053,6 +1053,7 @@ SaiSwitchTraits::CreateAttributes SaiPlatform::getSwitchAttributes(
 #endif
       std::nullopt, // VxlanDefaultPort
       std::nullopt, // VxlanDefaultRouterMac
+      std::nullopt, // VxlanOverlayMyMac, set by SaiSwitchManager
       useTrapGroupForCsigRules,
       std::nullopt, // StaticFdbReplaceDynamic, set by SaiSwitchManager
       capabilityExtension, // Capability extension (VXLAN scaling)

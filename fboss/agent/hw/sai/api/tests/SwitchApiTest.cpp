@@ -758,6 +758,20 @@ TEST_F(SwitchApiTest, setGetVxlanDefaultRouterMac) {
       folly::MacAddress("02:00:00:00:00:03"));
 }
 
+TEST_F(SwitchApiTest, setGetVxlanOverlayMyMac) {
+  EXPECT_EQ(
+      switchApi->getAttribute(
+          switchId, SaiSwitchTraits::Attributes::VxlanOverlayMyMac{}),
+      folly::MacAddress{});
+  SaiSwitchTraits::Attributes::VxlanOverlayMyMac overlayMyMac{
+      folly::MacAddress("02:00:00:00:00:04")};
+  switchApi->setAttribute(switchId, overlayMyMac);
+  EXPECT_EQ(
+      switchApi->getAttribute(
+          switchId, SaiSwitchTraits::Attributes::VxlanOverlayMyMac{}),
+      folly::MacAddress("02:00:00:00:00:04"));
+}
+
 TEST_F(SwitchApiTest, setGetCapabilityExtension) {
   EXPECT_EQ(
       switchApi->getAttribute(

@@ -859,6 +859,16 @@ SaiSwitchTraits::Attributes::AttributeStaticFdbReplaceDynamic::operator()() {
   return std::nullopt;
 }
 
+std::optional<sai_attr_id_t>
+SaiSwitchTraits::Attributes::AttributeVxlanOverlayMyMac::operator()() {
+  // Not in the 16.0 and 16.2 SDKs yet
+#if defined(SAI_VERSION_15_4_0_0_ODP)
+  return SAI_SWITCH_ATTR_EXT_VXLAN_OVERLAY_MYMAC;
+#else
+  return std::nullopt;
+#endif
+}
+
 const std::vector<sai_stat_id_t>& SaiSwitchTraits::deviceWatermarkBytes() {
   static const std::vector<sai_stat_id_t> stats;
   return stats;

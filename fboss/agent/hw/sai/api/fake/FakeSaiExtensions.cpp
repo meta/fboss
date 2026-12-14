@@ -1187,6 +1187,11 @@ std::optional<sai_attr_id_t>
 SaiSwitchTraits::Attributes::AttributeStaticFdbReplaceDynamic::operator()() {
   return SAI_SWITCH_ATTR_EXT_STATIC_FDB_REPLACE_DYNAMIC;
 }
+
+std::optional<sai_attr_id_t>
+SaiSwitchTraits::Attributes::AttributeVxlanOverlayMyMac::operator()() {
+  return SAI_SWITCH_ATTR_EXT_VXLAN_OVERLAY_MYMAC;
+}
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
 std::optional<sai_attr_id_t>
 SaiArsProfileTraits::Attributes::AttributeArsMaxGroups::operator()() {

@@ -129,6 +129,7 @@ typedef enum _sai_switch_extensions_attr_t {
   SAI_SWITCH_ATTR_EXT_STATIC_FDB_REPLACE_DYNAMIC,
   SAI_SWITCH_ATTR_EXT_USE_TRAP_GROUP_FOR_CSIG_RULES,
   SAI_SWITCH_ATTR_EXT_FAKE_CAPABILITY_EXTENSION,
+  SAI_SWITCH_ATTR_EXT_VXLAN_OVERLAY_MYMAC,
 } sai_switch_extensions_attr_t;
 
 typedef enum _sai_tam_event_extensions_attr_t {

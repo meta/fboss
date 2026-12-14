@@ -2273,6 +2273,7 @@ void SaiSwitch::processSwitchSettingsChangeSansDrainedEntryLocked(
       if (mac.hasValue()) {
         XLOG(DBG3) << "Configuring vxlanRouterMac: " << *newVal;
         managerTable_->switchManager().setVxlanDefaultRouterMac(*mac);
+        managerTable_->switchManager().setVxlanOverlayMyMac(*mac);
       }
     }
   }
@@ -4059,6 +4060,7 @@ HwInitResult SaiSwitch::initLocked(
       auto mac = folly::MacAddress::tryFromString(*vxlanRouterMac);
       if (mac.hasValue()) {
         managerTable_->switchManager().setVxlanDefaultRouterMac(*mac);
+        managerTable_->switchManager().setVxlanOverlayMyMac(*mac);
       }
     }
   }

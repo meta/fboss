@@ -846,6 +846,14 @@ void SaiSwitchManager::setVxlanDefaultRouterMac(folly::MacAddress mac) {
       SaiSwitchTraits::Attributes::VxlanDefaultRouterMac{mac});
 }
 
+void SaiSwitchManager::setVxlanOverlayMyMac(folly::MacAddress mac) {
+  if (!SaiSwitchTraits::Attributes::AttributeVxlanOverlayMyMac()()) {
+    return;
+  }
+  switch_->setOptionalAttribute(
+      SaiSwitchTraits::Attributes::VxlanOverlayMyMac{mac});
+}
+
 sai_uint32_t SaiSwitchManager::getMacAgingSeconds() const {
   return GET_OPT_ATTR(Switch, MacAgingTime, switch_->attributes());
 }
