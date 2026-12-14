@@ -84,7 +84,7 @@ cfg::AclLookupClass LookupClassUpdater::getClassIDwithQueuePerPhysicalHost(
     const ClassID2Count& classID2Count,
     const folly::MacAddress& mac) const {
   auto oui = getMacOui(mac);
-  if (vendorMacOuis_.find(oui) != vendorMacOuis_.end()) {
+  if (vendorMacOuis_.contains(oui)) {
     int idx = getClassIDIndexFromMac(mac);
     if (idx >= classID2Count.size()) {
       XLOG(WARN)
@@ -95,8 +95,7 @@ cfg::AclLookupClass LookupClassUpdater::getClassIDwithQueuePerPhysicalHost(
     }
     return classID2Count.nth(idx)->first;
   }
-  if (metaMacOuis_.find(oui) == metaMacOuis_.end() &&
-      !mac.isLocallyAdministered()) {
+  if (!metaMacOuis_.contains(oui) && !mac.isLocallyAdministered()) {
     XLOG(WARN) << "found outlier mac address " << mac.toString();
   } else {
     XLOG(DBG2) << "found VM mac address " << mac.toString();
@@ -1001,8 +1000,8 @@ void LookupClassUpdater::processMacOuis(const StateDelta& stateDelta) {
         // count each physical host mac
         auto mac = macAndVlan.first;
         auto oui = getMacOui(mac);
-        if (updatedVendorMacOuis.find(oui) != updatedVendorMacOuis.end() ||
-            updatedMetaMacOuis.find(oui) != updatedMetaMacOuis.end()) {
+        if (updatedVendorMacOuis.contains(oui) ||
+            updatedMetaMacOuis.contains(oui)) {
           // update classID of newly added (or removed) physical vendor host mac
           macAndVlanToUpdate.push_back(macAndVlan);
         }
@@ -1063,11 +1062,9 @@ void LookupClassUpdater::updateMaxNumHostsPerQueueCounter() {
       auto mac = macAndVlan.first;
       auto oui = getMacOui(mac);
       auto classID = classIDAndRefCnt.first;
-      if (vendorMacOuis_.find(oui) != vendorMacOuis_.end()) {
+      if (vendorMacOuis_.contains(oui)) {
         classID2NumMacs[classID]++;
-      } else if (
-          metaMacOuis_.find(oui) == metaMacOuis_.end() &&
-          !mac.isLocallyAdministered()) {
+      } else if (!metaMacOuis_.contains(oui) && !mac.isLocallyAdministered()) {
         XLOG(DBG4)
             << "found outlier mac, need to update host mac oui or meta mac oui for "
             << mac.toString();
