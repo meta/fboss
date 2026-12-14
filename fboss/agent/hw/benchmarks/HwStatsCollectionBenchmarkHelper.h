@@ -31,35 +31,35 @@ namespace facebook::fboss {
 
 // Shared port selection for the stats-collection benchmarks
 // (HwStatsCollection, HwVoqStatsCollection, HwFlowletStatsCollectionAtScale),
-// so all of them pick ports the same way and stay comparable against each
-// other on every switch type. Callers already need hasFabric/hasVoq for
-// their own config decisions, so they're taken as parameters here instead
-// of being looked up again:
-// - Fabric switches: only FABRIC_PORT, uncapped -- fabric port stats are
-//   the point of the test on these switches, and explicitly scoping to
-//   FABRIC_PORT (instead of every master port) keeps non-L3-capable ports
-//   like management/recycle out of any benchmark that reuses this helper,
-//   not just the ones that happen to filter to INTERFACE_PORT/HYPER_PORT.
-// - VOQ switches: filter out ports that can't have an L3 interface (e.g.
-//   management, recycle, CPU ports), but don't cap to maxPorts -- local
-//   port count is small relative to remote system ports/VOQs, so capping
-//   would weaken the benchmark.
-// - Plain NPU switches (not VOQ, not fabric): filter AND cap to maxPorts,
-//   so results are comparable across platforms with different port counts.
-//   This is also where management/recycle ports would otherwise sort ahead
-//   of the cutoff on some platforms (e.g. WEDGE800BACT) if left unfiltered.
+// so all of them pick ports the same way on every switch type. Callers
+// already need hasFabric/hasVoq for their own config decisions, so they're
+// taken as parameters here instead of being looked up again:
+// - Fabric and VOQ switches: every master port, uncapped, same as today.
+//   onePortPerInterfaceConfig() only enables and configures (VOQ config
+//   included) the ports it's given, so narrowing this list would leave
+//   fabric/recycle/management/CPU ports disabled and their stats
+//   uncollected by HwStatsCollection/HwVoqStatsCollection on these switch
+//   types. HwFlowletStatsCollectionAtScale's ECMP/ARS setup isn't run here
+//   anyway -- ARS is a Tomahawk-family (XGS) feature, and VOQ/fabric are
+//   Jericho-family (DNX) switch types, so platforms that are VOQ or fabric
+//   are already on the ARS known-bad list in sai_bench.materialized_JSON.
+// - Plain NPU switches (not VOQ, not fabric): filter to INTERFACE_PORT/
+//   HYPER_PORT and cap to maxPorts, so results are comparable across
+//   platforms with different port counts. This is also where management/
+//   recycle ports would otherwise sort ahead of the cutoff on some
+//   platforms (e.g. WEDGE800BACT) if left unfiltered, and where
+//   HwFlowletStatsCollectionAtScale actually builds ECMP/ARS groups from
+//   the result, so it needs every port to be L3-capable.
 inline std::vector<PortID> portsForStatsCollectionBenchmark(
     const AgentEnsemble& ensemble,
     int maxPorts,
     bool hasFabric,
     bool hasVoq) {
-  if (hasFabric) {
-    return ensemble.masterLogicalPortIds({cfg::PortType::FABRIC_PORT});
+  if (hasFabric || hasVoq) {
+    return ensemble.masterLogicalPortIds();
   }
   auto ports = ensemble.masterLogicalInterfaceOrHyperPortIds();
-  if (!hasVoq) {
-    ports.resize(std::min(static_cast<int>(ports.size()), maxPorts));
-  }
+  ports.resize(std::min(static_cast<int>(ports.size()), maxPorts));
   return ports;
 }
 
