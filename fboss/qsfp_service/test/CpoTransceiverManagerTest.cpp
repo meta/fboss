@@ -55,9 +55,9 @@ class CpoMockCmisModule : public CmisModule {
   size_t moduleStateChangedReadTimes_{0};
 };
 // The example integrated-optics (CPO) platform: each module is a single
-// transceiver with 4 banks x 8 = 32 global host lanes. Ports keep the per-bank
-// front-panel name eth1/<bank+1>/<lane-in-bank>; the platform mapping resolves
-// them to global transceiver lanes (bank N -> lanes 8N..8N+7).
+// transceiver with 4 banks x 8 = 32 global host lanes (bank N -> lanes
+// 8N..8N+7). Ports are named by front-panel fiber cage, and module 1 (OE 2)
+// hosts cages eth1/1..eth1/4 in bank order 1, 0, 3, 2.
 constexpr auto kExampleCpoMappingPath =
     "fboss/configs/platforms/generic/example_integrated_optics/"
     "platform_mapping/generated/platform_mapping.json";
@@ -116,35 +116,35 @@ class CpoTransceiverManagerTest : public TransceiverManagerTestHelper {
 };
 
 TEST_F(CpoTransceiverManagerTest, programBanksInDifferentProfiles) {
-  auto* xcvr = makeCpoTransceiver(TransceiverID(0));
+  auto* xcvr = makeCpoTransceiver(TransceiverID(1));
   // 32 host lanes == 4 banks x 8 lanes, i.e. the module came up as a single CPO
   // transceiver spanning all banks.
   ASSERT_EQ(xcvr->numHostLanes(), kLanesPerModule);
 
-  // Program each of module 0's four banks in a different speed/breakout. The
-  // example mapping groups each bank into two 4-lane controlling ports
-  // (eth1/<bank>/1 and eth1/<bank>/5), so each bank is driven as two ports. The
+  // Program each of module 1's four banks in a different speed/breakout. The
+  // example mapping groups each cage into two 4-lane controlling ports
+  // (eth1/<cage>/1 and eth1/<cage>/5), so each bank is driven as two ports. The
   // manager derives the global transceiver lanes for each (port, profile) from
   // the mapping. PortIDs: eth1/1/1=1, eth1/1/5=5, eth1/2/1=9, eth1/2/5=13,
   // eth1/3/1=17, eth1/3/5=21, eth1/4/1=25, eth1/4/5=29.
   using cfg::PortProfileID;
   TransceiverManager::OverrideTcvrToPortAndProfile
       overrideTcvrToPortAndProfile = {
-          {TransceiverID(0),
+          {TransceiverID(1),
            {
-               // bank 0 -> 2x800G-DR4 (global lanes 0-7)
+               // eth1/1, bank 1 -> 2x800G-DR4 (global lanes 8-15)
                {PortID(1), PortProfileID::PROFILE_800G_4_PAM4_RS544X2N_OPTICAL},
                {PortID(5), PortProfileID::PROFILE_800G_4_PAM4_RS544X2N_OPTICAL},
-               // bank 1 -> 2x400G-DR4 (global lanes 8-15)
+               // eth1/2, bank 0 -> 2x400G-DR4 (global lanes 0-7)
                {PortID(9), PortProfileID::PROFILE_400G_4_PAM4_RS544X2N_OPTICAL},
                {PortID(13),
                 PortProfileID::PROFILE_400G_4_PAM4_RS544X2N_OPTICAL},
-               // bank 2 -> 2x200G (global lanes 16-23)
+               // eth1/3, bank 3 -> 2x200G (global lanes 24-31)
                {PortID(17),
                 PortProfileID::PROFILE_200G_4_PAM4_RS544X2N_OPTICAL},
                {PortID(21),
                 PortProfileID::PROFILE_200G_4_PAM4_RS544X2N_OPTICAL},
-               // bank 3 -> 2x100G (global lanes 24-31)
+               // eth1/4, bank 2 -> 2x100G (global lanes 16-23)
                {PortID(25), PortProfileID::PROFILE_100G_4_NRZ_RS528_OPTICAL},
                {PortID(29), PortProfileID::PROFILE_100G_4_NRZ_RS528_OPTICAL},
            }}};
@@ -158,11 +158,11 @@ TEST_F(CpoTransceiverManagerTest, programBanksInDifferentProfiles) {
   // under test -- it derives each port's transceiver host lanes from the CPO
   // mapping (global lanes, no per-bank fold) and programs the module.
   transceiverManager_->programTransceiver(
-      TransceiverID(0), false /* needResetDataPath */);
+      TransceiverID(1), false /* needResetDataPath */);
 
   // Re-fetch the module from the manager in case discovery re-created it.
   xcvr = static_cast<CmisModule*>(
-      transceiverManager_->getTransceiver(TransceiverID(0)));
+      transceiverManager_->getTransceiver(TransceiverID(1)));
 
   // The manager derives each port's transceiver host lanes from the CPO mapping
   // and programs them in the module's unified global lane space (bank N
@@ -171,18 +171,18 @@ TEST_F(CpoTransceiverManagerTest, programBanksInDifferentProfiles) {
   // single-transceiver/global-lane convention through TransceiverManager.
   const std::unordered_map<std::string, std::set<uint8_t>>
       kExpectedPortToHostLanes = {
-          // bank 0: 2x800G-DR4 (4 host lanes each)
-          {"eth1/1/1", {0, 1, 2, 3}},
-          {"eth1/1/5", {4, 5, 6, 7}},
-          // bank 1: 2x400G-DR4 (4 host lanes each)
-          {"eth1/2/1", {8, 9, 10, 11}},
-          {"eth1/2/5", {12, 13, 14, 15}},
-          // bank 2: 2x200G (4 host lanes each)
-          {"eth1/3/1", {16, 17, 18, 19}},
-          {"eth1/3/5", {20, 21, 22, 23}},
-          // bank 3: 2x100G (4 host lanes each)
-          {"eth1/4/1", {24, 25, 26, 27}},
-          {"eth1/4/5", {28, 29, 30, 31}},
+          // bank 1: 2x800G-DR4 (4 host lanes each)
+          {"eth1/1/1", {8, 9, 10, 11}},
+          {"eth1/1/5", {12, 13, 14, 15}},
+          // bank 0: 2x400G-DR4 (4 host lanes each)
+          {"eth1/2/1", {0, 1, 2, 3}},
+          {"eth1/2/5", {4, 5, 6, 7}},
+          // bank 3: 2x200G (4 host lanes each)
+          {"eth1/3/1", {24, 25, 26, 27}},
+          {"eth1/3/5", {28, 29, 30, 31}},
+          // bank 2: 2x100G (4 host lanes each)
+          {"eth1/4/1", {16, 17, 18, 19}},
+          {"eth1/4/5", {20, 21, 22, 23}},
       };
   EXPECT_EQ(xcvr->getPortNameToHostLanes(), kExpectedPortToHostLanes);
 
@@ -190,7 +190,7 @@ TEST_F(CpoTransceiverManagerTest, programBanksInDifferentProfiles) {
   // the four banks are recorded -- compare the actual PortID set, not just the
   // count, so a wrong port set is caught.
   const auto programmedPorts =
-      transceiverManager_->getProgrammedIphyPortToPortInfo(TransceiverID(0));
+      transceiverManager_->getProgrammedIphyPortToPortInfo(TransceiverID(1));
   std::set<PortID> programmedPortIds;
   for (const auto& [portId, portInfo] : programmedPorts) {
     programmedPortIds.insert(portId);
