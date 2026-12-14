@@ -975,6 +975,7 @@
           "qos_map_multi_get_mode": "1",
           "sai_200g_4_rsfec_mode_def_544_2x": "1",
           "sai_acl_qset_optimization": "0x1",
+          "sai_acl_redir_nexthop_use_l3_switch": "1",
           "sai_async_fdb_nbr_enable": "0x1",
           "sai_common_hash_crc": "0x1",
           "sai_dis_ctr_incr_on_port_ln_dn": "0",
