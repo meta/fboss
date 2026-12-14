@@ -205,10 +205,7 @@ SwSwitch::StateUpdateFn NeighborCacheImpl<NTable>::getUpdateFnToProgramEntry(
   auto fields = entry->getFields();
   // Capture by value: the update may run after this cache is destroyed
   // (SwSwitch::stop() resets the NeighborUpdater before draining the queue).
-  auto updateFn = [sw = sw_,
-                   fields,
-                   switchType,
-                   intfID = intfID_](
+  auto updateFn = [sw = sw_, fields, switchType, intfID = intfID_](
                       const std::shared_ptr<SwitchState>& state) mutable
       -> std::shared_ptr<SwitchState> {
     InterfaceID interfaceID;
@@ -392,12 +389,7 @@ NeighborCacheImpl<NTable>::getUpdateFnToProgramPendingEntry(
     bool force,
     cfg::SwitchType switchType) {
   auto fields = entry->getFields();
-  auto updateFn = [sw = sw_,
-                   fields,
-                   port,
-                   force,
-                   switchType,
-                   intfID = intfID_](
+  auto updateFn = [sw = sw_, fields, port, force, switchType, intfID = intfID_](
                       const std::shared_ptr<SwitchState>& state)
       -> std::shared_ptr<SwitchState> {
     if (!ncachehelpers::checkVlanAndIntf<NTable>(
@@ -907,8 +899,8 @@ void NeighborCacheImpl<NTable>::flushEntry(AddressType ip, bool* flushed) {
   }
 
   // flush from SwitchState
-  auto updateFn = [ip, flushed, intfID = intfID_](
-                      const std::shared_ptr<SwitchState>& state)
+  auto updateFn =
+      [ip, flushed, intfID = intfID_](const std::shared_ptr<SwitchState>& state)
       -> std::shared_ptr<SwitchState> {
     std::shared_ptr<SwitchState> newState{state};
 
