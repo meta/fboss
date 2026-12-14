@@ -7,10 +7,12 @@ from neteng.fboss.platform_mapping_config.thrift_types import ChipType, CoreType
 TX = "TX"
 RX = "RX"
 
-# Number of lanes per bank for banked (CPO) transceivers. A banked module is
-# modeled as a single core carrying global lane ids; the front-panel port name's
-# middle index selects an 8-lane bank within that module.
-LANES_PER_BANK = 8
+
+def is_banked_core_type(core_type: CoreType) -> bool:
+    return core_type in (
+        CoreType.BANKED_CMIS_INTEGRATED_SYSTEM,
+        CoreType.BANKED_CMIS_INTEGRATED_LINE,
+    )
 
 
 class StaticMapping:
@@ -22,12 +24,13 @@ class StaticMapping:
         ]
         self._virtual_tcvr_map: Dict[int, Tuple[int, int]] = {}
         self._reverse_tcvr_map: Dict[Tuple[int, int], int] = {}
-        # Maps a front-panel port virtual id to the (chip_id, lane_offset) of the
-        # bank it addresses on a banked (CPO) transceiver. Empty for platforms
-        # without banked transceivers.
-        self._port_virtual_tcvr_map: Dict[int, Tuple[int, int]] = {}
         self._build_virtual_transceiver_maps()
-        self._build_port_virtual_transceiver_map()
+        self._fiber_cages: Set[Tuple[int, int]] = {
+            (end.chip.slot_id, end.chip.chip_id)
+            for end in self._all_connection_ends()
+            if end.chip.chip_type == ChipType.FIBER_CAGE
+        }
+        self._validate_fiber_cages()
 
     def _build_virtual_transceiver_maps(self) -> None:
         by_chip: Dict[int, Set[int]] = defaultdict(set)
@@ -87,53 +90,112 @@ class StaticMapping:
     def get_reverse_transceiver_map(self) -> Dict[Tuple[int, int], int]:
         return self._reverse_tcvr_map
 
-    def _build_port_virtual_transceiver_map(self) -> None:
-        lanes_by_chip: Dict[int, Set[int]] = defaultdict(set)
-        banked_chips: Set[int] = set()
-        for connection_pair in self._az_connections:
-            for connection_end in [connection_pair.a, connection_pair.z]:
-                if (
-                    connection_end
-                    and connection_end.chip
-                    and connection_end.chip.chip_type == ChipType.TRANSCEIVER
-                ):
-                    lanes_by_chip[connection_end.chip.chip_id].add(
-                        connection_end.lane.logical_id
-                    )
-                    if connection_end.chip.core_type == CoreType.BANKED_CMIS_INTEGRATED:
-                        banked_chips.add(connection_end.chip.chip_id)
+    def _all_connection_ends(self) -> List[pm_types.ConnectionEnd]:
+        return [
+            end
+            for connection_pair in self._az_connections
+            for end in [connection_pair.a, connection_pair.z]
+            if end and end.chip
+        ]
 
-        # Only banked platforms use bank-addressed port names; leave the map empty
-        # otherwise so the default (virtual_id == chip_id) decode is preserved.
-        if not banked_chips:
-            return
+    def has_fiber_cage(self, slot_id: int, chip_id: int) -> bool:
+        return (slot_id, chip_id) in self._fiber_cages
 
-        port_map: Dict[int, Tuple[int, int]] = {}
-        virtual_id = 1
-        for chip_id in sorted(lanes_by_chip):
-            if chip_id in banked_chips:
-                num_banks = max(lanes_by_chip[chip_id]) // LANES_PER_BANK + 1
-            else:
-                num_banks = 1
-            for bank in range(num_banks):
-                bank_lanes = set(
-                    range(bank * LANES_PER_BANK, (bank + 1) * LANES_PER_BANK)
+    # Returns the transceiver lane a fiber cage lane reaches the NPU through.
+    # Integrated optics: cage -> transceiver LINE lane -> same SYSTEM lane.
+    # Pluggables whose label differs from their chip id: cage -> transceiver.
+    def get_transceiver_system_end(
+        self, cage_end: pm_types.ConnectionEnd
+    ) -> pm_types.ConnectionEnd:
+        line_end = self.get_other_connection_end(cage_end)
+        if line_end is None or line_end.chip.chip_type != ChipType.TRANSCEIVER:
+            raise ValueError(
+                f"Fiber cage slot{cage_end.chip.slot_id}/chip{cage_end.chip.chip_id} "
+                f"lane {cage_end.lane.logical_id} must connect to a transceiver"
+            )
+        if line_end.chip.core_type == CoreType.BANKED_CMIS_INTEGRATED_SYSTEM:
+            raise ValueError(
+                f"Fiber cage slot{cage_end.chip.slot_id}/chip{cage_end.chip.chip_id} "
+                f"lane {cage_end.lane.logical_id} must connect to the "
+                "BANKED_CMIS_INTEGRATED_LINE side"
+            )
+        if line_end.chip.core_type != CoreType.BANKED_CMIS_INTEGRATED_LINE:
+            return line_end
+        return self.find_connection_end(
+            slot_id=line_end.chip.slot_id,
+            chip_id=line_end.chip.chip_id,
+            chip_types={ChipType.TRANSCEIVER},
+            core_id=line_end.chip.core_id,
+            logical_lane_id=line_end.lane.logical_id,
+            core_types={CoreType.BANKED_CMIS_INTEGRATED_SYSTEM},
+        )
+
+    def _validate_fiber_cages(self) -> None:
+        def lane_key(end: pm_types.ConnectionEnd) -> Tuple[int, int, int, int]:
+            return (
+                end.chip.slot_id,
+                end.chip.chip_id,
+                end.chip.core_id,
+                end.lane.logical_id,
+            )
+
+        ends = self._all_connection_ends()
+        line_lanes = {
+            lane_key(end)
+            for end in ends
+            if end.chip.core_type == CoreType.BANKED_CMIS_INTEGRATED_LINE
+        }
+        for end in ends:
+            if (
+                end.chip.core_type == CoreType.BANKED_CMIS_INTEGRATED_SYSTEM
+                and lane_key(end) not in line_lanes
+            ):
+                raise ValueError(
+                    f"Transceiver slot{end.chip.slot_id}/chip{end.chip.chip_id} "
+                    f"lane {end.lane.logical_id} has no "
+                    "BANKED_CMIS_INTEGRATED_LINE lane to a fiber cage"
                 )
-                if not (bank_lanes & lanes_by_chip[chip_id]):
-                    continue
-                port_map[virtual_id] = (chip_id, bank * LANES_PER_BANK)
-                virtual_id += 1
-        self._port_virtual_tcvr_map = port_map
 
-    def get_port_virtual_transceiver_map(self) -> Dict[int, Tuple[int, int]]:
-        return self._port_virtual_tcvr_map
+        cage_to_tcvr: Dict[Tuple[int, int], int] = {}
+        for end in ends:
+            if end.chip.chip_type != ChipType.FIBER_CAGE:
+                continue
+            tcvr_chip_id = self.get_transceiver_system_end(end).chip.chip_id
+            cage = (end.chip.slot_id, end.chip.chip_id)
+            if cage_to_tcvr.setdefault(cage, tcvr_chip_id) != tcvr_chip_id:
+                raise ValueError(
+                    f"Fiber cage slot{cage[0]}/chip{cage[1]} spans transceivers "
+                    f"{cage_to_tcvr[cage]} and {tcvr_chip_id}"
+                )
 
-    # Given a connection endpoint, return the other connected end
+        caged_tcvr_ids = set(cage_to_tcvr.values())
+        uncaged_pluggable_ids = {
+            end.chip.chip_id
+            for end in ends
+            if end.chip.chip_type == ChipType.TRANSCEIVER
+            and not is_banked_core_type(end.chip.core_type)
+            and end.chip.chip_id not in caged_tcvr_ids
+        }
+        for _, cage_id in cage_to_tcvr:
+            if cage_id in uncaged_pluggable_ids:
+                raise ValueError(
+                    f"Fiber cage chip_id {cage_id} collides with "
+                    "a pluggable transceiver chip_id"
+                )
+
+    # Given a connection endpoint, return the other connected end. Fiber cage
+    # rows are skipped unless asked about a cage, so a pluggable transceiver
+    # lane with a cage row still resolves toward the NPU.
     def get_other_connection_end(
         self, one_connection_end: pm_types.ConnectionEnd
     ) -> Optional[pm_types.ConnectionEnd]:
+        from_cage = one_connection_end.chip.chip_type == ChipType.FIBER_CAGE
         for connection_pair in self._az_connections:
             a, z = connection_pair.a, connection_pair.z
+            if not from_cage and any(
+                end and end.chip.chip_type == ChipType.FIBER_CAGE for end in (a, z)
+            ):
+                continue
             if a == one_connection_end:
                 return z
             if z == one_connection_end:
@@ -174,26 +236,19 @@ class StaticMapping:
         chip_types: Set[pm_types.ChipType],
         core_id: int,
         logical_lane_id: int,
+        core_types: Optional[Set[pm_types.CoreType]] = None,
     ) -> pm_types.ConnectionEnd:
-        for connection_pair in self._az_connections:
-            a, z = connection_pair.a, connection_pair.z
+        for connection_end in self._all_connection_ends():
+            chip = connection_end.chip
             if (
-                a.chip.slot_id == slot_id
-                and a.chip.chip_id == chip_id
-                and a.chip.chip_type in chip_types
-                and a.chip.core_id == core_id
-                and a.lane.logical_id == logical_lane_id
+                chip.slot_id == slot_id
+                and chip.chip_id == chip_id
+                and chip.chip_type in chip_types
+                and chip.core_id == core_id
+                and connection_end.lane.logical_id == logical_lane_id
+                and (core_types is None or chip.core_type in core_types)
             ):
-                return a
-            if (
-                z
-                and z.chip.slot_id == slot_id
-                and z.chip.chip_id == chip_id
-                and z.chip.chip_type in chip_types
-                and z.chip.core_id == core_id
-                and z.lane.logical_id == logical_lane_id
-            ):
-                return z
+                return connection_end
         raise Exception(
             f"Can't find a connection for slot_id={slot_id}, chip_id={chip_id}, chip_types={chip_types}, core_id={core_id}, lane_id={logical_lane_id}"
         )

@@ -152,6 +152,32 @@ Port_Speed(mbps),A_CHIP_TYPE,Z_CHIP_TYPE,NUM_LANES,Modulation,A_FEC,Z_FEC,MEDIA_
 ```
 
 
+### Integrated optics (CPO)
+
+An integrated optics module (optical engines plus external laser sources behind a CMIS MCU) is modeled as one transceiver with global lane IDs, for example 32 host lanes in 4 banks of 8. It has two core types: `BANKED_CMIS_INTEGRATED_SYSTEM` (NPU or backplane side) and `BANKED_CMIS_INTEGRATED_LINE` (front-panel side). The optical engines and laser sources go in the integrated transceiver mapping CSV and are not visible to the agent or qsfp_service.
+
+Because the optics are not pluggable, the transceiver is not the end of the path. Each front-panel cage is a `FIBER_CAGE` chip, and its `CHIP_ID` is the cage number in the port name: `eth1/<cage>/<lane>`. A lane has two rows:
+
+1. NPU to the transceiver system side (`Z_CORE_TYPE` = `BANKED_CMIS_INTEGRATED_SYSTEM`).
+2. Transceiver line side to the cage (`A_CORE_TYPE` = `BANKED_CMIS_INTEGRATED_LINE`, `Z_CHIP_TYPE` = `FIBER_CAGE`, `Z_CORE_TYPE` = `FIBER_CAGE`).
+
+```
+A_SLOT_ID,A_CHIP_ID,A_CHIP_TYPE,A_CORE_ID,A_CORE_TYPE,A_CORE_LANE,A_PHYSICAL_TX_LANE,A_PHYSICAL_RX_LANE,A_TX_POLARITY_SWAP,A_RX_POLARITY_SWAP,Z_SLOT_ID,Z_CHIP_ID,Z_CHIP_TYPE,Z_CORE_ID,Z_CORE_TYPE,Z_CORE_LANE,Z_PHYSICAL_TX_LANE,Z_PHYSICAL_RX_LANE,Z_TX_POLARITY_SWAP,Z_RX_POLARITY_SWAP
+1,1,NPU,0,TH5_NIF,0,4,2,Y,N,1,1,TRANSCEIVER,0,BANKED_CMIS_INTEGRATED_SYSTEM,8,8,8,N,N
+1,1,TRANSCEIVER,0,BANKED_CMIS_INTEGRATED_LINE,8,8,8,N,N,1,1,FIBER_CAGE,0,FIBER_CAGE,0,0,0,N,N
+```
+
+These two rows are the same lane: NPU core 0 lane 0 enters transceiver 1 on host lane 8 (bank 1), which is lane 0 of cage 1, so `eth1/1/1` uses bank 1.
+
+Follow these rules for integrated optics rows:
+
+- **CORE_LANE** is the same on both transceiver sides of a lane. Every system-side lane needs a line-side lane connected to a cage.
+- **Cage CHIP_ID** must not reuse a pluggable transceiver's `CHIP_ID` on the same platform, and a cage connects to one transceiver only.
+- **Cage CORE_LANE** is the port lane minus 1, so the cage rows also set the lane order within the cage.
+- Cage rows only determine port names. The generated platform mapping still connects the NPU to the transceiver.
+
+A pluggable transceiver is named `eth1/<CHIP_ID>/<lane>` and needs no cage rows. If a pluggable's front-panel label differs from its `CHIP_ID` (for example, a management port that is transceiver 17 but labelled 65), add rows from the transceiver lanes straight to a `FIBER_CAGE` with the label as its `CHIP_ID`.
+
 ## Platform Mapping Generation Workflow
 ### Platform Mapping JSON Generation Tool
 We provide a script to help external FBOSS vendors generate their respective `platform_mapping.json` file.

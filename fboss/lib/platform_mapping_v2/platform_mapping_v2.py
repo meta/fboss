@@ -15,6 +15,7 @@ from fboss.lib.platform_mapping_v2.helpers import (
     get_unique_connection_pairs,
     get_xphy_chip,
     is_backplane,
+    is_fiber_cage,
     is_laser_source,
     is_npu,
     is_optical_engine,
@@ -514,6 +515,13 @@ class PlatformMappingV2:
         )
 
         for chip in parsed_chips:
+            # Cages and the transceiver's cage-facing side only shape port
+            # naming; the agent and qsfp_service see the virtual transceiver.
+            if (
+                is_fiber_cage(chip.chip_type)
+                or chip.core_type == CoreType.BANKED_CMIS_INTEGRATED_LINE
+            ):
+                continue
             if is_npu(chip.chip_type):
                 # Skip adding NPUs other than the first if it's not multi npu
                 if not self._multi_npu and chip.chip_id != 1:

@@ -20,6 +20,7 @@ enum ChipType {
   XPHY = 3,
   OPTICAL_ENGINE = 4,
   LASER_SOURCE = 5,
+  FIBER_CAGE = 6,
 }
 
 // One of these is what is expected in the A/Z_CORE_TYPE fields in the CSVs
@@ -45,7 +46,10 @@ enum CoreType {
   OSFP = 100,
   QSFP28 = 101,
   QSFPDD = 102,
-  BANKED_CMIS_INTEGRATED = 103,
+  // Integrated (CPO) module modeled as one transceiver with global lane ids.
+  // SYSTEM faces the NPU/backplane, LINE faces the front-panel fiber cages.
+  BANKED_CMIS_INTEGRATED_SYSTEM = 103,
+  BANKED_CMIS_INTEGRATED_LINE = 104,
 
   // Backplane Connectors
   EXAMAX = 200,
@@ -59,6 +63,9 @@ enum CoreType {
 
   // External Laser SFP
   ELSFP = 500,
+
+  // Front-panel fiber cage. Its chip id is the port name's middle index.
+  FIBER_CAGE = 600,
 }
 
 // Stores the A/Z_CORE_LANE, A/Z_TX_PHYSICAL_LANE, A/Z_RX_PHYSICAL_LANE, A/Z_TX_POLARITY_SWAP, A/Z_RX_POLARITY_SWAP fields from the static mapping CSV

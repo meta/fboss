@@ -1124,47 +1124,7 @@ class MidPathTerminalChipTest(unittest.TestCase):
         self.assertEqual(1, len(self._pairs(has_switch_asic=False)))
 
 
-class CpoBankAndBackplaneCoreTest(unittest.TestCase):
-    def _end(
-        self, chip_type: ChipType, chip_id: int, core_type: CoreType, lane: int
-    ) -> pm_types.ConnectionEnd:
-        return pm_types.ConnectionEnd(
-            chip=pm_types.Chip(
-                slot_id=1,
-                chip_id=chip_id,
-                chip_type=chip_type,
-                core_id=0,
-                core_type=core_type,
-            ),
-            lane=pm_types.Lane(
-                logical_id=lane,
-                tx_physical_lane=lane,
-                rx_physical_lane=lane,
-                tx_polarity_swap=False,
-                rx_polarity_swap=False,
-            ),
-        )
-
-    def test_empty_cpo_banks_get_no_port_virtual_id(self) -> None:
-        populated = [(1, 0), (1, 2), (2, 0)]  # (cpo chip, bank); chip 1 bank 1 empty
-        connections = [
-            pm_types.ConnectionPair(
-                a=self._end(ChipType.BACKPLANE, 100 + i, CoreType.EXAMAX, lane),
-                z=self._end(
-                    ChipType.TRANSCEIVER,
-                    chip_id,
-                    CoreType.BANKED_CMIS_INTEGRATED,
-                    bank * 8 + lane,
-                ),
-            )
-            for i, (chip_id, bank) in enumerate(populated)
-            for lane in range(8)
-        ]
-        self.assertEqual(
-            {1: (1, 0), 2: (1, 16), 3: (2, 0)},
-            StaticMapping(connections).get_port_virtual_transceiver_map(),
-        )
-
+class BackplaneCoreTest(unittest.TestCase):
     def test_backplane_core_suffix(self) -> None:
         def backplane(core_id: int) -> pm_types.Chip:
             return pm_types.Chip(
@@ -1181,6 +1141,209 @@ class CpoBankAndBackplaneCoreTest(unittest.TestCase):
         self.assertEqual(
             "BACKPLANE-EXAMAX-slot1/chip1/core1", get_terminal_chip_name(backplane(1))
         )
+
+
+class FiberCageTest(unittest.TestCase):
+    """Fiber cages name integrated optics ports independently of bank order."""
+
+    def _end(
+        self, chip_type: ChipType, chip_id: int, core_type: CoreType, lane: int
+    ) -> pm_types.ConnectionEnd:
+        return pm_types.ConnectionEnd(
+            chip=pm_types.Chip(
+                slot_id=1,
+                chip_id=chip_id,
+                chip_type=chip_type,
+                core_id=0,
+                core_type=core_type,
+            ),
+            lane=pm_types.Lane(logical_id=lane),
+        )
+
+    def _npu_to_tcvr(
+        self, tcvr_chip_id: int, lanes: range
+    ) -> List[pm_types.ConnectionPair]:
+        return [
+            pm_types.ConnectionPair(
+                a=self._end(ChipType.NPU, 1, CoreType.TH5_NIF, lane),
+                z=self._end(
+                    ChipType.TRANSCEIVER,
+                    tcvr_chip_id,
+                    CoreType.BANKED_CMIS_INTEGRATED_SYSTEM,
+                    lane,
+                ),
+            )
+            for lane in lanes
+        ]
+
+    def _tcvr_to_cage(
+        self, tcvr_chip_id: int, tcvr_lanes: List[int], cage_id: int
+    ) -> List[pm_types.ConnectionPair]:
+        return [
+            pm_types.ConnectionPair(
+                a=self._end(
+                    ChipType.TRANSCEIVER,
+                    tcvr_chip_id,
+                    CoreType.BANKED_CMIS_INTEGRATED_LINE,
+                    tcvr_lane,
+                ),
+                z=self._end(
+                    ChipType.FIBER_CAGE, cage_id, CoreType.FIBER_CAGE, cage_lane
+                ),
+            )
+            for cage_lane, tcvr_lane in enumerate(tcvr_lanes)
+        ]
+
+    def _swapped_banks(self) -> List[pm_types.ConnectionPair]:
+        return (
+            self._npu_to_tcvr(1, range(16))
+            + self._tcvr_to_cage(1, list(range(8, 16)), cage_id=1)
+            + self._tcvr_to_cage(1, list(range(8)), cage_id=2)
+        )
+
+    def _npu_lanes(
+        self, static_mapping: StaticMapping, port_name: str, num_lanes: int
+    ) -> List[int]:
+        pairs = get_connection_pairs_for_profile(
+            static_mapping=static_mapping,
+            port=pm_types.Port(port_name=port_name),
+            num_lanes=num_lanes,
+            profile=PortProfileID.PROFILE_800G_8_PAM4_RS544X2N_OPTICAL,
+            has_switch_asic=True,
+        )
+        self.assertEqual(
+            [(ChipType.NPU, CoreType.BANKED_CMIS_INTEGRATED_SYSTEM)] * num_lanes,
+            [
+                (pair.a.chip.chip_type, pair.z.chip.core_type if pair.z else None)
+                for pair in pairs
+            ],
+        )
+        return [pair.a.lane.logical_id for pair in pairs]
+
+    def test_cage_selects_bank(self) -> None:
+        static_mapping = StaticMapping(self._swapped_banks())
+        self.assertEqual(
+            list(range(8, 16)), self._npu_lanes(static_mapping, "eth1/1/1", 8)
+        )
+        self.assertEqual(list(range(8)), self._npu_lanes(static_mapping, "eth1/2/1", 8))
+
+    def test_cage_lane_order(self) -> None:
+        static_mapping = StaticMapping(
+            self._npu_to_tcvr(1, range(8))
+            + self._tcvr_to_cage(1, [1, 0, 3, 2, 5, 4, 7, 6], cage_id=1)
+        )
+        self.assertEqual([1, 0], self._npu_lanes(static_mapping, "eth1/1/1", 2))
+        self.assertEqual([2], self._npu_lanes(static_mapping, "eth1/1/4", 1))
+
+    def test_system_lane_without_cage_raises(self) -> None:
+        with self.assertRaisesRegex(ValueError, "lane 8 has no BANKED_CMIS"):
+            StaticMapping(
+                self._npu_to_tcvr(1, range(16))
+                + self._tcvr_to_cage(1, list(range(8)), cage_id=1)
+            )
+
+    def test_cage_spanning_transceivers_raises(self) -> None:
+        with self.assertRaisesRegex(ValueError, "spans transceivers 1 and 2"):
+            StaticMapping(
+                self._npu_to_tcvr(1, range(4))
+                + [
+                    pm_types.ConnectionPair(
+                        a=self._end(ChipType.NPU, 1, CoreType.TH5_NIF, 4 + lane),
+                        z=self._end(
+                            ChipType.TRANSCEIVER,
+                            2,
+                            CoreType.BANKED_CMIS_INTEGRATED_SYSTEM,
+                            lane,
+                        ),
+                    )
+                    for lane in range(4)
+                ]
+                + self._tcvr_to_cage(1, list(range(4)), cage_id=1)
+                + [
+                    pm_types.ConnectionPair(
+                        a=self._end(
+                            ChipType.TRANSCEIVER,
+                            2,
+                            CoreType.BANKED_CMIS_INTEGRATED_LINE,
+                            lane,
+                        ),
+                        z=self._end(
+                            ChipType.FIBER_CAGE, 1, CoreType.FIBER_CAGE, 4 + lane
+                        ),
+                    )
+                    for lane in range(4)
+                ]
+            )
+
+    def test_cage_not_on_transceiver_raises(self) -> None:
+        with self.assertRaisesRegex(ValueError, "must connect to a transceiver"):
+            StaticMapping(
+                [
+                    pm_types.ConnectionPair(
+                        a=self._end(ChipType.NPU, 1, CoreType.TH5_NIF, 0),
+                        z=self._end(ChipType.FIBER_CAGE, 1, CoreType.FIBER_CAGE, 0),
+                    )
+                ]
+            )
+
+    def test_cage_on_system_side_raises(self) -> None:
+        system_end = self._end(
+            ChipType.TRANSCEIVER, 1, CoreType.BANKED_CMIS_INTEGRATED_SYSTEM, 0
+        )
+        with self.assertRaisesRegex(ValueError, "BANKED_CMIS_INTEGRATED_LINE side"):
+            StaticMapping(
+                self._npu_to_tcvr(1, range(1))
+                + self._tcvr_to_cage(1, [0], cage_id=1)
+                + [
+                    pm_types.ConnectionPair(
+                        a=system_end,
+                        z=self._end(ChipType.FIBER_CAGE, 2, CoreType.FIBER_CAGE, 0),
+                    )
+                ]
+            )
+
+    def test_cage_names_pluggable(self) -> None:
+        qsfp = [
+            self._end(ChipType.TRANSCEIVER, 2, CoreType.QSFP28, lane)
+            for lane in range(4)
+        ]
+        static_mapping = StaticMapping(
+            self._swapped_banks()
+            + [
+                pm_types.ConnectionPair(
+                    a=self._end(ChipType.NPU, 1, CoreType.TH5_NIF, 16 + lane), z=end
+                )
+                for lane, end in enumerate(qsfp)
+            ]
+            + [
+                pm_types.ConnectionPair(
+                    a=end,
+                    z=self._end(ChipType.FIBER_CAGE, 65, CoreType.FIBER_CAGE, lane),
+                )
+                for lane, end in enumerate(qsfp)
+            ]
+        )
+        pairs = get_connection_pairs_for_profile(
+            static_mapping=static_mapping,
+            port=pm_types.Port(port_name="eth1/65/1"),
+            num_lanes=4,
+            profile=PortProfileID.PROFILE_100G_4_NRZ_RS528_OPTICAL,
+            has_switch_asic=True,
+        )
+        self.assertEqual([16, 17, 18, 19], [pair.a.lane.logical_id for pair in pairs])
+        self.assertEqual(qsfp, [pair.z for pair in pairs])
+
+    def test_cage_id_colliding_with_pluggable_raises(self) -> None:
+        with self.assertRaisesRegex(ValueError, "collides with a pluggable"):
+            StaticMapping(
+                self._swapped_banks()
+                + [
+                    pm_types.ConnectionPair(
+                        a=self._end(ChipType.NPU, 1, CoreType.TH5_NIF, 16),
+                        z=self._end(ChipType.TRANSCEIVER, 2, CoreType.QSFP28, 0),
+                    )
+                ]
+            )
 
 
 class StaticMappingPerChipTest(unittest.TestCase):

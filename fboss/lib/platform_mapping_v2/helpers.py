@@ -4,7 +4,10 @@ from collections import defaultdict
 from typing import Any, Dict, List, Optional
 
 from fboss.lib.platform_mapping_v2.si_settings import SiSettings
-from fboss.lib.platform_mapping_v2.static_mapping import StaticMapping
+from fboss.lib.platform_mapping_v2.static_mapping import (
+    is_banked_core_type,
+    StaticMapping,
+)
 from neteng.fboss.phy.phy.thrift_types import (
     DataPlanePhyChip,
     DataPlanePhyChipType,
@@ -202,6 +205,10 @@ def is_laser_source(chip_type: ChipType) -> bool:
     return chip_type == ChipType.LASER_SOURCE
 
 
+def is_fiber_cage(chip_type: ChipType) -> bool:
+    return chip_type == ChipType.FIBER_CAGE
+
+
 # Any terminal connection (front panel transceivers or backplane connectors)
 def is_terminal_chip(chip_type: ChipType) -> bool:
     return is_transceiver(chip_type) or is_backplane(chip_type)
@@ -212,11 +219,19 @@ def get_npu_chip_name(chip: Chip) -> str:
 
 
 def is_multi_core_transceiver(core_type: CoreType) -> bool:
-    return core_type == CoreType.BANKED_CMIS_INTEGRATED
+    return is_banked_core_type(core_type)
+
+
+# Generated chip names predate the SYSTEM/LINE split; keep them stable for
+# qsfp_service and the agent.
+def _get_chip_core_type_name(core_type: CoreType) -> str:
+    if core_type == CoreType.BANKED_CMIS_INTEGRATED_SYSTEM:
+        return "BANKED_CMIS_INTEGRATED"
+    return CoreType(core_type).name
 
 
 def get_terminal_chip_name(chip: Chip) -> str:
-    base = f"{ChipType(chip.chip_type).name}-{CoreType(chip.core_type).name}-slot{chip.slot_id}/chip{chip.chip_id}"
+    base = f"{ChipType(chip.chip_type).name}-{_get_chip_core_type_name(chip.core_type)}-slot{chip.slot_id}/chip{chip.chip_id}"
     if is_multi_core_transceiver(chip.core_type) or (
         is_backplane(chip.chip_type) and chip.core_id != 0
     ):
@@ -517,20 +532,16 @@ def get_start_connection_end(
             logical_lane_id=0,
         )
     # Front panel ports are named "eth|fab{slot_id}/{virtual_transceiver_id}/{lane_id}"
+    # Integrated optics ports are named "eth|fab{slot_id}/{fiber_cage_id}/{lane_id}"
     # Backplane ports are named "eth{slot_id}/{backplane_chip_id}/{backplane_lane_id}"
     virtual_id = int(match[3])
-    # Banked (CPO) transceivers are modeled as a single core with global lane ids.
-    # The port virtual id selects a bank on a module, so recover the global lane as
-    # bank_lane_offset + lane_in_bank.
-    port_virtual_map = static_mapping.get_port_virtual_transceiver_map()
-    if virtual_id in port_virtual_map:
-        chip_id, lane_offset = port_virtual_map[virtual_id]
+    if static_mapping.has_fiber_cage(int(match[2]), virtual_id):
         return static_mapping.find_connection_end(
             slot_id=int(match[2]),
-            chip_id=chip_id,
-            chip_types={ChipType.TRANSCEIVER},
+            chip_id=virtual_id,
+            chip_types={ChipType.FIBER_CAGE},
             core_id=0,
-            logical_lane_id=lane_offset + int(match[4]) - 1,  # Lanes are 0 indexed
+            logical_lane_id=int(match[4]) - 1,  # Lanes are 0 indexed in CSV
         )
     virtual_map = static_mapping.get_virtual_transceiver_map()
     if virtual_id in virtual_map:
@@ -570,6 +581,10 @@ def get_connection_pairs_for_profile(
             core_id=start_connection_end.chip.core_id,
             logical_lane_id=start_connection_end.lane.logical_id + lane,
         )
+        if is_fiber_cage(current_connection_end.chip.chip_type):
+            current_connection_end = static_mapping.get_transceiver_system_end(
+                current_connection_end
+            )
         visited = []
         while True:
             if current_connection_end in visited:

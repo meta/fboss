@@ -1028,7 +1028,7 @@ def read_integrated_transceiver_mapping(
             chip_type=ChipType.TRANSCEIVER,
             # pyrefly: ignore [missing-attribute]
             core_id=int(row[Column.TCVR_CORE_ID]),
-            core_type=CoreType.BANKED_CMIS_INTEGRATED,
+            core_type=CoreType.BANKED_CMIS_INTEGRATED_LINE,
         )
         # pyrefly: ignore [missing-attribute]
         tcvr_lane = Lane(logical_id=int(row[Column.TCVR_LANE]))
