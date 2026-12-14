@@ -228,9 +228,9 @@ struct TRouteAttributeUcmpAction {
   //   configured weight.
   4: optional bool divide_weights_by_matching_path_count;
 
-  // Allow a nexthop with weight 0 to NOT be selected, programmed or advertised.
-  // Pruning happens IFF other nexthops with non-0 weight exist. I.e., pruning
-  // cannot shrink the nexthop set to empty.
+  // Allow a weight of 0 to remove a nexthop before path selection, so it is
+  // not selected, programmed or advertised. Nothing is removed unless a
+  // nexthop with a nonzero weight remains.
   5: optional bool allow_zero_weight_pruning;
 }
 
