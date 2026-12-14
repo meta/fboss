@@ -237,6 +237,38 @@ TEST_F(CmdShowInterfaceTransceiverTestFixture, printCmis) {
   EXPECT_EQ(ss.str(), expected);
 }
 
+TEST_F(CmdShowInterfaceTransceiverTestFixture, printCmisLanePrecoding) {
+  auto entry = makeCmisEntry();
+  auto& state = *entry.tcvrState();
+  state.diagCapability()->precodingSupport()->line() = true;
+  state.portNameToMediaLanes() = {{"eth1/9/1", {0, 2}}};
+  link::PrecodingState precoding;
+  precoding.lineTx() = true;
+  state.settings()
+      ->precodingOperationalState()
+      .ensure()
+      .portPrecodingMap()
+      .ensure()["eth1/9/1"]
+      .tcvrPrecoding() = precoding;
+  cli::ShowInterfaceTransceiverModel model;
+  model.entries() = {entry};
+
+  std::stringstream ss;
+  CmdShowInterfaceTransceiver::printModel(model, ss);
+
+  const auto output = ss.str();
+  EXPECT_NE(output.find("Lane Precoding:"), std::string::npos);
+  EXPECT_NE(
+      output.find("Media Tx (to fiber)    1            N/A          1"),
+      std::string::npos);
+  EXPECT_NE(
+      output.find("Media Rx (from fiber)  0            N/A          0"),
+      std::string::npos);
+  EXPECT_NE(
+      output.find("Host Tx (to ASIC)      N/A          N/A"),
+      std::string::npos);
+}
+
 // Verbose adds interrupt flags and thresholds before the EEPROM checksum.
 TEST_F(CmdShowInterfaceTransceiverTestFixture, printCmisVerbose) {
   auto entry = makeCmisEntry();

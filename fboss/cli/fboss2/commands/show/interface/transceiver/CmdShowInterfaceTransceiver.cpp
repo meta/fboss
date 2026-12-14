@@ -549,6 +549,59 @@ void printTunableLaserStatus(std::ostream& out, const TcvrState& tcvrState) {
   }
 }
 
+void printLanePrecoding(std::ostream& out, const TcvrState& tcvrState) {
+  const auto& support = *tcvrState.diagCapability()->precodingSupport();
+  if (!*support.line() && !*support.system()) {
+    return;
+  }
+
+  constexpr int kNumLanes = 8;
+  LaneTable table("Lane Precoding:", kNumLanes);
+  auto addRows = [&](const auto& portLanes,
+                     bool supported,
+                     std::string txLabel,
+                     std::string rxLabel,
+                     auto txEnabled,
+                     auto rxEnabled) {
+    std::vector<std::string> tx(kNumLanes, "N/A");
+    std::vector<std::string> rx(kNumLanes, "N/A");
+    if (auto settings = tcvrState.settings(); supported && settings &&
+        settings->precodingOperationalState() &&
+        settings->precodingOperationalState()->portPrecodingMap()) {
+      for (const auto& [port, state] :
+           *settings->precodingOperationalState()->portPrecodingMap()) {
+        const auto lanes = portLanes.find(port);
+        if (lanes == portLanes.end() || !state.tcvrPrecoding()) {
+          continue;
+        }
+        for (int lane : lanes->second) {
+          if (lane >= 0 && lane < kNumLanes) {
+            tx[lane] = flag(txEnabled(*state.tcvrPrecoding()));
+            rx[lane] = flag(rxEnabled(*state.tcvrPrecoding()));
+          }
+        }
+      }
+    }
+    table.addRow(std::move(txLabel), std::move(tx));
+    table.addRow(std::move(rxLabel), std::move(rx));
+  };
+  addRows(
+      *tcvrState.portNameToMediaLanes(),
+      *support.line(),
+      "Media Tx (to fiber)",
+      "Media Rx (from fiber)",
+      [](const auto& state) { return *state.lineTx(); },
+      [](const auto& state) { return *state.lineRx(); });
+  addRows(
+      *tcvrState.portNameToHostLanes(),
+      *support.system(),
+      "Host Tx (to ASIC)",
+      "Host Rx (from ASIC)",
+      [](const auto& state) { return *state.systemTx(); },
+      [](const auto& state) { return *state.systemRx(); });
+  table.print(out);
+}
+
 void printCmisDetail(
     std::ostream& out,
     const TcvrState& tcvrState,
@@ -598,6 +651,7 @@ void printCmisDetail(
   }
   printEepromChecksum(out, tcvrState);
   printSignalsAndSettings(out, tcvrState);
+  printLanePrecoding(out, tcvrState);
   printDomMonitors(out, tcvrStats);
   printDatapathLatchedAlarms(out, tcvrState);
   printVendorInfo(out, tcvrState);
