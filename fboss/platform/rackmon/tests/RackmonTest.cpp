@@ -604,13 +604,15 @@ TEST_F(RackmonTest, DormantRecovery) {
   EXPECT_EQ(devs[0].mode, ModbusDeviceMode::ACTIVE);
 
   commandTimeout = true;
-  // Monitor for 10 more ticks, each time it is active.
-  // but we are expecting command to have failed
-  mon.monitorTick();
-  devs = mon.listDevices();
-  EXPECT_EQ(devs.size(), 1);
-  EXPECT_EQ(devs[0].mode, ModbusDeviceMode::ACTIVE);
-  mon.monitorTick();
+  // Commands now fail, so the device goes dormant after enough consecutive
+  // failures (ModbusDeviceTest.MakeDormant covers the count). The register's
+  // interval of 0 also has the monitor poll on its own between ticks, so do
+  // not assume how many failures each tick adds; tick until it is dormant.
+  for (int i = 0;
+       i < 10 && mon.listDevices().at(0).mode != ModbusDeviceMode::DORMANT;
+       i++) {
+    mon.monitorTick();
+  }
   devs = mon.listDevices();
   EXPECT_EQ(devs.size(), 1);
   EXPECT_EQ(devs[0].mode, ModbusDeviceMode::DORMANT);
