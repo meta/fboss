@@ -67,7 +67,7 @@ class CmdStreamSubFsdbOperState : public CmdStreamHandler<
         });
   }
 
-  void printOutput(const RetType& result, std::ostream& out = std::cout) {
+  void printOutput(const RetType& result, std::ostream& /* out */ = std::cout) {
     if (!result.contents()) {
       return;
     }
