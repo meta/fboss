@@ -1,4 +1,4 @@
-// Copyright 2021-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #include "Device.h"
 #include <fcntl.h>
 #include <unistd.h>

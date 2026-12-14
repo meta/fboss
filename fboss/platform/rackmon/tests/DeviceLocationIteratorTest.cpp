@@ -1,4 +1,4 @@
-// Copyright 2021-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #include "TestUtils.h"
 
 #if (defined(__llvm__) && (__clang_major__ < 9)) || \

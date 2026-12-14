@@ -1,4 +1,4 @@
-// Copyright 2021-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #include <gtest/gtest.h>
 #include "fboss/platform/rackmon/if/gen-cpp2/rackmonsvc_types.h"
 

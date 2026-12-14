@@ -1,4 +1,4 @@
-// Copyright 2022-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #include <sys/stat.h>
 #include <sstream>
 #if (defined(__llvm__) && (__clang_major__ < 9)) || \

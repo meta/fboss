@@ -1,4 +1,4 @@
-// Copyright 2004-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 
 #include <fb303/FollyLoggingHandler.h>
 #include <folly/logging/Init.h>
