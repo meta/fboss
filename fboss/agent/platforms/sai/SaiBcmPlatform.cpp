@@ -16,9 +16,11 @@
 #include "fboss/lib/platforms/PlatformDescriptor.h"
 
 #include <folly/logging/xlog.h>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <string_view>
 
 DECLARE_bool(disable_looped_fabric_ports);
 
@@ -61,6 +63,13 @@ std::optional<std::string> getCommonYamlConfig(
 // SOC properties pointing at a diag/SOC command file the SDK runs at init.
 constexpr auto kSaiPreinitCmdFile = "sai_preinit_cmd_file";
 constexpr auto kSaiPostinitCmdFile = "sai_postinit_cmd_file";
+
+#if defined(BRCM_SAI_SDK_XGS) && !defined(BRCM_SAI_SDK_GTE_15_4)
+constexpr std::array<std::string_view, 1> kSocPropertiesRemovedBeforeSdk15_4{
+    "sai_tunnel_support"};
+#else
+constexpr std::array<std::string_view, 0> kSocPropertiesRemovedBeforeSdk15_4{};
+#endif
 } // namespace
 
 std::vector<std::pair<std::string, std::string>>
@@ -144,13 +153,17 @@ std::string SaiBcmPlatform::getHwConfig() {
     if (!yamlConfig.empty()) {
       // For HSDK only yamlConfig reaches the SDK, so SOC properties must be
       // injected into the bcm_device.<n>.global section of the yaml.
-      if (supportsDynamicBcmConfig() || !socProperties.empty()) {
+      if (supportsDynamicBcmConfig() || !socProperties.empty() ||
+          !kSocPropertiesRemovedBeforeSdk15_4.empty()) {
         BcmYamlConfig bcmYamlConfig;
         bcmYamlConfig.setBaseConfig(yamlConfig);
         if (supportsDynamicBcmConfig()) {
           auto ports = config()->thrift.sw()->ports().value();
           bcmYamlConfig.modifyCoreMaps(
               getPlatformMapping()->getCorePinMapping(ports));
+        }
+        for (const auto name : kSocPropertiesRemovedBeforeSdk15_4) {
+          bcmYamlConfig.removeGlobalProperty(std::string(name));
         }
         for (const auto& [name, value] : socProperties) {
           bcmYamlConfig.setGlobalProperty(name, value);

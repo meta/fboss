@@ -162,6 +162,12 @@ void BcmYamlConfig::setGlobalProperty(
   globalNode_[name] = value;
 }
 
+void BcmYamlConfig::removeGlobalProperty(const std::string& name) {
+  if (globalNode_.IsMap() && globalNode_.remove(name)) {
+    dirty_ = true;
+  }
+}
+
 std::optional<std::string> BcmYamlConfig::getMmuState() const {
   return getConfigValue<std::string>(thresholdNode_, kHSDKThresholsModeKey);
 }

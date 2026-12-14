@@ -27,6 +27,9 @@ class BcmYamlConfig {
   // property). Creates the bcm_device/0/global structure if it does not exist.
   void setGlobalProperty(const std::string& name, const std::string& value);
 
+  // Remove a property from the bcm_device.<n>.global section, if present.
+  void removeGlobalProperty(const std::string& name);
+
   std::string getConfig();
 
   std::optional<std::string> getMmuState() const;
