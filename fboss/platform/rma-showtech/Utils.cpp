@@ -111,16 +111,7 @@ void Utils::printPortDetails() {
   runFbossCliCmd("interface flaps");
   runFbossCliCmd("interface phy");
   runFbossCliCmd("transceiver");
-  if (!std::filesystem::exists("/etc/ramdisk")) {
-    std::cout << "#### wedge_qsfp_util ####" << std::endl;
-    auto [ret, output] =
-        platformUtils_.execCommand("timeout 30 wedge_qsfp_util");
-    std::cout << output << std::endl;
-    if (ret == 124) {
-      std::cout << "Error: wedge_qsfp_util timed out after 30 seconds"
-                << std::endl;
-    }
-  }
+  runFbossCliCmd("interface transceiver");
 }
 
 void Utils::printSensorDetails() {
