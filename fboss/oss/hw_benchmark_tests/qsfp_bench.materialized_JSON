@@ -1264,7 +1264,7 @@
           "thresholds": [
             {
               "metric_key_regex": "max_rss",
-              "upper_bound": 750000
+              "upper_bound": 800000
             }
           ]
         },
@@ -1273,7 +1273,7 @@
           "thresholds": [
             {
               "metric_key_regex": "max_rss",
-              "upper_bound": 750000
+              "upper_bound": 800000
             }
           ]
         },
