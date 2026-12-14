@@ -1119,7 +1119,7 @@ void ServiceHandler::registerSubscription(
     // check for existing subs by same SubscriberId
     for (const auto& it : activeSubscriptions) {
       for (const auto& subscription : it.second) {
-        if (std::get<0>(key) == subscription.subscriberId()) {
+        if (*info.subscriberId() == subscription.subscriberId()) {
           numSubsForClient++;
         }
       }

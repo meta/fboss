@@ -1,6 +1,7 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
 #include <fb303/ServiceData.h>
+#include <fb303/ThreadCachedServiceData.h>
 #include <gtest/gtest.h>
 #include <latch>
 
@@ -495,6 +496,112 @@ TEST_F(ExpectedSubscriptionsTest, notConfigured_NoCounter) {
   std::map<std::string, int64_t> counters;
   fb303::ServiceData::get()->getCounters(counters);
   EXPECT_EQ(counters.count(counterName(FsdbClient::AGENT)), 0);
+}
+
+class SubscriberReconnectCountersTest : public ::testing::Test {
+ protected:
+  static constexpr auto kSubscriber = "reconnect_sub";
+
+  struct Counters {
+    int64_t connectedSubscriptions;
+    int64_t numSubscribers;
+    int64_t numDisconnectedSubscribers;
+    int64_t disconnectedSubscriber;
+  };
+
+  void SetUp() override {
+    Config thriftCfg;
+    SubscriberConfig sc;
+    sc.trackReconnect() = true;
+    thriftCfg.subscribers()->emplace(kSubscriber, sc);
+    fsdb_ = std::make_unique<FsdbTestServer>(
+        std::make_shared<FsdbConfig>(std::move(thriftCfg)));
+  }
+
+  void TearDown() override {
+    fsdb_.reset();
+  }
+
+  std::unique_ptr<apache::thrift::Client<FsdbService>> createClient(
+      folly::EventBase* evb) {
+    return utils::createFsdbClient(
+        utils::ConnectionOptions("::1", fsdb_->getFsdbPort()), evb);
+  }
+
+  static SubRequest makeRequest() {
+    SubRequest req;
+    RawOperPath p;
+    p.path() = {"agent"};
+    req.paths() = {{0, p}};
+    req.clientId()->client() = FsdbClient::AGENT;
+    req.clientId()->instanceId() = kSubscriber;
+    return req;
+  }
+
+  static int64_t readCounter(const std::string& name) {
+    return fb303::ServiceData::get()
+        ->getCounterIfExists(
+            folly::to<std::string>(
+                fsdb_common_constants::kFsdbServiceHandlerNativeStatsPrefix(),
+                name))
+        .value_or(0);
+  }
+
+  // fb303 counters are process-global, so tests compare against a baseline.
+  static Counters readCounters() {
+    fb303::ThreadCachedServiceData::get()->publishStats();
+    return Counters{
+        readCounter(
+            folly::to<std::string>("connected_subscriptions.", kSubscriber)),
+        readCounter("num_subscribers"),
+        readCounter("num_disconnected_subscribers"),
+        readCounter(
+            folly::to<std::string>("disconnected_subscriber.", kSubscriber)),
+    };
+  }
+
+  void expectCounters(
+      const Counters& baseline,
+      int64_t numSubscriptions,
+      int64_t numSubscribers) {
+    WITH_RETRIES({
+      auto now = readCounters();
+      EXPECT_EVENTUALLY_EQ(
+          now.connectedSubscriptions,
+          baseline.connectedSubscriptions + numSubscriptions);
+      EXPECT_EVENTUALLY_EQ(
+          now.numSubscribers, baseline.numSubscribers + numSubscribers);
+      EXPECT_EVENTUALLY_EQ(
+          now.numDisconnectedSubscribers,
+          baseline.numDisconnectedSubscribers - numSubscribers);
+      EXPECT_EVENTUALLY_EQ(
+          now.disconnectedSubscriber,
+          baseline.disconnectedSubscriber - numSubscribers);
+    });
+  }
+
+  std::unique_ptr<FsdbTestServer> fsdb_;
+};
+
+TEST_F(SubscriberReconnectCountersTest, connectDisconnectCyclesDoNotDrift) {
+  const auto baseline = readCounters();
+  folly::EventBase evb;
+  for (int cycle = 0; cycle < 2; ++cycle) {
+    {
+      auto stateClient = createClient(&evb);
+      auto stateSub = stateClient->sync_subscribeState(makeRequest());
+      expectCounters(baseline, 1, 1);
+      {
+        // A second subscription by the same subscriber is not a new
+        // subscriber.
+        auto statsClient = createClient(&evb);
+        auto statsSub = statsClient->sync_subscribeStats(makeRequest());
+        expectCounters(baseline, 2, 1);
+      }
+      expectCounters(baseline, 1, 1);
+    }
+    expectCounters(baseline, 0, 0);
+  }
 }
 
 } // namespace facebook::fboss::fsdb::test
