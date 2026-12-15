@@ -10,6 +10,7 @@
 #pragma once
 
 #include <functional>
+#include <type_traits>
 
 /*
  * This file contains template helpers for implementing DeltaFunctions.
@@ -21,48 +22,26 @@ namespace DeltaFunctions {
 namespace detail {
 
 /*
- * Helpers for invoking a user-supplied function and returning a LoopAction.
+ * Invoke a user-supplied function and return a LoopAction.
  *
  * If the user-supplied function returns a LoopAction, the return value is
  * passed through.  If the user-supplied function returns void,
  * LoopAction::CONTINUE is returned.
  */
-template <typename Fn, typename... Args>
+template <
+    typename Fn,
+    typename... Args,
+    typename Result = std::invoke_result_t<Fn, Args...>>
 std::enable_if_t<
-    std::is_same<std::invoke_result_t<Fn, Args...>, LoopAction>::value &&
-        !std::is_member_function_pointer<Fn>::value,
+    std::is_void_v<Result> || std::is_same_v<Result, LoopAction>,
     LoopAction>
 invokeFn(const Fn& fn, const Args&... args) {
-  return fn(args...);
-}
-
-template <typename Fn, typename... Args>
-std::enable_if_t<
-    std::is_same<std::invoke_result_t<Fn, Args...>, void>::value &&
-        !std::is_member_function_pointer<Fn>::value,
-    LoopAction>
-invokeFn(const Fn& fn, const Args&... args) {
-  fn(args...);
-  return LoopAction::CONTINUE;
-}
-
-template <typename Fn, typename... Args>
-std::enable_if_t<
-    std::is_same<std::invoke_result_t<Fn, Args...>, LoopAction>::value &&
-        std::is_member_function_pointer<Fn>::value,
-    LoopAction>
-invokeFn(const Fn& fn, const Args&... args) {
-  return std::mem_fn(fn)(args...);
-}
-
-template <typename Fn, typename... Args>
-std::enable_if_t<
-    std::is_same<std::invoke_result_t<Fn, Args...>, void>::value &&
-        std::is_member_function_pointer<Fn>::value,
-    LoopAction>
-invokeFn(const Fn& fn, const Args&... args) {
-  std::mem_fn(fn)(args...);
-  return LoopAction::CONTINUE;
+  if constexpr (std::is_void_v<Result>) {
+    std::invoke(fn, args...);
+    return LoopAction::CONTINUE;
+  } else {
+    return std::invoke(fn, args...);
+  }
 }
 
 /*
