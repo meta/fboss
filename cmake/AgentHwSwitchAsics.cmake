@@ -43,3 +43,22 @@ target_link_libraries(switch_asics
   switch_config_cpp2
   version_util
 )
+
+add_executable(switch_asic_tests
+  fboss/agent/hw/switch_asics/tests/AcceptedValuesTests.cpp
+  fboss/agent/hw/switch_asics/tests/Jericho3AsicTests.cpp
+  fboss/agent/hw/switch_asics/tests/MonitoredObjectFeatureTests.cpp
+  fboss/agent/hw/switch_asics/tests/Qumran4DAsicTests.cpp
+  fboss/agent/hw/switch_asics/tests/SaiSdkVersionTests.cpp
+)
+
+target_link_libraries(switch_asic_tests
+  switch_asics
+  agent_features
+  switch_config_cpp2
+  Folly::folly
+  ${GTEST}
+  ${LIBGMOCK_LIBRARIES}
+)
+
+gtest_discover_tests(switch_asic_tests)
