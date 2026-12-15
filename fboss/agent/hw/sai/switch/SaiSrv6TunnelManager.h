@@ -60,6 +60,7 @@ class SaiSrv6TunnelManager {
   bool isSrv6DecapTunnelSupported() const;
   SaiStore* saiStore_;
   SaiManagerTable* managerTable_;
+  const SaiPlatform* platform_;
   Handles handles_;
   std::optional<std::string> decapTunnelId_;
 };

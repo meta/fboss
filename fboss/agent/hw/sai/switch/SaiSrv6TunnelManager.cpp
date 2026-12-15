@@ -9,6 +9,7 @@
 #include "fboss/agent/hw/sai/switch/SaiQosMapManager.h"
 #include "fboss/agent/hw/sai/switch/SaiRouterInterfaceManager.h"
 #include "fboss/agent/hw/sai/switch/SaiTunnelUtils.h"
+#include "fboss/agent/platforms/sai/SaiPlatform.h"
 #include "fboss/agent/state/Srv6Tunnel.h"
 
 namespace facebook::fboss {
@@ -19,8 +20,8 @@ namespace facebook::fboss {
 SaiSrv6TunnelManager::SaiSrv6TunnelManager(
     SaiStore* saiStore,
     SaiManagerTable* managerTable,
-    SaiPlatform* /*platform*/)
-    : saiStore_(saiStore), managerTable_(managerTable) {}
+    SaiPlatform* platform)
+    : saiStore_(saiStore), managerTable_(managerTable), platform_(platform) {}
 
 SaiSrv6TunnelManager::~SaiSrv6TunnelManager() {}
 
@@ -29,8 +30,8 @@ bool SaiSrv6TunnelManager::isSrv6DecapTunnelSupported() const {
   return true;
 #else
   // TODO(zecheng): only Broadcom XGS SAI SDK >= 15.0 supports SRv6 decap
-  // tunnel creation.
-  return false;
+  // tunnel creation. Fake SAI models it.
+  return platform_->getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_FAKE;
 #endif
 }
 
