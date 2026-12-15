@@ -801,3 +801,145 @@ TEST_F(FakeSaiPipelineTest, MtuErrorTraps) {
   ASSERT_EQ(result.punts.size(), 1);
   EXPECT_EQ(result.punts[0].trapId, mtuTrap);
 }
+
+// --- ACLs ---
+
+TEST_F(FakeSaiPipelineTest, IngressAclDropCountsAndPriority) {
+  setupRouted();
+  auto table = addAclTable();
+  auto counter = fs_->aclCounterManager.create(table);
+  auto& permit = addAclEntry(table, 200);
+  permit.fieldL4DstPortEnable = true;
+  permit.fieldL4DstPortData = 443;
+  permit.fieldL4DstPortMask = 0xFFFF;
+  permit.actionPacketActionEnable = true;
+  permit.actionPacketActionData = SAI_PACKET_ACTION_FORWARD;
+  auto& deny = addAclEntry(table, 100);
+  deny.fieldDstIpV4Enable = true;
+  deny.fieldDstIpV4Data = folly::IPAddressV4("10.0.2.0");
+  deny.fieldDstIpV4Mask = folly::IPAddressV4("255.255.255.0");
+  deny.actionPacketActionEnable = true;
+  deny.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+  deny.actionCounterEnable = true;
+  deny.actionCounterData = counter;
+
+  EXPECT_TRUE(rx(in_, Pkt{}).egress.empty());
+  EXPECT_EQ(fs_->aclCounterManager.get(counter).counterPackets, 1);
+  Pkt https;
+  https.dstPort = 443;
+  EXPECT_EQ(rx(in_, https).egress.size(), 1);
+}
+
+TEST_F(FakeSaiPipelineTest, AclTrapUsesUserTrapAndCopyForwards) {
+  setupRouted();
+  auto table = addAclTable();
+  auto userTrap = fs_->hostIfUserDefinedTrapManager.create(
+      SAI_HOSTIF_USER_DEFINED_TRAP_TYPE_ACL, 1u, sai_object_id_t{0});
+  auto& trap = addAclEntry(table, 100);
+  trap.fieldIpProtocolEnable = true;
+  trap.fieldIpProtocolData = 6;
+  trap.fieldIpProtocolMask = 0xFF;
+  trap.actionPacketActionEnable = true;
+  trap.actionPacketActionData = SAI_PACKET_ACTION_TRAP;
+  trap.actionSetUserTrapEnable = true;
+  trap.actionSetUserTrapData = userTrap;
+  auto& copy = addAclEntry(table, 50);
+  copy.fieldIpProtocolEnable = true;
+  copy.fieldIpProtocolData = 17;
+  copy.fieldIpProtocolMask = 0xFF;
+  copy.actionPacketActionEnable = true;
+  copy.actionPacketActionData = SAI_PACKET_ACTION_COPY;
+
+  Pkt tcp;
+  tcp.proto = 6;
+  auto result = rx(in_, tcp);
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, userTrap);
+
+  result = rx(in_, Pkt{});
+  EXPECT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.punts.size(), 1);
+}
+
+TEST_F(FakeSaiPipelineTest, AclSetDscpAndTcSelectQueue) {
+  setupRouted();
+  auto table = addAclTable();
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldIpTypeEnable = true;
+  entry.fieldIpTypeData = SAI_ACL_IP_TYPE_IPV4ANY;
+  entry.actionSetDSCPEnable = true;
+  entry.actionSetDSCPData = 46;
+  entry.actionSetTCEnable = true;
+  entry.actionSetTCData = 5;
+  auto qosMap = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_TC_TO_QUEUE, std::vector<sai_qos_map_t>{});
+  sai_qos_map_t m{};
+  m.key.tc = 5;
+  m.value.queue_index = 7;
+  fs_->qosMapManager.get(qosMap).mapToValueList.push_back(m);
+  fs_->portManager.get(out_).qosTcToQueueMap = qosMap;
+  fs_->markForwardingDbDirty();
+
+  auto result = rx(in_, Pkt{});
+  ASSERT_EQ(result.egress.size(), 1);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(meta.dscp, 46);
+  EXPECT_TRUE(ipv4ChecksumValid(*result.egress[0].packet, meta.l3Offset));
+  EXPECT_EQ(pipeline().queueCounters(out_, 7).packets, 1);
+}
+
+TEST_F(FakeSaiPipelineTest, AclTableGroupAndRouteUserMeta) {
+  setupRouted();
+  addRoute("10.0.8.0/24", nh_, SAI_PACKET_ACTION_FORWARD, kVr, 42);
+  auto table = addAclTable();
+  auto group = fs_->aclTableGroupManager.create(
+      SAI_ACL_STAGE_INGRESS,
+      std::vector<sai_int32_t>{SAI_ACL_BIND_POINT_TYPE_SWITCH},
+      SAI_ACL_TABLE_GROUP_TYPE_PARALLEL);
+  fs_->aclTableGroupManager.createMember(group, group, table, 1u);
+  fs_->switchManager.get(kSwitchId).setIngressAcl(group);
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldRouteDstUserMetaEnable = true;
+  entry.fieldRouteDstUserMetaData = 42;
+  entry.fieldRouteDstUserMetaMask = 0xFF;
+  entry.actionPacketActionEnable = true;
+  entry.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.8.1");
+  EXPECT_TRUE(rx(in_, p).egress.empty());
+  EXPECT_EQ(rx(in_, Pkt{}).egress.size(), 1);
+}
+
+TEST_F(FakeSaiPipelineTest, EgressAclMatchesOutPort) {
+  setupRouted();
+  auto table = addAclTable(SAI_ACL_STAGE_EGRESS);
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldOutPortEnable = true;
+  entry.fieldOutPortData = out_;
+  entry.actionPacketActionEnable = true;
+  entry.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+  EXPECT_TRUE(rx(in_, Pkt{}).egress.empty());
+  EXPECT_EQ(pipeline().portCounters(out_).outDiscards, 1);
+}
+
+// --- Egress LAG ---
+
+TEST_F(FakeSaiPipelineTest, EgressLagUsesEnabledMembers) {
+  in_ = addPort();
+  addPortRif(in_);
+  auto lag = fs_->lagManager.create();
+  auto m1 = addPort();
+  auto m2 = addPort();
+  fs_->lagManager.createMember(lag, lag, m1, false);
+  fs_->lagManager.createMember(lag, lag, m2, true /* egress disabled */);
+  auto lagRif = addPortRif(lag);
+  addNeighbor(lagRif, "10.0.2.2");
+  addRoute("10.0.2.0/24", addNextHop(lagRif, "10.0.2.2"));
+  for (uint16_t sport = 0; sport < 50; ++sport) {
+    Pkt p;
+    p.srcPort = sport;
+    EXPECT_EQ(rx(in_, p).egress.at(0).port, m1);
+  }
+}
