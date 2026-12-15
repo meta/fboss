@@ -306,6 +306,63 @@ BENCHMARK(Acl_100Rules, iters) {
   runAcl(iters, 100);
 }
 
+BENCHMARK_DRAW_LINE();
+
+BENCHMARK(ForwardingDbBuild_1kRoutes, iters) {
+  folly::BenchmarkSuspender setup;
+  Topology topo;
+  topo.addRoutes(1000, topo.addNextHop());
+  setup.dismiss();
+  for (size_t i = 0; i < iters; ++i) {
+    folly::doNotOptimizeAway(ForwardingDbManager::build(topo.fs()));
+  }
+  setup.rehire();
+}
+
+BENCHMARK(ForwardingDbBuild_100kRoutes, iters) {
+  folly::BenchmarkSuspender setup;
+  Topology topo;
+  topo.addRoutes(100000, topo.addNextHop());
+  setup.dismiss();
+  for (size_t i = 0; i < iters; ++i) {
+    folly::doNotOptimizeAway(ForwardingDbManager::build(topo.fs()));
+  }
+  setup.rehire();
+}
+
+// Programs routes through the SAI route API, then forwards one packet. With
+// a rebuild per SAI call this was quadratic in the route count.
+BENCHMARK(ProgramRoutesViaSaiThenForward_10k, iters) {
+  for (size_t it = 0; it < iters; ++it) {
+    folly::BenchmarkSuspender setup;
+    Topology topo;
+    auto nextHop = topo.addNextHop();
+    sai_route_api_t* routeApi = nullptr;
+    sai_api_query(SAI_API_ROUTE, reinterpret_cast<void**>(&routeApi));
+    auto pkt = makePacket(kRouterMac, 0x0b000005);
+    topo.pipeline().forwardingDb();
+    setup.dismiss();
+
+    for (uint32_t i = 0; i < 10000; ++i) {
+      sai_route_entry_t entry{};
+      entry.switch_id = kSwitchId;
+      entry.vr_id = kVr;
+      entry.destination.addr_family = SAI_IP_ADDR_FAMILY_IPV4;
+      entry.destination.addr.ip4 = htonl(0x0b000000 + (i << 8));
+      entry.destination.mask.ip4 = htonl(0xffffff00);
+      std::array<sai_attribute_t, 2> attrs{};
+      attrs[0].id = SAI_ROUTE_ENTRY_ATTR_PACKET_ACTION;
+      attrs[0].value.s32 = SAI_PACKET_ACTION_FORWARD;
+      attrs[1].id = SAI_ROUTE_ENTRY_ATTR_NEXT_HOP_ID;
+      attrs[1].value.oid = nextHop;
+      routeApi->create_route_entry(&entry, attrs.size(), attrs.data());
+    }
+    auto result = topo.pipeline().processPacket(topo.in(), pkt->clone());
+    folly::doNotOptimizeAway(result);
+    setup.rehire();
+  }
+}
+
 int main(int argc, char** argv) {
   folly::Init init(&argc, &argv);
   folly::runBenchmarks();
