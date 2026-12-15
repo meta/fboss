@@ -45,6 +45,24 @@ inline constexpr uint8_t kIpProtoUdp = 17;
 inline constexpr uint8_t kIpProtoIcmp = 1;
 inline constexpr uint8_t kIpProtoIcmpV6 = 58;
 inline constexpr uint8_t kIpProtoRouting = 43;
+
+// Accessors on a raw IPv4 or IPv6 header; tos is DSCP << 2 | ECN.
+inline uint8_t readTos(const uint8_t* ip, bool v4) {
+  return v4 ? ip[1] : static_cast<uint8_t>((ip[0] << 4) | (ip[1] >> 4));
+}
+
+inline void writeTos(uint8_t* ip, bool v4, uint8_t tos) {
+  if (v4) {
+    ip[1] = tos;
+  } else {
+    ip[0] = (ip[0] & 0xF0) | (tos >> 4);
+    ip[1] = (ip[1] & 0x0F) | static_cast<uint8_t>(tos << 4);
+  }
+}
+
+inline void writeTtl(uint8_t* ip, bool v4, uint8_t ttl) {
+  ip[v4 ? kIPv4TtlOffset : kIPv6HopLimitOffset] = ttl;
+}
 } // namespace fake_pkt
 
 // Header fields extracted once at pipeline entry; later stages never re-parse.

@@ -46,24 +46,6 @@ bool maskedMatch(
   return true;
 }
 
-// Header accessors on a raw IPv4 or IPv6 header.
-uint8_t readTos(const uint8_t* ip, bool v4) {
-  return v4 ? ip[1] : static_cast<uint8_t>((ip[0] << 4) | (ip[1] >> 4));
-}
-
-void writeTos(uint8_t* ip, bool v4, uint8_t tos) {
-  if (v4) {
-    ip[1] = tos;
-  } else {
-    ip[0] = (ip[0] & 0xF0) | (tos >> 4);
-    ip[1] = (ip[1] & 0x0F) | static_cast<uint8_t>(tos << 4);
-  }
-}
-
-void writeTtl(uint8_t* ip, bool v4, uint8_t ttl) {
-  ip[v4 ? kIPv4TtlOffset : kIPv6HopLimitOffset] = ttl;
-}
-
 // Length of the IP packet per its own header, bounded by the bytes present.
 size_t ipPacketLen(const uint8_t* ip, bool v4, size_t avail) {
   size_t len =
