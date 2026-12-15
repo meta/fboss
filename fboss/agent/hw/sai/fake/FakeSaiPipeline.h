@@ -252,6 +252,17 @@ class FakeSaiPipeline {
       size_t numPop,
       uint8_t ttl,
       uint8_t exp);
+  // IP-in-IP tunnels (FakeSaiPipelineTunnel.cpp)
+  const FwdTunnelTerm* FOLLY_NULLABLE
+  matchTunnelTerm(const Context& ctx, const PacketMetadata& meta) const;
+  // Strips the outer header and moves the packet to the overlay router
+  // interface. Returns null if the packet was dropped.
+  std::unique_ptr<folly::IOBuf> decapIpInIp(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdTunnelTerm& term);
+
   uint32_t hashMpls(
       const FwdHash& v4,
       const FwdHash& v6,

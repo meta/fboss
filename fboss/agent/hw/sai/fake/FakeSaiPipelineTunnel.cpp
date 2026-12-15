@@ -18,6 +18,85 @@ using namespace fake_pkt;
 
 namespace {
 
+constexpr uint8_t kIpProtoIpInIp = 4;
+constexpr uint8_t kIpProtoIpv6InIp = 41;
+
+constexpr uint8_t kEcnNotEct = 0;
+constexpr uint8_t kEcnEct1 = 1;
+constexpr uint8_t kEcnEct0 = 2;
+constexpr uint8_t kEcnCe = 3;
+
+bool maskedMatch(
+    const folly::IPAddress& ip,
+    const folly::IPAddress& value,
+    const folly::IPAddress& mask) {
+  if (ip.isV4() != value.isV4() || mask.byteCount() != ip.byteCount()) {
+    return false;
+  }
+  for (size_t i = 0; i < ip.byteCount(); ++i) {
+    if ((ip.bytes()[i] & mask.bytes()[i]) !=
+        (value.bytes()[i] & mask.bytes()[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Header accessors on a raw IPv4 or IPv6 header.
+uint8_t readTos(const uint8_t* ip, bool v4) {
+  return v4 ? ip[1] : static_cast<uint8_t>((ip[0] << 4) | (ip[1] >> 4));
+}
+
+void writeTos(uint8_t* ip, bool v4, uint8_t tos) {
+  if (v4) {
+    ip[1] = tos;
+  } else {
+    ip[0] = (ip[0] & 0xF0) | (tos >> 4);
+    ip[1] = (ip[1] & 0x0F) | static_cast<uint8_t>(tos << 4);
+  }
+}
+
+void writeTtl(uint8_t* ip, bool v4, uint8_t ttl) {
+  ip[v4 ? kIPv4TtlOffset : kIPv6HopLimitOffset] = ttl;
+}
+
+// Length of the IP packet per its own header, bounded by the bytes present.
+size_t ipPacketLen(const uint8_t* ip, bool v4, size_t avail) {
+  size_t len =
+      v4 ? ((ip[2] << 8) | ip[3]) : kIPv6HeaderLen + ((ip[4] << 8) | ip[5]);
+  return std::min(len, avail);
+}
+
+// Copies the L2 header (MACs and any VLAN tag) of pkt with a new ethertype.
+std::unique_ptr<folly::IOBuf> withL2Header(
+    const folly::IOBuf& pkt,
+    size_t l2Len,
+    bool v4,
+    size_t payloadLen) {
+  auto out = folly::IOBuf::create(l2Len + payloadLen);
+  uint8_t* dst = out->writableData();
+  std::memcpy(dst, pkt.data(), l2Len - 2);
+  uint16_t etherType = v4 ? kEtherTypeIPv4 : kEtherTypeIPv6;
+  dst[l2Len - 2] = etherType >> 8;
+  dst[l2Len - 1] = etherType & 0xFF;
+  out->append(l2Len + payloadLen);
+  return out;
+}
+
+// RFC 6040 section 4.2; nullopt means drop.
+std::optional<uint8_t> decapEcn(uint8_t outer, uint8_t inner) {
+  if (outer == kEcnCe) {
+    if (inner == kEcnNotEct) {
+      return std::nullopt;
+    }
+    return kEcnCe;
+  }
+  if (outer == kEcnEct1 && inner == kEcnEct0) {
+    return kEcnEct1;
+  }
+  return inner;
+}
+
 folly::IPAddress hostMask(const folly::IPAddress& ip) {
   return ip.isV4()
       ? folly::IPAddress("255.255.255.255")
@@ -119,6 +198,84 @@ void compileIpInIpTunnels(ForwardingDb& db, const FakeSai& fs) {
         };
         return key(a) < key(b);
       });
+}
+
+// --- Tunnel termination table ---
+
+const FwdTunnelTerm* FOLLY_NULLABLE FakeSaiPipeline::matchTunnelTerm(
+    const Context& ctx,
+    const PacketMetadata& meta) const {
+  const auto& terms = ctx.db.tunnelTerms;
+  if (terms.empty() || meta.isFragment ||
+      (meta.ipProto != kIpProtoIpInIp && meta.ipProto != kIpProtoIpv6InIp)) {
+    return nullptr;
+  }
+  auto vr = ctx.vr();
+  for (const auto& term : terms) {
+    if (term.vr != vr || !maskedMatch(meta.dstIP, term.dstIp, term.dstMask)) {
+      continue;
+    }
+    if (term.srcIp && !maskedMatch(meta.srcIP, *term.srcIp, term.srcMask)) {
+      continue;
+    }
+    return &term;
+  }
+  return nullptr;
+}
+
+std::unique_ptr<folly::IOBuf> FakeSaiPipeline::decapIpInIp(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    const FwdTunnelTerm& term) {
+  const auto& tunnel = ctx.db.ipInIpTunnels.at(term.tunnel);
+  pkt->coalesce();
+  const uint8_t* data = pkt->data();
+  const uint8_t* outer = data + meta.l3Offset;
+  size_t outerEnd =
+      meta.l3Offset + ipPacketLen(outer, meta.isIPv4, meta.l3Len());
+  bool innerV4 = meta.ipProto == kIpProtoIpInIp;
+  size_t innerLen = outerEnd > meta.l4Offset ? outerEnd - meta.l4Offset : 0;
+  if (innerLen < (innerV4 ? kIPv4MinHeaderLen : kIPv6HeaderLen) ||
+      (data[meta.l4Offset] >> 4) != (innerV4 ? 4 : 6)) {
+    drop(ctx, "malformed IP-in-IP packet");
+    return nullptr;
+  }
+  uint8_t outerTos = readTos(outer, meta.isIPv4);
+
+  size_t l2Len = meta.l3Offset;
+  auto out = withL2Header(*pkt, l2Len, innerV4, innerLen);
+  uint8_t* inner = out->writableData() + l2Len;
+  std::memcpy(inner, data + meta.l4Offset, innerLen);
+
+  uint8_t innerTos = readTos(inner, innerV4);
+  uint8_t dscp = tunnel.decapDscpMode == SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL
+      ? outerTos >> 2
+      : innerTos >> 2;
+  uint8_t ecn = innerTos & 0x03;
+  if (tunnel.decapEcnMode == SAI_TUNNEL_DECAP_ECN_MODE_STANDARD) {
+    auto result = decapEcn(outerTos & 0x03, ecn);
+    if (!result) {
+      drop(ctx, "IP-in-IP decap: CE outer over not-ECT inner");
+      return nullptr;
+    }
+    ecn = *result;
+  } else if (tunnel.decapEcnMode == SAI_TUNNEL_DECAP_ECN_MODE_COPY_FROM_OUTER) {
+    ecn = outerTos & 0x03;
+  }
+  writeTos(inner, innerV4, static_cast<uint8_t>((dscp << 2) | ecn));
+  if (tunnel.decapTtlMode == SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL) {
+    writeTtl(inner, innerV4, meta.ttl);
+  }
+  if (innerV4) {
+    recalcIPv4Checksum(*out, l2Len);
+  }
+
+  meta = parsePacket(*out);
+  if (ctx.db.rifs.count(tunnel.overlayRif)) {
+    ctx.ingressRif = tunnel.overlayRif;
+  }
+  return out;
 }
 
 } // namespace facebook::fboss

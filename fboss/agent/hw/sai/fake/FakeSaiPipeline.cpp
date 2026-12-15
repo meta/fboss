@@ -1097,6 +1097,16 @@ void FakeSaiPipeline::routerFlow(
     forwardToNextHop(ctx, std::move(pkt), meta, ctx.redirect);
     return;
   }
+  if (const auto* term = matchTunnelTerm(ctx, meta)) {
+    pkt = decapIpInIp(ctx, std::move(pkt), meta, *term);
+    if (!pkt) {
+      return;
+    }
+    if (meta.dstIP.isMulticast()) {
+      drop(ctx, "IP multicast not modeled");
+      return;
+    }
+  }
   routeAndForward(ctx, std::move(pkt), meta);
 }
 
