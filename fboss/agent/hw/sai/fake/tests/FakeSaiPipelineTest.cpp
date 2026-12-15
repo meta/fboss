@@ -1772,6 +1772,56 @@ TEST_F(FakeSaiMplsTest, LabelPushReplacesIngressLabel) {
       labelsOf(*result.egress[0].packet),
       (std::vector<WireLabel>{{202, 0, 1, false}, {201, 0, 1, true}}));
 }
+
+// --- MPLS label push from IP routes ---
+
+TEST_F(FakeSaiMplsTest, IpRoutePushesLabels) {
+  setupRouted();
+  addRoute("10.0.9.0/24", addMplsNextHop(outRif_, "10.0.2.2", {101}));
+  auto twoLabels = addMplsNextHop(outRif_, "10.0.2.2", {101, 102});
+  addRoute("10.0.10.0/24", twoLabels);
+  addRoute("2401::/64", twoLabels);
+
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.9.1");
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  const auto& single = *result.egress[0].packet;
+  EXPECT_EQ(labelsOf(single), (std::vector<WireLabel>{{101, 0, 63, true}}));
+  auto meta = parsePacket(single);
+  EXPECT_EQ(meta.etherType, 0x8847);
+  EXPECT_EQ(meta.mplsInnerIpVersion, 4);
+  EXPECT_EQ(meta.ttl, 63);
+  EXPECT_EQ(meta.dstMac, kNbrMac);
+  EXPECT_TRUE(ipv4ChecksumValid(single, meta.mplsPayloadOffset()));
+
+  // The SAI label stack is bottom first: 102 is outermost on the wire
+  p.dstIp = folly::IPAddress("10.0.10.1");
+  result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(
+      labelsOf(*result.egress[0].packet),
+      (std::vector<WireLabel>{{102, 0, 63, false}, {101, 0, 63, true}}));
+
+  Pkt v6;
+  v6.etherType = 0x86DD;
+  v6.srcIp = folly::IPAddress("2001:db8::9");
+  v6.dstIp = folly::IPAddress("2401::1");
+  v6.ttl = 255;
+  result = rx(in_, v6);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(
+      labelsOf(*result.egress[0].packet),
+      (std::vector<WireLabel>{{102, 0, 254, false}, {101, 0, 254, true}}));
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).mplsInnerIpVersion, 6);
+
+  p.ttl = 1;
+  result = rx(in_, p);
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "TTL expired");
+}
+
 // --- MPLS TTL, misses and ECMP ---
 
 TEST_F(FakeSaiMplsTest, MplsTtlExpiryTrapsOrDrops) {
@@ -1805,4 +1855,49 @@ TEST_F(FakeSaiMplsTest, LabelMissAndUnresolvedEntryDrop) {
   result = rxMpls(in_, {{1102, 0, 64}});
   ASSERT_EQ(result.drops.size(), 1);
   EXPECT_EQ(result.drops[0], "in-segment entry without next hop");
+}
+
+TEST_F(FakeSaiMplsTest, EcmpOverMplsNextHops) {
+  setupRouted();
+  auto nhg = fs_->nextHopGroupManager.create(SAI_NEXT_HOP_GROUP_TYPE_ECMP);
+  folly::F14FastMap<sai_object_id_t, uint32_t> portLabel;
+  for (uint32_t i = 0; i < 4; ++i) {
+    auto port = addPort();
+    auto rif = addPortRif(port);
+    auto ip = "10.1." + std::to_string(i) + ".2";
+    addNeighbor(rif, ip);
+    fs_->nextHopGroupManager.createMember(
+        nhg,
+        nhg,
+        addMplsNextHop(rif, ip, {100 + i}),
+        std::optional<sai_uint32_t>{});
+    portLabel[port] = 100 + i;
+  }
+  fs_->markForwardingDbDirty();
+  addRoute("10.9.0.0/16", nhg);
+  addInSeg(1101, nhg);
+
+  std::set<sai_object_id_t> pushed;
+  std::set<sai_object_id_t> swapped;
+  for (uint16_t sport = 1000; sport < 1200; ++sport) {
+    Pkt p;
+    p.dstIp = folly::IPAddress("10.9.0.1");
+    p.srcPort = sport;
+    auto result = rx(in_, p);
+    ASSERT_EQ(result.egress.size(), 1);
+    auto port = result.egress[0].port;
+    EXPECT_EQ(
+        labelsOf(*result.egress[0].packet).at(0).label, portLabel.at(port));
+    pushed.insert(port);
+
+    // In-segment ECMP hashes the IP payload under the label
+    result = rxMpls(in_, {{1101, 0, 64}}, p);
+    ASSERT_EQ(result.egress.size(), 1);
+    port = result.egress[0].port;
+    EXPECT_EQ(
+        labelsOf(*result.egress[0].packet).at(0).label, portLabel.at(port));
+    swapped.insert(port);
+  }
+  EXPECT_EQ(pushed.size(), 4u);
+  EXPECT_EQ(swapped.size(), 4u);
 }

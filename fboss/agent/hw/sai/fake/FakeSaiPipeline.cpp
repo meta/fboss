@@ -1109,6 +1109,10 @@ void FakeSaiPipeline::routerFlow(
     drop(ctx, "next hop not found");
     return;
   }
+  if (nhIt->second.type == SAI_NEXT_HOP_TYPE_MPLS) {
+    pushLabels(ctx, std::move(pkt), meta, nhIt->second);
+    return;
+  }
   if (nhIt->second.type != SAI_NEXT_HOP_TYPE_IP) {
     drop(ctx, "next hop type not modeled");
     return;

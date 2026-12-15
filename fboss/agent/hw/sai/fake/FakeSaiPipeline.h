@@ -216,6 +216,11 @@ class FakeSaiPipeline {
       Context& ctx,
       std::unique_ptr<folly::IOBuf> pkt,
       PacketMetadata& meta);
+  void pushLabels(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdNextHop& nextHop);
   void mplsEgress(
       Context& ctx,
       std::unique_ptr<folly::IOBuf> pkt,

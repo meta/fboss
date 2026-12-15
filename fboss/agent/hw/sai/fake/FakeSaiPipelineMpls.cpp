@@ -304,6 +304,38 @@ void FakeSaiPipeline::mplsFlow(
       egressExp(db, ctx.tc, meta.mplsExp));
 }
 
+void FakeSaiPipeline::pushLabels(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    const FwdNextHop& nextHop) {
+  if (nextHop.labelStack.empty()) {
+    routeToNeighbor(
+        ctx,
+        std::move(pkt),
+        meta,
+        nextHop.rif,
+        nextHop.ip,
+        nextHop.disableTtlDecrement);
+    return;
+  }
+  // Uniform TTL mode: the pushed labels copy the decremented IP TTL
+  uint8_t ttl = meta.ttl;
+  if (!nextHop.disableTtlDecrement) {
+    if (ttl <= 1) {
+      applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+      return;
+    }
+    --ttl;
+    pkt->unshare();
+    pkt->coalesce();
+    setIpTtl(*pkt, meta.l3Offset, meta.isIPv4, ttl);
+    meta.ttl = ttl;
+  }
+  mplsEgress(
+      ctx, std::move(pkt), meta, nextHop, 0, ttl, egressExp(ctx.db, ctx.tc, 0));
+}
+
 void FakeSaiPipeline::mplsEgress(
     Context& ctx,
     std::unique_ptr<folly::IOBuf> pkt,
