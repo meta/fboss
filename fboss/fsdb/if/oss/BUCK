@@ -37,6 +37,7 @@ thrift_library(
         "//fboss/agent:agent_stats",
         "//fboss/agent:switch_reachability",
         "//fboss/agent:switch_state",
+        "//fboss/fsdb/if:fb303_snapshot",
         "//fboss/fsdb/if:fsdb_common",
         "//fboss/fsdb/if/te_srv6_agent:stats",
         "//fboss/lib/phy:phy",
@@ -61,6 +62,7 @@ cpp_library(
         "//fboss/agent:agent_stats-cpp2-types",
         "//fboss/agent:switch_reachability-cpp2-types",
         "//fboss/agent:switch_state-cpp2-types",
+        "//fboss/fsdb/if:fb303_snapshot-cpp2-types",
         "//fboss/fsdb/if:fsdb_common-cpp2-types",
         "//fboss/fsdb/if/te_srv6_agent:stats-cpp2-types",
         "//fboss/lib/phy:phy-cpp2-types",
@@ -133,6 +135,7 @@ ci_sandcastle(
     ci_srcs = [
         # The FSDB model thrift, header, and sync script
         "fbcode/fboss/fsdb/if/oss/**",
+        "fbcode/fboss/fsdb/if/fb303_snapshot.thrift",
         "fbcode/fboss/fsdb/if/fsdb_common.thrift",
         "fbcode/fboss/fsdb/if/te_srv6_agent/**",
         # Agent thrift files included by fsdb_model.thrift

@@ -19,6 +19,7 @@
 #include <fboss/agent/gen-cpp2/switch_reachability_types.h>
 #include <fboss/qsfp_service/if/gen-cpp2/qsfp_state_types.h>
 #include <fboss/qsfp_service/if/gen-cpp2/qsfp_stats_types.h>
+#include <fboss/fsdb/if/gen-cpp2/fb303_snapshot_types.h>
 #include <fboss/fsdb/if/gen-cpp2/fsdb_common_types.h>
 #include <fboss/fsdb/if/te_srv6_agent/gen-cpp2/te_srv6_agent_stats_types.h>
 #include <fboss/lib/phy/gen-cpp2/phy_types.h>
@@ -12631,6 +12632,7 @@ class ChildThriftPath<::facebook::fboss::fsdb::FsdbOperStatsRoot, ::facebook::fb
     STRUCT_CHILD_GETTERS(qsfp_service, 3);
     STRUCT_CHILD_GETTERS(sensor_service, 4);
     STRUCT_CHILD_GETTERS(te_srv6_agent, 5);
+    STRUCT_CHILD_GETTERS(fb303, 6);
 };
 
 
@@ -12996,6 +12998,35 @@ class ChildThriftPath<::facebook::fboss::HwPortStats, ::facebook::fboss::fsdb::F
     STRUCT_CHILD_GETTERS(fabricLinkMonitoringNoPendingSeqNumPackets_, 125);
     STRUCT_CHILD_GETTERS(pgSharedWatermarkBytes_, 126);
     STRUCT_CHILD_GETTERS(pgHeadroomWatermarkBytes_, 127);
+};
+
+
+template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::fsdb::Fb303Snapshot, ::facebook::fboss::fsdb::FsdbOperStatsRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::fsdb::Fb303Snapshot,
+    ::facebook::fboss::fsdb::FsdbOperStatsRoot,
+    Parent,
+    ::facebook::fboss::fsdb::Fb303Snapshot> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::fsdb::Fb303Snapshot>>,
+      "ChildThriftPath<::facebook::fboss::fsdb::Fb303Snapshot> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::fsdb::Fb303Snapshot.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::fsdb::Fb303Snapshot,
+    ::facebook::fboss::fsdb::FsdbOperStatsRoot,
+    Parent,
+    ::facebook::fboss::fsdb::Fb303Snapshot>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(processes, 1);
 };
 
 
@@ -14062,6 +14093,39 @@ class ChildThriftPath<::facebook::fboss::mka::MacsecPortStats, ::facebook::fboss
     STRUCT_CHILD_GETTERS(outTooLongDroppedPkts, 30);
     STRUCT_CHILD_GETTERS(outCurrentXpn, 31);
     STRUCT_CHILD_GETTERS(noMacsecTagPkts, 45);
+};
+
+
+template<typename Parent, typename Tag>
+class ChildThriftPath<::facebook::fboss::fsdb::Fb303ProcessSnapshot, ::facebook::fboss::fsdb::FsdbOperStatsRoot, Parent, Tag> :
+  public StructuredThriftPath<
+    ::facebook::fboss::fsdb::Fb303ProcessSnapshot,
+    ::facebook::fboss::fsdb::FsdbOperStatsRoot,
+    Parent,
+    ::facebook::fboss::fsdb::Fb303ProcessSnapshot> {
+  static_assert(
+      ::std::is_same_v<
+          detail::unwrap_type_tag_t<Tag>,
+          ::apache::thrift::type::infer_tag<::facebook::fboss::fsdb::Fb303ProcessSnapshot>>,
+      "ChildThriftPath<::facebook::fboss::fsdb::Fb303ProcessSnapshot> specialization instantiated with a Tag "
+      "that does not describe ::facebook::fboss::fsdb::Fb303ProcessSnapshot.");
+
+ public:
+  using Self = StructuredThriftPath<
+    ::facebook::fboss::fsdb::Fb303ProcessSnapshot,
+    ::facebook::fboss::fsdb::FsdbOperStatsRoot,
+    Parent,
+    ::facebook::fboss::fsdb::Fb303ProcessSnapshot>;
+
+  template <typename Name>
+  using TypeFor = typename Self::template TypeFor<Name>;
+  using Self::Self;
+  
+    STRUCT_CHILD_GETTERS(answered, 1);
+    STRUCT_CHILD_GETTERS(status, 2);
+    STRUCT_CHILD_GETTERS(aliveSince, 3);
+    STRUCT_CHILD_GETTERS(counters, 4);
+    STRUCT_CHILD_GETTERS(pollTimeMs, 5);
 };
 
 

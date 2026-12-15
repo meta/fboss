@@ -217,6 +217,7 @@ thrift_add_library(
     agent_stats_cpp2
     bgp_config_cpp2
     bgp_route_types_cpp2
+    fb303_snapshot_cpp2
     fsdb_common_cpp2
     rib_policy_cpp2
     switch_reachability_cpp2

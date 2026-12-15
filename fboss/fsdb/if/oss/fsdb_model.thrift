@@ -10,6 +10,7 @@ include "fboss/agent/switch_state.thrift"
 include "fboss/agent/switch_reachability.thrift"
 include "fboss/qsfp_service/if/qsfp_state.thrift"
 include "fboss/qsfp_service/if/qsfp_stats.thrift"
+include "fboss/fsdb/if/fb303_snapshot.thrift"
 include "fboss/fsdb/if/fsdb_common.thrift"
 include "fboss/fsdb/if/te_srv6_agent/te_srv6_agent_stats.thrift"
 include "fboss/lib/phy/phy.thrift"
@@ -65,4 +66,5 @@ struct FsdbOperStatsRoot {
   3: qsfp_stats.QsfpStats qsfp_service;
   4: sensor_service_stats.SensorServiceStats sensor_service;
   5: te_srv6_agent_stats.TeSrv6AgentStats te_srv6_agent;
+  6: fb303_snapshot.Fb303Snapshot fb303;
 }
