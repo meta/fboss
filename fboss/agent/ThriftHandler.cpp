@@ -941,7 +941,7 @@ void validateNextHopVrfs(
     if (nhopVrf == routeVrf) {
       continue;
     }
-    if (apache::thrift::get_pointer(nhop.address()->ifName())) {
+    if (nhop.address()->ifName().has_value()) {
       throw FbossError(
           "Interface scoped next hop ",
           address,

@@ -374,7 +374,7 @@ std::string getDrainStateChangedStr(
 
 std::string getAsicSdkVersion(const std::optional<SdkVersion>& sdkVersion) {
   return sdkVersion.has_value()
-      ? (apache::thrift::get_pointer(sdkVersion.value().asicSdk()) != nullptr
+      ? (sdkVersion.value().asicSdk().has_value()
              ? *(apache::thrift::get_pointer(sdkVersion.value().asicSdk()))
              : std::string("Not found"))
       : std::string("Not found");
