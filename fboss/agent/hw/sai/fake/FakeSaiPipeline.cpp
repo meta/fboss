@@ -438,6 +438,31 @@ bool aclEntryMatches(
           e.fieldNeighborDstUserMetaMask)) {
     return false;
   }
+  if (e.fieldAclRangeTypeEnable) {
+    for (auto rangeId : e.fieldAclRangeTypeData) {
+      auto it = db.aclRanges.find(rangeId);
+      if (it == db.aclRanges.end()) {
+        return false;
+      }
+      uint32_t value = 0;
+      switch (it->second.type) {
+        case SAI_ACL_RANGE_TYPE_L4_SRC_PORT_RANGE:
+          value = meta.l4SrcPort;
+          break;
+        case SAI_ACL_RANGE_TYPE_L4_DST_PORT_RANGE:
+          value = meta.l4DstPort;
+          break;
+        case SAI_ACL_RANGE_TYPE_PACKET_LENGTH:
+          value = static_cast<uint32_t>(meta.pktLen);
+          break;
+        default:
+          return false;
+      }
+      if (value < it->second.limit.min || value > it->second.limit.max) {
+        return false;
+      }
+    }
+  }
   return true;
 }
 
