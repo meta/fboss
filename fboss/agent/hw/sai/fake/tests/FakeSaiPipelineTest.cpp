@@ -1461,3 +1461,46 @@ TEST_F(FakeSaiMirrorTest, SflowSamplesToMirrorSession) {
   EXPECT_EQ(
       std::vector<uint8_t>(b.begin() + kUdpOffset + 8, b.end()), original);
 }
+
+TEST_F(FakeSaiMirrorTest, AclIngressMirrorCopiesEvenWhenDropping) {
+  auto session = addSpan();
+  auto table = addAclTable();
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldL4DstPortEnable = true;
+  entry.fieldL4DstPortData = 443;
+  entry.fieldL4DstPortMask = 0xFFFF;
+  entry.actionMirrorIngressEnable = true;
+  entry.actionMirrorIngressData = {session};
+
+  Pkt https;
+  https.dstPort = 443;
+  auto result = rx(in_, https);
+  EXPECT_EQ(egressOn(result, out_).size(), 1);
+  auto copies = egressOn(result, monitor_);
+  ASSERT_EQ(copies.size(), 1);
+  EXPECT_EQ(bytesOf(*copies[0]->packet), bytesOf(*https.build()));
+  EXPECT_TRUE(egressOn(rx(in_, Pkt{}), monitor_).empty());
+
+  entry.actionPacketActionEnable = true;
+  entry.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+  fs_->markForwardingDbDirty();
+  result = rx(in_, https);
+  EXPECT_TRUE(egressOn(result, out_).empty());
+  EXPECT_EQ(egressOn(result, monitor_).size(), 1);
+}
+
+TEST_F(FakeSaiMirrorTest, AclEgressMirrorCopiesRewrittenPacket) {
+  auto session = addSpan();
+  auto table = addAclTable();
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldIpTypeEnable = true;
+  entry.fieldIpTypeData = SAI_ACL_IP_TYPE_IPV4ANY;
+  entry.actionMirrorEgressEnable = true;
+  entry.actionMirrorEgressData = {session};
+  auto result = rx(in_, Pkt{});
+  auto forwarded = egressOn(result, out_);
+  auto copies = egressOn(result, monitor_);
+  ASSERT_EQ(forwarded.size(), 1);
+  ASSERT_EQ(copies.size(), 1);
+  EXPECT_EQ(bytesOf(*copies[0]->packet), bytesOf(*forwarded[0]->packet));
+}
