@@ -119,6 +119,9 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
       return true;
     // Features not expected to work on SIM
+    case HwAsic::Feature::HASH_FIELDS_CUSTOMIZATION:
+    case HwAsic::Feature::ECMP_HASH_V4:
+    case HwAsic::Feature::ECMP_HASH_V6:
     case HwAsic::Feature::SHARED_INGRESS_EGRESS_BUFFER_POOL:
     case HwAsic::Feature::BUFFER_POOL:
     case HwAsic::Feature::PFC:
@@ -197,10 +200,6 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::RX_SNR:
     case HwAsic::Feature::FEC_CORRECTED_BITS:
     case HwAsic::Feature::ROUTE_COUNTERS:
-    // J3-AI natively supports hashing. So hash configuration is not supported.
-    case HwAsic::Feature::HASH_FIELDS_CUSTOMIZATION:
-    case HwAsic::Feature::ECMP_HASH_V4:
-    case HwAsic::Feature::ECMP_HASH_V6:
     case HwAsic::Feature::TRAFFIC_HASHING:
     case HwAsic::Feature::PORT_WRED_COUNTER:
     case HwAsic::Feature::DTL_WATERMARK_COUNTER:
