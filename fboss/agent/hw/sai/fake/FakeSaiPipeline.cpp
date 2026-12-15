@@ -85,6 +85,21 @@ void decrementTtl(folly::IOBuf& pkt, const PacketMetadata& meta) {
   }
 }
 
+void writeDscp(folly::IOBuf& pkt, PacketMetadata& meta, uint8_t dscp) {
+  pkt.unshare();
+  pkt.coalesce();
+  auto* l3 = pkt.writableData() + meta.l3Offset;
+  if (meta.isIPv4) {
+    l3[1] = (dscp << 2) | (l3[1] & 0x03);
+    recalcIPv4Checksum(pkt, meta.l3Offset);
+  } else if (meta.isIPv6) {
+    uint8_t tclass = (dscp << 2) | (((l3[0] << 4) | (l3[1] >> 4)) & 0x03);
+    l3[0] = (l3[0] & 0xF0) | (tclass >> 4);
+    l3[1] = (l3[1] & 0x0F) | (tclass << 4);
+  }
+  meta.dscp = dscp;
+}
+
 // Adds, rewrites or strips the 802.1Q tag to match the egress member.
 std::unique_ptr<folly::IOBuf> setVlanTag(
     std::unique_ptr<folly::IOBuf> pkt,
@@ -745,6 +760,12 @@ FakeSaiPipeline::AclDecision FakeSaiPipeline::evaluateAcls(
             break;
         }
       }
+      if (entry.actionSetTCEnable) {
+        decision.tc = entry.actionSetTCData;
+      }
+      if (entry.actionSetDSCPEnable) {
+        decision.dscp = entry.actionSetDSCPData;
+      }
       if (entry.actionSetUserTrapEnable) {
         decision.userTrap = entry.actionSetUserTrapData;
       }
@@ -771,6 +792,12 @@ bool FakeSaiPipeline::applyIngressAcls(
   if (decision.drop) {
     drop(ctx, "ingress ACL drop");
     return false;
+  }
+  if (decision.tc) {
+    ctx.tc = *decision.tc;
+  }
+  if (decision.dscp) {
+    writeDscp(pkt, meta, *decision.dscp);
   }
   if (decision.trap) {
     punt(ctx, decision.userTrap, pkt);
