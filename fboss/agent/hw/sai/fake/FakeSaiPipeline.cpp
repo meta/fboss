@@ -286,6 +286,35 @@ bool aclEntryMatches(
             e.fieldIpv6NextHeaderMask))) {
     return false;
   }
+  if (e.fieldTcpFlagsEnable &&
+      !(meta.ipProto == kIpProtoTcp &&
+        maskedEq(meta.tcpFlags, e.fieldTcpFlagsData, e.fieldTcpFlagsMask))) {
+    return false;
+  }
+  if (e.fieldIcmpV4TypeEnable &&
+      !(meta.isIPv4 && meta.ipProto == kIpProtoIcmp &&
+        maskedEq(
+            meta.icmpType, e.fieldIcmpV4TypeData, e.fieldIcmpV4TypeMask))) {
+    return false;
+  }
+  if (e.fieldIcmpV4CodeEnable &&
+      !(meta.isIPv4 && meta.ipProto == kIpProtoIcmp &&
+        maskedEq(
+            meta.icmpCode, e.fieldIcmpV4CodeData, e.fieldIcmpV4CodeMask))) {
+    return false;
+  }
+  if (e.fieldIcmpV6TypeEnable &&
+      !(meta.isIPv6 && meta.ipProto == kIpProtoIcmpV6 &&
+        maskedEq(
+            meta.icmpType, e.fieldIcmpV6TypeData, e.fieldIcmpV6TypeMask))) {
+    return false;
+  }
+  if (e.fieldIcmpV6CodeEnable &&
+      !(meta.isIPv6 && meta.ipProto == kIpProtoIcmpV6 &&
+        maskedEq(
+            meta.icmpCode, e.fieldIcmpV6CodeData, e.fieldIcmpV6CodeMask))) {
+    return false;
+  }
   if (e.fieldDscpEnable &&
       !((meta.isIPv4 || meta.isIPv6) &&
         maskedEq(meta.dscp, e.fieldDscpData, e.fieldDscpMask))) {
