@@ -2666,6 +2666,7 @@ std::string l3Bytes(const folly::IOBuf& frame) {
       reinterpret_cast<const char*>(copy->data() + meta.l3Offset),
       copy->length() - meta.l3Offset);
 }
+
 uint32_t flowLabel(const folly::IOBuf& pkt) {
   auto meta = parsePacket(pkt);
   auto copy = pkt.clone();
@@ -3037,6 +3038,30 @@ TEST_F(FakeSaiSrv6Test, Udt46DecapsIntoVrf) {
 }
 #endif
 
+TEST_F(FakeSaiSrv6Test, B6EncapsRedReplacesOuterHeader) {
+  addMySid(
+      "fc00:100:1::",
+      0,
+      16,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_B6_ENCAPS_RED,
+      addSrv6Path({"3001:db8:4:5:6::"}));
+  Pkt inner;
+  auto result = rx(
+      in_,
+      srv6Frame(inner, folly::IPAddressV6("fc00:100:1::"), {}, 0, 24, 42 << 2));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  auto outer = parsePacket(pkt);
+  EXPECT_EQ(outer.dstIP, folly::IPAddress("3001:db8:4:5:6::"));
+  EXPECT_EQ(outer.srcIP, folly::IPAddress(kTunnelSrc));
+  EXPECT_FALSE(outer.hasSrh);
+  EXPECT_EQ(outer.ipProto, 4);
+  EXPECT_EQ(outer.ttl, 23);
+  EXPECT_EQ(outer.dscp, 42);
+  EXPECT_EQ(l3Bytes(*innerFrame(pkt)), l3Bytes(*inner.build()));
+}
+
 TEST_F(FakeSaiSrv6Test, MySidDropActionAndUnclaimedSid) {
   addMySid(
       "fdad:ffff:1::",
@@ -3114,4 +3139,5 @@ TEST_F(FakeSaiSrv6Test, ShiftWithHopLimitOneTraps) {
   ASSERT_EQ(result.punts.size(), 1);
   EXPECT_EQ(result.punts[0].trapId, ttlTrap);
 }
+
 #endif

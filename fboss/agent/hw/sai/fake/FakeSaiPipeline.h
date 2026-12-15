@@ -314,6 +314,12 @@ class FakeSaiPipeline {
       std::unique_ptr<folly::IOBuf> pkt,
       PacketMetadata& meta,
       const FwdMySid& entry);
+  // End.B6.Encaps.Red
+  void srv6BindingEncap(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdMySid& entry);
 
   FakeSai* fs_;
   ForwardingDbManager fwdDbMgr_;

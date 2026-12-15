@@ -290,6 +290,9 @@ bool FakeSaiPipeline::mySidFlow(
       srv6DecapAndLookup(ctx, std::move(pkt), meta, entry);
       break;
 #endif
+    case SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_B6_ENCAPS_RED:
+      srv6BindingEncap(ctx, std::move(pkt), meta, entry);
+      break;
     default:
       drop(ctx, "my SID behavior not modeled");
       break;
@@ -397,6 +400,36 @@ void FakeSaiPipeline::srv6DecapAndLookup(
   ctx.vrOverride = entry.vrf;
   routeAndForward(ctx, std::move(inner), meta);
 }
+
+void FakeSaiPipeline::srv6BindingEncap(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    const FwdMySid& entry) {
+  if (meta.ttl <= 1) {
+    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+    return;
+  }
+  // The new outer header inherits hop limit and traffic class from the one
+  // it replaces.
+  uint8_t hopLimit = meta.ttl - 1;
+  uint8_t tclass = (meta.dscp << 2) | meta.ecn;
+  auto inner = stripOuterIPv6(*pkt, meta);
+  if (!inner) {
+    drop(ctx, "my SID: B6 payload is not IP");
+    return;
+  }
+  auto nextHop = pickMember(
+      ctx.db,
+      entry.nextHop,
+      hashPacket(ctx.db.ecmpHashV4, ctx.db.ecmpHashV6, meta, ctx.ingressPort));
+  if (!ctx.db.srv6NextHops.count(nextHop)) {
+    drop(ctx, "my SID: B6 next hop is not an SRv6 SID list");
+    return;
+  }
+  srv6Encap(ctx, std::move(inner), meta, nextHop, hopLimit, tclass);
+}
+
 void FakeSaiPipeline::srv6EncapFlow(
     Context& ctx,
     std::unique_ptr<folly::IOBuf> pkt,
