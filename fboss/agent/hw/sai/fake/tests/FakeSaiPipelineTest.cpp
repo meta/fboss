@@ -1239,3 +1239,225 @@ TEST_F(FakeSaiApiIntegrationTest, FdbLearnDeliveredViaCallback) {
   EXPECT_EQ(capture_.learned[0].first, kHostMac);
   EXPECT_EQ(capture_.learned[0].second, bp);
 }
+
+// --- Mirroring and sFlow ---
+
+namespace {
+
+const folly::MacAddress kMirrorSrcMac{"02:00:00:00:00:aa"};
+const folly::MacAddress kMirrorDstMac{"00:00:00:00:00:bb"};
+constexpr uint8_t kMirrorTos = 0x80;
+constexpr uint8_t kMirrorTtl = 255;
+constexpr sai_uint16_t kGreProtocol = 0x88BE;
+constexpr sai_uint16_t kSflowSrcPort = 6545;
+constexpr sai_uint16_t kSflowDstPort = 6343;
+
+std::vector<uint8_t> bytesOf(const folly::IOBuf& buf) {
+  auto copy = buf.clone();
+  copy->coalesce();
+  return {copy->data(), copy->data() + copy->length()};
+}
+
+std::vector<const EgressPacket*> egressOn(
+    const PipelineResult& result,
+    sai_object_id_t port) {
+  std::vector<const EgressPacket*> out;
+  for (const auto& e : result.egress) {
+    if (e.port == port) {
+      out.push_back(&e);
+    }
+  }
+  return out;
+}
+
+bool udpChecksumValid(const std::vector<uint8_t>& b, size_t l3Offset, bool v6) {
+  size_t udpOffset = l3Offset + (v6 ? 40 : 20);
+  size_t udpLen = b.size() - udpOffset;
+  auto sum = static_cast<uint32_t>(17 + udpLen);
+  auto add = [&](size_t offset, size_t len) {
+    for (size_t i = 0; i < len; i += 2) {
+      sum += (b[offset + i] << 8) | (i + 1 < len ? b[offset + i + 1] : 0);
+    }
+  };
+  add(l3Offset + (v6 ? 8 : 12), v6 ? 32 : 8);
+  add(udpOffset, udpLen);
+  while (sum >> 16) {
+    sum = (sum & 0xFFFF) + (sum >> 16);
+  }
+  return sum == 0xFFFF;
+}
+
+} // namespace
+
+class FakeSaiMirrorTest : public FakeSaiPipelineTest {
+ protected:
+  void SetUp() override {
+    FakeSaiPipelineTest::SetUp();
+    setupRouted();
+    monitor_ = addPort();
+  }
+
+  sai_object_id_t addSpan() {
+    auto session =
+        fs_->mirrorManager.create(SAI_MIRROR_SESSION_TYPE_LOCAL, monitor_);
+    fs_->markForwardingDbDirty();
+    return session;
+  }
+
+  sai_object_id_t addErspan(
+      sai_uint16_t truncateSize = 0,
+      sai_uint32_t sampleRate = 0) {
+    folly::IPAddress src("10.9.0.1");
+    folly::IPAddress dst("10.9.0.2");
+    auto session = fs_->mirrorManager.create(
+        SAI_MIRROR_SESSION_TYPE_ENHANCED_REMOTE,
+        monitor_,
+        SAI_ERSPAN_ENCAPSULATION_TYPE_MIRROR_L3_GRE_TUNNEL,
+        kMirrorTos,
+        src,
+        dst,
+        kMirrorSrcMac,
+        kMirrorDstMac,
+        uint8_t{4},
+        kGreProtocol,
+        kMirrorTtl,
+        truncateSize,
+        sampleRate);
+    fs_->markForwardingDbDirty();
+    return session;
+  }
+
+  sai_object_id_t addSflowMirror() {
+    folly::IPAddress src("2401:db00::1");
+    folly::IPAddress dst("2401:db00::2");
+    auto session = fs_->mirrorManager.create(
+        SAI_MIRROR_SESSION_TYPE_SFLOW,
+        monitor_,
+        sai_uint16_t{kMirrorTos},
+        src,
+        dst,
+        kMirrorSrcMac,
+        kMirrorDstMac,
+        sai_uint8_t{6},
+        kSflowSrcPort,
+        kSflowDstPort,
+        kMirrorTtl,
+        sai_uint16_t{0},
+        sai_uint32_t{0});
+    fs_->markForwardingDbDirty();
+    return session;
+  }
+
+  sai_object_id_t addSamplePacket(
+      sai_uint32_t rate,
+      sai_samplepacket_type_t type) {
+    auto sp = fs_->samplePacketManager.create(
+        rate, type, SAI_SAMPLEPACKET_MODE_EXCLUSIVE);
+    fs_->markForwardingDbDirty();
+    return sp;
+  }
+
+  FakePort& port(sai_object_id_t id) {
+    fs_->markForwardingDbDirty();
+    return fs_->portManager.get(id);
+  }
+
+  sai_object_id_t monitor_{};
+};
+
+TEST_F(FakeSaiMirrorTest, IngressSpanCopiesPacketAsReceived) {
+  port(in_).ingressMirrorList = {addSpan()};
+  auto result = rx(in_, Pkt{});
+  ASSERT_EQ(egressOn(result, out_).size(), 1);
+  auto copies = egressOn(result, monitor_);
+  ASSERT_EQ(copies.size(), 1);
+  EXPECT_EQ(bytesOf(*copies[0]->packet), bytesOf(*Pkt{}.build()));
+  EXPECT_EQ(pipeline().portCounters(monitor_).outUcastPkts, 1);
+}
+
+TEST_F(FakeSaiMirrorTest, EgressSpanCopiesRewrittenPacket) {
+  port(out_).egressMirrorList = {addSpan()};
+  auto result = rx(in_, Pkt{});
+  auto forwarded = egressOn(result, out_);
+  auto copies = egressOn(result, monitor_);
+  ASSERT_EQ(forwarded.size(), 1);
+  ASSERT_EQ(copies.size(), 1);
+  EXPECT_EQ(bytesOf(*copies[0]->packet), bytesOf(*forwarded[0]->packet));
+  EXPECT_EQ(parsePacket(*copies[0]->packet).ttl, 63);
+}
+
+TEST_F(FakeSaiMirrorTest, ErspanEncapsulatesInGre) {
+  port(in_).ingressMirrorList = {addErspan()};
+  auto original = bytesOf(*Pkt{}.build());
+  auto result = rx(in_, Pkt{});
+  auto copies = egressOn(result, monitor_);
+  ASSERT_EQ(copies.size(), 1);
+  auto meta = parsePacket(*copies[0]->packet);
+  EXPECT_EQ(meta.dstMac, kMirrorDstMac);
+  EXPECT_EQ(meta.srcMac, kMirrorSrcMac);
+  EXPECT_TRUE(meta.isIPv4);
+  EXPECT_EQ(meta.srcIP, folly::IPAddress("10.9.0.1"));
+  EXPECT_EQ(meta.dstIP, folly::IPAddress("10.9.0.2"));
+  EXPECT_EQ(meta.ipProto, 47);
+  EXPECT_EQ(meta.ttl, kMirrorTtl);
+  EXPECT_EQ(meta.dscp, kMirrorTos >> 2);
+  EXPECT_TRUE(ipv4ChecksumValid(*copies[0]->packet, meta.l3Offset));
+
+  auto b = bytesOf(*copies[0]->packet);
+  constexpr size_t kGreOffset = 14 + 20;
+  ASSERT_EQ(b.size(), kGreOffset + 4 + original.size());
+  EXPECT_EQ(size_t((b[16] << 8) | b[17]), 20 + 4 + original.size());
+  EXPECT_EQ((b[kGreOffset] << 8) | b[kGreOffset + 1], 0);
+  EXPECT_EQ((b[kGreOffset + 2] << 8) | b[kGreOffset + 3], kGreProtocol);
+  EXPECT_EQ(
+      std::vector<uint8_t>(b.begin() + kGreOffset + 4, b.end()), original);
+}
+
+TEST_F(FakeSaiMirrorTest, SflowSamplesEveryNthPacketToCpu) {
+  auto trap = addTrap(SAI_HOSTIF_TRAP_TYPE_SAMPLEPACKET);
+  port(in_).ingressSamplePacket =
+      addSamplePacket(4, SAI_SAMPLEPACKET_TYPE_SLOW_PATH);
+  std::vector<int> sampled;
+  for (int i = 0; i < 12; ++i) {
+    auto result = rx(in_, Pkt{});
+    EXPECT_EQ(egressOn(result, out_).size(), 1);
+    if (!result.punts.empty()) {
+      ASSERT_EQ(result.punts.size(), 1);
+      EXPECT_EQ(result.punts[0].trapId, trap);
+      EXPECT_EQ(result.punts[0].ingressPort, in_);
+      sampled.push_back(i);
+    }
+  }
+  EXPECT_EQ(sampled, (std::vector<int>{3, 7, 11}));
+}
+
+TEST_F(FakeSaiMirrorTest, SflowSamplesToMirrorSession) {
+  addTrap(SAI_HOSTIF_TRAP_TYPE_SAMPLEPACKET);
+  auto session = addSflowMirror();
+  auto sp = addSamplePacket(1, SAI_SAMPLEPACKET_TYPE_MIRROR_SESSION);
+  port(in_).ingressSamplePacket = sp;
+  port(in_).ingressSampleMirrorList = {session};
+  auto original = bytesOf(*Pkt{}.build());
+  auto result = rx(in_, Pkt{});
+  EXPECT_TRUE(result.punts.empty());
+  EXPECT_EQ(egressOn(result, out_).size(), 1);
+  auto copies = egressOn(result, monitor_);
+  ASSERT_EQ(copies.size(), 1);
+  auto meta = parsePacket(*copies[0]->packet);
+  EXPECT_TRUE(meta.isIPv6);
+  EXPECT_EQ(meta.dstIP, folly::IPAddress("2401:db00::2"));
+  EXPECT_EQ(meta.ipProto, 17);
+  EXPECT_EQ(meta.ttl, kMirrorTtl);
+  EXPECT_EQ(meta.l4SrcPort, kSflowSrcPort);
+  EXPECT_EQ(meta.l4DstPort, kSflowDstPort);
+
+  auto b = bytesOf(*copies[0]->packet);
+  constexpr size_t kUdpOffset = 14 + 40;
+  ASSERT_EQ(b.size(), kUdpOffset + 8 + original.size());
+  EXPECT_EQ(
+      size_t((b[kUdpOffset + 4] << 8) | b[kUdpOffset + 5]),
+      8 + original.size());
+  EXPECT_TRUE(udpChecksumValid(b, 14, true));
+  EXPECT_EQ(
+      std::vector<uint8_t>(b.begin() + kUdpOffset + 8, b.end()), original);
+}
