@@ -1,3 +1,4 @@
+load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
 load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
 load(
     "//fboss/agent/platforms/sai:platform.bzl",
@@ -33,5 +34,28 @@ cpp_library(
     ],
     exported_deps = [
         "//fboss/agent/platforms/tests/utils:test_platform_types",
+    ],
+)
+
+cpp_binary(
+    # @autodeps-skip autodeps2 swaps :main-sai-fake-1.19.0 for the config-pinned
+    # brcm main and drops :setup_thrift_prod; the fake agent must link the fake
+    # SAI main and needs createThriftHandler from setup_thrift_prod.
+    name = "fake_sai_agent",
+    srcs = [
+        "fake_sai_agent.cpp",
+    ],
+    deps = [
+        ":sai_platform-fake",
+        "//fboss/agent:hw_switch",
+        "//fboss/agent:load_agent_config",
+        "//fboss/agent:main-sai-fake-1.19.0",
+        "//fboss/agent:monolithic_agent_initializer",
+        "//fboss/agent:platform_base",
+        "//fboss/agent:setup_thrift_prod",
+        "//fboss/lib/platforms:product-info",
+    ],
+    external_deps = [
+        "gflags",
     ],
 )
