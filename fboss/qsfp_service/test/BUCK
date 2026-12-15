@@ -76,6 +76,7 @@ cpp_unittest(
     # Links the x86-64-only vendor SAI SDK.
     target_compatible_with = ["ovr_config//cpu:x86_64"],
     deps = [
+        ":fake-configs-helper",
         ":transceiver_manager_test_helper",
         "//fboss/lib:common_file_utils",
         "//fboss/qsfp_service/module/tests:mock-headers",

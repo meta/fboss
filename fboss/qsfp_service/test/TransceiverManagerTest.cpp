@@ -5,6 +5,7 @@
 #include "fboss/lib/CommonFileUtils.h"
 #include "fboss/qsfp_service/module/tests/MockSffModule.h"
 #include "fboss/qsfp_service/module/tests/MockTransceiverImpl.h"
+#include "fboss/qsfp_service/test/FakeConfigsHelper.h"
 
 namespace facebook::fboss {
 
@@ -486,6 +487,66 @@ TEST_F(TransceiverManagerTest, populateSnapshots) {
   snapshotManagersLocked = snapshotManagers.rlock();
   snapshots = snapshotManagersLocked->at(tcvrID).getSnapshots();
   EXPECT_EQ(snapshots.size(), snapshots.maxSize());
+}
+
+class TransceiverManagerPrecodingTest : public TransceiverManagerTest {
+ public:
+  // Reloads the transceiver manager with a qsfp config enabling system Tx
+  // precoding on eth1/1/1 and system Rx precoding on eth1/2/1
+  void loadPrecodingConfig() {
+    link::PrecodingPorts precodingConfig;
+    auto& portPrecodingMap = precodingConfig.portPrecodingMap().ensure();
+    portPrecodingMap["eth1/1/1"].tcvrPrecoding() =
+        toPrecodingState({.hostTx = true});
+    portPrecodingMap["eth1/2/1"].tcvrPrecoding() =
+        toPrecodingState({.hostRx = true});
+    cfg::QsfpServiceConfig qsfpCfg;
+    qsfpCfg.precodingConfig() = precodingConfig;
+    setupFakeQsfpConfig(qsfpCfgPath, qsfpCfg);
+    resetTransceiverManager();
+    transceiverManager_->init();
+  }
+
+  std::pair<int, NpuPortStatus> agentPortStatus(
+      const std::string& portName,
+      std::optional<bool> txPrecoding,
+      std::optional<bool> rxPrecoding) {
+    NpuPortStatus status;
+    status.portId = *transceiverManager_->getPortIDByPortName(portName);
+    status.txPrecoding = txPrecoding;
+    status.rxPrecoding = rxPrecoding;
+    return {status.portId, status};
+  }
+};
+
+TEST_F(
+    TransceiverManagerPrecodingTest,
+    warnsOnPortsWithAgentPrecodingMismatch) {
+  loadPrecodingConfig();
+  NpuPortStatus unknownPort;
+  unknownPort.portId = 9999;
+  unknownPort.txPrecoding = true;
+  unknownPort.rxPrecoding = true;
+  // The agent's Tx pairs with the transceiver's system Rx, and its Rx with
+  // the transceiver's system Tx
+  std::map<int, NpuPortStatus> portStatus{
+      agentPortStatus("eth1/1/1", false, true),
+      agentPortStatus("eth1/2/1", false, false),
+      agentPortStatus("eth1/3/1", true, false),
+      // Not received from the agent switch state
+      agentPortStatus("eth1/4/1", std::nullopt, std::nullopt),
+      {unknownPort.portId, unknownPort}};
+
+  EXPECT_EQ(
+      transceiverManager_->warnOnAgentPrecodingMismatch(portStatus),
+      (std::set<std::string>{"eth1/2/1", "eth1/3/1"}));
+
+  portStatus = {
+      agentPortStatus("eth1/1/1", false, true),
+      agentPortStatus("eth1/2/1", true, false),
+      agentPortStatus("eth1/3/1", false, false)};
+  EXPECT_TRUE(
+      transceiverManager_->warnOnAgentPrecodingMismatch(portStatus).empty());
 }
 
 } // namespace facebook::fboss

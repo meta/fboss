@@ -1936,6 +1936,57 @@ void TransceiverManager::syncNpuPortStatusUpdate(
   updateTransceiverPortStatus();
 }
 
+std::set<std::string> TransceiverManager::warnOnAgentPrecodingMismatch(
+    const std::map<int, NpuPortStatus>& portStatus) {
+  const auto precodingConfig = qsfpConfig_
+      ? qsfpConfig_->thrift.precodingConfig().to_optional()
+      : std::nullopt;
+  std::map<std::string, std::string> mismatches;
+  for (const auto& [portId, status] : portStatus) {
+    if (!status.txPrecoding || !status.rxPrecoding) {
+      continue;
+    }
+    auto portName = getPortNameByPortId(PortID(portId));
+    if (!portName) {
+      continue;
+    }
+    const auto request = getPrecodingRequest(precodingConfig, *portName);
+    if (*status.txPrecoding == request.hostRx &&
+        *status.rxPrecoding == request.hostTx) {
+      continue;
+    }
+    mismatches.emplace(
+        *portName,
+        fmt::format(
+            "agent tx {} vs qsfp_service host rx {}, agent rx {} vs qsfp_service host tx {}",
+            *status.txPrecoding,
+            request.hostRx,
+            *status.rxPrecoding,
+            request.hostTx));
+  }
+
+  auto lastMismatches = agentPrecodingMismatches_.wlock();
+  std::set<std::string> mismatchingPorts;
+  for (const auto& [portName, mismatch] : mismatches) {
+    auto it = lastMismatches->find(portName);
+    if (it == lastMismatches->end() || it->second != mismatch) {
+      XLOG(WARN) << "Port " << portName
+                 << " precoding differs between agent and qsfp_service: "
+                 << mismatch;
+    }
+    mismatchingPorts.insert(portName);
+  }
+  for (const auto& [portName, mismatch] : *lastMismatches) {
+    if (!mismatches.contains(portName)) {
+      // TODO: Turn into a DBG  log
+      XLOG(INFO) << "Port " << portName
+                 << " precoding matches between agent and qsfp_service";
+    }
+  }
+  *lastMismatches = std::move(mismatches);
+  return mismatchingPorts;
+}
+
 void TransceiverManager::updateNpuPortStatusCache(
     std::map<int, facebook::fboss::NpuPortStatus>& portStatus) {
   npuPortStatusCache_.wlock()->swap(portStatus);

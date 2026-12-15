@@ -56,9 +56,12 @@ void QsfpFsdbSubscriber::subscribeToSwitchStatePortMap(
         auto asicPrbs = onePortInfo.asicPrbs().value();
         portStatus.asicPrbsEnabled = asicPrbs.enabled().value();
         portStatus.profileID = onePortInfo.portProfileID().value();
+        portStatus.txPrecoding = onePortInfo.txPrecoding().value_or(false);
+        portStatus.rxPrecoding = onePortInfo.rxPrecoding().value_or(false);
         newPortStatus.emplace(portStatus.portId, portStatus);
       }
     }
+    tcvrManager->warnOnAgentPrecodingMismatch(newPortStatus);
     if (FLAGS_port_manager_mode) {
       portManager->syncNpuPortStatusUpdate(newPortStatus);
     } else {

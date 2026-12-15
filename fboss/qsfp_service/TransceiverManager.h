@@ -42,6 +42,9 @@
 #include <folly/Synchronized.h>
 #include <functional>
 #include <map>
+#include <optional>
+#include <set>
+#include <string>
 #include <vector>
 
 #ifndef IS_OSS
@@ -89,6 +92,9 @@ struct NpuPortStatus {
   bool portEnabled{false}; // true for enabled, false for disabled
   bool asicPrbsEnabled{false}; // true for enabled, false for disabled
   std::string profileID;
+  // Only set from the agent switch state received from FSDB
+  std::optional<bool> txPrecoding;
+  std::optional<bool> rxPrecoding;
 };
 
 class TransceiverManager {
@@ -778,6 +784,17 @@ class TransceiverManager {
   void syncNpuPortStatusUpdate(
       std::map<int, facebook::fboss::NpuPortStatus>& portStatus);
 
+  /*
+   * Warn about the ports whose precoding in the agent switch state received
+   * from FSDB doesn't pair with the transceiver system side precoding
+   * requested in the qsfp_service config: the agent's Tx has to match the
+   * transceiver's system Rx, and its Rx the transceiver's system Tx. A port is
+   * logged when its mismatch starts, changes or ends. Returns the names of the
+   * mismatching ports.
+   */
+  std::set<std::string> warnOnAgentPrecodingMismatch(
+      const std::map<int, facebook::fboss::NpuPortStatus>& portStatus);
+
   bool firmwareUpgradeRequired(TransceiverID id);
 
   void doTransceiverFirmwareUpgrade(TransceiverID tcvrID);
@@ -1215,6 +1232,10 @@ class TransceiverManager {
   folly::Synchronized<
       std::map<int /* agent logical port id */, facebook::fboss::NpuPortStatus>>
       npuPortStatusCache_;
+
+  // The precoding mismatch of each port found by warnOnAgentPrecodingMismatch
+  folly::Synchronized<std::map<std::string, std::string>>
+      agentPrecodingMismatches_;
 
   std::unique_ptr<FbossFwStorage> fwStorage_;
 
