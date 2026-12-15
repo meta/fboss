@@ -98,6 +98,7 @@
 #include <boost/range/combine.hpp>
 #include <chrono>
 #include <optional>
+#include <set>
 
 extern "C" {
 #include <sai.h>
@@ -1362,11 +1363,141 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       managerTable_->portManager(),
       lockPolicy,
       &SaiPortManager::removePort);
+  // A port RIF on a VOQ switch is built on the port itself (an in-LIF and a
+  // my-MAC entry on the local port). Where the SDK will not remove a port they
+  // still reference (PORT_RECREATE_REQUIRES_RIF_REMOVAL), a port re-created in
+  // place because a create-only attribute (lanes, speed) changed needs what is
+  // built on it torn down top-down first: routes resolving through the RIF and
+  // its neighbors (both keyed on the RIF's SAI id), then the RIF. They are
+  // rebuilt bottom-up once the port is back; the SAI handles the system port
+  // and everything below it. What is torn down is restored exactly as it was
+  // in the old state, so the rest of the delta (interface, neighbor and route
+  // changes, processed later) applies on top of it unchanged. Neighbors and
+  // routes this delta removes are already gone by now.
+  std::vector<std::pair<std::shared_ptr<Interface>, std::shared_ptr<Interface>>>
+      recreatedPortIntfs;
+  if (getSwitchType() == cfg::SwitchType::VOQ &&
+      platform_->getAsic()->isSupported(
+          HwAsic::Feature::PORT_RECREATE_REQUIRES_RIF_REMOVAL)) {
+    DeltaFunctions::forEachChanged(
+        delta.getPortsDelta(),
+        [&](const std::shared_ptr<Port>& oldPort,
+            const std::shared_ptr<Port>& newPort) {
+          [[maybe_unused]] const auto& lock = lockPolicy.lock();
+          if (!managerTable_->portManager().createOnlyAttributeChanged(
+                  oldPort, newPort)) {
+            return;
+          }
+          InterfaceID intfId(
+              static_cast<int>(getSystemPortID(
+                  oldPort->getID(),
+                  delta.oldState(),
+                  SwitchID(*getSwitchId()))));
+          auto oldIntf = delta.oldState()->getInterfaces()->getNodeIf(intfId);
+          auto newIntf = delta.newState()->getInterfaces()->getNodeIf(intfId);
+          if (oldIntf && newIntf &&
+              managerTable_->routerInterfaceManager().getRouterInterfaceHandle(
+                  intfId)) {
+            recreatedPortIntfs.emplace_back(oldIntf, newIntf);
+          }
+        });
+  }
+  auto forEachKeptNeighbor = [](const auto& fromIntf,
+                                const auto& otherIntf,
+                                auto&& fn) {
+    for (const auto& [ip, entry] : std::as_const(*fromIntf->getArpTable())) {
+      if (otherIntf->getArpTable()->getNodeIf(ip)) {
+        fn(entry);
+      }
+    }
+    for (const auto& [ip, entry] : std::as_const(*fromIntf->getNdpTable())) {
+      if (otherIntf->getNdpTable()->getNodeIf(ip)) {
+        fn(entry);
+      }
+    }
+  };
+  // Every route resolving through a re-created interface, connected or via one
+  // of its neighbors, holds that RIF's SAI id. Each such route is collected
+  // once, even when it resolves through several re-created interfaces, so it
+  // is removed and re-added once. Only routes still in the new state are kept;
+  // the delta's route changes apply on top afterwards.
+  std::vector<std::pair<RouterID, std::shared_ptr<RouteV4>>> keptRoutesV4;
+  std::vector<std::pair<RouterID, std::shared_ptr<RouteV6>>> keptRoutesV6;
+  if (!recreatedPortIntfs.empty()) {
+    std::set<InterfaceID> recreatedIntfIds;
+    std::set<RouterID> routerIds;
+    const auto& oldState = delta.oldState();
+    for (const auto& [oldIntf, newIntf] : recreatedPortIntfs) {
+      recreatedIntfIds.insert(oldIntf->getID());
+      routerIds.insert(oldState->getInterfaceVrfs()->getVrf(oldIntf->getID()));
+    }
+    auto viaRecreatedIntf = [&](const auto& route) {
+      for (const auto& nhop : getNextHops(oldState, route->getForwardInfo())) {
+        auto intfId = nhop.intfID();
+        if (intfId && recreatedIntfIds.count(*intfId)) {
+          return true;
+        }
+      }
+      return false;
+    };
+    auto collect = [&](RouterID routerId,
+                       const auto& oldFibAf,
+                       const auto& newFibAf,
+                       auto& kept) {
+      for (const auto& [prefix, route] : std::as_const(*oldFibAf)) {
+        if (newFibAf->getNodeIf(prefix) && viaRecreatedIntf(route)) {
+          kept.emplace_back(routerId, route);
+        }
+      }
+    };
+    for (const auto& routerId : routerIds) {
+      auto oldFib = oldState->getFibsInfoMap()->getFibContainerIf(routerId);
+      auto newFib =
+          delta.newState()->getFibsInfoMap()->getFibContainerIf(routerId);
+      if (!oldFib || !newFib) {
+        continue;
+      }
+      collect(routerId, oldFib->getFibV4(), newFib->getFibV4(), keptRoutesV4);
+      collect(routerId, oldFib->getFibV6(), newFib->getFibV6(), keptRoutesV6);
+    }
+  }
+  if (!recreatedPortIntfs.empty()) {
+    [[maybe_unused]] const auto& lock = lockPolicy.lock();
+    for (const auto& [routerId, route] : keptRoutesV4) {
+      managerTable_->routeManager().removeRoute(route, routerId);
+    }
+    for (const auto& [routerId, route] : keptRoutesV6) {
+      managerTable_->routeManager().removeRoute(route, routerId);
+    }
+    for (const auto& [oldIntf, newIntf] : recreatedPortIntfs) {
+      forEachKeptNeighbor(oldIntf, newIntf, [&](const auto& entry) {
+        managerTable_->neighborManager().removeNeighbor(entry);
+      });
+      managerTable_->routerInterfaceManager().removeLocalRouterInterface(
+          oldIntf);
+    }
+  }
   processChangedDelta(
       delta.getPortsDelta(),
       managerTable_->portManager(),
       lockPolicy,
       &SaiPortManager::changePort);
+  if (!recreatedPortIntfs.empty()) {
+    [[maybe_unused]] const auto& lock = lockPolicy.lock();
+    for (const auto& [oldIntf, newIntf] : recreatedPortIntfs) {
+      managerTable_->routerInterfaceManager().addLocalRouterInterface(
+          oldIntf, delta.oldState()->getInterfaceVrfs());
+      forEachKeptNeighbor(oldIntf, newIntf, [&](const auto& entry) {
+        managerTable_->neighborManager().addNeighbor(entry);
+      });
+    }
+    for (const auto& [routerId, route] : keptRoutesV4) {
+      managerTable_->routeManager().addRoute(route, routerId, delta.oldState());
+    }
+    for (const auto& [routerId, route] : keptRoutesV6) {
+      managerTable_->routeManager().addRoute(route, routerId, delta.oldState());
+    }
+  }
   processChangedDelta(
       delta.getSystemPortsDelta(),
       managerTable_->systemPortManager(),
