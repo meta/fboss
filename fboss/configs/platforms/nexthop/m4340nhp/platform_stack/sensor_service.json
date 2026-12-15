@@ -1278,402 +1278,6 @@
           }
         },
         {
-          "name": "PSU1_PIN",
-          "sysfsPath": "/run/devmap/sensors/PSU1/power1_input",
-          "type": 0,
-          "thresholds": {
-            "upperCriticalVal": 2700
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU1_VIN",
-          "sysfsPath": "/run/devmap/sensors/PSU1/in1_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 264,
-            "minAlarmVal": 180,
-            "upperCriticalVal": 300
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU1_VOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU1/in3_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 12.6,
-            "minAlarmVal": 11.4,
-            "upperCriticalVal": 13.6,
-            "lowerCriticalVal": 10.8
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU1_IIN",
-          "sysfsPath": "/run/devmap/sensors/PSU1/curr1_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 14.7,
-            "upperCriticalVal": 17.9
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU1_IOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU1/curr2_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 197,
-            "upperCriticalVal": 233
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU1_POUT",
-          "sysfsPath": "/run/devmap/sensors/PSU1/power2_input",
-          "type": 0,
-          "thresholds": {
-            "maxAlarmVal": 2400,
-            "upperCriticalVal": 2800
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU1_INLET_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU1/temp1_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 60,
-            "upperCriticalVal": 65
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU1_HOTSPOT_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU1/temp2_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 120,
-            "upperCriticalVal": 125
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU1_EXHAUST_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU1/temp3_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 75
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU1_FAN1_RPM",
-          "sysfsPath": "/run/devmap/sensors/PSU1/fan1_input",
-          "type": 4,
-          "thresholds": {
-            "lowerCriticalVal": 1000
-          }
-        },
-        {
-          "name": "PSU2_PIN",
-          "sysfsPath": "/run/devmap/sensors/PSU2/power1_input",
-          "type": 0,
-          "thresholds": {
-            "upperCriticalVal": 2700
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU2_VIN",
-          "sysfsPath": "/run/devmap/sensors/PSU2/in1_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 264,
-            "minAlarmVal": 180,
-            "upperCriticalVal": 300
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU2_VOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU2/in3_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 12.6,
-            "minAlarmVal": 11.4,
-            "upperCriticalVal": 13.6,
-            "lowerCriticalVal": 10.8
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU2_IIN",
-          "sysfsPath": "/run/devmap/sensors/PSU2/curr1_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 14.7,
-            "upperCriticalVal": 17.9
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU2_IOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU2/curr2_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 197,
-            "upperCriticalVal": 233
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU2_POUT",
-          "sysfsPath": "/run/devmap/sensors/PSU2/power2_input",
-          "type": 0,
-          "thresholds": {
-            "maxAlarmVal": 2400,
-            "upperCriticalVal": 2800
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU2_INLET_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU2/temp1_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 60,
-            "upperCriticalVal": 65
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU2_HOTSPOT_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU2/temp2_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 120,
-            "upperCriticalVal": 125
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU2_EXHAUST_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU2/temp3_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 75
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU2_FAN1_RPM",
-          "sysfsPath": "/run/devmap/sensors/PSU2/fan1_input",
-          "type": 4,
-          "thresholds": {
-            "lowerCriticalVal": 1000
-          }
-        },
-        {
-          "name": "PSU3_PIN",
-          "sysfsPath": "/run/devmap/sensors/PSU3/power1_input",
-          "type": 0,
-          "thresholds": {
-            "upperCriticalVal": 2700
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU3_VIN",
-          "sysfsPath": "/run/devmap/sensors/PSU3/in1_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 264,
-            "minAlarmVal": 180,
-            "upperCriticalVal": 300
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU3_VOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU3/in3_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 12.6,
-            "minAlarmVal": 11.4,
-            "upperCriticalVal": 13.6,
-            "lowerCriticalVal": 10.8
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU3_IIN",
-          "sysfsPath": "/run/devmap/sensors/PSU3/curr1_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 14.7,
-            "upperCriticalVal": 17.9
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU3_IOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU3/curr2_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 197,
-            "upperCriticalVal": 233
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU3_POUT",
-          "sysfsPath": "/run/devmap/sensors/PSU3/power2_input",
-          "type": 0,
-          "thresholds": {
-            "maxAlarmVal": 2400,
-            "upperCriticalVal": 2800
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU3_INLET_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU3/temp1_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 60,
-            "upperCriticalVal": 65
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU3_HOTSPOT_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU3/temp2_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 120,
-            "upperCriticalVal": 125
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU3_EXHAUST_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU3/temp3_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 75
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU3_FAN1_RPM",
-          "sysfsPath": "/run/devmap/sensors/PSU3/fan1_input",
-          "type": 4,
-          "thresholds": {
-            "lowerCriticalVal": 1000
-          }
-        },
-        {
-          "name": "PSU4_PIN",
-          "sysfsPath": "/run/devmap/sensors/PSU4/power1_input",
-          "type": 0,
-          "thresholds": {
-            "upperCriticalVal": 2700
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU4_VIN",
-          "sysfsPath": "/run/devmap/sensors/PSU4/in1_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 264,
-            "minAlarmVal": 180,
-            "upperCriticalVal": 300
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU4_VOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU4/in3_input",
-          "type": 1,
-          "thresholds": {
-            "maxAlarmVal": 12.6,
-            "minAlarmVal": 11.4,
-            "upperCriticalVal": 13.6,
-            "lowerCriticalVal": 10.8
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU4_IIN",
-          "sysfsPath": "/run/devmap/sensors/PSU4/curr1_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 14.7,
-            "upperCriticalVal": 17.9
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU4_IOUT",
-          "sysfsPath": "/run/devmap/sensors/PSU4/curr2_input",
-          "type": 2,
-          "thresholds": {
-            "maxAlarmVal": 197,
-            "upperCriticalVal": 233
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU4_POUT",
-          "sysfsPath": "/run/devmap/sensors/PSU4/power2_input",
-          "type": 0,
-          "thresholds": {
-            "maxAlarmVal": 2400,
-            "upperCriticalVal": 2800
-          },
-          "compute": "@/1000000"
-        },
-        {
-          "name": "PSU4_INLET_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU4/temp1_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 60,
-            "upperCriticalVal": 65
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU4_HOTSPOT_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU4/temp2_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 120,
-            "upperCriticalVal": 125
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU4_EXHAUST_TEMP",
-          "sysfsPath": "/run/devmap/sensors/PSU4/temp3_input",
-          "type": 3,
-          "thresholds": {
-            "maxAlarmVal": 75
-          },
-          "compute": "@/1000.0"
-        },
-        {
-          "name": "PSU4_FAN1_RPM",
-          "sysfsPath": "/run/devmap/sensors/PSU4/fan1_input",
-          "type": 4,
-          "thresholds": {
-            "lowerCriticalVal": 1000
-          }
-        },
-        {
           "name": "DCDC0_POS0V78_D0_VDDC_TEMP",
           "sysfsPath": "/run/devmap/sensors/DCDC0/temp1_input",
           "type": 3,
@@ -2804,6 +2408,522 @@
           "compute": "@/1000.0"
         }
       ]
+    },
+    {
+      "slotPath": "/SMB_SLOT@0/PSU_SLOT@0",
+      "pmUnitName": "PSU",
+      "sensors": [
+        {
+          "name": "PSU1_PIN",
+          "sysfsPath": "/run/devmap/sensors/PSU1/power1_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 2700
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU1_VIN",
+          "sysfsPath": "/run/devmap/sensors/PSU1/in1_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 264,
+            "minAlarmVal": 180,
+            "upperCriticalVal": 300
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU1_VOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU1/in3_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 12.6,
+            "minAlarmVal": 11.4,
+            "upperCriticalVal": 13.6,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU1_IIN",
+          "sysfsPath": "/run/devmap/sensors/PSU1/curr1_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 14.7,
+            "upperCriticalVal": 17.9
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU1_IOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU1/curr2_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 197,
+            "upperCriticalVal": 233
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU1_POUT",
+          "sysfsPath": "/run/devmap/sensors/PSU1/power2_input",
+          "type": 0,
+          "thresholds": {
+            "maxAlarmVal": 2400,
+            "upperCriticalVal": 2800
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU1_INLET_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU1/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 60,
+            "upperCriticalVal": 65
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU1_HOTSPOT_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU1/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 120,
+            "upperCriticalVal": 125
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU1_EXHAUST_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU1/temp3_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 75
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU1_FAN1_RPM",
+          "sysfsPath": "/run/devmap/sensors/PSU1/fan1_input",
+          "type": 4,
+          "thresholds": {
+            "lowerCriticalVal": 1000
+          }
+        },
+        {
+          "name": "PSU1_VIN_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu1_vin_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU1_PWR_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu1_pwr_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU1_ALERT_L",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu1_alert_l",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        }
+      ]
+    },
+    {
+      "slotPath": "/SMB_SLOT@0/PSU_SLOT@1",
+      "pmUnitName": "PSU",
+      "sensors": [
+        {
+          "name": "PSU2_PIN",
+          "sysfsPath": "/run/devmap/sensors/PSU2/power1_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 2700
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU2_VIN",
+          "sysfsPath": "/run/devmap/sensors/PSU2/in1_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 264,
+            "minAlarmVal": 180,
+            "upperCriticalVal": 300
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU2_VOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU2/in3_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 12.6,
+            "minAlarmVal": 11.4,
+            "upperCriticalVal": 13.6,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU2_IIN",
+          "sysfsPath": "/run/devmap/sensors/PSU2/curr1_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 14.7,
+            "upperCriticalVal": 17.9
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU2_IOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU2/curr2_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 197,
+            "upperCriticalVal": 233
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU2_POUT",
+          "sysfsPath": "/run/devmap/sensors/PSU2/power2_input",
+          "type": 0,
+          "thresholds": {
+            "maxAlarmVal": 2400,
+            "upperCriticalVal": 2800
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU2_INLET_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU2/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 60,
+            "upperCriticalVal": 65
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU2_HOTSPOT_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU2/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 120,
+            "upperCriticalVal": 125
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU2_EXHAUST_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU2/temp3_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 75
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU2_FAN1_RPM",
+          "sysfsPath": "/run/devmap/sensors/PSU2/fan1_input",
+          "type": 4,
+          "thresholds": {
+            "lowerCriticalVal": 1000
+          }
+        },
+        {
+          "name": "PSU2_VIN_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu2_vin_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU2_PWR_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu2_pwr_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU2_ALERT_L",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu2_alert_l",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        }
+      ]
+    },
+    {
+      "slotPath": "/SMB_SLOT@0/PSU_SLOT@2",
+      "pmUnitName": "PSU",
+      "sensors": [
+        {
+          "name": "PSU3_PIN",
+          "sysfsPath": "/run/devmap/sensors/PSU3/power1_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 2700
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU3_VIN",
+          "sysfsPath": "/run/devmap/sensors/PSU3/in1_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 264,
+            "minAlarmVal": 180,
+            "upperCriticalVal": 300
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU3_VOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU3/in3_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 12.6,
+            "minAlarmVal": 11.4,
+            "upperCriticalVal": 13.6,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU3_IIN",
+          "sysfsPath": "/run/devmap/sensors/PSU3/curr1_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 14.7,
+            "upperCriticalVal": 17.9
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU3_IOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU3/curr2_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 197,
+            "upperCriticalVal": 233
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU3_POUT",
+          "sysfsPath": "/run/devmap/sensors/PSU3/power2_input",
+          "type": 0,
+          "thresholds": {
+            "maxAlarmVal": 2400,
+            "upperCriticalVal": 2800
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU3_INLET_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU3/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 60,
+            "upperCriticalVal": 65
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU3_HOTSPOT_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU3/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 120,
+            "upperCriticalVal": 125
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU3_EXHAUST_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU3/temp3_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 75
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU3_FAN1_RPM",
+          "sysfsPath": "/run/devmap/sensors/PSU3/fan1_input",
+          "type": 4,
+          "thresholds": {
+            "lowerCriticalVal": 1000
+          }
+        },
+        {
+          "name": "PSU3_VIN_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu3_vin_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU3_PWR_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu3_pwr_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU3_ALERT_L",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu3_alert_l",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        }
+      ]
+    },
+    {
+      "slotPath": "/SMB_SLOT@0/PSU_SLOT@3",
+      "pmUnitName": "PSU",
+      "sensors": [
+        {
+          "name": "PSU4_PIN",
+          "sysfsPath": "/run/devmap/sensors/PSU4/power1_input",
+          "type": 0,
+          "thresholds": {
+            "upperCriticalVal": 2700
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU4_VIN",
+          "sysfsPath": "/run/devmap/sensors/PSU4/in1_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 264,
+            "minAlarmVal": 180,
+            "upperCriticalVal": 300
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU4_VOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU4/in3_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 12.6,
+            "minAlarmVal": 11.4,
+            "upperCriticalVal": 13.6,
+            "lowerCriticalVal": 10.8
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU4_IIN",
+          "sysfsPath": "/run/devmap/sensors/PSU4/curr1_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 14.7,
+            "upperCriticalVal": 17.9
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU4_IOUT",
+          "sysfsPath": "/run/devmap/sensors/PSU4/curr2_input",
+          "type": 2,
+          "thresholds": {
+            "maxAlarmVal": 197,
+            "upperCriticalVal": 233
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU4_POUT",
+          "sysfsPath": "/run/devmap/sensors/PSU4/power2_input",
+          "type": 0,
+          "thresholds": {
+            "maxAlarmVal": 2400,
+            "upperCriticalVal": 2800
+          },
+          "compute": "@/1000000"
+        },
+        {
+          "name": "PSU4_INLET_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU4/temp1_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 60,
+            "upperCriticalVal": 65
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU4_HOTSPOT_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU4/temp2_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 120,
+            "upperCriticalVal": 125
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU4_EXHAUST_TEMP",
+          "sysfsPath": "/run/devmap/sensors/PSU4/temp3_input",
+          "type": 3,
+          "thresholds": {
+            "maxAlarmVal": 75
+          },
+          "compute": "@/1000.0"
+        },
+        {
+          "name": "PSU4_FAN1_RPM",
+          "sysfsPath": "/run/devmap/sensors/PSU4/fan1_input",
+          "type": 4,
+          "thresholds": {
+            "lowerCriticalVal": 1000
+          }
+        },
+        {
+          "name": "PSU4_VIN_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu4_vin_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU4_PWR_OK",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu4_pwr_ok",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        },
+        {
+          "name": "PSU4_ALERT_L",
+          "sysfsPath": "/run/devmap/sensors/PSU_PRESENT/psu4_alert_l",
+          "type": 6,
+          "thresholds": {
+            "minAlarmVal": 1
+          }
+        }
+      ]
     }
   ],
   "temperatureConfigs": [
@@ -2834,22 +2954,22 @@
       {
         "name": "PSU1",
         "powerSensorName": "PSU1_PIN",
-        "slotPath": "/SMB_SLOT@0"
+        "slotPath": "/SMB_SLOT@0/PSU_SLOT@0"
       },
       {
         "name": "PSU2",
         "powerSensorName": "PSU2_PIN",
-        "slotPath": "/SMB_SLOT@0"
+        "slotPath": "/SMB_SLOT@0/PSU_SLOT@1"
       },
       {
         "name": "PSU3",
         "powerSensorName": "PSU3_PIN",
-        "slotPath": "/SMB_SLOT@0"
+        "slotPath": "/SMB_SLOT@0/PSU_SLOT@2"
       },
       {
         "name": "PSU4",
         "powerSensorName": "PSU4_PIN",
-        "slotPath": "/SMB_SLOT@0"
+        "slotPath": "/SMB_SLOT@0/PSU_SLOT@3"
       }
     ],
     "inputVoltageSensors": [
