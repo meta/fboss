@@ -13,6 +13,7 @@ sai_status_t sai_remove_inseg_entry(const sai_inseg_entry_t* inseg_entry) {
   if (fakesai->inSegEntryManager.remove(FakeSaiInSegEntry(*inseg_entry)) == 0) {
     return SAI_STATUS_FAILURE;
   };
+  fakesai->markForwardingDbDirty();
   return SAI_STATUS_SUCCESS;
 }
 
@@ -34,6 +35,7 @@ sai_status_t sai_set_inseg_entry_attribute(
     default:
       return SAI_STATUS_INVALID_PARAMETER;
   }
+  fakesai->markForwardingDbDirty();
   return SAI_STATUS_SUCCESS;
 }
 
@@ -68,6 +70,7 @@ sai_status_t sai_create_inseg_entry(
     const sai_attribute_t* attr_list) {
   auto fakesai = FakeSai::getInstance();
   fakesai->inSegEntryManager.create(FakeSaiInSegEntry(*inseg_entry));
+  fakesai->markForwardingDbDirty();
   for (auto i = 0; i < attr_count; i++) {
     sai_set_inseg_entry_attribute(inseg_entry, &attr_list[i]);
   }
