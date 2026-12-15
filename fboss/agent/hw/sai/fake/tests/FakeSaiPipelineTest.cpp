@@ -193,6 +193,41 @@ class FakeSaiPipelineTest : public ::testing::Test {
     return nh;
   }
 
+  void addRoute(
+      const std::string& prefix,
+      sai_object_id_t nextHop,
+      sai_int32_t action = SAI_PACKET_ACTION_FORWARD,
+      sai_object_id_t vr = kVr,
+      sai_uint32_t metadata = 0) {
+    FakeRouteEntry key{kSwitchId, vr, folly::IPAddress::createNetwork(prefix)};
+    fs_->routeManager.create(key);
+    auto& route = fs_->routeManager.get(key);
+    route.nextHopId = nextHop;
+    route.packetAction = action;
+    route.metadata = metadata;
+    fs_->markForwardingDbDirty();
+  }
+
+  sai_object_id_t addTrap(
+      sai_hostif_trap_type_t type,
+      sai_packet_action_t action = SAI_PACKET_ACTION_TRAP) {
+    auto trap =
+        fs_->hostIfTrapManager.create(type, action, 1u, sai_object_id_t{0});
+    fs_->markForwardingDbDirty();
+    return trap;
+  }
+
+  // Two routed ports: traffic enters on in_ and is routed to out_.
+  void setupRouted() {
+    in_ = addPort();
+    out_ = addPort();
+    inRif_ = addPortRif(in_);
+    outRif_ = addPortRif(out_, kVr, folly::MacAddress("02:00:00:00:00:02"));
+    addNeighbor(outRif_, "10.0.2.2");
+    nh_ = addNextHop(outRif_, "10.0.2.2");
+    addRoute("10.0.2.0/24", nh_);
+  }
+
   std::shared_ptr<FakeSai> fs_;
   uint32_t nextLane_{1};
   sai_object_id_t in_{}, out_{}, inRif_{}, outRif_{}, nh_{};
