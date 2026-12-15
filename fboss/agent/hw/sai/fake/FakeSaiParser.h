@@ -22,6 +22,10 @@ inline constexpr uint16_t kEtherTypeArp = 0x0806;
 inline constexpr uint16_t kEtherTypeLacp = 0x8809;
 inline constexpr uint16_t kEtherTypeLldp = 0x88CC;
 inline constexpr uint16_t kEtherTypeEapol = 0x888E;
+inline constexpr uint16_t kEtherTypeMpls = 0x8847;
+
+inline constexpr size_t kMplsLabelLen = 4;
+inline constexpr uint8_t kMaxMplsDepth = 64;
 
 inline constexpr size_t kIPv4MinHeaderLen = 20;
 inline constexpr size_t kIPv4TtlOffset = 8;
@@ -60,6 +64,15 @@ struct PacketMetadata {
   uint8_t icmpType{0};
   uint8_t icmpCode{0};
 
+  // MPLS: l3Offset is the top label. When the payload under the stack is IP,
+  // its fields fill srcIP..icmpCode while isIPv4/isIPv6 stay false.
+  bool isMpls{false};
+  uint32_t mplsLabel{0};
+  uint8_t mplsExp{0};
+  uint8_t mplsTtl{0};
+  uint8_t mplsDepth{0}; // labels up to and including bottom of stack
+  uint8_t mplsInnerIpVersion{0}; // 4, 6, or 0 for a non-IP payload
+
   size_t l3Offset{0};
   size_t l4Offset{0};
   size_t pktLen{0};
@@ -67,6 +80,9 @@ struct PacketMetadata {
 
   size_t l3Len() const {
     return pktLen - l3Offset;
+  }
+  size_t mplsPayloadOffset() const {
+    return l3Offset + fake_pkt::kMplsLabelLen * mplsDepth;
   }
 };
 

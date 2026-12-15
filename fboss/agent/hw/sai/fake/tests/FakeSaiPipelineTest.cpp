@@ -1540,3 +1540,105 @@ TEST_F(FakeSaiMirrorTest, MonitorPortLoopbackReinjectsCopy) {
   EXPECT_EQ(pipeline().portCounters(monitor_).inUcastPkts, 1);
   EXPECT_EQ(egressOn(result, out_).size(), 1);
 }
+
+// --- MPLS ---
+
+namespace {
+
+struct WireLabel {
+  uint32_t label{0};
+  uint8_t exp{0};
+  uint8_t ttl{64};
+  bool bottomOfStack{false};
+  bool operator==(const WireLabel&) const = default;
+};
+
+// Top label first; bottom of stack is set on the last label.
+std::unique_ptr<folly::IOBuf> mplsPacket(
+    const std::vector<WireLabel>& stack,
+    const Pkt& payload = Pkt{}) {
+  auto ip = payload.build();
+  ip->coalesce();
+  const uint8_t* data = ip->data();
+  std::vector<uint8_t> b(data, data + 12);
+  b.push_back(0x88);
+  b.push_back(0x47);
+  for (size_t i = 0; i < stack.size(); ++i) {
+    uint32_t entry = (stack[i].label << 12) | (stack[i].exp << 9) |
+        (i + 1 == stack.size() ? 0x100 : 0) | stack[i].ttl;
+    for (int shift = 24; shift >= 0; shift -= 8) {
+      b.push_back((entry >> shift) & 0xFF);
+    }
+  }
+  b.insert(b.end(), data + 14, data + ip->length());
+  return folly::IOBuf::copyBuffer(b.data(), b.size());
+}
+
+} // namespace
+
+class FakeSaiMplsTest : public FakeSaiPipelineTest {
+ protected:
+  sai_object_id_t addMplsNextHop(
+      sai_object_id_t rif,
+      const std::string& ip,
+      std::vector<sai_uint32_t> labels) {
+    auto nh = fs_->nextHopManager.create(
+        SAI_NEXT_HOP_TYPE_MPLS,
+        folly::IPAddress(ip),
+        rif,
+        std::move(labels),
+        false);
+    fs_->markForwardingDbDirty();
+    return nh;
+  }
+
+  sai_object_id_t addMplsRouterRif(sai_object_id_t vr = kVr) {
+    auto rif = fs_->routeInterfaceManager.create(FakeRouterInterface(vr));
+    fs_->markForwardingDbDirty();
+    return rif;
+  }
+
+  void addInSeg(
+      sai_uint32_t label,
+      sai_object_id_t nextHop,
+      sai_uint8_t numPop = 1) {
+    sai_inseg_entry_t entry{};
+    entry.switch_id = kSwitchId;
+    entry.label = label;
+    FakeSaiInSegEntry key(entry);
+    fs_->inSegEntryManager.create(key);
+    auto& attrs = fs_->inSegEntryManager.get(key);
+    attrs.nexthop = nextHop;
+    attrs.popcount = numPop;
+    fs_->markForwardingDbDirty();
+  }
+
+  PipelineResult rxMpls(
+      sai_object_id_t port,
+      const std::vector<WireLabel>& stack,
+      const Pkt& payload = Pkt{}) {
+    return pipeline().processPacket(port, mplsPacket(stack, payload));
+  }
+};
+
+// --- MPLS parser ---
+
+TEST_F(FakeSaiMplsTest, ParseLabelStackAndPayload) {
+  Pkt payload;
+  payload.ttl = 9;
+  auto meta = parsePacket(*mplsPacket({{1101, 5, 64}, {2202, 0, 64}}, payload));
+  EXPECT_TRUE(meta.valid);
+  EXPECT_TRUE(meta.isMpls);
+  EXPECT_FALSE(meta.isIPv4);
+  EXPECT_EQ(meta.etherType, 0x8847);
+  EXPECT_EQ(meta.mplsLabel, 1101u);
+  EXPECT_EQ(meta.mplsExp, 5);
+  EXPECT_EQ(meta.mplsTtl, 64);
+  EXPECT_EQ(meta.mplsDepth, 2);
+  EXPECT_EQ(meta.l3Offset, 14u);
+  EXPECT_EQ(meta.mplsPayloadOffset(), 22u);
+  EXPECT_EQ(meta.mplsInnerIpVersion, 4);
+  EXPECT_EQ(meta.dstIP, folly::IPAddress("10.0.2.1"));
+  EXPECT_EQ(meta.ttl, 9);
+  EXPECT_EQ(meta.l4DstPort, 80);
+}

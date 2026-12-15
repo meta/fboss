@@ -97,6 +97,45 @@ void parseIPv6(const folly::IOBuf& pkt, PacketMetadata& meta) {
   parseL4(pkt, meta);
 }
 
+void parseMpls(const folly::IOBuf& pkt, PacketMetadata& meta) {
+  folly::io::Cursor cursor(&pkt);
+  cursor.skip(meta.l3Offset);
+  size_t avail = meta.l3Len();
+  uint8_t depth = 0;
+  bool bottomOfStack = false;
+  while (!bottomOfStack && depth < kMaxMplsDepth && avail >= kMplsLabelLen) {
+    auto entry = cursor.readBE<uint32_t>();
+    avail -= kMplsLabelLen;
+    if (depth == 0) {
+      meta.mplsLabel = entry >> 12;
+      meta.mplsExp = (entry >> 9) & 0x07;
+      meta.mplsTtl = entry & 0xFF;
+    }
+    bottomOfStack = entry & 0x100;
+    ++depth;
+  }
+  if (!bottomOfStack) {
+    return;
+  }
+  meta.isMpls = true;
+  meta.mplsDepth = depth;
+  if (avail == 0) {
+    return;
+  }
+  auto version = cursor.read<uint8_t>() >> 4;
+  auto stackOffset = meta.l3Offset;
+  meta.l3Offset = meta.mplsPayloadOffset();
+  if (version == 4) {
+    parseIPv4(pkt, meta);
+  } else if (version == 6) {
+    parseIPv6(pkt, meta);
+  }
+  meta.mplsInnerIpVersion = meta.isIPv4 ? 4 : (meta.isIPv6 ? 6 : 0);
+  meta.isIPv4 = false;
+  meta.isIPv6 = false;
+  meta.l3Offset = stackOffset;
+}
+
 } // namespace
 
 PacketMetadata parsePacket(const folly::IOBuf& pkt) {
@@ -129,6 +168,8 @@ PacketMetadata parsePacket(const folly::IOBuf& pkt) {
     parseIPv4(pkt, meta);
   } else if (etherType == kEtherTypeIPv6) {
     parseIPv6(pkt, meta);
+  } else if (etherType == kEtherTypeMpls) {
+    parseMpls(pkt, meta);
   } else if (etherType == kEtherTypeArp && meta.l3Len() >= 8) {
     cursor.skip(6); // htype, ptype, hlen, plen
     meta.arpOp = cursor.readBE<uint16_t>();
