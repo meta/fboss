@@ -2262,6 +2262,13 @@ std::unique_ptr<folly::IOBuf> ipInIp(
   return buf;
 }
 
+uint8_t ecnOf(const folly::IOBuf& pkt, const PacketMetadata& meta) {
+  auto copy = pkt.clone();
+  copy->coalesce();
+  const uint8_t* l3 = copy->data() + meta.l3Offset;
+  return meta.isIPv4 ? (l3[1] & 0x03) : ((l3[1] >> 4) & 0x03);
+}
+
 } // namespace
 
 class FakeSaiTunnelTest : public FakeSaiPipelineTest {
@@ -2362,4 +2369,35 @@ TEST_F(FakeSaiTunnelTest, DecapV4InV6UniformCopiesOuterTtlAndDscp) {
   EXPECT_EQ(meta.ttl, 63);
   EXPECT_EQ(meta.dscp, 46);
   EXPECT_TRUE(ipv4ChecksumValid(pkt, meta.l3Offset));
+}
+
+TEST_F(FakeSaiTunnelTest, DecapEcnStandard) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL,
+      SAI_TUNNEL_DSCP_MODE_PIPE_MODEL,
+      SAI_TUNNEL_DECAP_ECN_MODE_STANDARD);
+  // CE on the outer header marks an ECN capable inner packet
+  auto result = pipeline().processPacket(
+      in_, ipInIp(innerV6(), kOuterSrc, kTermDst, 64, 0x03, 0x02));
+  ASSERT_EQ(result.egress.size(), 1);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(ecnOf(*result.egress[0].packet, meta), 0x03);
+  EXPECT_EQ(meta.dscp, 10);
+  // and drops a not-ECT one
+  result = pipeline().processPacket(
+      in_, ipInIp(innerV6(), kOuterSrc, kTermDst, 64, 0x03, 0x00));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+}
+
+TEST_F(FakeSaiTunnelTest, DecapEcnCopyFromOuter) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL,
+      SAI_TUNNEL_DSCP_MODE_PIPE_MODEL,
+      SAI_TUNNEL_DECAP_ECN_MODE_COPY_FROM_OUTER);
+  auto result = pipeline().processPacket(
+      in_, ipInIp(innerV6(), kOuterSrc, kTermDst, 64, 0x01, 0x02));
+  ASSERT_EQ(result.egress.size(), 1);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(ecnOf(*result.egress[0].packet, meta), 0x01);
 }
