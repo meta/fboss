@@ -20,6 +20,10 @@ namespace {
 
 constexpr uint8_t kIpProtoIpInIp = 4;
 constexpr uint8_t kIpProtoIpv6InIp = 41;
+// SAI_TUNNEL_ATTR_ENCAP_TTL_VAL / ENCAP_DSCP_VAL defaults; the fake does not
+// store either attribute.
+constexpr uint8_t kEncapPipeTtl = 255;
+constexpr uint8_t kEncapPipeDscp = 0;
 
 constexpr uint8_t kEcnNotEct = 0;
 constexpr uint8_t kEcnEct1 = 1;
@@ -198,6 +202,17 @@ void compileIpInIpTunnels(ForwardingDb& db, const FakeSai& fs) {
         };
         return key(a) < key(b);
       });
+#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
+  for (const auto& [nhId, nh] : fs.nextHopManager.map()) {
+    if (nh.type != SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP) {
+      continue;
+    }
+    auto it = db.nextHops.find(nhId);
+    if (it != db.nextHops.end()) {
+      it->second.tunnel = nh.tunnelId;
+    }
+  }
+#endif
 }
 
 // --- Tunnel termination table ---
@@ -276,6 +291,99 @@ std::unique_ptr<folly::IOBuf> FakeSaiPipeline::decapIpInIp(
     ctx.ingressRif = tunnel.overlayRif;
   }
   return out;
+}
+
+// --- Tunnel encap next hop ---
+
+void FakeSaiPipeline::encapIpInIp(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    const FwdNextHop& nextHop) {
+  const auto& db = ctx.db;
+  auto tunnelIt = db.ipInIpTunnels.find(nextHop.tunnel);
+  if (tunnelIt == db.ipInIpTunnels.end() || !tunnelIt->second.encapSrcIp) {
+    drop(ctx, "IP-in-IP encap tunnel not found");
+    return;
+  }
+  if (ctx.skipTtlDecrement) {
+    drop(ctx, "nested tunnel encap not modeled");
+    return;
+  }
+  const auto& tunnel = tunnelIt->second;
+  const auto& srcIp = *tunnel.encapSrcIp;
+  bool outerV4 = srcIp.isV4();
+  if (outerV4 != nextHop.ip.isV4()) {
+    drop(ctx, "IP-in-IP encap address family mismatch");
+    return;
+  }
+
+  // The inner packet is routed (TTL checked and decremented) before encap.
+  if (!nextHop.disableTtlDecrement && meta.ttl <= 1) {
+    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+    return;
+  }
+  pkt->coalesce();
+  const uint8_t* data = pkt->data();
+  const uint8_t* inner = data + meta.l3Offset;
+  size_t innerLen = ipPacketLen(inner, meta.isIPv4, meta.l3Len());
+  uint8_t innerTtl = nextHop.disableTtlDecrement
+      ? meta.ttl
+      : static_cast<uint8_t>(meta.ttl - 1);
+  uint8_t innerTos = readTos(inner, meta.isIPv4);
+
+  uint8_t ttl = tunnel.encapTtlMode == SAI_TUNNEL_TTL_MODE_PIPE_MODEL
+      ? kEncapPipeTtl
+      : innerTtl;
+  uint8_t dscp = tunnel.encapDscpMode == SAI_TUNNEL_DSCP_MODE_PIPE_MODEL
+      ? kEncapPipeDscp
+      : innerTos >> 2;
+  uint8_t ecn = tunnel.encapEcnMode == SAI_TUNNEL_ENCAP_ECN_MODE_STANDARD
+      ? innerTos & 0x03
+      : 0;
+  uint8_t tos = static_cast<uint8_t>((dscp << 2) | ecn);
+  uint8_t proto = meta.isIPv4 ? kIpProtoIpInIp : kIpProtoIpv6InIp;
+
+  size_t l2Len = meta.l3Offset;
+  size_t outerHdrLen = outerV4 ? kIPv4MinHeaderLen : kIPv6HeaderLen;
+  auto out = withL2Header(*pkt, l2Len, outerV4, outerHdrLen + innerLen);
+  uint8_t* outer = out->writableData() + l2Len;
+  std::memset(outer, 0, outerHdrLen);
+  if (outerV4) {
+    auto totalLen = static_cast<uint16_t>(outerHdrLen + innerLen);
+    outer[0] = 0x45;
+    outer[2] = totalLen >> 8;
+    outer[3] = totalLen & 0xFF;
+    outer[9] = proto;
+    std::memcpy(outer + 12, srcIp.bytes(), 4);
+    std::memcpy(outer + 16, nextHop.ip.bytes(), 4);
+  } else {
+    auto payloadLen = static_cast<uint16_t>(innerLen);
+    outer[0] = 0x60;
+    outer[4] = payloadLen >> 8;
+    outer[5] = payloadLen & 0xFF;
+    outer[6] = proto;
+    std::memcpy(outer + 8, srcIp.bytes(), 16);
+    std::memcpy(outer + 24, nextHop.ip.bytes(), 16);
+  }
+  writeTos(outer, outerV4, tos);
+  writeTtl(outer, outerV4, ttl);
+  uint8_t* innerCopy = outer + outerHdrLen;
+  std::memcpy(innerCopy, inner, innerLen);
+  writeTtl(innerCopy, meta.isIPv4, innerTtl);
+  if (meta.isIPv4) {
+    recalcIPv4Checksum(*out, l2Len + outerHdrLen);
+  }
+  if (outerV4) {
+    recalcIPv4Checksum(*out, l2Len);
+  }
+
+  meta = parsePacket(*out);
+  if (db.rifs.count(tunnel.underlayRif)) {
+    ctx.ingressRif = tunnel.underlayRif;
+  }
+  ctx.skipTtlDecrement = true;
+  routeAndForward(ctx, std::move(out), meta);
 }
 
 } // namespace facebook::fboss

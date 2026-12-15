@@ -35,6 +35,9 @@ struct FakeSaiPipeline::Context {
   std::optional<sai_object_id_t> vrOverride;
   // SAI_ACL_ENTRY_ATTR_ACTION_REDIRECT: next hop or group replacing the route
   sai_object_id_t redirect{SAI_NULL_OBJECT_ID};
+  // Set once a tunnel encap has built the outer header, whose TTL the encap
+  // already chose
+  bool skipTtlDecrement{false};
 
   sai_object_id_t vr() const {
     if (vrOverride) {

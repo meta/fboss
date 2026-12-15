@@ -262,6 +262,11 @@ class FakeSaiPipeline {
       std::unique_ptr<folly::IOBuf> pkt,
       PacketMetadata& meta,
       const FwdTunnelTerm& term);
+  void encapIpInIp(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdNextHop& nextHop);
 
   uint32_t hashMpls(
       const FwdHash& v4,

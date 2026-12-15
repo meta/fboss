@@ -2506,3 +2506,89 @@ TEST_F(FakeSaiTunnelTest, TermEntryViaSaiApi) {
               in_, ipInIp(innerV6(), kOuterSrc, folly::IPAddress("2000::2")))
           .egress.empty());
 }
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
+TEST_F(FakeSaiTunnelTest, EncapNextHopAddsOuterHeader) {
+  auto tunnel = fs_->tunnelManager.create(
+      SAI_TUNNEL_TYPE_IPINIP,
+      outRif_,
+      outRif_,
+      std::optional<sai_tunnel_ttl_mode_t>(),
+      std::optional<sai_tunnel_dscp_mode_t>(),
+      std::optional<sai_tunnel_decap_ecn_mode_t>());
+  auto& t = fs_->tunnelManager.get(tunnel);
+  t.encapSrcIp = saiIpV6(folly::IPAddress("2401:db00::1"));
+  t.encapTtlMode = SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL;
+  t.encapDscpMode = SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL;
+  auto encapDst = folly::IPAddress("2001:db8:1::ff");
+  auto encapNh = fs_->nextHopManager.create(
+      SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP,
+      encapDst,
+      sai_object_id_t{SAI_NULL_OBJECT_ID},
+      std::vector<sai_uint32_t>{},
+      false);
+  fs_->nextHopManager.get(encapNh).tunnelId = tunnel;
+  fs_->markForwardingDbDirty();
+  addRoute("10.9.0.0/16", encapNh);
+
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.9.0.1");
+  p.dscp = 48;
+  auto inLen = p.build()->computeChainDataLength();
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  EXPECT_EQ(pkt.computeChainDataLength(), inLen + 40);
+  auto meta = parsePacket(pkt);
+  EXPECT_TRUE(meta.isIPv6);
+  EXPECT_EQ(meta.srcIP, folly::IPAddress("2401:db00::1"));
+  EXPECT_EQ(meta.dstIP, encapDst);
+  EXPECT_EQ(meta.ipProto, 4);
+  EXPECT_EQ(meta.dscp, 48);
+  // Uniform: the outer header carries the decremented inner TTL, and the
+  // underlay hop does not decrement it again.
+  EXPECT_EQ(meta.ttl, 63);
+  auto copy = pkt.clone();
+  copy->coalesce();
+  const uint8_t* innerIp = copy->data() + meta.l4Offset;
+  EXPECT_EQ(innerIp[8], 63);
+  EXPECT_TRUE(ipv4ChecksumValid(pkt, meta.l4Offset));
+}
+
+TEST_F(FakeSaiTunnelTest, AclRedirectToEncapNextHop) {
+  auto tunnel = fs_->tunnelManager.create(
+      SAI_TUNNEL_TYPE_IPINIP,
+      outRif_,
+      outRif_,
+      std::optional<sai_tunnel_ttl_mode_t>(),
+      std::optional<sai_tunnel_dscp_mode_t>(),
+      std::optional<sai_tunnel_decap_ecn_mode_t>());
+  fs_->tunnelManager.get(tunnel).encapSrcIp =
+      saiIpV6(folly::IPAddress("2401:db00::1"));
+  auto encapNh = fs_->nextHopManager.create(
+      SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP,
+      folly::IPAddress("2001:db8:1::ff"),
+      sai_object_id_t{SAI_NULL_OBJECT_ID},
+      std::vector<sai_uint32_t>{},
+      false);
+  fs_->nextHopManager.get(encapNh).tunnelId = tunnel;
+  auto table = addAclTable();
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldL4DstPortEnable = true;
+  entry.fieldL4DstPortData = 443;
+  entry.fieldL4DstPortMask = 0xFFFF;
+  entry.actionRedirectEnable = true;
+  entry.actionRedirectData = encapNh;
+  fs_->markForwardingDbDirty();
+
+  Pkt https;
+  https.dstPort = 443;
+  auto result = rx(in_, https);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ipProto, 4);
+  result = rx(in_, Pkt{});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ipProto, 17);
+}
+#endif

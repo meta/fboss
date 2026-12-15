@@ -1198,6 +1198,10 @@ void FakeSaiPipeline::forwardToNextHop(
     pushLabels(ctx, std::move(pkt), meta, nhIt->second);
     return;
   }
+  if (nhIt->second.type == SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP) {
+    encapIpInIp(ctx, std::move(pkt), meta, nhIt->second);
+    return;
+  }
   if (nhIt->second.type != SAI_NEXT_HOP_TYPE_IP) {
     drop(ctx, "next hop type not modeled");
     return;
@@ -1254,8 +1258,9 @@ void FakeSaiPipeline::routeToNeighbor(
     egressL2If = sysPortIt->second;
   }
   auto egressPortIt = db.ports.find(egressL2If);
-  if (egressPortIt != db.ports.end() &&
-      egressPortIt->second.disableTtlDecrement) {
+  if (ctx.skipTtlDecrement ||
+      (egressPortIt != db.ports.end() &&
+       egressPortIt->second.disableTtlDecrement)) {
     disableTtlDecrement = true;
   }
 

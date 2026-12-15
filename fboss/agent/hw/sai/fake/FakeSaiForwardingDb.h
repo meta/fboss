@@ -154,6 +154,8 @@ struct FwdNextHop {
   bool disableTtlDecrement{false};
   // MPLS next hop: bottom label first, back() is the outermost label
   std::vector<sai_uint32_t> labelStack{};
+  // SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP
+  sai_object_id_t tunnel{SAI_NULL_OBJECT_ID};
 };
 
 // In-segment table entry. NUM_OF_POP labels are popped, then nextHop's label
