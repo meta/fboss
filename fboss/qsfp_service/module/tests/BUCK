@@ -33,6 +33,9 @@ cpp_unittest(
     # Links the x86-64-only vendor SAI SDK.
     target_compatible_with = ["ovr_config//cpu:x86_64"],
     deps = [
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/logging:log_handler",
+        "fbsource//xplat/folly/logging:logging",
         ":fake-transceiver-impl",
         ":transceiver-tests-helper",
         "//fboss/qsfp_service/module:firmware_upgrader",

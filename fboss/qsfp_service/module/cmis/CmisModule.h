@@ -1052,7 +1052,7 @@ class CmisModule : public QsfpModule {
    * Whether the module supports overriding the precoding of the given side,
    * from the diags capability read when the module was discovered.
    */
-  bool isPrecodingSupported(phy::Side side) const;
+  bool isPrecodingSupported(phy::Side side) const override;
 
   /*
    * Set the host and media side Tx and Rx precoding through one CDB 0xA082

@@ -1350,6 +1350,36 @@ void QsfpModule::customizeTransceiver(TransceiverPortState& portState) {
   }
 }
 
+std::vector<std::string> QsfpModule::warnOnUnsupportedPrecodingLocked(
+    const std::string& portName) const {
+  const auto request = getPrecodingRequest(
+      tcvrConfig_ ? tcvrConfig_->precodingConfig_ : std::nullopt, portName);
+  const bool hostSupported = isPrecodingSupported(phy::Side::SYSTEM);
+  const bool mediaSupported = isPrecodingSupported(phy::Side::LINE);
+  std::vector<std::string> unsupported;
+  if (request.hostTx && !hostSupported) {
+    unsupported.emplace_back("host Tx");
+  }
+  if (request.hostRx && !hostSupported) {
+    unsupported.emplace_back("host Rx");
+  }
+  if (request.mediaTx && !mediaSupported) {
+    unsupported.emplace_back("media Tx");
+  }
+  if (request.mediaRx && !mediaSupported) {
+    unsupported.emplace_back("media Rx");
+  }
+  if (!unsupported.empty()) {
+    // TODO: Determine if we need to throw an exception and stop
+    // programming the transceiver.
+    QSFP_LOG(WARN, this) << fmt::format(
+        "Port {} requests {} precoding, which the module doesn't support",
+        portName,
+        folly::join(", ", unsupported));
+  }
+  return unsupported;
+}
+
 void QsfpModule::customizeTransceiverLocked(
     const TransceiverPortState& portState) {
   auto& portName = portState.portName;
@@ -1607,6 +1637,7 @@ void QsfpModule::programTransceiver(
       // correctly and then call configureModule() later to program serdes like
       // Rx equalizer setting based on QSFP config
       for (auto portIt : programTcvrState.ports) {
+        warnOnUnsupportedPrecodingLocked(portIt.first);
         customizeTransceiverLocked(portIt.second);
         // updateQsfpData so that we can make sure the new application code in
         // cache or the new host settings ges updated before calling

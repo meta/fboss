@@ -769,6 +769,16 @@ class QsfpModule : public Transceiver {
   // qsfp_service config
   link::PrecodingPorts getPrecodingConfigLocked() const;
 
+  // Whether the module supports overriding the precoding of the given side
+  virtual bool isPrecodingSupported(phy::Side /* side */) const {
+    return false;
+  }
+
+  // Warns about the precoding directions requested for portName that the
+  // module doesn't support, and returns them
+  std::vector<std::string> warnOnUnsupportedPrecodingLocked(
+      const std::string& portName) const;
+
   virtual std::optional<TunableLaserStatus> getTunableLaserStatus() {
     return std::nullopt;
   }

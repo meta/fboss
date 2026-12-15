@@ -8,6 +8,11 @@
  *
  */
 
+#include <folly/Synchronized.h>
+#include <folly/logging/LogHandler.h>
+#include <folly/logging/LogHandlerConfig.h>
+#include <folly/logging/LogMessage.h>
+#include <folly/logging/LoggerDB.h>
 #include "fboss/qsfp_service/module/CdbCommandBlock.h"
 #include "fboss/qsfp_service/module/cmis/CmisHelper.h"
 #include "fboss/qsfp_service/module/cmis/CmisModule.h"
@@ -84,6 +89,7 @@ class MockCmisModule : public CmisModule {
   using CmisModule::setPrecodingLanesLocked;
   using CmisModule::setPrecodingLocked;
   using CmisModule::triggerModuleReset;
+  using CmisModule::warnOnUnsupportedPrecodingLocked;
 
  private:
   uint8_t moduleStateChangedReadTimes_{0};
@@ -5346,6 +5352,81 @@ TEST_F(CmisPrecodingSyncTest, skipsPortWhenOperationalPrecodingNotValid) {
 
 TEST_F(CmisPrecodingSyncTest, skipsPrecodingRequestedOnUnsupportedSide) {
   EXPECT_TRUE(programPort({.mediaTx = true}, 0x00).empty());
+}
+
+// Only the requested directions on the side the module can't override are
+// reported.
+TEST_F(CmisPrecodingSyncTest, warnsOnPrecodingRequestedOnUnsupportedSide) {
+  programPort({.hostTx = true, .mediaRx = true}, 0x00);
+
+  EXPECT_EQ(
+      xcvr_->warnOnUnsupportedPrecodingLocked(portName()),
+      std::vector<std::string>{"media Rx"});
+}
+
+namespace {
+// Keeps the messages it receives. Unlike folly::TestLogHandler it can be
+// attached to the root category while other threads log.
+class SynchronizedLogHandler : public folly::LogHandler {
+ public:
+  void handleMessage(
+      const folly::LogMessage& message,
+      const folly::LogCategory* /* handlerCategory */) override {
+    messages_.wlock()->push_back(message.getMessage());
+  }
+
+  void flush() override {}
+
+  folly::LogHandlerConfig getConfig() const override {
+    return folly::LogHandlerConfig{"synchronized"};
+  }
+
+  std::vector<std::string> getMessages() const {
+    return *messages_.rlock();
+  }
+
+ private:
+  folly::Synchronized<std::vector<std::string>> messages_;
+};
+} // namespace
+
+// Programming the port logs the requested direction the module doesn't
+// support.
+TEST_F(CmisPrecodingSyncTest, programmingWarnsOnUnsupportedPrecoding) {
+  auto* rootCategory = folly::LoggerDB::get().getCategory("");
+  const auto handlers = rootCategory->getHandlers();
+  auto testHandler = std::make_shared<SynchronizedLogHandler>();
+  rootCategory->addHandler(testHandler);
+  programPort({.hostTx = true, .mediaRx = true}, 0x00);
+  rootCategory->replaceHandlers(handlers);
+
+  const auto warning = fmt::format(
+      "Port {} requests media Rx precoding, which the module doesn't support",
+      portName());
+  const auto messages = testHandler->getMessages();
+  EXPECT_EQ(
+      std::count_if(
+          messages.begin(),
+          messages.end(),
+          [&warning](const std::string& message) {
+            return message.find(warning) != std::string::npos;
+          }),
+      1);
+}
+
+// A module without precoding support reports every requested direction.
+TEST_F(CmisTest, warnsOnPrecodingRequestedOnUnsupportedModule) {
+  tcvrConfig_ = std::make_shared<const TransceiverConfig>(
+      TransceiverOverrides{},
+      std::map<std::string, std::string>{},
+      std::nullopt,
+      makePrecodingConfig({{"eth1/1/1", {.hostTx = true, .mediaTx = true}}}));
+  auto xcvr = overrideCmisModule<Cmis400GLr4Transceiver>(TransceiverID(1));
+
+  EXPECT_EQ(
+      xcvr->warnOnUnsupportedPrecodingLocked("eth1/1/1"),
+      (std::vector<std::string>{"host Tx", "media Tx"}));
+  EXPECT_TRUE(xcvr->warnOnUnsupportedPrecodingLocked("eth1/1/5").empty());
 }
 
 TEST(CdbCommandBlockTest, precodingCapabilitiesAdvertisementRange) {
