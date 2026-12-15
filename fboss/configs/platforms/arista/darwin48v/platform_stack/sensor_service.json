@@ -119,7 +119,7 @@
           "sysfsPath": "/run/devmap/sensors/CPU_MPS1_PMBUS/curr2_input",
           "type": 2,
           "thresholds": {
-            "upperCriticalVal": 45.0
+            "upperCriticalVal": 65.0
           },
           "compute": "@/1000.0"
         },
