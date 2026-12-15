@@ -93,7 +93,7 @@ CmdShowInterfaceStatus::RetType CmdShowInterfaceStatus::createModel(
         int32_t transceiverId =
             folly::copy(transceiverIdx->transceiverId().value());
         const auto& transceiver = transceiverEntries[transceiverId];
-        if (apache::thrift::get_pointer(transceiver.tcvrState()->vendor())) {
+        if (transceiver.tcvrState()->vendor().has_value()) {
           ifStatus.vendor() =
               apache::thrift::get_pointer(transceiver.tcvrState()->vendor())
                   ->name()
