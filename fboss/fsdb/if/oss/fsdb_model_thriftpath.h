@@ -11978,7 +11978,7 @@ class ChildThriftPath<::facebook::bgp::rib_policy::TPathSelector, ::facebook::fb
     STRUCT_CHILD_GETTERS(bgp_native_path_selection_min_nexthop, 2);
     STRUCT_CHILD_GETTERS(drain_on_min_nexthop_violation, 3);
     STRUCT_CHILD_GETTERS(bgp_min_aggregate_lbw_bps, 4);
-    STRUCT_CHILD_GETTERS(relax_bgp_min_aggregate_lbw_bps, 5);
+    STRUCT_CHILD_GETTERS(drain_on_min_capacity_threshold_violation, 6);
 };
 
 

@@ -20,6 +20,7 @@ include "configerator/structs/neteng/bgp_policy/thrift/bgp_policy.thrift"
 include "configerator/structs/neteng/bgp_policy/thrift/routing_policy.thrift"
 include "configerator/structs/neteng/fboss/bgp/if/bgp_attr.thrift"
 include "configerator/structs/neteng/fboss/thrift/common.thrift" as fboss_common
+include "thrift/annotation/thrift.thrift"
 
 namespace py neteng.bgp_policy.thrift.rib_policy
 namespace py3 neteng.bgp_policy.thrift
@@ -95,6 +96,7 @@ struct TPathSelectionCriteria {
   2: optional i32 min_nexthop;
 }
 
+@thrift.ReserveIds{ids = [5]}
 struct TPathSelector {
   // An *ordered* list of custom TPathSelectionCriteria(s), highest priority at front
   // e.g list[criteria0, criteria1, ...]
@@ -112,11 +114,12 @@ struct TPathSelector {
 
   // additional BGP-based path selection criteria
   // withdraws the best path if multipath size < min_nexthop
-  // FIB entry can be purged or kept depending on drain_on_min_nexthop_violation
+  // FIB entry can be purged or kept depending on drain_on_min_capacity_threshold_violation
   2: optional i32 bgp_native_path_selection_min_nexthop;
 
-  // only evaluated when bgp_native_path_selection_min_nexthop is specified
-  // if native BGP path selector yields fewer nexthops than bgp_native_path_selection_min_nexthop,
+  // DEPRECATED: replaced by drain_on_min_capacity_threshold_violation
+  // only evaluated when bgp_native_path_selection_min_nexthop or bgp_min_aggregate_lbw_bps is specified
+  // if native BGP path selector violates that threshold,
   // instead of withdrawing the prefix, retain the bestpath and attach drain community 65446:10
   // (removing live community 65446:30), allowing peers to deprioritize the path gracefully
   3: optional bool drain_on_min_nexthop_violation;
@@ -127,14 +130,14 @@ struct TPathSelector {
 
   // additional BGP-based path selection criteria
   // withdraws the best path if aggregate link-bandwidth bps of all selected paths < min_aggregate_lbw_bps
-  // FIB entry can be purged or kept depending on relax_bgp_min_aggregate_lbw_bps
+  // FIB entry can be purged or kept depending on drain_on_min_capacity_threshold_violation
   4: optional i64 bgp_min_aggregate_lbw_bps;
 
-  // only evaluated when bgp_min_aggregate_lbw_bps is specified
-  // if native BGP path selector yields paths with aggregate link-bandwidth bps less than bgp_min_aggregate_lbw_bps,
-  // instead of dropping the route completely (not programming in FIB),
-  // we keep the FIB warm with the selected nexthops, but we will withdraw the route from neighbors
-  5: optional bool relax_bgp_min_aggregate_lbw_bps;
+  // unified threshold violation behavior knob for bgp_native_path_selection_min_nexthop
+  // and bgp_min_aggregate_lbw_bps (replaces deprecated drain_on_min_nexthop_violation).
+  // when true, on violation retain the bestpath and attach drain community 65446:10
+  // (removing live community 65446:30) instead of withdrawing the prefix.
+  6: optional bool drain_on_min_capacity_threshold_violation;
 }
 
 /**
@@ -228,9 +231,9 @@ struct TRouteAttributeUcmpAction {
   //   configured weight.
   4: optional bool divide_weights_by_matching_path_count;
 
-  // Allow a weight of 0 to remove a nexthop before path selection, so it is
-  // not selected, programmed or advertised. Nothing is removed unless a
-  // nexthop with a nonzero weight remains.
+  // Allow a nexthop with weight 0 to NOT be selected, programmed or advertised.
+  // Pruning happens IFF other nexthops with non-0 weight exist. I.e., pruning
+  // cannot shrink the nexthop set to empty.
   5: optional bool allow_zero_weight_pruning;
 }
 
