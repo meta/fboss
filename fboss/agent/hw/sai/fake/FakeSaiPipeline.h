@@ -185,6 +185,32 @@ class FakeSaiPipeline {
       sai_object_id_t ingressPort,
       const PacketMetadata& meta) const;
 
+  // Mirroring and sFlow (FakeSaiPipelineMirror.cpp)
+  void ingressMirrorAndSample(
+      Context& ctx,
+      const folly::IOBuf& pkt,
+      const FwdPort& port);
+  void egressMirrorAndSample(
+      Context& ctx,
+      const folly::IOBuf& pkt,
+      sai_object_id_t portId,
+      const FwdPort& port,
+      const std::vector<sai_object_id_t>& egressAclMirrors);
+  void mirrorAndSample(
+      Context& ctx,
+      const folly::IOBuf& pkt,
+      sai_object_id_t portId,
+      const FwdPortMirror& binding,
+      folly::F14FastMap<sai_object_id_t, uint64_t>& sampleCounts);
+  // A sampled copy skips the session's own sample rate: the samplepacket
+  // already selected it.
+  void emitMirrorCopy(
+      Context& ctx,
+      sai_object_id_t sessionId,
+      const folly::IOBuf& pkt,
+      bool sampled);
+  void puntSample(Context& ctx, const folly::IOBuf& pkt);
+
   FakeSai* fs_;
   ForwardingDbManager fwdDbMgr_;
 
@@ -194,6 +220,12 @@ class FakeSaiPipeline {
   folly::F14FastMap<sai_object_id_t, PipelinePortCounters> portCounters_;
   folly::F14FastMap<sai_object_id_t, std::array<PipelineQueueCounters, 16>>
       queueCounters_;
+
+  // Packets seen by the deterministic 1:N samplers: per port for
+  // samplepackets, per session for a mirror session's own sample rate.
+  folly::F14FastMap<sai_object_id_t, uint64_t> ingressSampleCounts_;
+  folly::F14FastMap<sai_object_id_t, uint64_t> egressSampleCounts_;
+  folly::F14FastMap<sai_object_id_t, uint64_t> sessionSampleCounts_;
 };
 
 } // namespace facebook::fboss

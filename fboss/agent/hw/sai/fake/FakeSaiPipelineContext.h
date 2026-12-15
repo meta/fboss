@@ -27,6 +27,10 @@ struct FakeSaiPipeline::Context {
   uint16_t vid{0};
   uint8_t tc{0};
   bool punted{false};
+  // Sessions an ingress ACL mirrors the packet to as it leaves each port
+  std::vector<sai_object_id_t> aclEgressMirrors{};
+  // Set while a mirror copy is sent, so copies are never mirrored or sampled
+  bool mirrorCopy{false};
 
   sai_object_id_t vr() const {
     auto it = db.rifs.find(ingressRif);
@@ -41,6 +45,8 @@ struct FakeSaiPipeline::AclDecision {
   std::optional<uint8_t> tc;
   std::optional<uint8_t> dscp;
   sai_object_id_t userTrap{SAI_NULL_OBJECT_ID};
+  std::vector<sai_object_id_t> ingressMirrors;
+  std::vector<sai_object_id_t> egressMirrors;
 };
 
 } // namespace facebook::fboss

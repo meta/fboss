@@ -728,6 +728,7 @@ void FakeSaiPipeline::ingress(Context& ctx, std::unique_ptr<folly::IOBuf> pkt) {
     ctx.l2If = port.lag != SAI_NULL_OBJECT_ID ? port.lag : ctx.ingressPort;
     ctx.vid = meta.vlanTagged && meta.vlanId != 0 ? meta.vlanId : port.pvid;
     ctx.tc = trafficClass(db, ctx.ingressPort, meta);
+    ingressMirrorAndSample(ctx, *pkt, port);
 
     auto trapType = protocolTrap(meta);
     if (trapType && !applyTrap(ctx, *trapType, *pkt)) {
@@ -1256,11 +1257,14 @@ void FakeSaiPipeline::portEgress(
     drop(ctx, "egress port down", false);
     return;
   }
-  if (applyEgressAcl &&
-      evaluateAcls(ctx, db.egressAclTables, meta, port).drop) {
-    counters.outDiscards++;
-    drop(ctx, "egress ACL drop", false);
-    return;
+  AclDecision egressAcl;
+  if (applyEgressAcl) {
+    egressAcl = evaluateAcls(ctx, db.egressAclTables, meta, port);
+    if (egressAcl.drop) {
+      counters.outDiscards++;
+      drop(ctx, "egress ACL drop", false);
+      return;
+    }
   }
 
   auto queueMapIt = db.tcToQueue.find(portIt->second.tcToQueueMap);
@@ -1277,6 +1281,13 @@ void FakeSaiPipeline::portEgress(
     counters.outMulticastPkts++;
   } else {
     counters.outUcastPkts++;
+  }
+
+  // Sends copies through portEgress, which can rehash the counter maps, so
+  // runs after the last use of counters
+  if (!ctx.mirrorCopy) {
+    egressMirrorAndSample(
+        ctx, *pkt, port, portIt->second, egressAcl.egressMirrors);
   }
 
   if (portIt->second.internalLoopbackMode !=
