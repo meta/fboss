@@ -10,6 +10,13 @@ cpp_unittest(
     ],
     network_access = network_access_utils.all(),
     deps = [
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/coro:async_generator",
+        "fbsource//xplat/folly/coro:baton",
+        "fbsource//xplat/folly/coro:blocking_wait",
+        "fbsource//xplat/folly/coro:task",
+        "fbsource//xplat/folly/logging:log_handler",
+        "fbsource//xplat/folly/logging:logging",
         "//fb303:service_data",
         "//fb303:thread_cached_service_data",
         "//fboss/fsdb/common:utils",

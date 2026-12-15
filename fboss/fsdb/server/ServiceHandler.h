@@ -18,9 +18,11 @@
 #include "fboss/fsdb/oper/instantiations/FsdbStateStorage.h"
 #include "fboss/fsdb/server/FsdbConfig.h"
 #include "fboss/fsdb/server/FsdbOperTreeMetadataTracker.h"
+#include "fboss/fsdb/server/SubscriptionEndTracker.h"
 #include "fboss/lib/ThreadHeartbeat.h"
 #include "re2/re2.h"
 
+#include <array>
 #include <utility>
 
 DECLARE_int32(statsSubscriptionServeQueueSize);
@@ -286,17 +288,25 @@ class ServiceHandler : public FsdbServiceSvIf,
         : handler_(handler), info_(std::move(info)) {}
     SubscriptionCleanup(SubscriptionCleanup&& other) noexcept
         : handler_(std::exchange(other.handler_, nullptr)),
-          info_(std::move(other.info_)) {}
+          info_(std::move(other.info_)),
+          endState_(std::move(other.endState_)) {}
     SubscriptionCleanup& operator=(SubscriptionCleanup&&) = delete;
     ~SubscriptionCleanup() {
       if (handler_) {
-        handler_->unregisterSubscription(info_);
+        handler_->unregisterSubscription(info_, *endState_);
       }
+    }
+
+    // Filled in by the stream wrapper; read when the subscription ends.
+    const std::shared_ptr<SubscriptionEndState>& endState() const {
+      return endState_;
     }
 
    private:
     ServiceHandler* handler_;
     OperSubscriberInfo info_;
+    std::shared_ptr<SubscriptionEndState> endState_{
+        std::make_shared<SubscriptionEndState>()};
   };
 
   SubscriptionIdentifier makeSubscriptionIdentifier(
@@ -304,7 +314,12 @@ class ServiceHandler : public FsdbServiceSvIf,
   [[nodiscard]] SubscriptionCleanup registerSubscription(
       OperSubscriberInfo info,
       bool forceSubscribe = false);
-  void unregisterSubscription(const OperSubscriberInfo& info);
+  void unregisterSubscription(
+      const OperSubscriberInfo& info,
+      const SubscriptionEndState& endState);
+  void recordSubscriptionEnd(
+      const OperSubscriberInfo& info,
+      const SubscriptionEndState& endState);
   void updateSubscriptionCounters(
       const OperSubscriberInfo& info,
       bool isConnected,
@@ -401,6 +416,10 @@ class ServiceHandler : public FsdbServiceSvIf,
   TLTimeseries num_publisher_path_requests_rejected_;
   TLTimeseries num_dropped_stats_changes_;
   TLTimeseries num_dropped_state_changes_;
+  TLTimeseries num_subscriber_dup_id_rejects_;
+  // Indexed by SubscriptionEndReason.
+  std::array<std::unique_ptr<TLTimeseries>, kNumSubscriptionEndReasons>
+      subscriptionEndCounters_;
   // cow or hybrid nodes, selected by FLAGS_enableHybridStateStorage.
   std::unique_ptr<FsdbStateStorage> operStorage_;
   // TODO - decide on right DB abstraction for stats

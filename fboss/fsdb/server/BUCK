@@ -81,6 +81,7 @@ cpp_library(
         "fbsource//xplat/folly/container:f14_hash",
         "fbsource//xplat/folly/io/async:scoped_event_base_thread",
         ":fsdb_oper_metadata_tracker",
+        ":subscription_end_tracker",
         "//common/fb303/cpp:fb303",
         "//fb303:thread_cached_service_data",
         "//fboss/fsdb/if:fsdb-cpp2-services",

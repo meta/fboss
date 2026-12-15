@@ -36,6 +36,7 @@ target_link_libraries(fsdb_handler
   fsdb_cpp2
   fsdb_model_cpp2
   fsdb_oper_metadata_tracker
+  fsdb_subscription_end_tracker
   fsdb_naive_periodic_subscribable_storage
   fsdb_flags
   log_thrift_call

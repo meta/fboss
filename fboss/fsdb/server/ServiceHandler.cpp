@@ -342,6 +342,12 @@ ServiceHandler::ServiceHandler(
               "num_dropped_state_changes"),
           fb303::SUM,
           fb303::RATE),
+      num_subscriber_dup_id_rejects_(
+          fb303::ThreadCachedServiceData::get()->getThreadStats(),
+          folly::to<std::string>(
+              fsdb_common_constants::kFsdbServiceHandlerNativeStatsPrefix(),
+              "subscriber_dup_id_rejects"),
+          fb303::SUM),
       operStatsStorage_(
           {},
           NaivePeriodicSubscribableStorageBase::StorageParams(
@@ -385,6 +391,17 @@ ServiceHandler::ServiceHandler(
       kHybridStateStorageEnabled, operStorage_->usingHybridStorage() ? 1 : 0);
 
   num_instances_.incrementValue(1);
+
+  for (size_t i = 0; i < kNumSubscriptionEndReasons; ++i) {
+    subscriptionEndCounters_[i] = std::make_unique<TLTimeseries>(
+        fb303::ThreadCachedServiceData::get()->getThreadStats(),
+        folly::to<std::string>(
+            fsdb_common_constants::kFsdbServiceHandlerNativeStatsPrefix(),
+            "subscription_end.",
+            subscriptionEndReasonToString(
+                static_cast<SubscriptionEndReason>(i))),
+        fb303::SUM);
+  }
 
   initPerStreamCounters();
 
@@ -913,7 +930,7 @@ void validatePaths(
 // live add-paths right after the init response finds it; a creation error is
 // still reported on the stream. cleanupSubscriber lives as long as the stream.
 template <typename T, typename Guard>
-folly::coro::AsyncGenerator<T&&> serveStreamReader(
+folly::coro::AsyncGenerator<T&&> forwardStreamReader(
     folly::Try<SubscriptionStreamReader<SubscriptionServeQueueElement<T>>>
         streamReader,
     [[maybe_unused]] Guard cleanupSubscriber) {
@@ -931,11 +948,28 @@ folly::coro::AsyncGenerator<T&&> serveStreamReader(
   }
 }
 
+// Serves streamReader as forwardStreamReader does, recording why the stream
+// ends in the end state of cleanupSubscriber.
+template <typename T, typename Cleanup>
+folly::coro::AsyncGenerator<T&&> serveStreamReader(
+    folly::Try<SubscriptionStreamReader<SubscriptionServeQueueElement<T>>>
+        streamReader,
+    Cleanup cleanupSubscriber) {
+  auto endState = cleanupSubscriber.endState();
+  return trackSubscriptionEnd(
+      forwardStreamReader(
+          std::move(streamReader), std::move(cleanupSubscriber)),
+      std::move(endState));
+}
+
 // Serves the stream that f makes; cleanupSubscriber lives as long as the
-// stream and is destroyed before f's captures.
+// stream and is destroyed before f's captures. Records why the stream ends in
+// its end state.
 template <typename Cleanup, typename F>
 auto serveSubscription(Cleanup cleanupSubscriber, F f) {
-  return folly::coro::co_invoke(
+  auto endState = cleanupSubscriber.endState();
+  return coInvokeTrackingEnd(
+      std::move(endState),
       [f = std::move(f),
        cleanupSubscriber = std::move(cleanupSubscriber)]() mutable {
         return f();
@@ -1079,6 +1113,7 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
         FsdbErrorCode::EMPTY_SUBSCRIBER_ID, "Subscriber Id must not be empty");
   }
   XLOG(INFO) << "Registering subscription " << *info.subscriberId()
+             << " uid=" << info.subscriptionUid().value_or(-1)
              << " peer=" << info.peerAddress().value_or("");
   bool hasRawPath = info.path() && !info.path()->raw()->empty();
   bool hasExtendedPath = info.extendedPaths() && !info.extendedPaths()->empty();
@@ -1110,7 +1145,8 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
   bool forceRegisterNewSubscription =
       FLAGS_forceRegisterSubscriptions || forceSubscribe;
   int numSubsForClient{0};
-  activeSubscriptions_.withWLock([&key,
+  activeSubscriptions_.withWLock([this,
+                                  &key,
                                   &info,
                                   &storedInfo,
                                   &numSubsForClient,
@@ -1138,6 +1174,7 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
             << "FSDB rejected subscriber: ID_ALREADY_EXISTS subscriberId="
             << *info.subscriberId() << " isStats=" << *info.isStats()
             << " peer=" << info.peerAddress().value_or("");
+        num_subscriber_dup_id_rejects_.addValue(1);
         throw Utils::createFsdbException(
             FsdbErrorCode::ID_ALREADY_EXISTS,
             "Dup subscriber id: ",
@@ -1157,14 +1194,28 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
   return SubscriptionCleanup(this, std::move(info));
 }
 
-void ServiceHandler::unregisterSubscription(const OperSubscriberInfo& info) {
-  std::string pathStr;
-  // TODO: handle extended path to string
-  if (info.path()) {
-    pathStr = folly::join("/", *info.path()->raw());
+void ServiceHandler::recordSubscriptionEnd(
+    const OperSubscriberInfo& info,
+    const SubscriptionEndState& endState) {
+  auto reason = endState.getReason();
+  subscriptionEndCounters_[static_cast<size_t>(reason)]->addValue(1);
+  std::string errorCode;
+  if (endState.errorCode) {
+    errorCode = fmt::format(
+        " errorCode={}",
+        apache::thrift::util::enumNameSafe(*endState.errorCode));
   }
-  XLOG(INFO) << "Subscription complete " << *info.subscriberId() << " : "
-             << pathStr << " peer=" << info.peerAddress().value_or("");
+  XLOG(INFO) << "Subscription complete subscriberId=" << *info.subscriberId()
+             << " uid=" << info.subscriptionUid().value_or(-1)
+             << " peer=" << info.peerAddress().value_or("")
+             << " reason=" << subscriptionEndReasonToString(reason)
+             << errorCode;
+}
+
+void ServiceHandler::unregisterSubscription(
+    const OperSubscriberInfo& info,
+    const SubscriptionEndState& endState) {
+  recordSubscriptionEnd(info, endState);
   auto key = ClientKey(
       *info.subscriberId(),
       buildPathUnion(info),

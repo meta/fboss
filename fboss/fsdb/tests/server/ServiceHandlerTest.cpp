@@ -2,8 +2,19 @@
 
 #include <fb303/ServiceData.h>
 #include <fb303/ThreadCachedServiceData.h>
+#include <folly/Synchronized.h>
+#include <folly/coro/AsyncGenerator.h>
+#include <folly/coro/Baton.h>
+#include <folly/coro/BlockingWait.h>
+#include <folly/coro/Task.h>
+#include <folly/logging/LogCategory.h>
+#include <folly/logging/LogHandler.h>
+#include <folly/logging/LogHandlerConfig.h>
+#include <folly/logging/LogMessage.h>
+#include <folly/logging/LoggerDB.h>
 #include <gtest/gtest.h>
 #include <latch>
+#include <thread>
 
 #include "fboss/fsdb/common/Utils.h"
 #include "fboss/fsdb/if/gen-cpp2/fsdb_common_constants.h"
@@ -12,6 +23,77 @@
 #include "fboss/lib/thrift_service_client/ThriftServiceClient.h"
 
 namespace facebook::fboss::fsdb::test {
+
+// Collects log message text from every thread.
+class LogCollector : public folly::LogHandler {
+ public:
+  void handleMessage(
+      const folly::LogMessage& message,
+      const folly::LogCategory* /* handlerCategory */) override {
+    messages_.wlock()->push_back(message.getMessage());
+  }
+  void flush() override {}
+  folly::LogHandlerConfig getConfig() const override {
+    return folly::LogHandlerConfig{"test"};
+  }
+
+  std::vector<std::string> find(const std::string& needle) const {
+    std::vector<std::string> found;
+    for (const auto& msg : messages_.copy()) {
+      if (msg.find(needle) != std::string::npos) {
+        found.push_back(msg);
+      }
+    }
+    return found;
+  }
+
+ private:
+  folly::Synchronized<std::vector<std::string>> messages_;
+};
+
+// Captures INFO and higher log messages process wide while in scope.
+class ScopedLogCapture {
+ public:
+  ScopedLogCapture()
+      : root_(folly::LoggerDB::get().getCategory("")),
+        savedLevel_(root_->getLevel()),
+        savedHandlers_(root_->getHandlers()) {
+    root_->setLevel(folly::LogLevel::INFO);
+    root_->addHandler(collector_);
+  }
+  ~ScopedLogCapture() {
+    root_->replaceHandlers(savedHandlers_);
+    root_->setLevel(savedLevel_);
+  }
+  ScopedLogCapture(const ScopedLogCapture&) = delete;
+  ScopedLogCapture& operator=(const ScopedLogCapture&) = delete;
+
+  std::vector<std::string> find(const std::string& needle) const {
+    return collector_->find(needle);
+  }
+
+ private:
+  folly::LogCategory* root_;
+  folly::LogLevel savedLevel_;
+  std::vector<std::shared_ptr<folly::LogHandler>> savedHandlers_;
+  std::shared_ptr<LogCollector> collector_{std::make_shared<LogCollector>()};
+};
+
+// Holds a state delta publisher stream open, publishing nothing, until done is
+// posted.
+folly::coro::AsyncGenerator<OperDelta&&> idlePublisherStream(
+    folly::coro::Baton& done) {
+  co_await done;
+}
+
+folly::coro::Task<void> publishStateDeltaUntil(
+    std::shared_ptr<apache::thrift::Client<FsdbService>> client,
+    OperPubRequest request,
+    folly::coro::Baton& done) {
+  auto pub = co_await client->co_publishOperStateDelta(request);
+  [[maybe_unused]] auto finalResponse =
+      co_await pub.sink.sink(idlePublisherStream(done));
+}
 
 class ServiceHandlerTest : public ::testing::Test {
  public:
@@ -65,6 +147,32 @@ class ServiceHandlerTest : public ::testing::Test {
     req.clientId()->client() = FsdbClient::AGENT;
     req.clientId()->instanceId() = subId;
     return req;
+  }
+
+  // All-time sum of an fsdb.handler timeseries counter.
+  int64_t getHandlerSum(const std::string& name) const {
+    fb303::ThreadCachedServiceData::get()->publishStats();
+    return fb303::ServiceData::get()->getCounter(
+        folly::to<std::string>(
+            fsdb_common_constants::kFsdbServiceHandlerNativeStatsPrefix(),
+            name,
+            ".sum"));
+  }
+
+  std::map<SubscriptionEndReason, int64_t> getSubscriptionEndSums() const {
+    std::map<SubscriptionEndReason, int64_t> sums;
+    for (size_t i = 0; i < kNumSubscriptionEndReasons; ++i) {
+      auto reason = static_cast<SubscriptionEndReason>(i);
+      sums[reason] = getHandlerSum(
+          folly::to<std::string>(
+              "subscription_end.", subscriptionEndReasonToString(reason)));
+    }
+    return sums;
+  }
+
+  void waitForNoActiveSubscriptions() {
+    WITH_RETRIES(EXPECT_EVENTUALLY_TRUE(
+        fsdb_->serviceHandler().getActiveSubscriptions().empty()));
   }
 
   std::unique_ptr<FsdbTestServer> fsdb_;
@@ -207,6 +315,92 @@ TEST_F(ServiceHandlerTest, subscribeDup) {
       client->sync_subscribeState(createPatchRequest("test-sub-2", true));
   EXPECT_NO_THROW(
       client->sync_subscribeState(createPatchRequest("test-sub-2", true)));
+}
+
+TEST_F(ServiceHandlerTest, subscriberDupIdRejectCounted) {
+  auto before = getHandlerSum("subscriber_dup_id_rejects");
+  auto endsBefore = getSubscriptionEndSums();
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto sub = client->sync_subscribeState(createPatchRequest("dup-sub"));
+  EXPECT_THROW(
+      client->sync_subscribeState(createPatchRequest("dup-sub")),
+      fsdb::FsdbException);
+  EXPECT_EQ(getHandlerSum("subscriber_dup_id_rejects"), before + 1);
+  // A rejected subscribe never registers, so it does not count as an end.
+  EXPECT_EQ(getSubscriptionEndSums(), endsBefore);
+}
+
+TEST_F(ServiceHandlerTest, clientCancelEndsSubscriptionClientCancelled) {
+  ScopedLogCapture logs;
+  auto before = getSubscriptionEndSums();
+  {
+    folly::EventBase evb;
+    auto client = createClient(&evb);
+    auto patchSub =
+        client->sync_subscribeState(createPatchRequest("cancel-patch"));
+    auto deltaSub =
+        client->sync_subscribeOperStateDelta(createRequest("cancel-delta"));
+    EXPECT_EQ(fsdb_->serviceHandler().getActiveSubscriptions().size(), 2);
+    // Both streams register with storage once they start, so the cancel finds
+    // them waiting for updates.
+    WITH_RETRIES(EXPECT_EVENTUALLY_EQ(
+        fsdb_->serviceHandler().getStateStorageSubscriptions().size(), 2));
+  }
+  waitForNoActiveSubscriptions();
+
+  auto expected = before;
+  expected[SubscriptionEndReason::CLIENT_CANCELLED] += 2;
+  WITH_RETRIES(EXPECT_EVENTUALLY_EQ(getSubscriptionEndSums(), expected));
+
+  for (const auto* subId : {"cancel-patch", "cancel-delta"}) {
+    auto ends =
+        logs.find(fmt::format("Subscription complete subscriberId={} ", subId));
+    ASSERT_EQ(ends.size(), 1) << subId;
+    EXPECT_TRUE(ends[0].ends_with(" reason=client_cancelled")) << ends[0];
+    EXPECT_EQ(
+        logs.find(fmt::format("Registering subscription {} uid=", subId))
+            .size(),
+        1)
+        << subId;
+  }
+}
+
+TEST_F(ServiceHandlerTest, publisherGoneEndsSubscriptionPublishersGone) {
+  ScopedLogCapture logs;
+  auto before = getSubscriptionEndSums();
+  OperPubRequest pubReq;
+  pubReq.path()->raw() = {"agent"};
+  pubReq.publisherId() = "test-publisher";
+  folly::coro::Baton stopPublishing;
+  std::thread publisher([&]() {
+    folly::coro::blockingWait(
+        publishStateDeltaUntil(fsdb_->getClient(), pubReq, stopPublishing));
+  });
+  WITH_RETRIES(EXPECT_EVENTUALLY_EQ(
+      fsdb_->serviceHandler().getActivePublishers().size(), 1));
+
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto sub = client->sync_subscribeOperStateDelta(createRequest("pub-gone"));
+  WITH_RETRIES(EXPECT_EVENTUALLY_EQ(
+      fsdb_->serviceHandler().getStateStorageSubscriptions().size(), 1));
+
+  // Ending the only publisher closes the subscription server side with
+  // ALL_PUBLISHERS_GONE.
+  stopPublishing.post();
+  publisher.join();
+  waitForNoActiveSubscriptions();
+
+  auto expected = before;
+  expected[SubscriptionEndReason::PUBLISHERS_GONE] += 1;
+  WITH_RETRIES(EXPECT_EVENTUALLY_EQ(getSubscriptionEndSums(), expected));
+  auto ends = logs.find("Subscription complete subscriberId=pub-gone ");
+  ASSERT_EQ(ends.size(), 1);
+  EXPECT_TRUE(
+      ends[0].ends_with(
+          " reason=publishers_gone errorCode=ALL_PUBLISHERS_GONE"))
+      << ends[0];
 }
 
 TEST_F(ServiceHandlerTest, verifyActiveSubscriptions) {
