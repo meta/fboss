@@ -242,10 +242,10 @@ bool aclEntryMatches(
     uint32_t portUserMeta) {
   // Qualifiers FBOSS never programs on a forwarding path are not modeled; an
   // entry that uses one cannot match.
-  if (e.fieldMplsLabel0TtlEnable || e.fieldBthOpcodeEnable ||
-      e.fieldRouteDestinationEnable || e.userDefinedFieldGroupMinEnable ||
-      e.userDefinedFieldGroupMin1Enable || e.userDefinedFieldGroupMin2Enable ||
-      e.userDefinedFieldGroupMin3Enable || e.userDefinedFieldGroupMin4Enable) {
+  if (e.fieldBthOpcodeEnable || e.fieldRouteDestinationEnable ||
+      e.userDefinedFieldGroupMinEnable || e.userDefinedFieldGroupMin1Enable ||
+      e.userDefinedFieldGroupMin2Enable || e.userDefinedFieldGroupMin3Enable ||
+      e.userDefinedFieldGroupMin4Enable) {
     return false;
   }
   if (e.fieldSrcIpV4Enable &&
@@ -374,6 +374,14 @@ bool aclEntryMatches(
   if (e.fieldTtlEnable &&
       !((meta.isIPv4 || meta.isIPv6) &&
         maskedEq(meta.ttl, e.fieldTtlData, e.fieldTtlMask))) {
+    return false;
+  }
+  if (e.fieldMplsLabel0TtlEnable &&
+      !(meta.isMpls &&
+        maskedEq(
+            meta.mplsTtl,
+            e.fieldMplsLabel0TtlData,
+            e.fieldMplsLabel0TtlMask))) {
     return false;
   }
   if (e.fieldEtherTypeEnable &&

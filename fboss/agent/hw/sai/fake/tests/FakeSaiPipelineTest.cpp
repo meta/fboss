@@ -1901,3 +1901,23 @@ TEST_F(FakeSaiMplsTest, EcmpOverMplsNextHops) {
   EXPECT_EQ(pushed.size(), 4u);
   EXPECT_EQ(swapped.size(), 4u);
 }
+
+// --- MPLS ACL ---
+
+TEST_F(FakeSaiMplsTest, MplsLabelTtlAclTrapsBeforeDecrement) {
+  setupRouted();
+  addInSeg(1101, addMplsNextHop(outRif_, "10.0.2.2", {11}));
+  auto table = addAclTable();
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldMplsLabel0TtlEnable = true;
+  entry.fieldMplsLabel0TtlData = 1;
+  entry.fieldMplsLabel0TtlMask = 0xFF;
+  entry.actionPacketActionEnable = true;
+  entry.actionPacketActionData = SAI_PACKET_ACTION_TRAP;
+
+  auto result = rxMpls(in_, {{1101, 0, 1}});
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(labelsOf(*result.punts[0].packet).at(0).ttl, 1);
+  EXPECT_EQ(rxMpls(in_, {{1101, 0, 64}}).egress.size(), 1);
+}
