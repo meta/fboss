@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "fboss/agent/AddressUtil.h"
+#include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/SwitchIdScopeResolver.h"
 #include "fboss/agent/rib/ClassBasedPolicyUpdater.h"
 #include "fboss/agent/rib/FibUpdateHelpers.h"
@@ -160,6 +161,33 @@ class PolicyRouteBindingTest : public ::testing::Test {
     return routes.count({kRid, folly::IPAddress::createNetwork(prefix)}) == 1;
   }
 
+  void addRouteVia(const std::string& prefix, const std::string& nhip) {
+    auto network = folly::IPAddress::createNetwork(prefix);
+    UnicastRoute route;
+    route.dest()->ip() = facebook::network::toBinaryAddress(network.first);
+    route.dest()->prefixLength() = network.second;
+    route.nextHopAddrs()->push_back(
+        facebook::network::toBinaryAddress(folly::IPAddress(nhip)));
+    rib_.update(
+        scopeResolver(),
+        kRid,
+        ClientID::BGPD,
+        AdminDistance::EBGP,
+        {route},
+        {},
+        false,
+        "add route",
+        ribToSwitchStateUpdate,
+        &switchState_);
+  }
+
+  bool resolvesToPolicyDefaultNhg(const std::string& prefix) const {
+    auto route = findRoute<folly::IPAddressV6>(
+        kRid, folly::IPAddress::createNetwork(prefix), switchState_);
+    CHECK(route) << "no route for " << prefix;
+    return route->getForwardInfo().getResolvesToPolicyDefaultNhg();
+  }
+
   RoutingInformationBase rib_;
   std::shared_ptr<SwitchState> switchState_;
 };
@@ -289,6 +317,39 @@ TEST_F(PolicyRouteBindingTest, addPoliciesRejectsNonExistentDefaultNhg) {
       FbossError);
   EXPECT_EQ(rib_.getNextHopIDManagerCopy()->getPolicy("newPolicy"), nullptr);
   EXPECT_EQ(switchState_, stateBefore);
+}
+
+TEST_F(PolicyRouteBindingTest, routeToPolicyDefaultNhgIsFlagged) {
+  NamedRouteDestination namedDest;
+  namedDest.nextHopGroup() = kPolicyDefaultNhg;
+  addRoute("2001:db8:4::/64", namedDest);
+  addRouteVia("2001:db8:5::/64", "2001:db8:4::1");
+
+  EXPECT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:4::/64"));
+  EXPECT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:5::/64"));
+}
+
+TEST_F(PolicyRouteBindingTest, routeSharingDefaultNhgMembersIsNotFlagged) {
+  addNamedNhg("twinNhg", "fe80::20");
+  NamedRouteDestination defaultDest;
+  defaultDest.nextHopGroup() = kPolicyDefaultNhg;
+  addRoute("2001:db8:c::/64", defaultDest);
+  NamedRouteDestination twinDest;
+  twinDest.nextHopGroup() = "twinNhg";
+  addRoute("2001:db8:d::/64", twinDest);
+
+  EXPECT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:c::/64"));
+  EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:d::/64"));
+}
+
+TEST_F(PolicyRouteBindingTest, routeToNonDefaultNhgIsNotFlagged) {
+  NamedRouteDestination namedDest;
+  namedDest.nextHopGroup() = kSharedName;
+  addRoute("2001:db8:6::/64", namedDest);
+  addRouteVia("2001:db8:7::/64", "2001:db8:6::1");
+
+  EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:6::/64"));
+  EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:7::/64"));
 }
 
 } // namespace facebook::fboss
