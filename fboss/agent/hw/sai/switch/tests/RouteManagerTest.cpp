@@ -373,6 +373,16 @@ TEST_F(RouteManagerTest, singlePrimaryRouteDoesNotCreateProtectionGroup) {
   EXPECT_EQ(routeHandle->nextHopGroupHandle(), nullptr);
 }
 
+TEST_F(RouteManagerTest, singleNextHopRouteToPolicyDefaultNhgCreatesGroup) {
+  RouteNextHopEntry entry(
+      RouteNextHopEntry::NextHopSet{makeNextHop(testInterfaces.at(0))},
+      AdminDistance::STATIC_ROUTE);
+  entry.setResolvesToPolicyDefaultNhg(true);
+  auto routeHandle = programRoute(makeRouteWithEntry(d2, std::move(entry)));
+  ASSERT_NE(routeHandle, nullptr);
+  EXPECT_NE(routeHandle->nextHopGroupHandle(), nullptr);
+}
+
 TEST_F(RouteManagerTest, protectionRoutesWithSameBackupsShareChildGroup) {
   RouteNextHopEntry::NextHopSet backupNextHops{
       makeResolvedNextHop(testInterfaces.at(2), NextHopRole::BACKUP),
