@@ -1260,14 +1260,23 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
   auto stage = static_cast<sai_acl_stage_t>(
       GET_ATTR(AclTable, Stage, aclTableHandle->aclTable->attributes()));
   auto qualifierSet = getSupportedQualifierSet(stage);
+  // On ASICs with separate IPv4 and IPv6 tables, each table carries only
+  // its own fields, and the SDK rejects an entry with a field its table lacks.
+  bool protoFieldMissingInTable = false;
   if (qualifierSet.find(cfg::AclTableQualifier::IP_PROTOCOL_NUMBER) !=
           qualifierSet.end() &&
       matchV4 && addedAclEntry->getProto()) {
-    fieldIpProtocol =
-        SaiAclEntryTraits::Attributes::FieldIpProtocol{AclEntryFieldU8(
-            std::make_pair(
-                addedAclEntry->getProto().value(), kIpProtocolMask))};
+    if (isQualifierSupported(
+            aclTableName, cfg::AclTableQualifier::IP_PROTOCOL_NUMBER)) {
+      fieldIpProtocol =
+          SaiAclEntryTraits::Attributes::FieldIpProtocol{AclEntryFieldU8(
+              std::make_pair(
+                  addedAclEntry->getProto().value(), kIpProtocolMask))};
+    } else {
+      protoFieldMissingInTable = true;
+    }
   }
+  bool protoProgrammed = fieldIpProtocol.has_value();
 
 #if !defined(TAJO_SDK) && !defined(BRCM_SAI_SDK_XGS)
   std::optional<SaiAclEntryTraits::Attributes::FieldIpv6NextHeader>
@@ -1275,12 +1284,31 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
   if (qualifierSet.find(cfg::AclTableQualifier::IPV6_NEXT_HEADER) !=
           qualifierSet.end() &&
       matchV6 && addedAclEntry->getProto()) {
-    fieldIpv6NextHeader =
-        SaiAclEntryTraits::Attributes::FieldIpv6NextHeader{AclEntryFieldU8(
-            std::make_pair(
-                addedAclEntry->getProto().value(), kIpv6NextHeaderMask))};
+    if (isQualifierSupported(
+            aclTableName, cfg::AclTableQualifier::IPV6_NEXT_HEADER)) {
+      fieldIpv6NextHeader =
+          SaiAclEntryTraits::Attributes::FieldIpv6NextHeader{AclEntryFieldU8(
+              std::make_pair(
+                  addedAclEntry->getProto().value(), kIpv6NextHeaderMask))};
+    } else {
+      protoFieldMissingInTable = true;
+    }
   }
+  protoProgrammed = protoProgrammed || fieldIpv6NextHeader.has_value();
 #endif
+
+  // Skipping the field the table lacks must not leave the entry matching
+  // every protocol.
+  if (protoFieldMissingInTable && !protoProgrammed) {
+    throw FbossError(
+        "ACL entry ",
+        addedAclEntry->getID(),
+        " matches IP protocol ",
+        static_cast<int>(addedAclEntry->getProto().value()),
+        " but ACL table ",
+        aclTableName,
+        " has no protocol field for the entry's ether type");
+  }
 
   std::optional<SaiAclEntryTraits::Attributes::FieldTcpFlags> fieldTcpFlags{
       std::nullopt};
