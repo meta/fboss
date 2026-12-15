@@ -1504,3 +1504,39 @@ TEST_F(FakeSaiMirrorTest, AclEgressMirrorCopiesRewrittenPacket) {
   ASSERT_EQ(copies.size(), 1);
   EXPECT_EQ(bytesOf(*copies[0]->packet), bytesOf(*forwarded[0]->packet));
 }
+
+TEST_F(FakeSaiMirrorTest, TruncationLimitsMirroredBytes) {
+  port(in_).ingressMirrorList = {addErspan(64)};
+  Pkt big;
+  big.payload = 200;
+  auto original = bytesOf(*big.build());
+  auto result = rx(in_, big);
+  auto copies = egressOn(result, monitor_);
+  ASSERT_EQ(copies.size(), 1);
+  auto b = bytesOf(*copies[0]->packet);
+  constexpr size_t kInnerOffset = 14 + 20 + 4;
+  ASSERT_EQ(b.size(), kInnerOffset + 64);
+  EXPECT_EQ((b[16] << 8) | b[17], 20 + 4 + 64);
+  EXPECT_EQ(
+      std::vector<uint8_t>(b.begin() + kInnerOffset, b.end()),
+      std::vector<uint8_t>(original.begin(), original.begin() + 64));
+  EXPECT_TRUE(ipv4ChecksumValid(*copies[0]->packet, 14));
+}
+
+TEST_F(FakeSaiMirrorTest, SessionSampleRateThinsPortMirror) {
+  port(in_).ingressMirrorList = {addErspan(0, 2)};
+  size_t copies = 0;
+  for (int i = 0; i < 6; ++i) {
+    copies += egressOn(rx(in_, Pkt{}), monitor_).size();
+  }
+  EXPECT_EQ(copies, 3);
+}
+
+TEST_F(FakeSaiMirrorTest, MonitorPortLoopbackReinjectsCopy) {
+  port(in_).ingressMirrorList = {addSpan()};
+  port(monitor_).internalLoopbackMode = SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
+  auto result = rx(in_, Pkt{});
+  EXPECT_TRUE(egressOn(result, monitor_).empty());
+  EXPECT_EQ(pipeline().portCounters(monitor_).inUcastPkts, 1);
+  EXPECT_EQ(egressOn(result, out_).size(), 1);
+}
