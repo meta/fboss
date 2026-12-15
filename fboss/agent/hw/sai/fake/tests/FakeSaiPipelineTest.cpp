@@ -1553,6 +1553,10 @@ struct WireLabel {
   bool operator==(const WireLabel&) const = default;
 };
 
+std::ostream& operator<<(std::ostream& os, const WireLabel& l) {
+  return os << "{" << l.label << " exp " << int(l.exp) << " ttl " << int(l.ttl)
+            << (l.bottomOfStack ? " bos}" : "}");
+}
 // Top label first; bottom of stack is set on the last label.
 std::unique_ptr<folly::IOBuf> mplsPacket(
     const std::vector<WireLabel>& stack,
@@ -1572,6 +1576,27 @@ std::unique_ptr<folly::IOBuf> mplsPacket(
   }
   b.insert(b.end(), data + 14, data + ip->length());
   return folly::IOBuf::copyBuffer(b.data(), b.size());
+}
+
+std::vector<WireLabel> labelsOf(const folly::IOBuf& pkt) {
+  auto meta = parsePacket(pkt);
+  std::vector<WireLabel> labels;
+  if (!meta.isMpls) {
+    return labels;
+  }
+  auto copy = pkt.clone();
+  copy->coalesce();
+  const uint8_t* p = copy->data() + meta.l3Offset;
+  for (size_t i = 0; i < meta.mplsDepth; ++i, p += 4) {
+    uint32_t entry = (uint32_t{p[0]} << 24) | (uint32_t{p[1]} << 16) |
+        (uint32_t{p[2]} << 8) | uint32_t{p[3]};
+    labels.push_back(
+        {entry >> 12,
+         static_cast<uint8_t>((entry >> 9) & 0x07),
+         static_cast<uint8_t>(entry & 0xFF),
+         (entry & 0x100) != 0});
+  }
+  return labels;
 }
 
 } // namespace
@@ -1641,4 +1666,108 @@ TEST_F(FakeSaiMplsTest, ParseLabelStackAndPayload) {
   EXPECT_EQ(meta.dstIP, folly::IPAddress("10.0.2.1"));
   EXPECT_EQ(meta.ttl, 9);
   EXPECT_EQ(meta.l4DstPort, 80);
+}
+
+// --- MPLS label switching ---
+
+TEST_F(FakeSaiMplsTest, SwapReplacesTopLabel) {
+  setupRouted();
+  addInSeg(1101, addMplsNextHop(outRif_, "10.0.2.2", {11}));
+  auto result = rxMpls(in_, {{1101, 5, 64}});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& out = *result.egress[0].packet;
+  EXPECT_EQ(labelsOf(out), (std::vector<WireLabel>{{11, 5, 63, true}}));
+  auto meta = parsePacket(out);
+  EXPECT_EQ(meta.dstMac, kNbrMac);
+  EXPECT_EQ(meta.srcMac, folly::MacAddress("02:00:00:00:00:02"));
+  EXPECT_EQ(meta.ttl, 64);
+}
+
+TEST_F(FakeSaiMplsTest, ExpMapsSelectTcAndRemark) {
+  setupRouted();
+  auto expToTc = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_MPLS_EXP_TO_TC, std::vector<sai_qos_map_t>{});
+  auto tcToExp = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_TC_AND_COLOR_TO_MPLS_EXP, std::vector<sai_qos_map_t>{});
+  for (uint8_t v = 0; v < 8; ++v) {
+    sai_qos_map_t in{};
+    in.key.mpls_exp = v;
+    in.value.tc = v;
+    fs_->qosMapManager.get(expToTc).mapToValueList.push_back(in);
+    sai_qos_map_t out{};
+    out.key.tc = v;
+    out.key.color = SAI_PACKET_COLOR_GREEN;
+    out.value.mpls_exp = 7 - v;
+    fs_->qosMapManager.get(tcToExp).mapToValueList.push_back(out);
+  }
+  auto& sw = fs_->switchManager.get(kSwitchId);
+  sw.setExpToTc(expToTc);
+  sw.setTcToExp(tcToExp);
+  fs_->markForwardingDbDirty();
+  addInSeg(1101, addMplsNextHop(outRif_, "10.0.2.2", {11}));
+
+  auto result = rxMpls(in_, {{1101, 5, 64}});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(
+      labelsOf(*result.egress[0].packet),
+      (std::vector<WireLabel>{{11, 2, 63, true}}));
+  EXPECT_EQ(pipeline().queueCounters(out_, 5).packets, 1);
+}
+
+TEST_F(FakeSaiMplsTest, PhpExposesIpWithUniformTtl) {
+  setupRouted();
+  addInSeg(1101, nh_);
+  auto result = rxMpls(in_, {{1101, 0, 50}});
+  ASSERT_EQ(result.egress.size(), 1);
+  const auto& out = *result.egress[0].packet;
+  auto meta = parsePacket(out);
+  EXPECT_FALSE(meta.isMpls);
+  EXPECT_TRUE(meta.isIPv4);
+  EXPECT_EQ(meta.etherType, 0x0800);
+  EXPECT_EQ(meta.ttl, 49);
+  EXPECT_EQ(meta.dstMac, kNbrMac);
+  EXPECT_TRUE(ipv4ChecksumValid(out, meta.l3Offset));
+}
+
+TEST_F(FakeSaiMplsTest, PhpPreservesInnerLabels) {
+  setupRouted();
+  addInSeg(1101, nh_);
+  auto result = rxMpls(in_, {{1101, 0, 128}, {2202, 3, 128}, {2203, 0, 128}});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(
+      labelsOf(*result.egress[0].packet),
+      (std::vector<WireLabel>{{2202, 3, 127, false}, {2203, 0, 128, true}}));
+}
+
+TEST_F(FakeSaiMplsTest, PopAndLookupRoutesPayload) {
+  setupRouted();
+  auto ip2me = addTrap(SAI_HOSTIF_TRAP_TYPE_IP2ME);
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+  addInSeg(1101, addMplsRouterRif());
+
+  auto result = rxMpls(in_, {{1101, 0, 30}});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_TRUE(meta.isIPv4);
+  EXPECT_EQ(meta.ttl, 29);
+
+  // Popped to the CPU, the punted packet is the IP payload
+  Pkt toMe;
+  toMe.dstIp = folly::IPAddress("10.0.0.1");
+  result = rxMpls(in_, {{1101, 0, 64}}, toMe);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ip2me);
+  EXPECT_FALSE(parsePacket(*result.punts[0].packet).isMpls);
+}
+
+TEST_F(FakeSaiMplsTest, LabelPushReplacesIngressLabel) {
+  setupRouted();
+  addInSeg(1101, addMplsNextHop(outRif_, "10.0.2.2", {201, 202}));
+  auto result = rxMpls(in_, {{1101, 0, 2}});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(
+      labelsOf(*result.egress[0].packet),
+      (std::vector<WireLabel>{{202, 0, 1, false}, {201, 0, 1, true}}));
 }
