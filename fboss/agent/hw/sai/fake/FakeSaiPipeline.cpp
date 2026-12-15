@@ -503,10 +503,6 @@ const ForwardingDb& FakeSaiPipeline::forwardingDb() {
   return fwdDbMgr_.get(*fs_);
 }
 
-PipelinePortCounters& FakeSaiPipeline::portCounters(sai_object_id_t port) {
-  return portCounters_[port];
-}
-
 PipelineQueueCounters& FakeSaiPipeline::queueCounters(
     sai_object_id_t port,
     uint8_t queue) {
@@ -582,7 +578,7 @@ PipelineResult FakeSaiPipeline::sendBypass(
 void FakeSaiPipeline::drop(Context& ctx, std::string reason, bool ingress) {
   XLOG(DBG4) << "fake pipeline drop: " << reason;
   if (ingress && ctx.ingressPort != SAI_NULL_OBJECT_ID) {
-    portCounters_[ctx.ingressPort].inDiscards++;
+    fs_->stats.add(ctx.ingressPort, SAI_PORT_STAT_IF_IN_DISCARDS);
   }
   ctx.result.drops.push_back(std::move(reason));
 }
@@ -674,14 +670,13 @@ void FakeSaiPipeline::puntToCpu(
 void FakeSaiPipeline::countIngress(
     sai_object_id_t port,
     const PacketMetadata& meta) {
-  auto& counters = portCounters_[port];
-  counters.inOctets += meta.pktLen + kFcsBytes;
+  fs_->stats.add(port, SAI_PORT_STAT_IF_IN_OCTETS, meta.pktLen + kFcsBytes);
   if (meta.dstMac.isBroadcast()) {
-    counters.inBroadcastPkts++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_IN_BROADCAST_PKTS);
   } else if (meta.dstMac.isMulticast()) {
-    counters.inMulticastPkts++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_IN_MULTICAST_PKTS);
   } else {
-    counters.inUcastPkts++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_IN_UCAST_PKTS);
   }
 }
 
@@ -1400,9 +1395,8 @@ void FakeSaiPipeline::portEgress(
     drop(ctx, "egress port not found", false);
     return;
   }
-  auto& counters = portCounters_[port];
   if (!portIt->second.adminState) {
-    counters.outDiscards++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_DISCARDS);
     drop(ctx, "egress port down", false);
     return;
   }
@@ -1410,7 +1404,7 @@ void FakeSaiPipeline::portEgress(
   if (applyEgressAcl) {
     egressAcl = evaluateAcls(ctx, db.egressAclTables, meta, port);
     if (egressAcl.drop) {
-      counters.outDiscards++;
+      fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_DISCARDS);
       drop(ctx, "egress ACL drop", false);
       return;
     }
@@ -1418,7 +1412,7 @@ void FakeSaiPipeline::portEgress(
 
   const auto& egressPort = portIt->second;
   if (egressPort.mtu != 0 && meta.pktLen + kFcsBytes > egressPort.mtu) {
-    counters.outDiscards++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_DISCARDS);
     drop(ctx, "port MTU exceeded", false);
     return;
   }
@@ -1435,13 +1429,13 @@ void FakeSaiPipeline::portEgress(
   queueStats.packets++;
   queueStats.bytes += meta.pktLen;
 
-  counters.outOctets += meta.pktLen + kFcsBytes;
+  fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_OCTETS, meta.pktLen + kFcsBytes);
   if (meta.dstMac.isBroadcast()) {
-    counters.outBroadcastPkts++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_BROADCAST_PKTS);
   } else if (meta.dstMac.isMulticast()) {
-    counters.outMulticastPkts++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_MULTICAST_PKTS);
   } else {
-    counters.outUcastPkts++;
+    fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_UCAST_PKTS);
   }
 
   // Sends copies through portEgress, which can rehash the counter maps, so

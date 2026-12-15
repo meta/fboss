@@ -41,6 +41,7 @@ void FakeSai::clear() {
   fs->arsProfileManager.clear();
   fs->bridgeManager.clearWithMembers();
   fs->counterManager.clear();
+  fs->stats.clearAll();
   fs->debugCounterManager.clear();
   fs->fdbManager.clear();
   fs->hashManager.clear();

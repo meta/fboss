@@ -37,6 +37,7 @@
 #include "fboss/agent/hw/sai/fake/FakeSaiSamplePacket.h"
 #include "fboss/agent/hw/sai/fake/FakeSaiScheduler.h"
 #include "fboss/agent/hw/sai/fake/FakeSaiSrv6.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiStats.h"
 #include "fboss/agent/hw/sai/fake/FakeSaiSwitch.h"
 #include "fboss/agent/hw/sai/fake/FakeSaiSystemPort.h"
 #include "fboss/agent/hw/sai/fake/FakeSaiTam.h"
@@ -72,6 +73,8 @@ struct FakeSai {
   sai_packet_event_notification_fn packetRxCallback{nullptr};
   sai_fdb_event_notification_fn fdbEventCallback{nullptr};
   sai_port_state_change_notification_fn portStateChangeCallback{nullptr};
+  // Every counter the dataplane keeps, read by the get_*_stats APIs
+  FakeSaiStats stats;
   // Bumped by every SAI call that changes forwarding state, so the dataplane
   // knows to recompile its tables before the next packet.
   uint64_t forwardingGeneration{0};

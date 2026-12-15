@@ -55,19 +55,6 @@ struct PipelineResult {
   std::vector<std::string> drops;
 };
 
-struct PipelinePortCounters {
-  uint64_t inOctets{0};
-  uint64_t inUcastPkts{0};
-  uint64_t inMulticastPkts{0};
-  uint64_t inBroadcastPkts{0};
-  uint64_t inDiscards{0};
-  uint64_t outOctets{0};
-  uint64_t outUcastPkts{0};
-  uint64_t outMulticastPkts{0};
-  uint64_t outBroadcastPkts{0};
-  uint64_t outDiscards{0};
-};
-
 struct PipelineQueueCounters {
   uint64_t packets{0};
   uint64_t bytes{0};
@@ -94,7 +81,6 @@ class FakeSaiPipeline {
       sai_object_id_t portOrLag,
       std::unique_ptr<folly::IOBuf> packet);
 
-  PipelinePortCounters& portCounters(sai_object_id_t port);
   PipelineQueueCounters& queueCounters(sai_object_id_t port, uint8_t queue);
   // Packets and bytes of a SAI counter object bound to a route
   PipelineQueueCounters& counterStats(sai_object_id_t counter);
@@ -338,7 +324,6 @@ class FakeSaiPipeline {
   // Entries learned in hardware learning mode, until FBOSS programs them.
   folly::F14FastMap<FwdFdbKey, sai_object_id_t, FwdFdbKeyHash> learnedFdb_;
 
-  folly::F14FastMap<sai_object_id_t, PipelinePortCounters> portCounters_;
   std::deque<LoopedPacket> loopbackQueue_;
   folly::F14FastMap<sai_object_id_t, std::array<PipelineQueueCounters, 16>>
       queueCounters_;

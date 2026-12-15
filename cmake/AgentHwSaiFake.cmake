@@ -44,6 +44,7 @@ add_library(fake_sai
     fboss/agent/hw/sai/fake/FakeSaiRouterInterface.cpp
     fboss/agent/hw/sai/fake/FakeSaiSamplePacket.cpp
     fboss/agent/hw/sai/fake/FakeSaiScheduler.cpp
+    fboss/agent/hw/sai/fake/FakeSaiStats.cpp
     fboss/agent/hw/sai/fake/FakeSaiSwitch.cpp
     fboss/agent/hw/sai/fake/FakeSaiSystemPort.cpp
     fboss/agent/hw/sai/fake/FakeSaiTam.cpp

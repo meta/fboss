@@ -10,7 +10,6 @@
 #include "fboss/agent/hw/sai/fake/FakeSaiPort.h"
 #include "fboss/agent/hw/sai/api/fake/saifakeextensions.h"
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
-#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
 
 #include <optional>
 
@@ -1518,62 +1517,32 @@ sai_status_t get_port_attribute_fn(
 }
 
 namespace {
-uint64_t* pipelinePortCounter(
-    facebook::fboss::PipelinePortCounters& counters,
-    sai_stat_id_t id) {
-  switch (id) {
-    case SAI_PORT_STAT_IF_IN_OCTETS:
-      return &counters.inOctets;
-    case SAI_PORT_STAT_IF_IN_UCAST_PKTS:
-    // FBOSS reads unicast counts from the ether stats when the ASIC
-    // supports SAI_PORT_ETHER_STATS, as the fake ASIC does
-    case SAI_PORT_STAT_ETHER_STATS_RX_NO_ERRORS:
-      return &counters.inUcastPkts;
-    case SAI_PORT_STAT_IF_IN_MULTICAST_PKTS:
-      return &counters.inMulticastPkts;
-    case SAI_PORT_STAT_IF_IN_BROADCAST_PKTS:
-      return &counters.inBroadcastPkts;
-    case SAI_PORT_STAT_IF_IN_DISCARDS:
-      return &counters.inDiscards;
-    case SAI_PORT_STAT_IF_OUT_OCTETS:
-      return &counters.outOctets;
-    case SAI_PORT_STAT_IF_OUT_UCAST_PKTS:
-    case SAI_PORT_STAT_ETHER_STATS_TX_NO_ERRORS:
-      return &counters.outUcastPkts;
-    case SAI_PORT_STAT_IF_OUT_MULTICAST_PKTS:
-      return &counters.outMulticastPkts;
-    case SAI_PORT_STAT_IF_OUT_BROADCAST_PKTS:
-      return &counters.outBroadcastPkts;
-    case SAI_PORT_STAT_IF_OUT_DISCARDS:
-      return &counters.outDiscards;
-    default:
-      return nullptr;
+// FBOSS reads unicast counts from the ether stats when the ASIC supports
+// SAI_PORT_ETHER_STATS, as the fake ASIC does
+std::vector<sai_stat_id_t> canonicalPortStats(
+    uint32_t count,
+    const sai_stat_id_t* ids) {
+  std::vector<sai_stat_id_t> canonical(ids, ids + count);
+  for (auto& id : canonical) {
+    if (id == SAI_PORT_STAT_ETHER_STATS_RX_NO_ERRORS) {
+      id = SAI_PORT_STAT_IF_IN_UCAST_PKTS;
+    } else if (id == SAI_PORT_STAT_ETHER_STATS_TX_NO_ERRORS) {
+      id = SAI_PORT_STAT_IF_OUT_UCAST_PKTS;
+    }
   }
+  return canonical;
 }
 } // namespace
 
-// Counters come from the dataplane when it is enabled and are 0 otherwise.
 sai_status_t get_port_stats_ext_fn(
     sai_object_id_t port,
     uint32_t num_of_counters,
     const sai_stat_id_t* counter_ids,
     sai_stats_mode_t mode,
     uint64_t* counters) {
-  auto fs = FakeSai::getInstance();
-  for (auto i = 0; i < num_of_counters; ++i) {
-    counters[i] = 0;
-    if (!fs->dataplaneEnabled) {
-      continue;
-    }
-    auto* counter =
-        pipelinePortCounter(fs->pipeline->portCounters(port), counter_ids[i]);
-    if (counter) {
-      counters[i] = *counter;
-      if (mode == SAI_STATS_MODE_READ_AND_CLEAR) {
-        *counter = 0;
-      }
-    }
-  }
+  auto ids = canonicalPortStats(num_of_counters, counter_ids);
+  FakeSai::getInstance()->stats.read(
+      port, num_of_counters, ids.data(), mode, counters);
   return SAI_STATUS_SUCCESS;
 }
 
@@ -1590,16 +1559,8 @@ sai_status_t clear_port_stats_fn(
     sai_object_id_t port_id,
     uint32_t number_of_counters,
     const sai_stat_id_t* counter_ids) {
-  auto fs = FakeSai::getInstance();
-  if (!fs->dataplaneEnabled) {
-    return SAI_STATUS_SUCCESS;
-  }
-  auto& portCounters = fs->pipeline->portCounters(port_id);
-  for (auto i = 0; i < number_of_counters; ++i) {
-    if (auto* counter = pipelinePortCounter(portCounters, counter_ids[i])) {
-      *counter = 0;
-    }
-  }
+  auto ids = canonicalPortStats(number_of_counters, counter_ids);
+  FakeSai::getInstance()->stats.clear(port_id, number_of_counters, ids.data());
   return SAI_STATUS_SUCCESS;
 }
 

@@ -153,6 +153,10 @@ class FakeSaiPipelineTest : public ::testing::Test {
     return *fs_->pipeline;
   }
 
+  uint64_t stat(sai_object_id_t oid, sai_stat_id_t id) const {
+    return fs_->stats.get(oid, id);
+  }
+
   PipelineResult rx(sai_object_id_t port, const Pkt& pkt) {
     return pipeline().processPacket(port, pkt.build());
   }
@@ -409,7 +413,7 @@ TEST_F(FakeSaiPipelineTest, AdminDownPortDrops) {
   fs_->markForwardingDbDirty();
   auto result = rx(in_, Pkt{});
   EXPECT_TRUE(result.egress.empty());
-  EXPECT_EQ(pipeline().portCounters(in_).inDiscards, 1);
+  EXPECT_EQ(stat(in_, SAI_PORT_STAT_IF_IN_DISCARDS), 1);
 }
 
 TEST_F(FakeSaiPipelineTest, NoL2InterfaceDrops) {
@@ -594,8 +598,8 @@ TEST_F(FakeSaiPipelineTest, RoutedPacketIsRewritten) {
   EXPECT_EQ(meta.srcMac, folly::MacAddress("02:00:00:00:00:02"));
   EXPECT_EQ(meta.ttl, 63);
   EXPECT_TRUE(ipv4ChecksumValid(*result.egress[0].packet, meta.l3Offset));
-  EXPECT_EQ(pipeline().portCounters(in_).inUcastPkts, 1);
-  EXPECT_EQ(pipeline().portCounters(out_).outUcastPkts, 1);
+  EXPECT_EQ(stat(in_, SAI_PORT_STAT_IF_IN_UCAST_PKTS), 1);
+  EXPECT_EQ(stat(out_, SAI_PORT_STAT_IF_OUT_UCAST_PKTS), 1);
 }
 
 TEST_F(FakeSaiPipelineTest, IPv6Routed) {
@@ -921,7 +925,7 @@ TEST_F(FakeSaiPipelineTest, EgressAclMatchesOutPort) {
   entry.actionPacketActionEnable = true;
   entry.actionPacketActionData = SAI_PACKET_ACTION_DROP;
   EXPECT_TRUE(rx(in_, Pkt{}).egress.empty());
-  EXPECT_EQ(pipeline().portCounters(out_).outDiscards, 1);
+  EXPECT_EQ(stat(out_, SAI_PORT_STAT_IF_OUT_DISCARDS), 1);
 }
 
 // --- Egress LAG ---
@@ -957,7 +961,7 @@ TEST_F(FakeSaiBridgeTest, ArpRequestCopiedAndFlooded) {
   ASSERT_EQ(result.punts.size(), 1);
   EXPECT_EQ(result.punts[0].trapId, arpTrap);
   EXPECT_EQ(result.egress.size(), 2);
-  EXPECT_EQ(pipeline().portCounters(ports_[0]).inBroadcastPkts, 1);
+  EXPECT_EQ(stat(ports_[0], SAI_PORT_STAT_IF_IN_BROADCAST_PKTS), 1);
 }
 
 TEST_F(FakeSaiBridgeTest, LacpTrappedNotForwarded) {
@@ -1043,7 +1047,7 @@ TEST_F(FakeSaiPipelineTest, RoutedLoopRunsUntilTtlExpires) {
   Pkt p;
   p.ttl = 255;
   auto result = rx(in_, p);
-  EXPECT_EQ(pipeline().portCounters(out_).outUcastPkts, 254);
+  EXPECT_EQ(stat(out_, SAI_PORT_STAT_IF_OUT_UCAST_PKTS), 254);
   ASSERT_FALSE(result.drops.empty());
   EXPECT_EQ(result.drops.back(), "TTL expired");
 }
@@ -1452,7 +1456,7 @@ TEST_F(FakeSaiMirrorTest, IngressSpanCopiesPacketAsReceived) {
   auto copies = egressOn(result, monitor_);
   ASSERT_EQ(copies.size(), 1);
   EXPECT_EQ(bytesOf(*copies[0]->packet), bytesOf(*Pkt{}.build()));
-  EXPECT_EQ(pipeline().portCounters(monitor_).outUcastPkts, 1);
+  EXPECT_EQ(stat(monitor_, SAI_PORT_STAT_IF_OUT_UCAST_PKTS), 1);
 }
 
 TEST_F(FakeSaiMirrorTest, EgressSpanCopiesRewrittenPacket) {
@@ -1617,7 +1621,7 @@ TEST_F(FakeSaiMirrorTest, MonitorPortLoopbackReinjectsCopy) {
   port(monitor_).internalLoopbackMode = SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
   auto result = rx(in_, Pkt{});
   EXPECT_TRUE(egressOn(result, monitor_).empty());
-  EXPECT_EQ(pipeline().portCounters(monitor_).inUcastPkts, 1);
+  EXPECT_EQ(stat(monitor_, SAI_PORT_STAT_IF_IN_UCAST_PKTS), 1);
   EXPECT_EQ(egressOn(result, out_).size(), 1);
 }
 
@@ -1929,7 +1933,7 @@ TEST_F(FakeSaiMplsTest, LabelMissAndUnresolvedEntryDrop) {
   EXPECT_TRUE(result.egress.empty());
   ASSERT_EQ(result.drops.size(), 1);
   EXPECT_EQ(result.drops[0], "MPLS label miss");
-  EXPECT_EQ(pipeline().portCounters(in_).inDiscards, 1);
+  EXPECT_EQ(stat(in_, SAI_PORT_STAT_IF_IN_DISCARDS), 1);
 
   addInSeg(1102, SAI_NULL_OBJECT_ID);
   result = rxMpls(in_, {{1102, 0, 64}});
@@ -2177,7 +2181,7 @@ TEST_F(FakeSaiPipelineTest, PortMtuDropsOversizedFrames) {
   EXPECT_TRUE(result.egress.empty());
   ASSERT_EQ(result.drops.size(), 1);
   EXPECT_EQ(result.drops[0], "port MTU exceeded");
-  EXPECT_EQ(pipeline().portCounters(out_).outDiscards, 1);
+  EXPECT_EQ(stat(out_, SAI_PORT_STAT_IF_OUT_DISCARDS), 1);
 }
 
 TEST_F(FakeSaiPipelineTest, RouteCounterCountsHits) {
@@ -3156,7 +3160,7 @@ TEST_F(FakeSaiSrv6Test, MySidDropActionAndUnclaimedSid) {
   EXPECT_TRUE(result.egress.empty());
   ASSERT_EQ(result.drops.size(), 1);
   EXPECT_EQ(result.drops[0], "my SID action drop");
-  EXPECT_EQ(pipeline().portCounters(in_).inDiscards, 1);
+  EXPECT_EQ(stat(in_, SAI_PORT_STAT_IF_IN_DISCARDS), 1);
 
   // A uSID in the block that no entry claims falls through to the route table
   result = rx(in_, srv6Frame(Pkt{}, folly::IPAddressV6("fdad:ffff:3:4::")));
