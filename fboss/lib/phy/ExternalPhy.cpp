@@ -59,10 +59,8 @@ ExternalPhyPortStats ExternalPhyPortStats::fromPhyInfo(const PhyInfo& phyInfo) {
       if (auto snrInfo = phyLaneStats.snr()) {
         laneStats.signalToNoiseRatio = *snrInfo;
       }
-      laneStats.signalDetect =
-          apache::thrift::get_pointer(phyLaneState.signalDetectLive());
-      laneStats.cdrLock =
-          apache::thrift::get_pointer(phyLaneState.cdrLockLive());
+      laneStats.signalDetect = phyLaneState.signalDetectLive().has_value();
+      laneStats.cdrLock = phyLaneState.cdrLockLive().has_value();
 
       sideStats.lanes[lane] = laneStats;
     }
