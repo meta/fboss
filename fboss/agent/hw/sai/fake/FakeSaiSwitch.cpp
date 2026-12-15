@@ -27,15 +27,13 @@ static constexpr uint32_t kDefaultAclEntryMinimumPriority = 0;
 static constexpr uint32_t kDefaultAclEntryMaximumPriority =
     std::numeric_limits<uint32_t>::max();
 
+// A full 32-bit range makes the agent derive a 0 (match-all) ACL mask
 static constexpr uint32_t kDefaultFdbDstUserMetaDataRangeMin = 0;
-static constexpr uint32_t kDefaultFdbDstUserMetaDataRangeMax =
-    std::numeric_limits<uint32_t>::max();
+static constexpr uint32_t kDefaultFdbDstUserMetaDataRangeMax = 63;
 static constexpr uint32_t kDefaultRouteDstUserMetaDataRangeMin = 0;
-static constexpr uint32_t kDefaultRouteDstUserMetaDataRangeMax =
-    std::numeric_limits<uint32_t>::max();
+static constexpr uint32_t kDefaultRouteDstUserMetaDataRangeMax = 63;
 static constexpr uint32_t kDefaultNeighborDstUserMetaDataRangeMin = 0;
-static constexpr uint32_t kDefaultNeighborDstUserMetaDataRangeMax =
-    std::numeric_limits<uint32_t>::max();
+static constexpr uint32_t kDefaultNeighborDstUserMetaDataRangeMax = 63;
 static constexpr uint32_t kDefaultPortUserMetaDataRangeMin = 0;
 static constexpr uint32_t kDefaultPortUserMetaDataRangeMax = 63;
 
