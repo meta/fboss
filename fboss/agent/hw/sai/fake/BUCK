@@ -1,3 +1,4 @@
+load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
 load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
 load("@fbcode_macros//build_defs:cpp_unittest.bzl", "cpp_unittest")
 load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
@@ -134,6 +135,21 @@ cpp_unittest(
     deps = [
         "fbsource//third-party/fmt:fmt",
         "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly/io:iobuf",
+        ":fake_sai",
+    ],
+)
+
+cpp_binary(
+    name = "fake_sai_pipeline_benchmark",
+    srcs = [
+        "tests/FakeSaiPipelineBenchmark.cpp",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:benchmark",
+        "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly/init:init",
         "fbsource//xplat/folly/io:iobuf",
         ":fake_sai",
     ],
