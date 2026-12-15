@@ -632,14 +632,37 @@ bool HwTestThriftHandler::isAclEntrySame(
   }
 
   if (swAcl->getProto()) {
-    auto aclFieldIpProtocolGot =
-        SaiApiTable::getInstance()->aclApi().getAttribute(
-            aclEntryId, SaiAclEntryTraits::Attributes::FieldIpProtocol());
-    auto [ipProtocolDataGot, ipProtocolMaskGot] =
-        aclFieldIpProtocolGot.getDataAndMask();
-    if (ipProtocolDataGot != swAcl->getProto().value() ||
-        ipProtocolMaskGot != SaiAclTableManager::kIpProtocolMask) {
-      return false;
+    bool checkedIpv6NextHeader = false;
+#if !defined(TAJO_SDK) && !defined(BRCM_SAI_SDK_XGS)
+    // SaiAclTableManager::addAclEntry programs the protocol of an IPv6-only
+    // entry as FieldIpv6NextHeader and leaves FieldIpProtocol unset.
+    if (swAcl->getEtherType() == cfg::EtherType::IPv6 &&
+        aclTableManager.isQualifierSupported(
+            tableName, cfg::AclTableQualifier::IPV6_NEXT_HEADER)) {
+      auto [nextHeaderDataGot, nextHeaderMaskGot] =
+          SaiApiTable::getInstance()
+              ->aclApi()
+              .getAttribute(
+                  aclEntryId,
+                  SaiAclEntryTraits::Attributes::FieldIpv6NextHeader())
+              .getDataAndMask();
+      if (nextHeaderDataGot != swAcl->getProto().value() ||
+          nextHeaderMaskGot != SaiAclTableManager::kIpv6NextHeaderMask) {
+        return false;
+      }
+      checkedIpv6NextHeader = true;
+    }
+#endif
+    if (!checkedIpv6NextHeader) {
+      auto aclFieldIpProtocolGot =
+          SaiApiTable::getInstance()->aclApi().getAttribute(
+              aclEntryId, SaiAclEntryTraits::Attributes::FieldIpProtocol());
+      auto [ipProtocolDataGot, ipProtocolMaskGot] =
+          aclFieldIpProtocolGot.getDataAndMask();
+      if (ipProtocolDataGot != swAcl->getProto().value() ||
+          ipProtocolMaskGot != SaiAclTableManager::kIpProtocolMask) {
+        return false;
+      }
     }
   }
 
