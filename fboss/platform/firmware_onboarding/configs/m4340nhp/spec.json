@@ -12,12 +12,16 @@
   "components": [
     {
       "name": "bios",
+      "platform_identifier": "nh_mb_cf2",
       "location": "Main Board",
       "display_location": "mb",
       "field_replaceable": false,
       "firmware": {
         "priority": 1,
-        "shared_with_platforms": []
+        "shared_with_platforms": [
+          "m4061nhp",
+          "m4062nhp"
+        ]
       }
     },
     {
