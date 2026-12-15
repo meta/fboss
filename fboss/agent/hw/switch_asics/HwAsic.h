@@ -1069,6 +1069,19 @@ class HwAsic {
     return 1;
   }
 
+  // Granularity, in bytes, at which the SDK stores buffer pool size and
+  // XoffSize. It drops the remainder on write, so the agent rounds these
+  // values down to match what it reads back. Buffer profile byte values are
+  // stored exactly.
+  virtual uint32_t getBufferByteGranularity() const {
+    return 1;
+  }
+
+  uint64_t alignBufferBytes(uint64_t bytes) const {
+    const uint64_t granularity = getBufferByteGranularity();
+    return granularity <= 1 ? bytes : bytes / granularity * granularity;
+  }
+
   virtual uint32_t getMaxHashSeedLength() const {
     return 32;
   }
