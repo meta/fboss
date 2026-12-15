@@ -32,6 +32,16 @@ void MultiSwitchThriftHandler::ensureConfigured(
       "fully configured yet");
 }
 
+void MultiSwitchThriftHandler::ensureEventSinkAvailable(
+    const folly::CancellationSource& cancellationSource,
+    folly::StringPiece function) const {
+  ensureConfigured(function);
+  if (cancellationSource.isCancellationRequested()) {
+    throw FbossError(
+        "Cannot open ", function, " while fboss_sw_agent is shutting down");
+  }
+}
+
 L2Entry MultiSwitchThriftHandler::getL2Entry(L2EntryThrift thriftEntry) {
   PortDescriptor port = thriftEntry.trunk()
       ? PortDescriptor(AggregatePortID(*thriftEntry.port()))
@@ -167,7 +177,7 @@ void MultiSwitchThriftHandler::processSwitchReachabilityChangeEvent(
 folly::coro::Task<
     apache::thrift::SinkConsumer<multiswitch::LinkChangeEvent, bool>>
 MultiSwitchThriftHandler::co_notifyLinkChangeEvent(int64_t switchId) {
-  ensureConfigured(__func__);
+  ensureEventSinkAvailable(linkCancellationSource_, __func__);
   co_return apache::thrift::SinkConsumer<multiswitch::LinkChangeEvent, bool>{
       [this, switchId](
           folly::coro::AsyncGenerator<multiswitch::LinkChangeEvent&&> gen)
@@ -216,7 +226,7 @@ folly::coro::Task<apache::thrift::SinkConsumer<
     bool>>
 MultiSwitchThriftHandler::co_notifySwitchReachabilityChangeEvent(
     int64_t switchId) {
-  ensureConfigured(__func__);
+  ensureEventSinkAvailable(switchReachabilityCancellationSource_, __func__);
   co_return apache::thrift::SinkConsumer<
       multiswitch::SwitchReachabilityChangeEvent,
       bool>{
@@ -255,7 +265,7 @@ MultiSwitchThriftHandler::co_notifySwitchReachabilityChangeEvent(
 
 folly::coro::Task<apache::thrift::SinkConsumer<multiswitch::FdbEvent, bool>>
 MultiSwitchThriftHandler::co_notifyFdbEvent(int64_t switchId) {
-  ensureConfigured(__func__);
+  ensureEventSinkAvailable(fdbCancellationSource_, __func__);
   co_return apache::thrift::SinkConsumer<multiswitch::FdbEvent, bool>{
       [this, switchId](folly::coro::AsyncGenerator<multiswitch::FdbEvent&&> gen)
           -> folly::coro::Task<bool> {
@@ -286,7 +296,7 @@ MultiSwitchThriftHandler::co_notifyFdbEvent(int64_t switchId) {
 
 folly::coro::Task<apache::thrift::SinkConsumer<multiswitch::RxPacket, bool>>
 MultiSwitchThriftHandler::co_notifyRxPacket(int64_t switchId) {
-  ensureConfigured(__func__);
+  ensureEventSinkAvailable(rxPktCancellationSource_, __func__);
   co_return apache::thrift::SinkConsumer<multiswitch::RxPacket, bool>{
       [this, switchId](folly::coro::AsyncGenerator<multiswitch::RxPacket&&> gen)
           -> folly::coro::Task<bool> {
@@ -371,7 +381,7 @@ MultiSwitchThriftHandler::co_getTxPackets(int64_t switchId) {
 folly::coro::Task<
     apache::thrift::SinkConsumer<multiswitch::HwSwitchStats, bool>>
 MultiSwitchThriftHandler::co_syncHwStats(int16_t switchIndex) {
-  ensureConfigured(__func__);
+  ensureEventSinkAvailable(statsCancellationSource_, __func__);
   co_return apache::thrift::SinkConsumer<multiswitch::HwSwitchStats, bool>{
       [this, switchIndex](
           folly::coro::AsyncGenerator<multiswitch::HwSwitchStats&&> gen)

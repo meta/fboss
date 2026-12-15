@@ -64,6 +64,9 @@ class MultiSwitchThriftHandler
       const multiswitch::SwitchReachabilityChangeEvent&
           switchReachabilityChangeEvent);
   void ensureConfigured(folly::StringPiece function) const;
+  void ensureEventSinkAvailable(
+      const folly::CancellationSource& cancellationSource,
+      folly::StringPiece function) const;
   SwSwitch* sw_;
   folly::CancellationSource rxPktCancellationSource_;
   folly::CancellationSource linkCancellationSource_;

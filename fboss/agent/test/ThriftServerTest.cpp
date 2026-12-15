@@ -78,13 +78,14 @@ class ThriftServerTest : public ::testing::Test {
     mockMultiSwitchHandler_.reset();
   }
 
-  void setupServerAndClients() {
+  std::shared_ptr<MultiSwitchThriftHandler> setupServerAndClients() {
     XLOG(DBG2) << "Initializing thrift server";
 
     // Setup test server
     std::vector<std::shared_ptr<apache::thrift::AsyncProcessorFactory>>
         handlers;
-    handlers.emplace_back(std::make_shared<MultiSwitchThriftHandler>(sw_));
+    auto multiSwitchHandler = std::make_shared<MultiSwitchThriftHandler>(sw_);
+    handlers.emplace_back(multiSwitchHandler);
     handlers.emplace_back(std::make_shared<ThriftHandler>(sw_));
     swSwitchTestServer_ = std::make_unique<MultiSwitchTestServer>(handlers);
 
@@ -94,6 +95,7 @@ class ThriftServerTest : public ::testing::Test {
         "testClient1", evbThread1_);
     fbossCtlClient_ = setupSwSwitchClient<apache::thrift::Client<FbossCtrl>>(
         "testClient2", evbThread2_);
+    return multiSwitchHandler;
   }
 
   void setupServerWithMockAndClients() {
@@ -519,6 +521,28 @@ CO_TEST_F(ThriftServerTest, receivePktHandler) {
         counters.value(SwitchStats::kCounterPrefix + "ipv4.mine.sum"),
         counters.prevValue(SwitchStats::kCounterPrefix + "ipv4.mine.sum") + 1);
   });
+}
+
+CO_TEST_F(ThriftServerTest, eventSinksRejectNewConnectionsDuringShutdown) {
+  auto multiSwitchHandler = setupServerAndClients();
+  multiSwitchHandler->cancelEventSyncers();
+  EXPECT_TRUE(sw_->isFullyConfigured());
+
+  EXPECT_THROW(
+      co_await multiSwitchClient_->co_notifyLinkChangeEvent(0),
+      apache::thrift::TApplicationException);
+  EXPECT_THROW(
+      co_await multiSwitchClient_->co_notifyFdbEvent(0),
+      apache::thrift::TApplicationException);
+  EXPECT_THROW(
+      co_await multiSwitchClient_->co_notifyRxPacket(0),
+      apache::thrift::TApplicationException);
+  EXPECT_THROW(
+      co_await multiSwitchClient_->co_syncHwStats(0),
+      apache::thrift::TApplicationException);
+  EXPECT_THROW(
+      co_await multiSwitchClient_->co_notifySwitchReachabilityChangeEvent(0),
+      apache::thrift::TApplicationException);
 }
 
 CO_TEST_F(ThriftServerTest, receivePktHandlerPriorityHandling) {
