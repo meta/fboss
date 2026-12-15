@@ -86,7 +86,7 @@ NextHopT makeSrv6NextHop(PortID port, Args&&... args) {
       std::string(kSrv6TunnelId));
 }
 
-enum class NhgShape { SRV6, SINGLE_SRV6, IPV6, SINGLE_IPV6 };
+enum class NhgShape { SRV6, SINGLE_SRV6, IPV6, SINGLE_IPV6, MIXED };
 
 std::vector<PortDescriptor> nhgPorts(
     const std::vector<PortDescriptor>& ports,
@@ -107,8 +107,9 @@ std::vector<PortID> nhgMembers(
   return members;
 }
 
-bool isSrv6Member(NhgShape shape) {
-  return shape == NhgShape::SRV6 || shape == NhgShape::SINGLE_SRV6;
+bool isSrv6Member(NhgShape shape, size_t index) {
+  return shape == NhgShape::SRV6 || shape == NhgShape::SINGLE_SRV6 ||
+      (shape == NhgShape::MIXED && index == 0);
 }
 } // namespace
 
@@ -162,10 +163,12 @@ class AgentPbrTest : public AgentHwTest {
       NhgShape shape = NhgShape::SRV6) const {
     auto helper = ecmpHelper();
     RouteNextHopSet nhops;
-    for (const auto& port : nhgPorts(ports, shape)) {
-      folly::IPAddress ip(helper.nhop(port).ip);
-      if (isSrv6Member(shape)) {
-        nhops.insert(makeSrv6NextHop<UnresolvedNextHop>(port.phyPortID(), ip));
+    auto members = nhgPorts(ports, shape);
+    for (size_t i = 0; i < members.size(); ++i) {
+      folly::IPAddress ip(helper.nhop(members[i]).ip);
+      if (isSrv6Member(shape, i)) {
+        nhops.insert(
+            makeSrv6NextHop<UnresolvedNextHop>(members[i].phyPortID(), ip));
       } else {
         nhops.insert(UnresolvedNextHop(ip, ECMP_WEIGHT));
       }
@@ -529,6 +532,22 @@ class AgentPbrCountingAclTest : public AgentPbrTest {
   }
 };
 
+class AgentPbrMixedNhgTest : public AgentPbrTest {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    auto features = AgentPbrTest::getProductionFeaturesVerified();
+    features.push_back(ProductionFeature::MIXED_IP_SRV6_NEXT_HOP_GROUPS);
+    return features;
+  }
+
+ protected:
+  void setCmdLineFlagOverrides() const override {
+    AgentPbrTest::setCmdLineFlagOverrides();
+    FLAGS_allow_mixed_ip_srv6_nhop_groups = true;
+  }
+};
+
 TEST_F(AgentPbrTest, ProgramPolicyAcl) {
   auto setup = [this]() {
     auto helper = ecmpHelper();
@@ -636,6 +655,14 @@ TEST_F(AgentPbrTest, DefaultNhgIpv6Nexthops) {
 
 TEST_F(AgentPbrTest, DefaultNhgSingleIpv6Nexthop) {
   verifyNhgShapes(NhgShape::SINGLE_IPV6, NhgShape::SRV6);
+}
+
+TEST_F(AgentPbrMixedNhgTest, ClassNhgMixedNexthops) {
+  verifyNhgShapes(NhgShape::SRV6, NhgShape::MIXED);
+}
+
+TEST_F(AgentPbrMixedNhgTest, DefaultNhgMixedNexthops) {
+  verifyNhgShapes(NhgShape::MIXED, NhgShape::SRV6);
 }
 
 TEST_F(AgentPbrTest, PbrRedirectNhgMemberChange) {
