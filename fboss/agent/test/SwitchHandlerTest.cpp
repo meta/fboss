@@ -116,6 +116,21 @@ class SwSwitchHandlerTest : public ::testing::Test {
     return sw_->getHwSwitchHandler();
   }
 
+  // Swap in a thrift client table whose boot type and run state replies are
+  // scripted; sw_ owns it, the returned pointer is for configuring it.
+  HwSwitchThriftClientTableForTesting* installFakeThriftClientTable() {
+    std::map<int64_t, cfg::SwitchInfo> switchIdToSwitchInfo;
+    for (const auto& [switchId, switchInfo] :
+         sw_->getSwitchInfoTable().getSwitchIdToSwitchInfo()) {
+      switchIdToSwitchInfo[static_cast<int64_t>(switchId)] = switchInfo;
+    }
+    auto table = std::make_unique<HwSwitchThriftClientTableForTesting>(
+        0, switchIdToSwitchInfo);
+    auto tablePtr = table.get();
+    sw_->setHwSwitchThriftClientTableForTesting(std::move(table));
+    return tablePtr;
+  }
+
   std::unique_ptr<SwSwitch> sw_;
   folly::test::TemporaryDirectory tmpDir_;
   std::unique_ptr<AgentDirectoryUtil> agentDirUtil_;
@@ -1246,4 +1261,57 @@ TEST_F(SwSwitchHandlerDeathTest, warmBootExitOffByDefaultExitsForColdBoot) {
       exitedAnyHow,
       "Created SW cold boot marker");
   EXPECT_EQ(warmBootExits, 0);
+}
+
+TEST_F(SwSwitchHandlerTest, coldBootedHwSwitchAwaitingSyncForcesSwColdBoot) {
+  auto thriftTable = installFakeThriftClientTable();
+  thriftTable->setBootType(BootType::COLD_BOOT);
+  thriftTable->setRunState(SwitchRunState::INITIALIZED);
+  getHwSwitchHandler()->connected(SwitchID(1));
+
+  EXPECT_THROW(
+      sw_->exitIfConnectedHwSwitchColdBooted(), SwSwitchColdBootRequiredError);
+  EXPECT_TRUE(checkFileExists(sw_->getDirUtil()->getSwColdBootOnceFile()));
+}
+
+TEST_F(SwSwitchHandlerTest, coldBootedHwSwitchAlreadyConfiguredStaysWarm) {
+  auto thriftTable = installFakeThriftClientTable();
+  thriftTable->setBootType(BootType::COLD_BOOT);
+  thriftTable->setRunState(SwitchRunState::CONFIGURED);
+  getHwSwitchHandler()->connected(SwitchID(1));
+
+  EXPECT_NO_THROW(sw_->exitIfConnectedHwSwitchColdBooted());
+  EXPECT_FALSE(checkFileExists(sw_->getDirUtil()->getSwColdBootOnceFile()));
+}
+
+TEST_F(SwSwitchHandlerTest, warmBootedHwSwitchAwaitingSyncStaysWarm) {
+  auto thriftTable = installFakeThriftClientTable();
+  thriftTable->setBootType(BootType::WARM_BOOT);
+  thriftTable->setRunState(SwitchRunState::INITIALIZED);
+  getHwSwitchHandler()->connected(SwitchID(1));
+
+  EXPECT_NO_THROW(sw_->exitIfConnectedHwSwitchColdBooted());
+  EXPECT_FALSE(checkFileExists(sw_->getDirUtil()->getSwColdBootOnceFile()));
+}
+
+TEST_F(SwSwitchHandlerTest, disconnectedHwSwitchIsNotQueriedForBootType) {
+  auto thriftTable = installFakeThriftClientTable();
+  thriftTable->setBootType(BootType::COLD_BOOT);
+  thriftTable->setRunState(SwitchRunState::INITIALIZED);
+
+  EXPECT_NO_THROW(sw_->exitIfConnectedHwSwitchColdBooted());
+  EXPECT_EQ(thriftTable->getBootTypeQueryCount(), 0);
+  EXPECT_FALSE(checkFileExists(sw_->getDirUtil()->getSwColdBootOnceFile()));
+}
+
+TEST_F(SwSwitchHandlerTest, unreachableHwSwitchBootTypeContinuesWarm) {
+  auto thriftTable = installFakeThriftClientTable();
+  thriftTable->setBootType(BootType::COLD_BOOT);
+  thriftTable->setRunState(SwitchRunState::INITIALIZED);
+  thriftTable->setShouldThrowOnGetBootType(true);
+  getHwSwitchHandler()->connected(SwitchID(1));
+
+  EXPECT_NO_THROW(sw_->exitIfConnectedHwSwitchColdBooted());
+  EXPECT_EQ(thriftTable->getBootTypeQueryCount(), 5);
+  EXPECT_FALSE(checkFileExists(sw_->getDirUtil()->getSwColdBootOnceFile()));
 }
