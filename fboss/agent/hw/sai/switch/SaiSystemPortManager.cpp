@@ -425,22 +425,36 @@ void SaiSystemPortManager::updateStats(
   portStats_[portId]->updateStats(curPortStats, now);
 }
 
-std::shared_ptr<SystemPortMap> SaiSystemPortManager::constructSystemPorts(
-    const std::shared_ptr<MultiSwitchPortMap>& ports,
-    const std::map<int64_t, cfg::SwitchInfo>& switchIdToSwitchInfo,
-    int64_t switchId) {
-  auto sysPortMap = std::make_shared<SystemPortMap>();
-  const std::set<cfg::PortType> kCreateSysPortsFor = {
+void SaiSystemPortManager::clearVoqStats(SystemPortID portId) {
+  auto handlesItr = handles_.find(portId);
+  if (handlesItr == handles_.end()) {
+    return;
+  }
+  // VOQ counters are read with SAI_STATS_MODE_READ, so they only return to zero
+  // when cleared in hardware. VOQ watermarks are read-and-clear on every poll.
+  managerTable_->queueManager().clearStats(
+      handlesItr->second->configuredQueues, /*clearWatermarks=*/false);
+}
+
+bool SaiSystemPortManager::hasSystemPort(cfg::PortType portType) {
+  static const std::set<cfg::PortType> kCreateSysPortsFor = {
       cfg::PortType::INTERFACE_PORT,
       cfg::PortType::RECYCLE_PORT,
       cfg::PortType::MANAGEMENT_PORT,
       cfg::PortType::EVENTOR_PORT,
       cfg::PortType::HYPER_PORT,
       cfg::PortType::HYPER_PORT_MEMBER};
+  return kCreateSysPortsFor.find(portType) != kCreateSysPortsFor.end();
+}
+
+std::shared_ptr<SystemPortMap> SaiSystemPortManager::constructSystemPorts(
+    const std::shared_ptr<MultiSwitchPortMap>& ports,
+    const std::map<int64_t, cfg::SwitchInfo>& switchIdToSwitchInfo,
+    int64_t switchId) {
+  auto sysPortMap = std::make_shared<SystemPortMap>();
   for (const auto& portMap : std::as_const(*ports)) {
     for (const auto& port : std::as_const(*portMap.second)) {
-      if (kCreateSysPortsFor.find(port.second->getPortType()) ==
-          kCreateSysPortsFor.end()) {
+      if (!hasSystemPort(port.second->getPortType())) {
         continue;
       }
       auto sysPort = std::make_shared<SystemPort>(getSystemPortID(
