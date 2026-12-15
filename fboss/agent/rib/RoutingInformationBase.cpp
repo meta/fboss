@@ -2828,6 +2828,7 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
     const RibToSwitchStateFunction& ribToSwitchStateFunc,
     void* cookie) {
   RouterIDAndClientToRoutes routesToReprogram;
+  std::set<std::string> updatedNames;
   std::unordered_map<std::string, NextHopIDManager::MySidSet>
       nameToAffectedMySids;
   std::set<folly::CIDRNetwork> mySidsToReresolve;
@@ -2866,45 +2867,7 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
       if (result.isNew) {
         continue;
       }
-      const auto& affectedRoutes = nhIdManager->getRoutesForNamedNhg(name);
-      for (const auto& [rid, prefix] : affectedRoutes) {
-        auto vrfIt = lockedRouteTables->routerIDToRouteTable.find(rid);
-        if (vrfIt == lockedRouteTables->routerIDToRouteTable.end()) {
-          continue;
-        }
-        auto updateRouteNextHops = [&](const auto& route) {
-          for (const auto& [cid, entry] : route->getEntryForClients()) {
-            auto nhg = entry->getNamedNextHopGroup();
-            if (nhg.has_value() && *nhg == name) {
-              RouteNextHopEntry nhopEntry(
-                  RouteForwardAction::NEXTHOPS,
-                  entry->getAdminDistance(),
-                  entry->getCounterID(),
-                  entry->getClassID(),
-                  entry->getOverrideEcmpSwitchingMode(),
-                  entry->getOverrideNextHops());
-              nhopEntry.setNamedNextHopGroup(name);
-              nhopEntry.setLevel(entry->getLevel());
-              routesToReprogram[{rid, ClientID(cid)}].emplace_back(
-                  prefix, nhopEntry);
-            }
-          }
-        };
-
-        if (prefix.first.isV4()) {
-          auto it = vrfIt->second.v4NetworkToRoute.exactMatch(
-              prefix.first.asV4(), prefix.second);
-          if (it != vrfIt->second.v4NetworkToRoute.end()) {
-            updateRouteNextHops(it->value());
-          }
-        } else {
-          auto it = vrfIt->second.v6NetworkToRoute.exactMatch(
-              prefix.first.asV6(), prefix.second);
-          if (it != vrfIt->second.v6NetworkToRoute.end()) {
-            updateRouteNextHops(it->value());
-          }
-        }
-      }
+      updatedNames.insert(name);
 
       for (const auto& cidr : nameToAffectedMySids[name]) {
         auto it = lockedRouteTables->mySidTable.find(cidr);
@@ -2922,6 +2885,8 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
       }
     }
 
+    routesToReprogram = getRoutesForNamedNhgs(
+        lockedRouteTables->routerIDToRouteTable, *nhIdManager, updatedNames);
     auto routeTables =
         makeVrfRouteTables(lockedRouteTables->routerIDToRouteTable);
     if (!mySidsToReresolve.empty()) {
@@ -2946,6 +2911,55 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
       "named nhg update",
       ribToSwitchStateFunc,
       cookie);
+}
+
+RibRouteTables::RouterIDAndClientToRoutes RibRouteTables::getRoutesForNamedNhgs(
+    const RouterIDToRouteTable& routeTables,
+    const NextHopIDManager& nextHopIDManager,
+    const std::set<std::string>& names) {
+  RouterIDAndClientToRoutes routesToReprogram;
+  for (const auto& name : names) {
+    for (const auto& [rid, prefix] :
+         nextHopIDManager.getRoutesForNamedNhg(name)) {
+      auto vrfIt = routeTables.find(rid);
+      if (vrfIt == routeTables.end()) {
+        continue;
+      }
+      auto updateRouteNextHops = [&](const auto& route) {
+        for (const auto& [cid, entry] : route->getEntryForClients()) {
+          auto nhg = entry->getNamedNextHopGroup();
+          if (nhg.has_value() && *nhg == name) {
+            RouteNextHopEntry nhopEntry(
+                RouteForwardAction::NEXTHOPS,
+                entry->getAdminDistance(),
+                entry->getCounterID(),
+                entry->getClassID(),
+                entry->getOverrideEcmpSwitchingMode(),
+                entry->getOverrideNextHops());
+            nhopEntry.setNamedNextHopGroup(name);
+            nhopEntry.setLevel(entry->getLevel());
+            routesToReprogram[{rid, ClientID(cid)}].emplace_back(
+                prefix, nhopEntry);
+          }
+        }
+      };
+
+      if (prefix.first.isV4()) {
+        auto it = vrfIt->second.v4NetworkToRoute.exactMatch(
+            prefix.first.asV4(), prefix.second);
+        if (it != vrfIt->second.v4NetworkToRoute.end()) {
+          updateRouteNextHops(it->value());
+        }
+      } else {
+        auto it = vrfIt->second.v6NetworkToRoute.exactMatch(
+            prefix.first.asV6(), prefix.second);
+        if (it != vrfIt->second.v6NetworkToRoute.end()) {
+          updateRouteNextHops(it->value());
+        }
+      }
+    }
+  }
+  return routesToReprogram;
 }
 
 void RibRouteTables::reprogramRoutes(

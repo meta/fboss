@@ -442,6 +442,11 @@ class RibRouteTables {
     InterfaceToVrf interfaceVrfs;
   };
 
+  static RouterIDAndClientToRoutes getRoutesForNamedNhgs(
+      const RouterIDToRouteTable& routeTables,
+      const NextHopIDManager& nextHopIDManager,
+      const std::set<std::string>& names);
+
   using SynchronizedRouteTables = folly::Synchronized<RouteTables>;
 
   // After a change in changedVrf, re-resolves the VRFs whose next hops may
