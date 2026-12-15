@@ -1179,6 +1179,13 @@ void FakeSaiPipeline::portEgress(
     drop(ctx, "egress port down", false);
     return;
   }
+  if (applyEgressAcl &&
+      evaluateAcls(ctx, db.egressAclTables, meta, port).drop) {
+    counters.outDiscards++;
+    drop(ctx, "egress ACL drop", false);
+    return;
+  }
+
   auto queueMapIt = db.tcToQueue.find(portIt->second.tcToQueueMap);
   uint8_t queue =
       queueMapIt == db.tcToQueue.end() ? ctx.tc : queueMapIt->second[ctx.tc];
