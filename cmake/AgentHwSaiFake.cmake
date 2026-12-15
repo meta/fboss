@@ -32,6 +32,7 @@ add_library(fake_sai
     fboss/agent/hw/sai/fake/FakeSaiParser.cpp
     fboss/agent/hw/sai/fake/FakeSaiPipeline.cpp
     fboss/agent/hw/sai/fake/FakeSaiPipelineMirror.cpp
+    fboss/agent/hw/sai/fake/FakeSaiPipelineMpls.cpp
     fboss/agent/hw/sai/fake/FakeSaiPolicer.cpp
     fboss/agent/hw/sai/fake/FakeSaiPort.cpp
     fboss/agent/hw/sai/fake/FakeSaiQosMap.cpp

@@ -307,6 +307,7 @@ std::unique_ptr<ForwardingDb> ForwardingDbManager::build(const FakeSai& fs) {
   compileAclsAndTraps(*db, fs);
   compileQos(*db, fs);
   compileMirrors(*db, fs);
+  compileMpls(*db, fs);
   return db;
 }
 

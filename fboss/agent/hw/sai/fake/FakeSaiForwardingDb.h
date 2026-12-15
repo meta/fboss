@@ -146,6 +146,16 @@ struct FwdNextHop {
   sai_object_id_t rif{SAI_NULL_OBJECT_ID};
   folly::IPAddress ip;
   bool disableTtlDecrement{false};
+  // MPLS next hop: bottom label first, back() is the outermost label
+  std::vector<sai_uint32_t> labelStack{};
+};
+
+// In-segment table entry. NUM_OF_POP labels are popped, then nextHop's label
+// stack (if any) is pushed: a swap is pop 1 + push 1.
+struct FwdInSegEntry {
+  sai_int32_t action{SAI_PACKET_ACTION_FORWARD};
+  sai_object_id_t nextHop{SAI_NULL_OBJECT_ID};
+  uint8_t numPop{0};
 };
 
 struct FwdNeighborKey {
@@ -234,6 +244,12 @@ struct ForwardingDb {
   folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 64>> dscpToTc;
   folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 16>> tcToQueue;
 
+  folly::F14FastMap<sai_uint32_t, FwdInSegEntry> inSegEntries;
+  // MPLS_ROUTER router interfaces (pop and lookup) and their VR
+  folly::F14FastMap<sai_object_id_t, sai_object_id_t> mplsRouterRifs;
+  std::optional<std::array<uint8_t, 8>> mplsExpToTc;
+  std::optional<std::array<uint8_t, 16>> tcToMplsExp;
+
   folly::F14FastMap<sai_object_id_t, FwdMirrorSession> mirrorSessions;
 
   FwdHash ecmpHashV4;
@@ -263,5 +279,8 @@ class ForwardingDbManager {
 // Mirror sessions and per-port mirror/sample bindings, defined in
 // FakeSaiPipelineMirror.cpp. Runs after ports and system ports are compiled.
 void compileMirrors(ForwardingDb& db, const FakeSai& fs);
+
+// In FakeSaiPipelineMpls.cpp; runs after the routing tables are compiled.
+void compileMpls(ForwardingDb& db, const FakeSai& fs);
 
 } // namespace facebook::fboss
