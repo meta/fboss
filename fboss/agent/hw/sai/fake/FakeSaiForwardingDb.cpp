@@ -146,6 +146,82 @@ void compileBridge(ForwardingDb& db, const FakeSai& fs) {
   }
 }
 
+void compileRouterInterfaces(ForwardingDb& db, const FakeSai& fs) {
+  for (const auto& [rifId, rif] : fs.routeInterfaceManager.map()) {
+    FwdRif fwd;
+    fwd.type = rif.type;
+    fwd.vr = rif.virtualRouterId;
+    fwd.srcMac = rif.srcMac();
+    fwd.mtu = rif.mtu;
+    if (rif.type == SAI_ROUTER_INTERFACE_TYPE_PORT) {
+      fwd.l2If = rif.portOrVlanId;
+      db.l2IfToPortRif[rif.portOrVlanId] = rifId;
+      auto sysPortIt = db.systemPortToPort.find(rif.portOrVlanId);
+      if (sysPortIt != db.systemPortToPort.end()) {
+        db.l2IfToPortRif[sysPortIt->second] = rifId;
+      }
+    } else if (rif.type == SAI_ROUTER_INTERFACE_TYPE_VLAN) {
+      auto vidIt = db.vlanOidToVid.find(rif.portOrVlanId);
+      if (vidIt == db.vlanOidToVid.end()) {
+        continue;
+      }
+      fwd.vid = vidIt->second;
+      db.vlans[fwd.vid].rif = rifId;
+    } else {
+      continue;
+    }
+    db.rifs[rifId] = fwd;
+  }
+  for (const auto& [_, myMac] : fs.myMacManager.map()) {
+    db.myMacs.push_back({myMac.macAddress, myMac.macAddressMask, myMac.vlanId});
+  }
+}
+
+void compileRouting(ForwardingDb& db, const FakeSai& fs) {
+  for (const auto& [routeKey, route] : fs.routeManager.map()) {
+    const auto& [switchId, vrId, cidr] = routeKey;
+    db.routeTables[vrId].insert(
+        cidr.first,
+        cidr.second,
+        FwdRoute{route.packetAction, route.nextHopId, route.metadata});
+  }
+  for (const auto& [nhId, nh] : fs.nextHopManager.map()) {
+    db.nextHops[nhId] = {
+        nh.type, nh.routerInterfaceId, nh.ip, nh.disableTtlDecrement};
+  }
+  for (const auto& [nhgId, nhg] : fs.nextHopGroupManager.map()) {
+    std::vector<std::pair<sai_object_id_t, sai_uint32_t>> members;
+    sai_uint32_t weightGcd = 0;
+    for (const auto& [_, member] : nhg.fm().map()) {
+      auto weight = std::max<sai_uint32_t>(member.weight.value_or(1), 1);
+      members.emplace_back(member.nextHopId, weight);
+      weightGcd = std::gcd(weightGcd, weight);
+    }
+    // Sorted so a rebuild never reshuffles flows across members
+    std::sort(members.begin(), members.end());
+    auto& expanded = db.nextHopGroups[nhgId];
+    for (const auto& [nhId, weight] : members) {
+      expanded.insert(expanded.end(), weight / weightGcd, nhId);
+    }
+  }
+  for (const auto& [nbrKey, nbr] : fs.neighborManager.map()) {
+    const auto& [switchId, rifId, ip] = nbrKey;
+    db.neighbors[FwdNeighborKey{rifId, ip}] = {
+        nbr.dstMac, nbr.encapIndex, nbr.isLocal, nbr.metadata};
+    if (nbr.encapIndex != 0) {
+      db.neighborEncap[nbr.encapIndex] = nbr.dstMac;
+    }
+    auto rifIt = db.rifs.find(rifId);
+    if (!nbr.noHostRoute && rifIt != db.rifs.end()) {
+      FwdRoute hostRoute;
+      hostRoute.neighborRif = rifId;
+      hostRoute.metadata = nbr.metadata;
+      db.routeTables[rifIt->second.vr].insert(
+          ip, ip.bitCount(), std::move(hostRoute));
+    }
+  }
+}
+
 } // namespace
 
 bool ForwardingDb::isRouterMac(
@@ -180,6 +256,8 @@ std::unique_ptr<ForwardingDb> ForwardingDbManager::build(const FakeSai& fs) {
   }
   compilePortsAndLags(*db, fs);
   compileBridge(*db, fs);
+  compileRouterInterfaces(*db, fs);
+  compileRouting(*db, fs);
   return db;
 }
 
