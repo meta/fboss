@@ -3,8 +3,17 @@
 #include "fboss/util/qsfp/QsfpUtilTx.h"
 #include <folly/logging/xlog.h>
 #include <sysexits.h>
+#include <thrift/lib/cpp2/async/RpcOptions.h>
+#include <chrono>
 
 namespace facebook::fboss {
+
+namespace {
+// qsfp_service handles the ports of a TX enable/disable request serially, so
+// a request covering every port of a switch with many breakouts can take over
+// 30 seconds.
+constexpr auto kTxRxRequestTimeout = std::chrono::seconds(45);
+} // namespace
 
 QsfpUtilTx::QsfpUtilTx(
     DirectI2cInfo i2cInfo,
@@ -233,7 +242,10 @@ bool QsfpUtilTx::setTxDisableViaServiceHelper(
   std::vector<phy::TxRxEnableResponse> txDisableResponses;
 
   try {
-    client->sync_setInterfaceTxRx(txDisableResponses, txDisableRequests);
+    apache::thrift::RpcOptions rpcOptions;
+    rpcOptions.setTimeout(kTxRxRequestTimeout);
+    client->sync_setInterfaceTxRx(
+        rpcOptions, txDisableResponses, txDisableRequests);
     for (const auto& response : txDisableResponses) {
       XLOG(INFO) << fmt::format(
           "Tx Dis/Ena operation on port {:s} is {:s}",
