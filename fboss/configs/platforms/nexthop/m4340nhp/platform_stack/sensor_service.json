@@ -2802,6 +2802,18 @@
             "upperCriticalVal": 130
           },
           "compute": "@/1000.0"
+        },
+        {
+          "name": "FAN_CARD_POS12V",
+          "sysfsPath": "/run/devmap/sensors/FAN_POWER_MONITOR/in1_input",
+          "type": 1,
+          "thresholds": {
+            "maxAlarmVal": 13.2,
+            "minAlarmVal": 10.8,
+            "upperCriticalVal": 13.8,
+            "lowerCriticalVal": 10.2
+          },
+          "compute": "1.28*@/1000.0"
         }
       ]
     }
