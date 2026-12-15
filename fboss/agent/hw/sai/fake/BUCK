@@ -107,6 +107,7 @@ cpp_library(
         "fbsource//xplat/folly/container:f14_hash",
         "fbsource//xplat/folly/hash:hash",
         "fbsource//xplat/folly/io:iobuf",
+        "fbsource//xplat/folly/io/async:scoped_event_base_thread",
         "fbsource//xplat/folly/logging:logging",
         "//fboss/agent/hw/sai/api:address_util",
         "//fboss/agent/hw/sai/api:sai_fake_extensions",

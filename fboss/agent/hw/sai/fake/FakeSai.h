@@ -54,9 +54,14 @@ extern "C" {
 #include <sai.h>
 }
 
+namespace folly {
+class ScopedEventBaseThread;
+} // namespace folly
+
 namespace facebook::fboss {
 
 class FakeSaiPipeline;
+struct PipelineResult;
 
 struct FakeSai {
   static std::shared_ptr<FakeSai> getInstance();
@@ -73,8 +78,12 @@ struct FakeSai {
     ++forwardingGeneration;
   }
   std::unique_ptr<FakeSaiPipeline> pipeline;
+  // Packet RX and FDB events are delivered on their own thread, as a real SAI
+  // does, so callbacks never run under the caller's SAI API lock.
+  std::unique_ptr<folly::ScopedEventBaseThread> notificationThread;
   void initDataplane();
   void shutdownDataplane();
+  void deliverNotifications(sai_object_id_t switchId, PipelineResult result);
 
   FakeAclTableGroupManager aclTableGroupManager;
   FakeAclEntryManager aclEntryManager;

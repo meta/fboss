@@ -9,6 +9,7 @@
  */
 #include "fboss/agent/hw/sai/fake/FakeSaiHostif.h"
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
 
 #include <folly/logging/xlog.h>
 #include <optional>
@@ -19,13 +20,13 @@ using facebook::fboss::FakeHostifUserDefinedTrapManager;
 using facebook::fboss::FakeSai;
 
 sai_status_t send_hostif_fn(
-    sai_object_id_t /* switch_id */,
-    sai_size_t /* buffer_size */,
-    const void* /* buffer */,
+    sai_object_id_t switch_id,
+    sai_size_t buffer_size,
+    const void* buffer,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
-  sai_object_id_t tx_port;
-  sai_hostif_tx_type_t tx_type;
+  sai_object_id_t tx_port = SAI_NULL_OBJECT_ID;
+  sai_hostif_tx_type_t tx_type = SAI_HOSTIF_TX_TYPE_PIPELINE_LOOKUP;
   sai_uint8_t queueId = 0;
   std::optional<int32_t> packetType;
   for (int i = 0; i < attr_count; ++i) {
@@ -50,6 +51,14 @@ sai_status_t send_hostif_fn(
     XLOG(DBG2) << " packet type: " << packetType.value();
   }
 
+  auto fs = FakeSai::getInstance();
+  if (fs->dataplaneEnabled) {
+    auto packet = folly::IOBuf::copyBuffer(buffer, buffer_size);
+    auto result = tx_type == SAI_HOSTIF_TX_TYPE_PIPELINE_BYPASS
+        ? fs->pipeline->sendBypass(tx_port, std::move(packet))
+        : fs->pipeline->injectFromCpu(std::move(packet));
+    fs->deliverNotifications(switch_id, std::move(result));
+  }
   return SAI_STATUS_SUCCESS;
 }
 

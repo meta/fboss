@@ -12,6 +12,7 @@
 
 #include <folly/FileUtil.h>
 #include <folly/Singleton.h>
+#include <folly/io/async/ScopedEventBaseThread.h>
 #include <gflags/gflags.h>
 
 DEFINE_bool(
@@ -90,12 +91,74 @@ void FakeSai::clear() {
 
 void FakeSai::initDataplane() {
   pipeline = std::make_unique<FakeSaiPipeline>(this);
+  notificationThread =
+      std::make_unique<folly::ScopedEventBaseThread>("FakeSaiNotify");
   dataplaneEnabled = true;
 }
 
 void FakeSai::shutdownDataplane() {
   dataplaneEnabled = false;
+  notificationThread.reset();
   pipeline.reset();
+}
+
+void FakeSai::deliverNotifications(
+    sai_object_id_t switchId,
+    PipelineResult result) {
+  if (!notificationThread || (result.punts.empty() && result.learned.empty())) {
+    return;
+  }
+  notificationThread->getEventBase()->runInEventBaseThread(
+      [switchId,
+       rxCallback = packetRxCallback,
+       fdbCallback = fdbEventCallback,
+       result = std::move(result)]() mutable {
+        if (rxCallback) {
+          for (auto& punt : result.punts) {
+            punt.packet->coalesce();
+            std::array<sai_attribute_t, 3> attrs{};
+            uint32_t count = 0;
+            attrs[count].id = SAI_HOSTIF_PACKET_ATTR_HOSTIF_TRAP_ID;
+            attrs[count++].value.oid = punt.trapId;
+            attrs[count].id = SAI_HOSTIF_PACKET_ATTR_INGRESS_PORT;
+            attrs[count++].value.oid = punt.ingressPort;
+            if (punt.ingressLag != SAI_NULL_OBJECT_ID) {
+              attrs[count].id = SAI_HOSTIF_PACKET_ATTR_INGRESS_LAG;
+              attrs[count++].value.oid = punt.ingressLag;
+            }
+            rxCallback(
+                switchId,
+                punt.packet->length(),
+                punt.packet->data(),
+                count,
+                attrs.data());
+          }
+        }
+        if (fdbCallback && !result.learned.empty()) {
+          std::vector<std::array<sai_attribute_t, 2>> attrs(
+              result.learned.size());
+          std::vector<sai_fdb_event_notification_data_t> events(
+              result.learned.size());
+          for (size_t i = 0; i < events.size(); ++i) {
+            const auto& learned = result.learned[i];
+            auto& event = events[i];
+            event.event_type = SAI_FDB_EVENT_LEARNED;
+            event.fdb_entry.switch_id = switchId;
+            event.fdb_entry.bv_id = learned.vlan;
+            std::memcpy(
+                event.fdb_entry.mac_address,
+                learned.mac.bytes(),
+                folly::MacAddress::SIZE);
+            attrs[i][0].id = SAI_FDB_ENTRY_ATTR_TYPE;
+            attrs[i][0].value.s32 = SAI_FDB_ENTRY_TYPE_DYNAMIC;
+            attrs[i][1].id = SAI_FDB_ENTRY_ATTR_BRIDGE_PORT_ID;
+            attrs[i][1].value.oid = learned.bridgePort;
+            event.attr_count = static_cast<uint32_t>(attrs[i].size());
+            event.attr = attrs[i].data();
+          }
+          fdbCallback(static_cast<uint32_t>(events.size()), events.data());
+        }
+      });
 }
 
 sai_object_id_t FakeSai::getCpuPort() {
