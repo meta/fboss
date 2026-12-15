@@ -267,6 +267,7 @@ void NextHopIDManager::clearNhopIdManagerState() {
   idToNextHopIdSet_.clear();
   nameToNextHopSet_.clear();
   nameToNextHopSetID_.clear();
+  namedNhgToCounterName_.clear();
   nameToRoutes_.clear();
   nameToMySids_.clear();
   pbrPolicyToNamedNhg_.clear();
@@ -339,6 +340,20 @@ NextHopIDManager::updateNamedNextHopGroup(
   nameToNextHopSetID_[name] = result.allocation.nextHopIdSetIter->second.id;
 
   return result;
+}
+
+void NextHopIDManager::setNamedNhgCounter(
+    const std::string& name,
+    const std::optional<std::string>& counterName) {
+  if (!hasNamedNextHopGroup(name)) {
+    throw FbossError(
+        "Cannot set the counter of non-existent named next-hop group: ", name);
+  }
+  if (counterName) {
+    namedNhgToCounterName_[name] = *counterName;
+  } else {
+    namedNhgToCounterName_.erase(name);
+  }
 }
 
 NextHopSetID NextHopIDManager::updatePolicyNormalizedId(
@@ -435,6 +450,7 @@ NextHopIDManager::deallocateNamedNextHopGroup(const std::string& name) {
   // Remove the name mappings
   nameToNextHopSet_.erase(existingIt);
   nameToNextHopSetID_.erase(setIdIt);
+  namedNhgToCounterName_.erase(name);
 
   return result;
 }

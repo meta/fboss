@@ -201,6 +201,10 @@ class NextHopIDManager {
       const std::string& name,
       const RouteNextHopSet& newNextHopSet);
 
+  void setNamedNhgCounter(
+      const std::string& name,
+      const std::optional<std::string>& counterName);
+
   // Deallocate a named next-hop group
   // Removes the name to nexthops mapping and deallocates the nexthops
   // Returns deallocation result
@@ -258,6 +262,10 @@ class NextHopIDManager {
   const std::unordered_map<std::string, NextHopSetID>& getNameToNextHopSetID()
       const {
     return nameToNextHopSetID_;
+  }
+
+  const std::map<std::string, std::string>& getNamedNhgToCounterName() const {
+    return namedNhgToCounterName_;
   }
 
   // Check if a named next-hop group exists
@@ -485,6 +493,7 @@ class NextHopIDManager {
   std::unordered_map<std::string, RouteNextHopSet> nameToNextHopSet_;
   // Map from name to NextHopSetID for quick lookup
   std::unordered_map<std::string, NextHopSetID> nameToNextHopSetID_;
+  std::map<std::string, std::string> namedNhgToCounterName_;
   // Reverse mapping: named NHG name to routes referencing it
   std::unordered_map<std::string, RouteSet> nameToRoutes_;
   // Reverse mapping: named NHG name to MySids referencing it
