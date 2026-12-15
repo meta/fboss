@@ -102,6 +102,7 @@
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbOperStats.h"
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbPublishers.h"
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbSubscribers.h"
+#include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbSubscribersHistory.h"
 #include "fboss/cli/fboss2/commands/show/host/CmdShowHost.h"
 #include "fboss/cli/fboss2/commands/show/hwagent/CmdShowHwAgentStatus.h"
 #include "fboss/cli/fboss2/commands/show/hwobject/CmdShowHwObject.h"
@@ -531,7 +532,13 @@ const CommandTree& kCommandTree() {
            {"subscribers",
             "Show fsdb subscribers",
             commandHandler<CmdShowFsdbSubscribers>,
-            argTypeHandler<CmdShowFsdbSubscriberTraits>},
+            argTypeHandler<CmdShowFsdbSubscriberTraits>,
+            {
+                {"history",
+                 "Show recently ended fsdb subscriptions",
+                 commandHandler<CmdShowFsdbSubscribersHistory>,
+                 argTypeHandler<CmdShowFsdbSubscribersHistoryTraits>},
+            }},
            {"publishers",
             "Show fsdb publishers",
             commandHandler<CmdShowFsdbPublishers>,

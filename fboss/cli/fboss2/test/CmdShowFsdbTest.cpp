@@ -1,8 +1,12 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
 #include <folly/ScopeGuard.h>
+#include <folly/String.h>
 #include <gtest/gtest.h>
+#include <thrift/lib/cpp2/TrustedServerException.h>
+#include <algorithm>
 #include <sstream>
+#include <string_view>
 
 #include <algorithm>
 #include <sstream>
@@ -13,6 +17,7 @@
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbOperStats.h"
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbPublishers.h"
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbSubscribers.h"
+#include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbSubscribersHistory.h"
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbUtils.h"
 #include "fboss/cli/fboss2/test/CmdHandlerTestBase.h"
 #include "fboss/cli/fboss2/utils/CmdUtils.h"
@@ -136,6 +141,126 @@ TEST_F(CmdShowFsdbTestFixture, subscriberDetailShowsPeerAddress) {
       std::string::npos);
   EXPECT_NE(
       output.find("Peer Address:                   --"), std::string::npos);
+}
+
+namespace {
+
+fsdb::OperSubscriptionEndInfo makeSubscriptionEnd(
+    const std::string& subscriberId,
+    int64_t endedAtMs,
+    fsdb::SubscriptionEndReason reason) {
+  fsdb::OperSubscriptionEndInfo end;
+  end.info()->subscriberId() = subscriberId;
+  end.info()->type() = fsdb::PubSubType::PATCH;
+  end.info()->subscribedSince() = 1700000000;
+  end.endedAt() = endedAtMs;
+  end.endReason() = reason;
+  return end;
+}
+
+// Oldest first, as returned by getSubscriptionHistory.
+std::vector<fsdb::OperSubscriptionEndInfo> sampleSubscriptionEnds() {
+  auto oldest = makeSubscriptionEnd(
+      "agent_sub",
+      1700000060000,
+      fsdb::SubscriptionEndReason::CLIENT_CANCELLED);
+  oldest.info()->peerAddress() = "[::1]:41000";
+  oldest.info()->subscriptionUid() = 11;
+  oldest.info()->numUpdatesServed() = 5;
+  oldest.info()->lastUpdateWrittenAt() = 1700000058500;
+
+  auto middle = makeSubscriptionEnd(
+      "hrt_dev0_plane1",
+      1700000120000,
+      fsdb::SubscriptionEndReason::PUBLISHERS_GONE);
+  middle.info()->peerAddress() = "[2401:db00::1]:41234";
+  middle.info()->isStats() = true;
+  middle.errorCode() = "ALL_PUBLISHERS_GONE";
+
+  auto newest = makeSubscriptionEnd(
+      "hrt_dev1_plane0",
+      1700000180000,
+      fsdb::SubscriptionEndReason::SERVE_QUEUE_FULL);
+  return {oldest, middle, newest};
+}
+
+} // namespace
+
+TEST_F(CmdShowFsdbTestFixture, subscribersHistoryQueryNewestFirstAndFiltered) {
+  setupMockedFsdbServer();
+  EXPECT_CALL(getMockFsdb(), sync_getSubscriptionHistory(::testing::_))
+      .Times(2)
+      .WillRepeatedly([](auto& ret) { ret = sampleSubscriptionEnds(); });
+
+  auto model = CmdShowFsdbSubscribersHistory().queryClient(
+      localhost(), std::vector<std::string>{}, std::vector<std::string>{});
+  ASSERT_EQ(model.size(), 3);
+  EXPECT_EQ(*model[0].info()->subscriberId(), "hrt_dev1_plane0");
+  EXPECT_EQ(*model[2].info()->subscriberId(), "agent_sub");
+
+  model = CmdShowFsdbSubscribersHistory().queryClient(
+      localhost(),
+      std::vector<std::string>{"plane1"},
+      std::vector<std::string>{"agent"});
+  ASSERT_EQ(model.size(), 2);
+  EXPECT_EQ(*model[0].info()->subscriberId(), "hrt_dev0_plane1");
+  EXPECT_EQ(*model[1].info()->subscriberId(), "agent_sub");
+}
+
+TEST_F(CmdShowFsdbTestFixture, subscribersHistoryTable) {
+  auto model =
+      CmdShowFsdbSubscribersHistory::createModel(sampleSubscriptionEnds(), {});
+  std::stringstream ss;
+  CmdShowFsdbSubscribersHistory().printOutput(model, ss);
+  auto output = ss.str();
+
+  auto newestPos = output.find("hrt_dev1_plane0");
+  auto middlePos = output.find("hrt_dev0_plane1");
+  auto oldestPos = output.find("agent_sub");
+  ASSERT_NE(newestPos, std::string::npos);
+  ASSERT_NE(middlePos, std::string::npos);
+  ASSERT_NE(oldestPos, std::string::npos);
+  EXPECT_LT(newestPos, middlePos);
+  EXPECT_LT(middlePos, oldestPos);
+
+  EXPECT_NE(
+      output.find("publishers_gone (ALL_PUBLISHERS_GONE)"), std::string::npos);
+  EXPECT_NE(output.find("serve_queue_full"), std::string::npos);
+  EXPECT_NE(output.find("[2401:db00::1]:41234"), std::string::npos);
+  EXPECT_NE(output.find("[::1]:41000"), std::string::npos);
+  // agent_sub: 60s duration, last write 1.5s before the end
+  std::vector<std::string_view> lines;
+  folly::split('\n', output, lines);
+  auto agentLine = std::find_if(lines.begin(), lines.end(), [](const auto& l) {
+    return l.find("agent_sub") != std::string::npos;
+  });
+  ASSERT_NE(agentLine, lines.end());
+  EXPECT_NE(agentLine->find("client_cancelled"), std::string::npos);
+  EXPECT_NE(agentLine->find(" 60s"), std::string::npos);
+  EXPECT_NE(agentLine->find(" 1.5s"), std::string::npos);
+}
+
+TEST_F(CmdShowFsdbTestFixture, subscribersHistoryUnsupportedServer) {
+  setupMockedFsdbServer();
+  EXPECT_CALL(getMockFsdb(), sync_getSubscriptionHistory(::testing::_))
+      .WillOnce(
+          ::testing::Throw(
+              apache::thrift::TrustedServerException::unimplementedMethodError(
+                  "Function getSubscriptionHistory is unimplemented")));
+  try {
+    CmdShowFsdbSubscribersHistory().queryClient(
+        localhost(), std::vector<std::string>{}, std::vector<std::string>{});
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& ex) {
+    EXPECT_STREQ(
+        ex.what(),
+        "getSubscriptionHistory is not supported by the FSDB on this host");
+  }
+}
+
+TEST_F(CmdShowFsdbTestFixture, wikiDocHooksSubscribersHistory) {
+  EXPECT_FALSE(CmdShowFsdbSubscribersHistoryTraits::description().empty());
+  EXPECT_FALSE(CmdShowFsdbSubscribersHistory::sampleModel().empty());
 }
 
 TEST_F(CmdShowFsdbTestFixture, wikiDocHooksSubscribers) {

@@ -44,6 +44,10 @@ class MockFsdb : public apache::thrift::ServiceHandler<fsdb::FsdbService> {
       sync_getOperSubscriberInfos,
       (fsdb::SubscriberIdToOperSubscriberInfos&,
        std::unique_ptr<fsdb::SubscriberIds> ids));
+  MOCK_METHOD(
+      void,
+      sync_getSubscriptionHistory,
+      (std::vector<fsdb::OperSubscriptionEndInfo>&));
 };
 
 class MockAgentCounters : public AgentCountersIf {
