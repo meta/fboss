@@ -1202,6 +1202,12 @@ void FakeSaiPipeline::forwardToNextHop(
     encapIpInIp(ctx, std::move(pkt), meta, nhIt->second);
     return;
   }
+#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
+  if (nhIt->second.type == SAI_NEXT_HOP_TYPE_SRV6_SIDLIST) {
+    srv6EncapFlow(ctx, std::move(pkt), meta, nextHop);
+    return;
+  }
+#endif
   if (nhIt->second.type != SAI_NEXT_HOP_TYPE_IP) {
     drop(ctx, "next hop type not modeled");
     return;

@@ -274,6 +274,29 @@ class FakeSaiPipeline {
       const PacketMetadata& meta,
       sai_object_id_t ingressPort) const;
 
+  // SRv6 (FakeSaiPipelineSrv6.cpp)
+  // H.Encaps.Red for a routed packet whose next hop is an SRv6 SID list.
+  void srv6EncapFlow(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      sai_object_id_t srv6NextHop);
+  // Pushes the outer IPv6 header (+ SRH) and forwards to the underlay.
+  void srv6Encap(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      sai_object_id_t srv6NextHop,
+      uint8_t hopLimit,
+      uint8_t trafficClass);
+  // Routes an encapsulated packet without decrementing the outer hop limit.
+  void srv6RouteOuter(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      sai_object_id_t vr,
+      uint32_t hash);
+
   FakeSai* fs_;
   ForwardingDbManager fwdDbMgr_;
 

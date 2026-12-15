@@ -41,6 +41,7 @@ cpp_library(
         "FakeSaiPipeline.cpp",
         "FakeSaiPipelineMirror.cpp",
         "FakeSaiPipelineMpls.cpp",
+        "FakeSaiPipelineSrv6.cpp",
         "FakeSaiPipelineTunnel.cpp",
         "FakeSaiPolicer.cpp",
         "FakeSaiPort.cpp",
