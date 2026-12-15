@@ -59,6 +59,9 @@ class FakeAsic : public HwAsic {
       case HwAsic::Feature::SRV6_DECAP_TUNNEL:
       case HwAsic::Feature::PORT_LATCH_STATUS:
       case HwAsic::Feature::PCS_ERROR_COUNTERS:
+      // The fake switch has no CPU recycle port; like XGS NPUs, it sends CPU
+      // packets straight from the CPU port.
+      case HwAsic::Feature::CPU_TX_VIA_RECYCLE_PORT:
         return false;
 
       default:
