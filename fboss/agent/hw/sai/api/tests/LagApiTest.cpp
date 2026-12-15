@@ -120,3 +120,12 @@ TEST_F(LagApiTest, TestApi) {
   EXPECT_FALSE(hasLagMember(id0, mem00));
   EXPECT_FALSE(hasLagMember(id1, mem10));
 }
+
+TEST_F(LagApiTest, SetLagMemberEgressDisable) {
+  auto lag = createLag("lag", 1000);
+  auto member = createLagMember(lag, 1);
+  lagApi->setAttribute(
+      member, SaiLagMemberTraits::Attributes::EgressDisable{false});
+  EXPECT_FALSE(lagApi->getAttribute(
+      member, SaiLagMemberTraits::Attributes::EgressDisable{}));
+}

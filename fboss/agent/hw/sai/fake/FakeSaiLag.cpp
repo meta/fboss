@@ -130,10 +130,18 @@ sai_status_t remove_lag_member_fn(sai_object_id_t lag_member_id) {
 }
 
 sai_status_t set_lag_member_attribute_fn(
-    sai_object_id_t /*lag_member_id*/,
-    const sai_attribute_t* /*attr*/) {
-  FakeSai::getInstance()->markForwardingDbDirty();
-  return SAI_STATUS_NOT_IMPLEMENTED;
+    sai_object_id_t lag_member_id,
+    const sai_attribute_t* attr) {
+  auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
+  auto& lagMember = fs->lagManager.getMember(lag_member_id);
+  switch (attr->id) {
+    case SAI_LAG_MEMBER_ATTR_EGRESS_DISABLE:
+      lagMember.egressDisable_ = attr->value.booldata;
+      return SAI_STATUS_SUCCESS;
+    default:
+      return SAI_STATUS_NOT_IMPLEMENTED;
+  }
 }
 
 sai_status_t get_lag_member_attribute_fn(
