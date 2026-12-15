@@ -33,7 +33,10 @@ struct FakeSamplePacket {
   sai_samplepacket_mode_t mode;
 };
 
-using FakeSamplePacketManager = FakeManager<sai_object_id_t, FakeSamplePacket>;
+using FakeSamplePacketManager = FakeManager<
+    sai_object_id_t,
+    FakeSamplePacket,
+    fakeOidBase(SAI_OBJECT_TYPE_SAMPLEPACKET)>;
 
 void populate_samplepacket_api(sai_samplepacket_api_t** samplepacket_api);
 

@@ -21,6 +21,7 @@ sai_status_t create_samplepacket_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<sai_samplepacket_type_t> type;
   std::optional<sai_samplepacket_mode_t> mode;
@@ -50,6 +51,7 @@ sai_status_t create_samplepacket_fn(
 }
 
 sai_status_t remove_samplepacket_fn(sai_object_id_t samplepacket_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->samplePacketManager.remove(samplepacket_id);
   return SAI_STATUS_SUCCESS;
@@ -58,6 +60,7 @@ sai_status_t remove_samplepacket_fn(sai_object_id_t samplepacket_id) {
 sai_status_t set_samplepacket_attribute_fn(
     sai_object_id_t samplepacket_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& samplePacket = fs->samplePacketManager.get(samplepacket_id);
   switch (attr->id) {
