@@ -144,7 +144,7 @@ NextHop fromThrift(const NextHopThrift& nht, bool allowV6NonLinkLocal) {
   auto address = network::toIPAddress(*nht.address());
   NextHopWeight weight = static_cast<NextHopWeight>(*nht.weight());
   if (nht.resolvedInNextLevel().value_or(false) &&
-      !apache::thrift::get_pointer(nht.address()->ifName())) {
+      !nht.address()->ifName().has_value()) {
     return ResolvedNextHop(
         address,
         std::nullopt,
@@ -167,7 +167,7 @@ NextHop fromThrift(const NextHopThrift& nht, bool allowV6NonLinkLocal) {
   // Only honor interface specified over thrift if the address
   // is a v6 link-local. Otherwise, consume it as an unresolved
   // next hop and let route resolution populate the interface.
-  if (apache::thrift::get_pointer(nht.address()->ifName()) &&
+  if (nht.address()->ifName().has_value() &&
       (v6LinkLocal || allowV6NonLinkLocal)) {
     InterfaceID intfID = utility::getIDFromTunIntfName(
         *(apache::thrift::get_pointer(nht.address()->ifName())));
