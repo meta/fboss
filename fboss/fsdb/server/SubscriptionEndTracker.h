@@ -16,6 +16,8 @@
 
 namespace facebook::fboss::fsdb {
 
+struct SubscriptionStreamInfo;
+
 inline constexpr size_t kNumSubscriptionEndReasons =
     apache::thrift::TEnumTraits<SubscriptionEndReason>::size;
 static_assert(
@@ -36,6 +38,9 @@ std::string subscriptionEndReasonToString(SubscriptionEndReason reason);
 struct SubscriptionEndState {
   std::optional<SubscriptionEndReason> reason;
   std::optional<FsdbErrorCode> errorCode;
+  std::string errorMessage;
+  // Served stats of the stream, set by the subscribe handler when available.
+  std::shared_ptr<SubscriptionStreamInfo> streamInfo;
 
   void setServerClosed();
   void setException(const folly::exception_wrapper& ew);

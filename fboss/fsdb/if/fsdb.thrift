@@ -91,6 +91,19 @@ enum SubscriptionEndReason {
   ERROR = 5,
 }
 
+// A subscription that has ended, as kept in the server's recent-ends history.
+struct OperSubscriptionEndInfo {
+  // Subscription info at end time, with served stats when known and without
+  // configKey
+  1: OperSubscriberInfo info;
+  2: i64 endedAt; // epoch ms
+  3: SubscriptionEndReason endReason;
+  // FsdbErrorCode name, when the stream ended with an FsdbException
+  4: optional string errorCode;
+  // Exception message, when the stream ended with an exception
+  5: optional string errorMessage;
+}
+
 @cpp.Type{template = "folly::F14FastMap"}
 typedef map<
   fsdb_common.PublisherId,
@@ -264,4 +277,9 @@ service FsdbService extends fb303.FacebookService {
   SubscriberIdToOperSubscriberInfos getOperSubscriberInfos(
     1: fsdb_common.SubscriberIds subscriberIds,
   ) throws (1: fsdb_common.FsdbException e);
+
+  // Recently ended subscriptions, oldest first
+  list<OperSubscriptionEndInfo> getSubscriptionHistory() throws (
+    1: fsdb_common.FsdbException e,
+  );
 }

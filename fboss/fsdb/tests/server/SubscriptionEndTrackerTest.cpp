@@ -111,6 +111,7 @@ TEST(SubscriptionEndTrackerTest, forwardsFsdbExceptionUnchanged) {
     EXPECT_EQ(*ex->message(), "injected");
     EXPECT_EQ(endState->getReason(), expectedReason);
     EXPECT_EQ(endState->errorCode, code);
+    EXPECT_EQ(endState->errorMessage, "injected");
   }
 }
 
@@ -128,6 +129,7 @@ TEST(SubscriptionEndTrackerTest, forwardsOtherExceptionAsError) {
   EXPECT_STREQ(ex->what(), "x");
   EXPECT_EQ(endState->getReason(), SubscriptionEndReason::ERROR);
   EXPECT_FALSE(endState->errorCode.has_value());
+  EXPECT_NE(endState->errorMessage.find("x"), std::string::npos);
 }
 
 TEST(SubscriptionEndTrackerTest, cancelWhileWaitingIsClientCancelled) {

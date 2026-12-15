@@ -12,12 +12,16 @@
 #include <folly/logging/LogHandlerConfig.h>
 #include <folly/logging/LogMessage.h>
 #include <folly/logging/LoggerDB.h>
+#include <gflags/gflags.h>
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <latch>
+#include <optional>
 #include <thread>
 
 #include "fboss/fsdb/common/Utils.h"
 #include "fboss/fsdb/if/gen-cpp2/fsdb_common_constants.h"
+#include "fboss/fsdb/tests/client/FsdbTestClients.h"
 #include "fboss/fsdb/tests/utils/FsdbTestServer.h"
 #include "fboss/lib/CommonUtils.h"
 #include "fboss/lib/thrift_service_client/ThriftServiceClient.h"
@@ -79,20 +83,25 @@ class ScopedLogCapture {
   std::shared_ptr<LogCollector> collector_{std::make_shared<LogCollector>()};
 };
 
-// Holds a state delta publisher stream open, publishing nothing, until done is
-// posted.
+// Holds a state delta publisher stream open, publishing only the optional
+// first delta, until done is posted.
 folly::coro::AsyncGenerator<OperDelta&&> idlePublisherStream(
-    folly::coro::Baton& done) {
+    folly::coro::Baton& done,
+    std::optional<OperDelta> firstDelta) {
+  if (firstDelta) {
+    co_yield std::move(*firstDelta);
+  }
   co_await done;
 }
 
 folly::coro::Task<void> publishStateDeltaUntil(
     std::shared_ptr<apache::thrift::Client<FsdbService>> client,
     OperPubRequest request,
-    folly::coro::Baton& done) {
+    folly::coro::Baton& done,
+    std::optional<OperDelta> firstDelta = std::nullopt) {
   auto pub = co_await client->co_publishOperStateDelta(request);
   [[maybe_unused]] auto finalResponse =
-      co_await pub.sink.sink(idlePublisherStream(done));
+      co_await pub.sink.sink(idlePublisherStream(done, std::move(firstDelta)));
 }
 
 class ServiceHandlerTest : public ::testing::Test {
@@ -173,6 +182,32 @@ class ServiceHandlerTest : public ::testing::Test {
   void waitForNoActiveSubscriptions() {
     WITH_RETRIES(EXPECT_EVENTUALLY_TRUE(
         fsdb_->serviceHandler().getActiveSubscriptions().empty()));
+  }
+
+  std::vector<OperSubscriptionEndInfo> getSubscriptionHistory() {
+    folly::EventBase evb;
+    auto client = createClient(&evb);
+    std::vector<OperSubscriptionEndInfo> ends;
+    client->sync_getSubscriptionHistory(ends);
+    return ends;
+  }
+
+  // Subscribes, waits for the stream to start, then lets the client cancel
+  // and waits for the end to register.
+  void subscribeAndCancel(const std::string& subId) {
+    {
+      folly::EventBase evb;
+      auto client = createClient(&evb);
+      auto sub = client->sync_subscribeState(createPatchRequest(subId));
+      WITH_RETRIES({
+        auto subs = fsdb_->serviceHandler().getStateStorageSubscriptions();
+        EXPECT_EVENTUALLY_TRUE(
+            std::any_of(subs.begin(), subs.end(), [&](const auto& info) {
+              return *info.subscriberId() == subId;
+            }));
+      });
+    }
+    waitForNoActiveSubscriptions();
   }
 
   std::unique_ptr<FsdbTestServer> fsdb_;
@@ -401,6 +436,104 @@ TEST_F(ServiceHandlerTest, publisherGoneEndsSubscriptionPublishersGone) {
       ends[0].ends_with(
           " reason=publishers_gone errorCode=ALL_PUBLISHERS_GONE"))
       << ends[0];
+}
+
+TEST_F(ServiceHandlerTest, subscriptionHistoryHaveReasonPeerAndStats) {
+  OperPubRequest pubReq;
+  pubReq.path()->raw() = {"agent"};
+  pubReq.publisherId() = "test-publisher";
+  folly::coro::Baton stopPublishing;
+  std::thread publisher([&]() {
+    folly::coro::blockingWait(publishStateDeltaUntil(
+        fsdb_->getClient(),
+        pubReq,
+        stopPublishing,
+        test::makeDelta(test::makeAgentConfig({{"foo", "bar"}}))));
+  });
+  {
+    folly::EventBase evb;
+    auto client = createClient(&evb);
+    auto sub = client->sync_subscribeState(createPatchRequest("ends-patch"));
+    // Wait for the initial sync to be served so the end carries served stats.
+    WITH_RETRIES({
+      SubscriberIdToOperSubscriberInfos subInfos;
+      client->sync_getAllOperSubscriberInfos(subInfos);
+      ASSERT_EVENTUALLY_EQ(subInfos.count("ends-patch"), 1);
+      EXPECT_EVENTUALLY_GE(
+          subInfos.at("ends-patch").at(0).numUpdatesServed().value_or(0), 1);
+    });
+  }
+  waitForNoActiveSubscriptions();
+  stopPublishing.post();
+  publisher.join();
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 1);
+  const auto& end = ends[0];
+  EXPECT_EQ(*end.endReason(), SubscriptionEndReason::CLIENT_CANCELLED);
+  EXPECT_FALSE(end.errorCode().has_value());
+  const auto& info = *end.info();
+  EXPECT_EQ(*info.subscriberId(), "ends-patch");
+  EXPECT_EQ(*info.type(), PubSubType::PATCH);
+  EXPECT_TRUE(info.peerAddress().value_or("").starts_with("[::1]:"));
+  EXPECT_GE(info.numUpdatesServed().value_or(0), 1);
+  EXPECT_TRUE(info.enqueuedDataSize().has_value());
+  EXPECT_TRUE(info.servedDataSize().has_value());
+  EXPECT_GT(info.lastUpdateWrittenAt().value_or(0), 0);
+  EXPECT_GE(*end.endedAt(), info.lastUpdateWrittenAt().value_or(0));
+  EXPECT_GE(*end.endedAt(), info.subscribedSince().value_or(0) * 1000);
+}
+
+TEST_F(ServiceHandlerTest, subscriptionHistoryOldestFirst) {
+  OperPubRequest pubReq;
+  pubReq.path()->raw() = {"agent"};
+  pubReq.publisherId() = "test-publisher";
+  folly::coro::Baton stopPublishing;
+  std::thread publisher([&]() {
+    folly::coro::blockingWait(
+        publishStateDeltaUntil(fsdb_->getClient(), pubReq, stopPublishing));
+  });
+  WITH_RETRIES(EXPECT_EVENTUALLY_EQ(
+      fsdb_->serviceHandler().getActivePublishers().size(), 1));
+  {
+    folly::EventBase evb;
+    auto client = createClient(&evb);
+    auto sub = client->sync_subscribeOperStateDelta(createRequest("first"));
+    WITH_RETRIES(EXPECT_EVENTUALLY_EQ(
+        fsdb_->serviceHandler().getStateStorageSubscriptions().size(), 1));
+    stopPublishing.post();
+    publisher.join();
+    waitForNoActiveSubscriptions();
+  }
+  subscribeAndCancel("second");
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 2);
+  EXPECT_EQ(*ends[0].info()->subscriberId(), "first");
+  EXPECT_EQ(*ends[0].endReason(), SubscriptionEndReason::PUBLISHERS_GONE);
+  EXPECT_EQ(ends[0].errorCode().value_or(""), "ALL_PUBLISHERS_GONE");
+  EXPECT_FALSE(ends[0].errorMessage().value_or("").empty());
+  // Delta handlers hand their stream stats to the end state.
+  EXPECT_TRUE(ends[0].info()->servedDataSize().has_value());
+  EXPECT_EQ(*ends[1].info()->subscriberId(), "second");
+  EXPECT_EQ(*ends[1].endReason(), SubscriptionEndReason::CLIENT_CANCELLED);
+  EXPECT_LE(*ends[0].endedAt(), *ends[1].endedAt());
+}
+
+TEST_F(ServiceHandlerTest, subscriptionHistoryBounded) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_subscriptionEndHistorySize = 2;
+  for (const auto* subId : {"bounded-1", "bounded-2", "bounded-3"}) {
+    subscribeAndCancel(subId);
+  }
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 2);
+  EXPECT_EQ(*ends[0].info()->subscriberId(), "bounded-2");
+  EXPECT_EQ(*ends[1].info()->subscriberId(), "bounded-3");
+
+  FLAGS_subscriptionEndHistorySize = 0;
+  subscribeAndCancel("bounded-4");
+  EXPECT_TRUE(getSubscriptionHistory().empty());
 }
 
 TEST_F(ServiceHandlerTest, verifyActiveSubscriptions) {

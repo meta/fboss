@@ -23,6 +23,7 @@
 #include "re2/re2.h"
 
 #include <array>
+#include <deque>
 #include <utility>
 
 DECLARE_int32(statsSubscriptionServeQueueSize);
@@ -36,6 +37,7 @@ DECLARE_bool(enforceSubscriberConfig);
 DECLARE_bool(checkOperOwnership);
 DECLARE_bool(enforcePublisherConfig);
 DECLARE_bool(enableHybridStateStorage);
+DECLARE_int32(subscriptionEndHistorySize);
 
 namespace facebook::fboss::fsdb {
 
@@ -231,6 +233,9 @@ class ServiceHandler : public FsdbServiceSvIf,
   co_getOperSubscriberInfos(
       std::unique_ptr<SubscriberIds> subscriberIds) override;
 
+  folly::coro::Task<std::unique_ptr<std::vector<OperSubscriptionEndInfo>>>
+  co_getSubscriptionHistory() override;
+
   // Expensive API to copy root thrift object. To be used only
   // in tests.
   FsdbOperStateRoot operRootExpensive() const {
@@ -320,6 +325,7 @@ class ServiceHandler : public FsdbServiceSvIf,
   void recordSubscriptionEnd(
       const OperSubscriberInfo& info,
       const SubscriptionEndState& endState);
+  void addToSubscriptionHistory(OperSubscriptionEndInfo endInfo);
   void updateSubscriptionCounters(
       const OperSubscriberInfo& info,
       bool isConnected,
@@ -420,6 +426,8 @@ class ServiceHandler : public FsdbServiceSvIf,
   // Indexed by SubscriptionEndReason.
   std::array<std::unique_ptr<TLTimeseries>, kNumSubscriptionEndReasons>
       subscriptionEndCounters_;
+  // Oldest first, bounded by FLAGS_subscriptionEndHistorySize.
+  folly::Synchronized<std::deque<OperSubscriptionEndInfo>> subscriptionHistory_;
   // cow or hybrid nodes, selected by FLAGS_enableHybridStateStorage.
   std::unique_ptr<FsdbStateStorage> operStorage_;
   // TODO - decide on right DB abstraction for stats

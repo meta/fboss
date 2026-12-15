@@ -112,11 +112,17 @@ DEFINE_bool(
     enableHybridStateStorage,
     false,
     "Whether to use hybrid thrift-cow storage for the FSDB state tree");
+DEFINE_int32(
+    subscriptionEndHistorySize,
+    1024,
+    "Number of recent subscription ends kept for getSubscriptionHistory, "
+    "at most 4096; 0 disables the history");
 
 static constexpr auto kWatchdogThreadHeartbeatMissed =
     "watchdog_thread_heartbeat_missed";
 static constexpr auto kHybridStateStorageEnabled =
     "hybrid_state_storage_enabled";
+static constexpr int32_t kMaxSubscriptionEndHistorySize = 4096;
 
 namespace {
 
@@ -956,6 +962,9 @@ folly::coro::AsyncGenerator<T&&> serveStreamReader(
         streamReader,
     Cleanup cleanupSubscriber) {
   auto endState = cleanupSubscriber.endState();
+  if (streamReader.hasValue()) {
+    endState->streamInfo = streamReader->streamInfo_;
+  }
   return trackSubscriptionEnd(
       forwardStreamReader(
           std::move(streamReader), std::move(cleanupSubscriber)),
@@ -1210,6 +1219,31 @@ void ServiceHandler::recordSubscriptionEnd(
              << " peer=" << info.peerAddress().value_or("")
              << " reason=" << subscriptionEndReasonToString(reason)
              << errorCode;
+
+  OperSubscriptionEndInfo endInfo;
+  endInfo.info() = info;
+  endInfo.info()->configKey().reset();
+  endInfo.endedAt() = getCurrentTimeMs();
+  endInfo.endReason() = reason;
+  if (endState.streamInfo) {
+    const auto& streamInfo = *endState.streamInfo;
+    endInfo.info()->numUpdatesServed() = streamInfo.numUpdatesServed.load();
+    endInfo.info()->enqueuedDataSize() =
+        static_cast<int64_t>(streamInfo.enqueuedDataSize.load());
+    endInfo.info()->servedDataSize() =
+        static_cast<int64_t>(streamInfo.servedDataSize.load());
+    if (auto lastWrittenAt = streamInfo.lastUpdateWrittenAt.load()) {
+      endInfo.info()->lastUpdateWrittenAt() = lastWrittenAt;
+    }
+  }
+  if (endState.errorCode) {
+    endInfo.errorCode() =
+        apache::thrift::util::enumNameSafe(*endState.errorCode);
+  }
+  if (!endState.errorMessage.empty()) {
+    endInfo.errorMessage() = endState.errorMessage;
+  }
+  addToSubscriptionHistory(std::move(endInfo));
 }
 
 void ServiceHandler::unregisterSubscription(
@@ -1250,6 +1284,22 @@ void ServiceHandler::unregisterSubscription(
         }
       });
   updateSubscriptionCounters(info, false, (numSubsForClient == 1));
+}
+
+void ServiceHandler::addToSubscriptionHistory(OperSubscriptionEndInfo endInfo) {
+  auto capacity = static_cast<size_t>(std::clamp(
+      FLAGS_subscriptionEndHistorySize, 0, kMaxSubscriptionEndHistorySize));
+  // Destroyed after the lock is released.
+  std::vector<OperSubscriptionEndInfo> evicted;
+  subscriptionHistory_.withWLock([&](auto& recentEnds) {
+    if (capacity > 0) {
+      recentEnds.push_back(std::move(endInfo));
+    }
+    while (recentEnds.size() > capacity) {
+      evicted.push_back(std::move(recentEnds.front()));
+      recentEnds.pop_front();
+    }
+  });
 }
 
 folly::coro::AsyncGenerator<DeltaValue<OperState>&&>
@@ -1449,6 +1499,7 @@ ServiceHandler::co_subscribeOperStateDelta(
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
+  auto endState = cleanupSubscriber.endState();
 
   co_return {
       {},
@@ -1456,10 +1507,11 @@ ServiceHandler::co_subscribeOperStateDelta(
           std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(
-               subId)]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
+           subId = std::move(subId),
+           endState]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
             auto streamReader = makeDeltaStreamGenerator(
                 std::move(request), false, std::move(subId));
+            endState->streamInfo = streamReader.streamInfo_;
             while (auto item = co_await streamReader.generator_.next()) {
               // Update served data size and then yield
               streamReader.streamInfo_->servedDataSize.fetch_add(
@@ -1533,6 +1585,7 @@ ServiceHandler::co_subscribeOperStateDeltaExtended(
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
+  auto endState = cleanupSubscriber.endState();
 
   co_return {
       {},
@@ -1540,10 +1593,12 @@ ServiceHandler::co_subscribeOperStateDeltaExtended(
           std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId)]() mutable
+           subId = std::move(subId),
+           endState]() mutable
               -> folly::coro::AsyncGenerator<OperSubDeltaUnit&&> {
             auto streamReader = makeExtendedDeltaStreamGenerator(
                 std::move(request), false, std::move(subId));
+            endState->streamInfo = streamReader.streamInfo_;
             while (auto item = co_await streamReader.generator_.next()) {
               // Update served data size and then yield
               streamReader.streamInfo_->servedDataSize.fetch_add(
@@ -1576,6 +1631,7 @@ ServiceHandler::co_subscribeOperStatsDelta(
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
+  auto endState = cleanupSubscriber.endState();
 
   co_return {
       {},
@@ -1583,10 +1639,11 @@ ServiceHandler::co_subscribeOperStatsDelta(
           std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(
-               subId)]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
+           subId = std::move(subId),
+           endState]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
             auto streamReader = makeDeltaStreamGenerator(
                 std::move(request), true, std::move(subId));
+            endState->streamInfo = streamReader.streamInfo_;
             while (auto item = co_await streamReader.generator_.next()) {
               // Update served data size and then yield
               streamReader.streamInfo_->servedDataSize.fetch_add(
@@ -1660,6 +1717,7 @@ ServiceHandler::co_subscribeOperStatsDeltaExtended(
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
+  auto endState = cleanupSubscriber.endState();
 
   co_return {
       {},
@@ -1667,10 +1725,12 @@ ServiceHandler::co_subscribeOperStatsDeltaExtended(
           std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId)]() mutable
+           subId = std::move(subId),
+           endState]() mutable
               -> folly::coro::AsyncGenerator<OperSubDeltaUnit&&> {
             auto streamReader = makeExtendedDeltaStreamGenerator(
                 std::move(request), true, std::move(subId));
+            endState->streamInfo = streamReader.streamInfo_;
             while (auto item = co_await streamReader.generator_.next()) {
               // Update served data size and then yield
               streamReader.streamInfo_->servedDataSize.fetch_add(
@@ -2185,6 +2245,16 @@ ServiceHandler::co_getOperSubscriberInfos(
       *subscriptions, stateStorageBase().getSubscriptions());
   mergeOperSubscriberInfo(*subscriptions, operStatsStorage_.getSubscriptions());
   co_return subscriptions;
+}
+
+folly::coro::Task<std::unique_ptr<std::vector<OperSubscriptionEndInfo>>>
+ServiceHandler::co_getSubscriptionHistory() {
+  auto log = LOG_THRIFT_CALL(INFO);
+  auto ends = subscriptionHistory_.withRLock([](const auto& recentEnds) {
+    return std::make_unique<std::vector<OperSubscriptionEndInfo>>(
+        recentEnds.begin(), recentEnds.end());
+  });
+  co_return ends;
 }
 
 void ServiceHandler::initPerStreamCounters(void) {

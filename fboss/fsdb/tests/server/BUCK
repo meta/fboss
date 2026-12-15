@@ -21,9 +21,13 @@ cpp_unittest(
         "//fb303:thread_cached_service_data",
         "//fboss/fsdb/common:utils",
         "//fboss/fsdb/if:fsdb_common-cpp2-types",
+        "//fboss/fsdb/tests/client:fsdb_test_clients",
         "//fboss/fsdb/tests/utils:fsdb_test_server",
         "//fboss/lib:common_utils",
         "//fboss/lib/thrift_service_client:thrift-service-client",
+    ],
+    external_deps = [
+        "gflags",
     ],
 )
 
