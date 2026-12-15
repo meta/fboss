@@ -10,6 +10,7 @@
 #include "common/network/if/gen-cpp2/Address_types.h"
 #include "common/stats/MonotonicCounter.h"
 #include "fboss/agent/AddressUtil.h"
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/ApplyThriftConfig.h"
 #include "fboss/agent/ArpHandler.h"
 #include "fboss/agent/FbossHwUpdateError.h"
@@ -4829,6 +4830,35 @@ TEST_F(NamedNextHopGroupThriftTest, rejectMixedSrv6AndPlainNextHops) {
   nameFilter->push_back("mixed_group");
   handler.getNamedNextHopGroups(result, std::move(nameFilter));
   EXPECT_TRUE(result.empty());
+}
+
+TEST_F(NamedNextHopGroupThriftTest, allowMixedSrv6AndPlainNextHopsWithFlag) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_allow_mixed_ip_srv6_nhop_groups = true;
+  ThriftHandler handler(sw_);
+
+  NextHopGroup group;
+  group.name() = "mixed_group";
+  group.nexthops() = {
+      makeLinkLocalNextHopThrift("fe80:face:b00c::1"),
+      makeLinkLocalSrv6NextHopThrift("fe80:face:b00c::2", "2001:db8::2")};
+  auto groups = std::make_unique<std::vector<NextHopGroup>>();
+  groups->push_back(std::move(group));
+  handler.addOrUpdateNamedNextHopGroups(std::move(groups));
+
+  std::vector<NextHopGroup> result;
+  auto nameFilter = std::make_unique<std::vector<std::string>>();
+  nameFilter->push_back("mixed_group");
+  handler.getNamedNextHopGroups(result, std::move(nameFilter));
+  ASSERT_EQ(result.size(), 1);
+  const auto& nexthops = *result[0].nexthops();
+  EXPECT_EQ(nexthops.size(), 2);
+  EXPECT_EQ(
+      std::count_if(
+          nexthops.begin(),
+          nexthops.end(),
+          [](const auto& nhop) { return !nhop.srv6SegmentList()->empty(); }),
+      1);
 }
 
 namespace {
