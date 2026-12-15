@@ -50,6 +50,41 @@ bool isLagObject(sai_object_id_t oid) {
   return sai_object_type_query(oid) == SAI_OBJECT_TYPE_LAG;
 }
 
+// Control plane protocols the switch traps before forwarding.
+std::optional<sai_int32_t> protocolTrap(const PacketMetadata& meta) {
+  switch (meta.etherType) {
+    case kEtherTypeLacp:
+      return SAI_HOSTIF_TRAP_TYPE_LACP;
+    case kEtherTypeLldp:
+      return SAI_HOSTIF_TRAP_TYPE_LLDP;
+    case kEtherTypeEapol:
+      return SAI_HOSTIF_TRAP_TYPE_EAPOL;
+    case kEtherTypeArp:
+      if (meta.arpOp == 1) {
+        return SAI_HOSTIF_TRAP_TYPE_ARP_REQUEST;
+      }
+      if (meta.arpOp == 2) {
+        return SAI_HOSTIF_TRAP_TYPE_ARP_RESPONSE;
+      }
+      return std::nullopt;
+    default:
+      break;
+  }
+  if (meta.isIPv6 && meta.ipProto == kIpProtoIcmpV6 && meta.icmpType >= 133 &&
+      meta.icmpType <= 137) {
+    return SAI_HOSTIF_TRAP_TYPE_IPV6_NEIGHBOR_DISCOVERY;
+  }
+  if (meta.ipProto == kIpProtoUdp) {
+    if (meta.isIPv4 && (meta.l4DstPort == 67 || meta.l4DstPort == 68)) {
+      return SAI_HOSTIF_TRAP_TYPE_DHCP;
+    }
+    if (meta.isIPv6 && (meta.l4DstPort == 546 || meta.l4DstPort == 547)) {
+      return SAI_HOSTIF_TRAP_TYPE_DHCPV6;
+    }
+  }
+  return std::nullopt;
+}
+
 } // namespace
 
 FakeSaiPipeline::FakeSaiPipeline(FakeSai* fs) : fs_(fs) {}
@@ -139,6 +174,41 @@ void FakeSaiPipeline::punt(
        ctx.ingressPort == SAI_NULL_OBJECT_ID ? ctx.db.cpuPort : ctx.ingressPort,
        ctx.ingressLag,
        pkt.clone()});
+}
+
+bool FakeSaiPipeline::applyTrap(
+    Context& ctx,
+    sai_int32_t trapType,
+    const folly::IOBuf& pkt,
+    const char* dropReason) {
+  auto it = ctx.db.traps.find(trapType);
+  if (it == ctx.db.traps.end()) {
+    if (dropReason) {
+      drop(ctx, dropReason);
+      return false;
+    }
+    return true;
+  }
+  switch (it->second.action) {
+    case SAI_PACKET_ACTION_TRAP:
+      punt(ctx, it->second.oid, pkt);
+      return false;
+    case SAI_PACKET_ACTION_COPY:
+    case SAI_PACKET_ACTION_LOG:
+      punt(ctx, it->second.oid, pkt);
+      break;
+    case SAI_PACKET_ACTION_DROP:
+    case SAI_PACKET_ACTION_DENY:
+      drop(ctx, dropReason ? dropReason : "trap action drop");
+      return false;
+    default:
+      break;
+  }
+  if (dropReason) {
+    drop(ctx, dropReason);
+    return false;
+  }
+  return true;
 }
 
 void FakeSaiPipeline::countIngress(
@@ -247,6 +317,11 @@ void FakeSaiPipeline::ingress(Context& ctx, std::unique_ptr<folly::IOBuf> pkt) {
     ctx.l2If = port.lag != SAI_NULL_OBJECT_ID ? port.lag : ctx.ingressPort;
     ctx.vid = meta.vlanTagged && meta.vlanId != 0 ? meta.vlanId : port.pvid;
     ctx.tc = trafficClass(db, ctx.ingressPort, meta);
+
+    auto trapType = protocolTrap(meta);
+    if (trapType && !applyTrap(ctx, *trapType, *pkt)) {
+      return;
+    }
   } else {
     if (!meta.valid) {
       drop(ctx, "runt packet");
