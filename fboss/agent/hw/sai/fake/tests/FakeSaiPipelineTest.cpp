@@ -2851,4 +2851,59 @@ TEST_F(FakeSaiSrv6Test, EncapMultiSidAddsReducedSrh) {
   EXPECT_EQ(inner.ttl, 23);
 }
 
+TEST_F(FakeSaiSrv6Test, EncapWithoutUnderlayNextHopRoutesOuter) {
+  addRoute(
+      "100.0.0.0/24",
+      addSrv6NextHop(
+          addSidList({"3001:db8:1::"}, SAI_NULL_OBJECT_ID), tunnel_));
+  addRoute("3001:db8::/32", underlayNh_);
+  Pkt p;
+  p.dstIp = folly::IPAddress("100.0.0.1");
+  p.ttl = 24;
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  auto outer = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(outer.dstIP, folly::IPAddress("3001:db8:1::"));
+  EXPECT_EQ(outer.ttl, 23);
+}
+
+TEST_F(FakeSaiSrv6Test, UnusableUnderlayNextHopDropsInsteadOfRouting) {
+  auto nonIpNextHop = addSrv6Path({"3001:db8:9::"});
+  addRoute(
+      "100.0.0.0/24",
+      addSrv6NextHop(addSidList({"3001:db8:1::"}, nonIpNextHop), tunnel_));
+  addRoute("3001:db8::/32", underlayNh_);
+  Pkt p;
+  p.dstIp = folly::IPAddress("100.0.0.1");
+  p.ttl = 24;
+  auto result = rx(in_, p);
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "SRv6 underlay next hop not modeled");
+}
+
+TEST_F(FakeSaiSrv6Test, EcmpOverSrv6NextHops) {
+  auto nhg = fs_->nextHopGroupManager.create(SAI_NEXT_HOP_GROUP_TYPE_ECMP);
+  for (const auto& sid : {"3001:db8:1::", "3001:db8:2::"}) {
+    fs_->nextHopGroupManager.createMember(
+        nhg, nhg, addSrv6Path({sid}), std::optional<sai_uint32_t>{});
+  }
+  fs_->markForwardingDbDirty();
+  addRoute("100.0.0.0/24", nhg);
+  std::set<folly::IPAddress> sids;
+  for (uint16_t sport = 1000; sport < 1100; ++sport) {
+    Pkt p;
+    p.dstIp = folly::IPAddress("100.0.0.1");
+    p.srcPort = sport;
+    auto first = parsePacket(*rx(in_, p).egress.at(0).packet).dstIP;
+    EXPECT_EQ(parsePacket(*rx(in_, p).egress.at(0).packet).dstIP, first);
+    sids.insert(first);
+  }
+  EXPECT_EQ(
+      sids,
+      (std::set<folly::IPAddress>{
+          folly::IPAddress("3001:db8:1::"), folly::IPAddress("3001:db8:2::")}));
+}
+
 #endif
