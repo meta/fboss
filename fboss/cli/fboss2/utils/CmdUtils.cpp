@@ -347,7 +347,7 @@ std::string rawExtPathStr(const std::vector<fsdb::OperPathElem>& path) {
 
 std::string getSubscriptionPathStr(const fsdb::OperSubscriberInfo& subscriber) {
   // Handle subscriber.path() - already uses names, no conversion needed
-  if (apache::thrift::get_pointer(subscriber.path())) {
+  if (subscriber.path().has_value()) {
     return folly::join(
         "/", apache::thrift::get_pointer(subscriber.path())->raw().value());
   }
