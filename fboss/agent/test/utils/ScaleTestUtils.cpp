@@ -12,6 +12,7 @@
 #include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
 
+#include <folly/logging/xlog.h>
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -74,6 +75,29 @@ uint64_t numDistinctEcmpGroups(size_t numPorts, size_t groupWidth) {
     }
   }
   return static_cast<uint64_t>(result);
+}
+
+// Width floor for clampEcmpWidthToPortCount's narrowing search below.
+constexpr uint32_t kMinEcmpGroupWidth = 2;
+
+uint32_t clampEcmpWidthToPortCount(
+    size_t numPorts,
+    uint32_t desiredWidth,
+    uint32_t numGroups) {
+  uint32_t effectiveWidth = desiredWidth;
+  while ((effectiveWidth > kMinEcmpGroupWidth) &&
+         (numDistinctEcmpGroups(numPorts, effectiveWidth) < numGroups)) {
+    --effectiveWidth;
+  }
+  CHECK_GE(numDistinctEcmpGroups(numPorts, effectiveWidth), numGroups)
+      << "Cannot build " << numGroups << " distinct groups from " << numPorts
+      << " ports even at width " << kMinEcmpGroupWidth;
+  if (effectiveWidth != desiredWidth) {
+    XLOG(WARNING) << "Narrowing ECMP group width " << desiredWidth << " -> "
+                  << effectiveWidth << " to fit " << numGroups
+                  << " distinct groups on " << numPorts << " ports";
+  }
+  return effectiveWidth;
 }
 
 // The rank-th combination, via the combinatorial number system: at each
