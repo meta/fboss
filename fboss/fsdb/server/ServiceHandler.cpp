@@ -931,6 +931,17 @@ folly::coro::AsyncGenerator<T&&> serveStreamReader(
   }
 }
 
+// Serves the stream that f makes; cleanupSubscriber lives as long as the
+// stream and is destroyed before f's captures.
+template <typename Cleanup, typename F>
+auto serveSubscription(Cleanup cleanupSubscriber, F f) {
+  return folly::coro::co_invoke(
+      [f = std::move(f),
+       cleanupSubscriber = std::move(cleanupSubscriber)]() mutable {
+        return f();
+      });
+}
+
 OperSubInitResponse makeOperSubInitResponse(
     uint64_t subscriptionUid,
     bool created) {
@@ -1058,8 +1069,8 @@ void ServiceHandler::updateExpectedSubscriptionCounter(
   tcData().setCounter(counterName, value);
 }
 
-void ServiceHandler::registerSubscription(
-    const OperSubscriberInfo& info,
+ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
+    OperSubscriberInfo info,
     bool forceSubscribe) {
   if (info.subscriberId()->empty()) {
     XLOG(WARN) << "FSDB rejected subscriber: EMPTY_SUBSCRIBER_ID isStats="
@@ -1143,6 +1154,7 @@ void ServiceHandler::registerSubscription(
     }
   });
   updateSubscriptionCounters(info, true, (numSubsForClient == 1));
+  return SubscriptionCleanup(this, std::move(info));
 }
 
 void ServiceHandler::unregisterSubscription(const OperSubscriberInfo& info) {
@@ -1264,20 +1276,17 @@ ServiceHandler::co_subscribeOperStatePath(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::PATH, false, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
-              -> folly::coro::AsyncGenerator<OperState&&> {
+           subId = std::move(
+               subId)]() mutable -> folly::coro::AsyncGenerator<OperState&&> {
             auto generator = makeStateStreamGenerator(
                 std::move(request), false, std::move(subId));
             while (auto item = co_await generator.next()) {
@@ -1305,20 +1314,17 @@ ServiceHandler::co_subscribeOperStatsPath(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::PATH, true, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
-              -> folly::coro::AsyncGenerator<OperState&&> {
+           subId = std::move(
+               subId)]() mutable -> folly::coro::AsyncGenerator<OperState&&> {
             auto generator = makeStateStreamGenerator(
                 std::move(request), true, std::move(subId));
             while (auto item = co_await generator.next()) {
@@ -1390,20 +1396,17 @@ ServiceHandler::co_subscribeOperStateDelta(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::DELTA, false, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
-              -> folly::coro::AsyncGenerator<OperDelta&&> {
+           subId = std::move(
+               subId)]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
             auto streamReader = makeDeltaStreamGenerator(
                 std::move(request), false, std::move(subId));
             while (auto item = co_await streamReader.generator_.next()) {
@@ -1431,19 +1434,16 @@ ServiceHandler::co_subscribeOperStatePathExtended(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::PATH, false, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
+           subId = std::move(subId)]() mutable
               -> folly::coro::AsyncGenerator<OperSubPathUnit&&> {
             auto generator = makeExtendedStateStreamGenerator(
                 std::move(request), false, std::move(subId));
@@ -1480,19 +1480,16 @@ ServiceHandler::co_subscribeOperStateDeltaExtended(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::DELTA, false, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
+           subId = std::move(subId)]() mutable
               -> folly::coro::AsyncGenerator<OperSubDeltaUnit&&> {
             auto streamReader = makeExtendedDeltaStreamGenerator(
                 std::move(request), false, std::move(subId));
@@ -1526,20 +1523,17 @@ ServiceHandler::co_subscribeOperStatsDelta(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::DELTA, true, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
-              -> folly::coro::AsyncGenerator<OperDelta&&> {
+           subId = std::move(
+               subId)]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
             auto streamReader = makeDeltaStreamGenerator(
                 std::move(request), true, std::move(subId));
             while (auto item = co_await streamReader.generator_.next()) {
@@ -1567,19 +1561,16 @@ ServiceHandler::co_subscribeOperStatsPathExtended(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::PATH, true, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
+           subId = std::move(subId)]() mutable
               -> folly::coro::AsyncGenerator<OperSubPathUnit&&> {
             auto generator = makeExtendedStateStreamGenerator(
                 std::move(request), true, std::move(subId));
@@ -1616,19 +1607,16 @@ ServiceHandler::co_subscribeOperStatsDeltaExtended(
   auto subscriberInfo = makeSubscriberInfo(
       *request, PubSubType::DELTA, true, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   co_return {
       {},
-      folly::coro::co_invoke(
+      serveSubscription(
+          std::move(cleanupSubscriber),
           [this,
            request = std::move(request),
-           subId = std::move(subId),
-           cleanupSubscriber = std::move(cleanupSubscriber)]() mutable
+           subId = std::move(subId)]() mutable
               -> folly::coro::AsyncGenerator<OperSubDeltaUnit&&> {
             auto streamReader = makeExtendedDeltaStreamGenerator(
                 std::move(request), true, std::move(subId));
@@ -1681,11 +1669,8 @@ ServiceHandler::co_subscribeState(std::unique_ptr<SubRequest> request) {
       *request, PubSubType::PATCH, false, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(
         std::move(request), false, std::move(subId));
@@ -1725,11 +1710,8 @@ ServiceHandler::co_subscribeStats(std::unique_ptr<SubRequest> request) {
       *request, PubSubType::PATCH, true, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(std::move(request), true, std::move(subId));
@@ -1771,11 +1753,8 @@ ServiceHandler::co_subscribeStateExtended(std::unique_ptr<SubRequest> request) {
       *request, PubSubType::PATCH, false, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(
@@ -1818,11 +1797,8 @@ ServiceHandler::co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) {
       *request, PubSubType::PATCH, true, lastSubscriptionUid_.fetch_add(1));
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
-  registerSubscription(subscriberInfo, *request->forceSubscribe());
-  auto cleanupSubscriber =
-      folly::makeGuard([this, subscriberInfo = std::move(subscriberInfo)]() {
-        unregisterSubscription(subscriberInfo);
-      });
+  auto cleanupSubscriber = registerSubscription(
+      std::move(subscriberInfo), *request->forceSubscribe());
 
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(std::move(request), true, std::move(subId));

@@ -21,6 +21,8 @@
 #include "fboss/lib/ThreadHeartbeat.h"
 #include "re2/re2.h"
 
+#include <utility>
+
 DECLARE_int32(statsSubscriptionServeQueueSize);
 DECLARE_int32(deltaSubscriptionQueueFullMinSize);
 DECLARE_int32(deltaSubscriptionQueueMemoryLimit_mb);
@@ -277,10 +279,30 @@ class ServiceHandler : public FsdbServiceSvIf,
       std::unique_ptr<AddPatchSubscriptionPathsRequest> request,
       bool isStats);
 
+  // Unregisters its subscription when destroyed.
+  class SubscriptionCleanup {
+   public:
+    SubscriptionCleanup(ServiceHandler* handler, OperSubscriberInfo info)
+        : handler_(handler), info_(std::move(info)) {}
+    SubscriptionCleanup(SubscriptionCleanup&& other) noexcept
+        : handler_(std::exchange(other.handler_, nullptr)),
+          info_(std::move(other.info_)) {}
+    SubscriptionCleanup& operator=(SubscriptionCleanup&&) = delete;
+    ~SubscriptionCleanup() {
+      if (handler_) {
+        handler_->unregisterSubscription(info_);
+      }
+    }
+
+   private:
+    ServiceHandler* handler_;
+    OperSubscriberInfo info_;
+  };
+
   SubscriptionIdentifier makeSubscriptionIdentifier(
       const OperSubscriberInfo& info);
-  void registerSubscription(
-      const OperSubscriberInfo& info,
+  [[nodiscard]] SubscriptionCleanup registerSubscription(
+      OperSubscriberInfo info,
       bool forceSubscribe = false);
   void unregisterSubscription(const OperSubscriberInfo& info);
   void updateSubscriptionCounters(
