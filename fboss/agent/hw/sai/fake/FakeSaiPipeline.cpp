@@ -1329,8 +1329,7 @@ void FakeSaiPipeline::portEgress(
         ctx, *pkt, port, portIt->second, egressAcl.egressMirrors);
   }
 
-  if (portIt->second.internalLoopbackMode !=
-      SAI_PORT_INTERNAL_LOOPBACK_MODE_NONE) {
+  if (portIt->second.loopback) {
     auto looped = processPacketImpl(port, std::move(pkt), ctx.depth + 1);
     auto append = [](auto& to, auto& from) {
       to.insert(

@@ -1921,3 +1921,22 @@ TEST_F(FakeSaiMplsTest, MplsLabelTtlAclTrapsBeforeDecrement) {
   EXPECT_EQ(labelsOf(*result.punts[0].packet).at(0).ttl, 1);
   EXPECT_EQ(rxMpls(in_, {{1101, 0, 64}}).egress.size(), 1);
 }
+
+// --- Attributes the FBOSS SAI managers program ---
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
+TEST_F(FakeSaiPipelineTest, PortLoopbackModeReinjects) {
+  setupRouted();
+  auto ip2me = addTrap(SAI_HOSTIF_TRAP_TYPE_IP2ME);
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+  fs_->portManager.get(out_).loopbackMode = SAI_PORT_LOOPBACK_MODE_MAC;
+  fs_->markForwardingDbDirty();
+  Pkt p;
+  p.dstMac = folly::MacAddress("02:00:00:00:00:02");
+  p.dstIp = folly::IPAddress("10.0.0.1");
+  auto result = pipeline().sendBypass(out_, p.build());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ip2me);
+  EXPECT_EQ(result.punts[0].ingressPort, out_);
+}
+#endif

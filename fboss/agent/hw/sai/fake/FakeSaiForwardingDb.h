@@ -63,7 +63,8 @@ struct FwdPortMirror {
 struct FwdPort {
   bool adminState{false};
   uint16_t pvid{0};
-  sai_int32_t internalLoopbackMode{SAI_PORT_INTERNAL_LOOPBACK_MODE_NONE};
+  // SAI_PORT_ATTR_LOOPBACK_MODE (PHY/MAC) or the older INTERNAL_LOOPBACK_MODE
+  bool loopback{false};
   bool disableTtlDecrement{false};
   sai_uint32_t userMeta{0};
   // Ingress LAG table
