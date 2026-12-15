@@ -4,6 +4,7 @@
 // LICENSE file in the root directory of this source tree.
 #pragma once
 
+#include <folly/CppAttributes.h>
 #include <folly/MacAddress.h>
 #include <folly/container/F14Map.h>
 #include <folly/io/IOBuf.h>

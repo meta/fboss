@@ -54,6 +54,37 @@ bool isLagObject(sai_object_id_t oid) {
   return sai_object_type_query(oid) == SAI_OBJECT_TYPE_LAG;
 }
 
+const FwdRoute* FOLLY_NULLABLE routeLookup(
+    const ForwardingDb& db,
+    sai_object_id_t vr,
+    const folly::IPAddress& ip) {
+  auto tableIt = db.routeTables.find(vr);
+  if (tableIt == db.routeTables.end()) {
+    return nullptr;
+  }
+  auto it = tableIt->second.longestMatch(ip, ip.bitCount());
+  return it == tableIt->second.end() ? nullptr : &it->value();
+}
+
+void writeMacs(
+    folly::IOBuf& pkt,
+    const folly::MacAddress& dst,
+    const folly::MacAddress& src) {
+  folly::io::RWPrivateCursor cursor(&pkt);
+  cursor.push(dst.bytes(), folly::MacAddress::SIZE);
+  cursor.push(src.bytes(), folly::MacAddress::SIZE);
+}
+
+void decrementTtl(folly::IOBuf& pkt, const PacketMetadata& meta) {
+  folly::io::RWPrivateCursor cursor(&pkt);
+  cursor.skip(
+      meta.l3Offset + (meta.isIPv4 ? kIPv4TtlOffset : kIPv6HopLimitOffset));
+  cursor.write<uint8_t>(meta.ttl - 1);
+  if (meta.isIPv4) {
+    recalcIPv4Checksum(pkt, meta.l3Offset);
+  }
+}
+
 // Adds, rewrites or strips the 802.1Q tag to match the egress member.
 std::unique_ptr<folly::IOBuf> setVlanTag(
     std::unique_ptr<folly::IOBuf> pkt,
@@ -91,6 +122,12 @@ std::unique_ptr<folly::IOBuf> setVlanTag(
   meta.vlanTagged = vid.has_value();
   meta.vlanId = vid.value_or(0);
   return out;
+}
+
+bool isBgp(const PacketMetadata& meta) {
+  constexpr uint16_t kBgpPort = 179;
+  return meta.ipProto == kIpProtoTcp &&
+      (meta.l4SrcPort == kBgpPort || meta.l4DstPort == kBgpPort);
 }
 
 // Control plane protocols the switch traps before forwarding.
@@ -252,6 +289,23 @@ bool FakeSaiPipeline::applyTrap(
     return false;
   }
   return true;
+}
+
+void FakeSaiPipeline::puntToCpu(
+    Context& ctx,
+    const folly::IOBuf& pkt,
+    const PacketMetadata& meta) {
+  sai_int32_t trapType = SAI_HOSTIF_TRAP_TYPE_IP2ME;
+  if (isBgp(meta)) {
+    auto bgpType =
+        meta.isIPv4 ? SAI_HOSTIF_TRAP_TYPE_BGP : SAI_HOSTIF_TRAP_TYPE_BGPV6;
+    if (ctx.db.traps.count(bgpType)) {
+      trapType = bgpType;
+    }
+  }
+  auto it = ctx.db.traps.find(trapType);
+  punt(
+      ctx, it == ctx.db.traps.end() ? SAI_NULL_OBJECT_ID : it->second.oid, pkt);
 }
 
 void FakeSaiPipeline::countIngress(
@@ -526,9 +580,189 @@ void FakeSaiPipeline::flood(
 
 void FakeSaiPipeline::routerFlow(
     Context& ctx,
-    std::unique_ptr<folly::IOBuf> /* pkt */,
-    PacketMetadata& /* meta */) {
-  drop(ctx, "router flow not modeled");
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta) {
+  const auto& db = ctx.db;
+  bool fromCpu = ctx.ingressPort == SAI_NULL_OBJECT_ID;
+  if (!fromCpu && !db.isRouterMac(meta.dstMac, ctx.ingressRif, ctx.vid)) {
+    drop(ctx, "not router MAC");
+    return;
+  }
+  if (!(meta.isIPv4 || meta.isIPv6)) {
+    drop(ctx, "non-IP packet to router");
+    return;
+  }
+  if (meta.dstIP.isMulticast()) {
+    drop(ctx, "IP multicast not modeled");
+    return;
+  }
+
+  // Router table
+  auto route = routeLookup(db, ctx.vr(), meta.dstIP);
+  if (!route) {
+    drop(ctx, "no route");
+    return;
+  }
+  if (route->neighborRif != SAI_NULL_OBJECT_ID) {
+    routeToNeighbor(
+        ctx, std::move(pkt), meta, route->neighborRif, meta.dstIP, false);
+    return;
+  }
+  switch (route->action) {
+    case SAI_PACKET_ACTION_DROP:
+    case SAI_PACKET_ACTION_DENY:
+      drop(ctx, "route action drop");
+      return;
+    case SAI_PACKET_ACTION_TRAP:
+      puntToCpu(ctx, *pkt, meta);
+      return;
+    case SAI_PACKET_ACTION_COPY:
+    case SAI_PACKET_ACTION_LOG:
+      puntToCpu(ctx, *pkt, meta);
+      break;
+    default:
+      break;
+  }
+
+  auto nextHop = route->nextHop;
+  if (nextHop == SAI_NULL_OBJECT_ID) {
+    drop(ctx, "route without next hop");
+    return;
+  }
+  switch (sai_object_type_query(nextHop)) {
+    case SAI_OBJECT_TYPE_PORT:
+      if (nextHop == db.cpuPort) {
+        puntToCpu(ctx, *pkt, meta);
+      } else {
+        drop(ctx, "route to non-CPU port");
+      }
+      return;
+    case SAI_OBJECT_TYPE_ROUTER_INTERFACE:
+      // Connected subnet: the destination itself is the neighbor
+      routeToNeighbor(ctx, std::move(pkt), meta, nextHop, meta.dstIP, false);
+      return;
+    case SAI_OBJECT_TYPE_NEXT_HOP_GROUP: {
+      // Next hop group table
+      auto nhgIt = db.nextHopGroups.find(nextHop);
+      if (nhgIt == db.nextHopGroups.end() || nhgIt->second.empty()) {
+        drop(ctx, "empty next hop group");
+        return;
+      }
+      const auto& members = nhgIt->second;
+      nextHop = members
+          [hashPacket(db.ecmpHashV4, db.ecmpHashV6, meta, ctx.ingressPort) %
+           members.size()];
+      break;
+    }
+    default:
+      break;
+  }
+
+  // Next hop table
+  auto nhIt = db.nextHops.find(nextHop);
+  if (nhIt == db.nextHops.end()) {
+    drop(ctx, "next hop not found");
+    return;
+  }
+  if (nhIt->second.type != SAI_NEXT_HOP_TYPE_IP) {
+    drop(ctx, "next hop type not modeled");
+    return;
+  }
+  routeToNeighbor(
+      ctx,
+      std::move(pkt),
+      meta,
+      nhIt->second.rif,
+      nhIt->second.ip,
+      nhIt->second.disableTtlDecrement);
+}
+
+void FakeSaiPipeline::routeToNeighbor(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    sai_object_id_t rifId,
+    const folly::IPAddress& neighborIp,
+    bool disableTtlDecrement) {
+  const auto& db = ctx.db;
+  auto rifIt = db.rifs.find(rifId);
+  if (rifIt == db.rifs.end()) {
+    drop(ctx, "egress router interface not found");
+    return;
+  }
+  const auto& rif = rifIt->second;
+
+  // Neighbor-Forwarding table
+  auto nbrIt = db.neighbors.find(FwdNeighborKey{rifId, neighborIp});
+  if (nbrIt == db.neighbors.end()) {
+    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_NEIGHBOR_MISS, *pkt, "neighbor miss");
+    return;
+  }
+  const auto& neighbor = nbrIt->second;
+  if (!neighbor.isLocal) {
+    drop(ctx, "remote neighbor: fabric egress not modeled");
+    return;
+  }
+  // Neighbor-Encapsulation table
+  auto dstMac = neighbor.dstMac;
+  if (neighbor.encapIndex != 0) {
+    auto encapIt = db.neighborEncap.find(neighbor.encapIndex);
+    if (encapIt == db.neighborEncap.end()) {
+      drop(ctx, "neighbor encap index not found");
+      return;
+    }
+    dstMac = encapIt->second;
+  }
+
+  sai_object_id_t egressL2If = rif.l2If;
+  auto sysPortIt = db.systemPortToPort.find(egressL2If);
+  if (sysPortIt != db.systemPortToPort.end()) {
+    egressL2If = sysPortIt->second;
+  }
+  auto egressPortIt = db.ports.find(egressL2If);
+  if (egressPortIt != db.ports.end() &&
+      egressPortIt->second.disableTtlDecrement) {
+    disableTtlDecrement = true;
+  }
+
+  // ERIF check table
+  if (!disableTtlDecrement && meta.ttl <= 1) {
+    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+    return;
+  }
+  if (rif.mtu != 0 && meta.l3Len() > rif.mtu) {
+    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_L3_MTU_ERROR, *pkt, "MTU exceeded");
+    return;
+  }
+
+  // Packet rewrite + Egress_L3_interface table
+  pkt->unshare();
+  auto srcMac = rif.srcMac.u64HBO() == 0 ? db.switchSrcMac : rif.srcMac;
+  writeMacs(*pkt, dstMac, srcMac);
+  meta.dstMac = dstMac;
+  meta.srcMac = srcMac;
+  if (!disableTtlDecrement) {
+    decrementTtl(*pkt, meta);
+    meta.ttl--;
+  }
+
+  if (rif.type == SAI_ROUTER_INTERFACE_TYPE_VLAN) {
+    if (auto fdb = fdbLookup(db, rif.vid, dstMac)) {
+      bridgePortEgress(ctx, std::move(pkt), meta, fdb->bridgePort, rif.vid);
+    } else {
+      ctx.ingressBridgePort = SAI_NULL_OBJECT_ID;
+      flood(ctx, *pkt, meta, rif.vid);
+    }
+    return;
+  }
+  if (db.systemPortToPort.empty() ||
+      sai_object_type_query(rif.l2If) != SAI_OBJECT_TYPE_SYSTEM_PORT ||
+      sysPortIt != db.systemPortToPort.end()) {
+    pkt = setVlanTag(std::move(pkt), meta, std::nullopt);
+    l2InterfaceEgress(ctx, std::move(pkt), meta, egressL2If);
+    return;
+  }
+  drop(ctx, "system port has no local port");
 }
 
 // --- Egress ---
