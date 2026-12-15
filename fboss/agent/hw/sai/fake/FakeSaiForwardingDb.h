@@ -203,6 +203,31 @@ struct FwdAclTable {
   std::vector<FakeAclEntry> entries;
 };
 
+struct FwdIpInIpTunnel {
+  sai_object_id_t underlayRif{SAI_NULL_OBJECT_ID};
+  sai_object_id_t overlayRif{SAI_NULL_OBJECT_ID};
+  sai_int32_t decapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
+  sai_int32_t decapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  sai_int32_t decapEcnMode{SAI_TUNNEL_DECAP_ECN_MODE_STANDARD};
+  std::optional<folly::IPAddress> encapSrcIp;
+  sai_int32_t encapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
+  sai_int32_t encapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  sai_int32_t encapEcnMode{SAI_TUNNEL_ENCAP_ECN_MODE_STANDARD};
+};
+
+// Tunnel termination table entry. Masks are all ones where SAI makes the
+// field exact match; a missing source matches any source.
+struct FwdTunnelTerm {
+  sai_object_id_t oid{SAI_NULL_OBJECT_ID};
+  sai_int32_t type{SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2MP};
+  sai_object_id_t vr{SAI_NULL_OBJECT_ID};
+  folly::IPAddress dstIp;
+  folly::IPAddress dstMask;
+  std::optional<folly::IPAddress> srcIp;
+  folly::IPAddress srcMask;
+  sai_object_id_t tunnel{SAI_NULL_OBJECT_ID};
+};
+
 // Bitmask over sai_native_hash_field_t values; empty means the default 5-tuple.
 struct FwdHash {
   uint64_t fields{0};
@@ -263,6 +288,10 @@ struct ForwardingDb {
 
   folly::F14FastMap<sai_object_id_t, FwdMirrorSession> mirrorSessions;
 
+  folly::F14FastMap<sai_object_id_t, FwdIpInIpTunnel> ipInIpTunnels;
+  // Most specific first: P2P, MP2P, P2MP, MP2MP, then longer masks
+  std::vector<FwdTunnelTerm> tunnelTerms;
+
   FwdHash ecmpHashV4;
   FwdHash ecmpHashV6;
   FwdHash lagHashV4;
@@ -293,5 +322,9 @@ void compileMirrors(ForwardingDb& db, const FakeSai& fs);
 
 // In FakeSaiPipelineMpls.cpp; runs after the routing tables are compiled.
 void compileMpls(ForwardingDb& db, const FakeSai& fs);
+
+// IP-in-IP tunnels, terms and encap next hops, in FakeSaiPipelineTunnel.cpp;
+// runs after the routing tables are compiled.
+void compileIpInIpTunnels(ForwardingDb& db, const FakeSai& fs);
 
 } // namespace facebook::fboss
