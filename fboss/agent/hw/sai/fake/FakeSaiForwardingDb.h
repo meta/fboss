@@ -164,6 +164,10 @@ struct FwdNextHop {
   std::vector<sai_uint32_t> labelStack{};
   // SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP
   sai_object_id_t tunnel{SAI_NULL_OBJECT_ID};
+  // VXLAN encap: inner DMAC and VNI; unset falls back to the switch VXLAN
+  // router MAC and the tunnel's VR to VNI map
+  std::optional<folly::MacAddress> tunnelMac;
+  sai_uint32_t tunnelVni{0};
 };
 
 // In-segment table entry. NUM_OF_POP labels are popped, then nextHop's label
@@ -236,6 +240,19 @@ struct FwdTunnelTerm {
   std::optional<folly::IPAddress> srcIp;
   folly::IPAddress srcMask;
   sai_object_id_t tunnel{SAI_NULL_OBJECT_ID};
+};
+
+// VXLAN tunnel with its VNI maps and P2MP termination address
+struct FwdVxlanTunnel {
+  sai_object_id_t underlayRif{SAI_NULL_OBJECT_ID};
+  folly::IPAddress encapSrcIp;
+  sai_int32_t encapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
+  sai_int32_t encapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  sai_int32_t decapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
+  sai_int32_t decapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  folly::F14FastMap<sai_object_id_t, sai_uint32_t> vrToVni;
+  folly::F14FastMap<sai_uint32_t, sai_object_id_t> vniToVr;
+  std::optional<folly::IPAddress> termDstIp;
 };
 
 // Bitmask over sai_native_hash_field_t values; empty means the default 5-tuple.
@@ -354,6 +371,11 @@ struct ForwardingDb {
   // Most specific first: P2P, MP2P, P2MP, MP2MP, then longer masks
   std::vector<FwdTunnelTerm> tunnelTerms;
 
+  folly::F14FastMap<sai_object_id_t, FwdVxlanTunnel> vxlanTunnels;
+  uint16_t vxlanUdpPort{4789};
+  // Inner DMAC of encapsulated packets, also accepted as a router MAC on decap
+  std::optional<folly::MacAddress> vxlanRouterMac;
+
   folly::F14FastMap<sai_object_id_t, FwdSrv6SidList> srv6SidLists;
   folly::F14FastMap<sai_object_id_t, FwdSrv6Tunnel> srv6Tunnels;
   folly::F14FastMap<sai_object_id_t, FwdSrv6NextHop> srv6NextHops;
@@ -393,6 +415,10 @@ void compileMpls(ForwardingDb& db, const FakeSai& fs);
 // IP-in-IP tunnels, terms and encap next hops, in FakeSaiPipelineTunnel.cpp;
 // runs after the routing tables are compiled.
 void compileIpInIpTunnels(ForwardingDb& db, const FakeSai& fs);
+
+// VXLAN tunnels, VNI maps, terms and next hop overlay fields, in
+// FakeSaiPipelineVxlan.cpp; runs after the routing tables are compiled.
+void compileVxlan(ForwardingDb& db, const FakeSai& fs);
 
 // SID lists, SRv6 tunnels and next hops, my SID entries. In
 // FakeSaiForwardingDbSrv6.cpp; runs after the routing tables are compiled.

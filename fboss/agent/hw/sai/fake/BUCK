@@ -43,6 +43,7 @@ cpp_library(
         "FakeSaiPipelineMpls.cpp",
         "FakeSaiPipelineSrv6.cpp",
         "FakeSaiPipelineTunnel.cpp",
+        "FakeSaiPipelineVxlan.cpp",
         "FakeSaiPolicer.cpp",
         "FakeSaiPort.cpp",
         "FakeSaiQosMap.cpp",
