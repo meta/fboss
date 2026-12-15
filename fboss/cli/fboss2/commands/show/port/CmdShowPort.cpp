@@ -722,7 +722,7 @@ RetType CmdShowPort::createModel(
             }
           }
         }
-        if (apache::thrift::get_pointer(portInfo.pfc())) {
+        if (portInfo.pfc().has_value()) {
           cliPortStats.outPfcPriorityPackets() =
               portHwStatsEntry.outPfc_().value();
           cliPortStats.inPfcPriorityPackets() =
@@ -847,30 +847,30 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
           fmt::format(
               "Virtual device ID:    \t\t {}",
               portInfo.virtualDeviceId().value()));
-      if (apache::thrift::get_pointer(portInfo.pause())) {
+      if (portInfo.pause().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "Pause:          \t\t {}",
                 *apache::thrift::get_pointer(portInfo.pause())));
-      } else if (apache::thrift::get_pointer(portInfo.pfc())) {
+      } else if (portInfo.pfc().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "PFC:            \t\t {}",
                 *apache::thrift::get_pointer(portInfo.pfc())));
       }
-      if (apache::thrift::get_pointer(portInfo.llrTxStatus())) {
+      if (portInfo.llrTxStatus().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "LLR TX status:  \t\t {}",
                 *apache::thrift::get_pointer(portInfo.llrTxStatus())));
       }
-      if (apache::thrift::get_pointer(portInfo.llrRxStatus())) {
+      if (portInfo.llrRxStatus().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "LLR RX status:  \t\t {}",
                 *apache::thrift::get_pointer(portInfo.llrRxStatus())));
       }
-      if (apache::thrift::get_pointer(portInfo.cbfc())) {
+      if (portInfo.cbfc().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "CBFC:           \t\t {}",
@@ -987,13 +987,13 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
           fmt::format(
               "    In Congestion Discards (pkts)\t\t {}",
               formatHwCounter(portHwStats.inCongestionDiscards().value())));
-      if (apache::thrift::get_pointer(portHwStats.outPfcPackets())) {
+      if (portHwStats.outPfcPackets().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "    PFC Output (pkts)             \t\t {}",
                 formatHwCounter(*apache::thrift::get_pointer(
                     portHwStats.outPfcPackets()))));
-        if (apache::thrift::get_pointer(portHwStats.outPfcPriorityPackets())) {
+        if (portHwStats.outPfcPriorityPackets().has_value()) {
           for (const auto& pfcPriortyCounter : *apache::thrift::get_pointer(
                    portHwStats.outPfcPriorityPackets())) {
             detailedOutput.emplace_back(
@@ -1004,13 +1004,13 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
           }
         }
       }
-      if (apache::thrift::get_pointer(portHwStats.inPfcPackets())) {
+      if (portHwStats.inPfcPackets().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "    PFC Input (pkts)              \t\t {}",
                 formatHwCounter(
                     *apache::thrift::get_pointer(portHwStats.inPfcPackets()))));
-        if (apache::thrift::get_pointer(portHwStats.inPfcPriorityPackets())) {
+        if (portHwStats.inPfcPriorityPackets().has_value()) {
           for (const auto& pfcPriortyCounter : *apache::thrift::get_pointer(
                    portHwStats.inPfcPriorityPackets())) {
             detailedOutput.emplace_back(
@@ -1021,33 +1021,33 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
           }
         }
       }
-      if (apache::thrift::get_pointer(portHwStats.outPausePackets())) {
+      if (portHwStats.outPausePackets().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "    Pause Output (pkts)           \t\t {}",
                 formatHwCounter(*apache::thrift::get_pointer(
                     portHwStats.outPausePackets()))));
       }
-      if (apache::thrift::get_pointer(portHwStats.inPausePackets())) {
+      if (portHwStats.inPausePackets().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "    Pause Input (pkts)            \t\t {}",
                 formatHwCounter(*apache::thrift::get_pointer(
                     portHwStats.inPausePackets()))));
       }
-      if (apache::thrift::get_pointer(portHwStats.cbfcCfUpdateTx())) {
+      if (portHwStats.cbfcCfUpdateTx().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "    CBFC CF Update Output         \t\t {}",
                 *apache::thrift::get_pointer(portHwStats.cbfcCfUpdateTx())));
       }
-      if (apache::thrift::get_pointer(portHwStats.cbfcCfUpdateRx())) {
+      if (portHwStats.cbfcCfUpdateRx().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "    CBFC CF Update Input          \t\t {}",
                 *apache::thrift::get_pointer(portHwStats.cbfcCfUpdateRx())));
       }
-      if (apache::thrift::get_pointer(portHwStats.cbfcCcUpdateTx())) {
+      if (portHwStats.cbfcCcUpdateTx().has_value()) {
         detailedOutput.emplace_back(
             fmt::format(
                 "    CBFC CC Update Output         \t\t {}",
