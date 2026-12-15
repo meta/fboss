@@ -70,6 +70,8 @@ struct OperSubscriberInfo {
   // Serve interval in seconds granted by the server (rounded up, clamped);
   // absent means the subscription is served at the default interval.
   20: optional i32 serveIntervalSec;
+  // Client address and port, as seen by the server
+  21: optional string peerAddress;
 }
 
 @cpp.Type{template = "folly::F14FastMap"}

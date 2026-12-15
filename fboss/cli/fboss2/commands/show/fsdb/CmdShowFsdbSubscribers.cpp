@@ -59,6 +59,10 @@ void printSubscriberDetail(
                  subscriber.subscriptionUid()))
       << std::endl;
   out << fmt::format(
+             "Peer Address:                   {}",
+             subscriber.peerAddress().value_or("--"))
+      << std::endl;
+  out << fmt::format(
              "Serve Interval:                 {}",
              fsdb_cli_format::serveIntervalToString(
                  subscriber.serveIntervalSec()))
@@ -159,6 +163,7 @@ CmdShowFsdbSubscribers::RetType CmdShowFsdbSubscribers::sampleModel() {
   sub1.isStats() = false;
   sub1.subscribedSince() = 1700000000;
   sub1.subscriptionQueueWatermark() = 0;
+  sub1.peerAddress() = "[::1]:54321";
   result["bgpd"] = {sub1};
 
   fsdb::OperSubscriberInfo sub2;

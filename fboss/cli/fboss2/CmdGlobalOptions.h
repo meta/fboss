@@ -534,6 +534,10 @@ class CmdGlobalOptions {
     teSrv6AgentThriftPort_ = port;
   }
 
+  void setDetailed(bool detail) {
+    detail_ = detail;
+  }
+
   void setFilterInput(std::string& filter) {
     filter_ = filter;
   }

@@ -831,6 +831,18 @@ ServiceHandler::co_publishStats(std::unique_ptr<PubRequest> request) {
 
 namespace {
 
+// Request context is valid only before the handler's first suspension point.
+void setPeerAddress(OperSubscriberInfo& info) {
+  const auto* reqCtx = apache::thrift::ServerInterface::getRequestContext();
+  if (!reqCtx || !reqCtx->getConnectionContext()) {
+    return;
+  }
+  const auto* peer = reqCtx->getPeerAddress();
+  if (peer && peer->isInitialized()) {
+    info.peerAddress() = peer->describe();
+  }
+}
+
 OperSubscriberInfo makeSubscriberInfo(
     const OperSubRequest& req,
     PubSubType type,
@@ -843,6 +855,7 @@ OperSubscriberInfo makeSubscriberInfo(
   info.isStats() = isStats;
   info.subscribedSince() = static_cast<int64_t>(std::time(nullptr));
   info.subscriptionUid() = uid;
+  setPeerAddress(info);
   return info;
 }
 
@@ -858,6 +871,7 @@ OperSubscriberInfo makeSubscriberInfo(
   info.isStats() = isStats;
   info.subscribedSince() = static_cast<int64_t>(std::time(nullptr));
   info.subscriptionUid() = uid;
+  setPeerAddress(info);
   return info;
 }
 
@@ -880,6 +894,7 @@ OperSubscriberInfo makeSubscriberInfo(
   info.isStats() = isStats;
   info.subscribedSince() = static_cast<int64_t>(std::time(nullptr));
   info.subscriptionUid() = uid;
+  setPeerAddress(info);
   return info;
 }
 
@@ -1052,7 +1067,8 @@ void ServiceHandler::registerSubscription(
     throw Utils::createFsdbException(
         FsdbErrorCode::EMPTY_SUBSCRIBER_ID, "Subscriber Id must not be empty");
   }
-  XLOG(INFO) << "Registering subscription " << *info.subscriberId();
+  XLOG(INFO) << "Registering subscription " << *info.subscriberId()
+             << " peer=" << info.peerAddress().value_or("");
   bool hasRawPath = info.path() && !info.path()->raw()->empty();
   bool hasExtendedPath = info.extendedPaths() && !info.extendedPaths()->empty();
   bool hasMultiPaths = info.paths() && !info.paths()->empty();
@@ -1109,7 +1125,8 @@ void ServiceHandler::registerSubscription(
       if (!resp.second) {
         XLOG(WARN)
             << "FSDB rejected subscriber: ID_ALREADY_EXISTS subscriberId="
-            << *info.subscriberId() << " isStats=" << *info.isStats();
+            << *info.subscriberId() << " isStats=" << *info.isStats()
+            << " peer=" << info.peerAddress().value_or("");
         throw Utils::createFsdbException(
             FsdbErrorCode::ID_ALREADY_EXISTS,
             "Dup subscriber id: ",
@@ -1135,7 +1152,7 @@ void ServiceHandler::unregisterSubscription(const OperSubscriberInfo& info) {
     pathStr = folly::join("/", *info.path()->raw());
   }
   XLOG(INFO) << "Subscription complete " << *info.subscriberId() << " : "
-             << pathStr;
+             << pathStr << " peer=" << info.peerAddress().value_or("");
   auto key = ClientKey(
       *info.subscriberId(),
       buildPathUnion(info),

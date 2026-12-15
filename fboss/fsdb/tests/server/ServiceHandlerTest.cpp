@@ -166,6 +166,35 @@ TEST_F(ServiceHandlerTest, extendedSubscriptionIsStatsAttribute) {
   EXPECT_TRUE(statsInfo.extendedPaths().has_value());
 }
 
+TEST_F(ServiceHandlerTest, subscriberInfoHasPeerAddress) {
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto pathSub =
+      client->sync_subscribeOperStatsDelta(createRequest("path-sub"));
+  OperPathElem elem;
+  elem.raw() = "agent";
+  ExtendedOperPath extPath;
+  extPath.path() = {elem};
+  OperSubRequestExtended extReq;
+  extReq.subscriberId() = "ext-path-sub";
+  extReq.paths() = {extPath};
+  auto extPathSub = client->sync_subscribeOperStatePathExtended(extReq);
+  auto patchSub = client->sync_subscribeState(createPatchRequest("patch-sub"));
+
+  SubscriberIdToOperSubscriberInfos subInfos;
+  WITH_RETRIES({
+    client->sync_getAllOperSubscriberInfos(subInfos);
+    EXPECT_EVENTUALLY_EQ(subInfos.size(), 3);
+  });
+  for (const auto& subId : {"path-sub", "ext-path-sub", "patch-sub"}) {
+    ASSERT_EQ(subInfos.count(subId), 1) << subId;
+    ASSERT_EQ(subInfos.at(subId).size(), 1) << subId;
+    auto peer = subInfos.at(subId).at(0).peerAddress().to_optional();
+    ASSERT_TRUE(peer.has_value()) << subId;
+    EXPECT_TRUE(peer->starts_with("[::1]:")) << subId << " peer=" << *peer;
+  }
+}
+
 TEST_F(ServiceHandlerTest, subscribeDup) {
   folly::EventBase evb;
   auto client = createClient(&evb);

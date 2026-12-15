@@ -1,6 +1,8 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
+#include <folly/ScopeGuard.h>
 #include <gtest/gtest.h>
+#include <sstream>
 
 #include <algorithm>
 #include <sstream>
@@ -109,6 +111,31 @@ TEST_F(CmdShowFsdbTestFixture, serveIntervalFormatting) {
   EXPECT_EQ(
       fsdb_cli_format::serveIntervalToString(subscriber.serveIntervalSec()),
       "2s");
+}
+
+TEST_F(CmdShowFsdbTestFixture, subscriberDetailShowsPeerAddress) {
+  fsdb::SubscriberIdToOperSubscriberInfos subscribers;
+  fsdb::OperSubscriberInfo withPeer;
+  withPeer.subscriberId() = "with_peer";
+  withPeer.peerAddress() = "[2401:db00::1]:41234";
+  fsdb::OperSubscriberInfo withoutPeer;
+  withoutPeer.subscriberId() = "without_peer";
+  subscribers["with_peer"] = {withPeer};
+  subscribers["without_peer"] = {withoutPeer};
+
+  CmdGlobalOptions::getInstance()->setDetailed(true);
+  SCOPE_EXIT {
+    CmdGlobalOptions::getInstance()->setDetailed(false);
+  };
+  std::stringstream ss;
+  CmdShowFsdbSubscribers().printOutput(subscribers, ss);
+
+  auto output = ss.str();
+  EXPECT_NE(
+      output.find("Peer Address:                   [2401:db00::1]:41234"),
+      std::string::npos);
+  EXPECT_NE(
+      output.find("Peer Address:                   --"), std::string::npos);
 }
 
 TEST_F(CmdShowFsdbTestFixture, wikiDocHooksSubscribers) {
