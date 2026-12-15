@@ -257,6 +257,65 @@ class FakeSaiPipelineTest : public ::testing::Test {
     fs_->markForwardingDbDirty();
   }
 
+  sai_object_id_t addAclTable(sai_int32_t stage = SAI_ACL_STAGE_INGRESS) {
+    auto table = fs_->aclTableManager.create(
+        stage,
+        std::vector<sai_int32_t>{},
+        std::vector<sai_int32_t>{},
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        std::vector<sai_int32_t>{},
+        false,
+        false,
+        sai_object_id_t{0},
+        sai_object_id_t{0},
+        sai_object_id_t{0},
+        sai_object_id_t{0},
+        sai_object_id_t{0});
+    if (stage == SAI_ACL_STAGE_INGRESS) {
+      fs_->switchManager.get(kSwitchId).setIngressAcl(table);
+    }
+    fs_->markForwardingDbDirty();
+    return table;
+  }
+
+  FakeAclEntry& addAclEntry(sai_object_id_t table, sai_uint32_t priority) {
+    auto entryId = fs_->aclEntryManager.create(table);
+    auto& entry = fs_->aclEntryManager.get(entryId);
+    entry.priority = priority;
+    fs_->markForwardingDbDirty();
+    return entry;
+  }
+
   // Two routed ports: traffic enters on in_ and is routed to out_.
   void setupRouted() {
     in_ = addPort();
