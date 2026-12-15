@@ -248,37 +248,7 @@
         ]
       }
     },
-    "SMB.PSU1": {
-      "i2cTestData": {
-        "i2cGetData": [
-          {
-            "reg": "0x98",
-            "expected": "0x22"
-          }
-        ]
-      }
-    },
-    "SMB.PSU2": {
-      "i2cTestData": {
-        "i2cGetData": [
-          {
-            "reg": "0x98",
-            "expected": "0x22"
-          }
-        ]
-      }
-    },
-    "SMB.PSU3": {
-      "i2cTestData": {
-        "i2cGetData": [
-          {
-            "reg": "0x98",
-            "expected": "0x22"
-          }
-        ]
-      }
-    },
-    "SMB.PSU4": {
+    "PSU.PSU_PMBUS": {
       "i2cTestData": {
         "i2cGetData": [
           {
