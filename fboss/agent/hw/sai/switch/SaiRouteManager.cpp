@@ -313,7 +313,9 @@ void SaiRouteManager::addOrUpdateRoute(
         XLOG(DBG3) << "Connected route: " << newRoute->str()
                    << " routerInterfaceId: " << routerInterfaceId;
       }
-    } else if (nhops.size() > 1 || needsProtectionGroup) {
+    } else if (
+        nhops.size() > 1 || needsProtectionGroup ||
+        fwd.getResolvesToPolicyDefaultNhg()) {
       /*
        * A Route which has more than one NextHops will create or reference an
        * existing SaiNextHopGroup corresponding to ECMP over those next hops.
