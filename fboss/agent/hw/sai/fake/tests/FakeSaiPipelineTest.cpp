@@ -1557,6 +1557,7 @@ std::ostream& operator<<(std::ostream& os, const WireLabel& l) {
   return os << "{" << l.label << " exp " << int(l.exp) << " ttl " << int(l.ttl)
             << (l.bottomOfStack ? " bos}" : "}");
 }
+
 // Top label first; bottom of stack is set on the last label.
 std::unique_ptr<folly::IOBuf> mplsPacket(
     const std::vector<WireLabel>& stack,
@@ -1770,4 +1771,38 @@ TEST_F(FakeSaiMplsTest, LabelPushReplacesIngressLabel) {
   EXPECT_EQ(
       labelsOf(*result.egress[0].packet),
       (std::vector<WireLabel>{{202, 0, 1, false}, {201, 0, 1, true}}));
+}
+// --- MPLS TTL, misses and ECMP ---
+
+TEST_F(FakeSaiMplsTest, MplsTtlExpiryTrapsOrDrops) {
+  setupRouted();
+  addInSeg(1101, addMplsNextHop(outRif_, "10.0.2.2", {11}));
+  auto result = rxMpls(in_, {{1101, 0, 1}});
+  EXPECT_TRUE(result.egress.empty());
+  EXPECT_TRUE(result.punts.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "MPLS TTL expired");
+
+  auto ttlTrap = addTrap(SAI_HOSTIF_TRAP_TYPE_MPLS_TTL_ERROR);
+  result = rxMpls(in_, {{1101, 0, 1}});
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ttlTrap);
+  EXPECT_EQ(
+      labelsOf(*result.punts[0].packet),
+      (std::vector<WireLabel>{{1101, 0, 1, true}}));
+}
+
+TEST_F(FakeSaiMplsTest, LabelMissAndUnresolvedEntryDrop) {
+  setupRouted();
+  auto result = rxMpls(in_, {{999, 0, 64}});
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "MPLS label miss");
+  EXPECT_EQ(pipeline().portCounters(in_).inDiscards, 1);
+
+  addInSeg(1102, SAI_NULL_OBJECT_ID);
+  result = rxMpls(in_, {{1102, 0, 64}});
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "in-segment entry without next hop");
 }
