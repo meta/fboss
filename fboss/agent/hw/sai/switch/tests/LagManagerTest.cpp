@@ -132,34 +132,34 @@ TEST_F(LagManagerTest, addMembers) {
   std::shared_ptr<AggregatePort> swAggregatePort = makeAggregatePort(intf);
   auto saiId = saiManagerTable->lagManager().addLag(swAggregatePort);
   checkLagMembers(saiId, {0, 1});
-  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(0)));
   EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(1)));
+  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(2)));
 }
 
 TEST_F(LagManagerTest, updateMembers) {
   TestInterface intf{0, 3};
-  intf.remoteHosts[2].port.id = 3;
+  intf.remoteHosts[2].port.id = 4;
   std::shared_ptr<AggregatePort> swAggregatePort = makeAggregatePort(intf);
-  intf.remoteHosts[0].port.id = 1;
-  intf.remoteHosts[1].port.id = 2;
-  intf.remoteHosts[2].port.id = 3;
+  intf.remoteHosts[0].port.id = 2;
+  intf.remoteHosts[1].port.id = 3;
+  intf.remoteHosts[2].port.id = 4;
   std::shared_ptr<AggregatePort> newSwAggregatePort = makeAggregatePort(intf);
 
   // Create LAG and verify members
   auto saiId = saiManagerTable->lagManager().addLag(swAggregatePort);
   checkLagMembers(saiId, {0, 1, 3});
-  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(0)));
   EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(1)));
-  EXPECT_FALSE(saiManagerTable->lagManager().isLagMember(PortID(2)));
-  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(3)));
+  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(2)));
+  EXPECT_FALSE(saiManagerTable->lagManager().isLagMember(PortID(3)));
+  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(4)));
 
   // Update LAG and verify members
   saiManagerTable->lagManager().changeLag(swAggregatePort, newSwAggregatePort);
   checkLagMembers(saiId, {1, 2, 3});
-  EXPECT_FALSE(saiManagerTable->lagManager().isLagMember(PortID(0)));
-  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(1)));
+  EXPECT_FALSE(saiManagerTable->lagManager().isLagMember(PortID(1)));
   EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(2)));
   EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(3)));
+  EXPECT_TRUE(saiManagerTable->lagManager().isLagMember(PortID(4)));
 
   // accessing unknown port
   EXPECT_THROW(

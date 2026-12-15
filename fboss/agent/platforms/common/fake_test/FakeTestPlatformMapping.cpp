@@ -245,7 +245,7 @@ namespace facebook::fboss {
 
 std::vector<int> fakeSaiControllingPortIds() {
   std::vector<int> controllingPorts;
-  for (int i = 0; i < 128; i += 4) {
+  for (int i = 1; i < 128; i += 4) {
     controllingPorts.push_back(i);
   }
   return controllingPorts;

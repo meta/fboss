@@ -110,7 +110,7 @@ class ManagerTestBase : public ::testing::Test {
             folly::IPAddress{fmt::format("{}.{}", subnetBase, count)};
         remoteHost.mac =
             folly::MacAddress{fmt::format("10:10:10:10:10:{:x}", count)};
-        remoteHost.port.id = id * 10 + count;
+        remoteHost.port.id = id * 10 + count + 1;
         ++count;
       }
     }

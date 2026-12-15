@@ -20,7 +20,9 @@ enum class FakeTestPlatformMappingType {
   XPHY_BACKPLANE,
 };
 
-// Controlling ports of the fake SAI platform
+// Controlling ports of the fake SAI platform. PortID 0 is the CPU port
+// (cfg::switch_config_constants::CPU_PORT_LOGICALID), as on Broadcom
+// platforms, so front panel ports start at 1.
 std::vector<int> fakeSaiControllingPortIds();
 
 class FakeTestPlatformMapping : public PlatformMapping {

@@ -38,12 +38,12 @@ class QueueManagerTest : public ManagerTestBase {
     return std::make_pair(queueId, streamType);
   }
 
-  Port* getPort10() {
+  Port* getPort11() {
     static std::shared_ptr<Port> port{};
     if (!port) {
       state::PortFields portFields;
-      portFields.portId() = 10;
-      portFields.portName() = folly::to<std::string>("p10");
+      portFields.portId() = 11;
+      portFields.portName() = folly::to<std::string>("p11");
       port = std::make_shared<Port>(std::move(portFields));
     }
     return port.get();
@@ -112,7 +112,7 @@ class QueueManagerTest : public ManagerTestBase {
 enum class ExpectExport { NO_EXPORT, EXPORT };
 
 TEST_F(QueueManagerTest, loadQueue) {
-  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(10));
+  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(11));
   PortSaiId portSaiId = portHandle->port->adapterKey();
   auto streamType = cfg::StreamType::UNICAST;
   std::vector<uint8_t> queueIds = {4};
@@ -120,12 +120,12 @@ TEST_F(QueueManagerTest, loadQueue) {
   auto queueSaiIds = getPortQueueSaiIds(portHandle);
   auto queueHandles = saiManagerTable->queueManager().loadQueues(queueSaiIds);
   saiManagerTable->queueManager().ensurePortQueueConfig(
-      portSaiId, queueHandles, queueConfig, getPort10());
+      portSaiId, queueHandles, queueConfig, getPort11());
   checkQueue(queueHandles, portSaiId, streamType, {queueIds});
 }
 
 TEST_F(QueueManagerTest, loadDuplicateQueue) {
-  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(10));
+  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(11));
   PortSaiId portSaiId = portHandle->port->adapterKey();
   auto streamType = cfg::StreamType::UNICAST;
   std::vector<uint8_t> queueIds = {4};
@@ -133,17 +133,17 @@ TEST_F(QueueManagerTest, loadDuplicateQueue) {
   auto queueSaiIds = getPortQueueSaiIds(portHandle);
   auto queueHandles1 = saiManagerTable->queueManager().loadQueues(queueSaiIds);
   saiManagerTable->queueManager().ensurePortQueueConfig(
-      portSaiId, queueHandles1, queueConfig, getPort10());
+      portSaiId, queueHandles1, queueConfig, getPort11());
   checkQueue(queueHandles1, portSaiId, streamType, {queueIds});
   auto queueHandles2 = saiManagerTable->queueManager().loadQueues(queueSaiIds);
   saiManagerTable->queueManager().ensurePortQueueConfig(
-      portSaiId, queueHandles2, queueConfig, getPort10());
+      portSaiId, queueHandles2, queueConfig, getPort11());
   checkQueue(queueHandles2, portSaiId, streamType, {queueIds});
   compareQueueHandles(queueHandles1, queueHandles2);
 }
 
 TEST_F(QueueManagerTest, loadMultipleQueues) {
-  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(10));
+  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(11));
   PortSaiId portSaiId = portHandle->port->adapterKey();
   auto streamType = cfg::StreamType::UNICAST;
   std::vector<uint8_t> queueIds = {1, 2, 3, 4};
@@ -151,12 +151,12 @@ TEST_F(QueueManagerTest, loadMultipleQueues) {
   auto queueSaiIds = getPortQueueSaiIds(portHandle);
   auto queueHandles = saiManagerTable->queueManager().loadQueues(queueSaiIds);
   saiManagerTable->queueManager().ensurePortQueueConfig(
-      portSaiId, queueHandles, queueConfig, getPort10());
+      portSaiId, queueHandles, queueConfig, getPort11());
   checkQueue(queueHandles, portSaiId, streamType, {queueIds});
 }
 
 TEST_F(QueueManagerTest, removeQueues) {
-  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(10));
+  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(11));
   PortSaiId portSaiId = portHandle->port->adapterKey();
   auto streamType = cfg::StreamType::UNICAST;
   std::vector<uint8_t> queueIds = {1, 2, 3, 4};
@@ -165,20 +165,20 @@ TEST_F(QueueManagerTest, removeQueues) {
   {
     auto queueHandles = saiManagerTable->queueManager().loadQueues(queueSaiIds);
     saiManagerTable->queueManager().ensurePortQueueConfig(
-        portSaiId, queueHandles, queueConfig, getPort10());
+        portSaiId, queueHandles, queueConfig, getPort11());
     checkQueue(queueHandles, portSaiId, streamType, {queueIds});
   }
   // Queues will not be unloaded till the ports are deleted.
   for (auto queueId : queueIds) {
     auto saiQueueConfig = makeSaiQueueConfig(cfg::StreamType::UNICAST, queueId);
     auto queueHandle = saiManagerTable->portManager().getQueueHandle(
-        PortID(10), saiQueueConfig);
+        PortID(11), saiQueueConfig);
     EXPECT_TRUE(queueHandle);
   }
 }
 
 TEST_F(QueueManagerTest, checkNonExistentQueues) {
-  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(10));
+  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(11));
   PortSaiId portSaiId = portHandle->port->adapterKey();
   auto streamType = cfg::StreamType::UNICAST;
   std::vector<uint8_t> queueIds = {1, 2, 3, 4};
@@ -187,18 +187,18 @@ TEST_F(QueueManagerTest, checkNonExistentQueues) {
   auto queueSaiIds = getPortQueueSaiIds(portHandle);
   auto queueHandles = saiManagerTable->queueManager().loadQueues(queueSaiIds);
   saiManagerTable->queueManager().ensurePortQueueConfig(
-      portSaiId, queueHandles, queueConfig, getPort10());
+      portSaiId, queueHandles, queueConfig, getPort11());
   checkQueue(queueHandles, portSaiId, streamType, {queueIds});
   for (auto queueId : nonExistentQueueIds) {
     auto saiQueueConfig = makeSaiQueueConfig(cfg::StreamType::UNICAST, queueId);
     auto queueHandle = saiManagerTable->portManager().getQueueHandle(
-        PortID(10), saiQueueConfig);
+        PortID(11), saiQueueConfig);
     EXPECT_FALSE(queueHandle);
   }
 }
 
 TEST_F(QueueManagerTest, getNonExistentQueues) {
-  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(10));
+  auto portHandle = saiManagerTable->portManager().getPortHandle(PortID(11));
   PortSaiId portSaiId = portHandle->port->adapterKey();
   auto streamType = cfg::StreamType::UNICAST;
   std::vector<uint8_t> queueIds = {1, 2, 3, 4};
@@ -207,12 +207,12 @@ TEST_F(QueueManagerTest, getNonExistentQueues) {
   auto queueSaiIds = getPortQueueSaiIds(portHandle);
   auto queueHandles = saiManagerTable->queueManager().loadQueues(queueSaiIds);
   saiManagerTable->queueManager().ensurePortQueueConfig(
-      portSaiId, queueHandles, queueConfig, getPort10());
+      portSaiId, queueHandles, queueConfig, getPort11());
   checkQueue(queueHandles, portSaiId, streamType, {queueIds});
   for (auto queueId : nonExistentQueueIds) {
     auto saiQueueConfig = makeSaiQueueConfig(cfg::StreamType::UNICAST, queueId);
     auto queueHandle = saiManagerTable->portManager().getQueueHandle(
-        PortID(10), saiQueueConfig);
+        PortID(11), saiQueueConfig);
     EXPECT_FALSE(queueHandle);
   }
 }

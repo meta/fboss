@@ -68,7 +68,8 @@ class PortManagerTest : public ManagerTestBase {
     EXPECT_EQ(enabled, gotAdminState);
     auto gotLanes = portApi.getAttribute(saiId, hwLaneListAttribute);
     EXPECT_EQ(1, gotLanes.size());
-    EXPECT_EQ(swId, uint16_t(gotLanes[0]));
+    // Fake ports have one lane each, numbered from 0 at PortID 1
+    EXPECT_EQ(swId - 1, uint16_t(gotLanes[0]));
     auto gotSpeed = portApi.getAttribute(saiId, speedAttribute);
     EXPECT_EQ(25000, gotSpeed);
     auto gotFecMode = portApi.getAttribute(saiId, fecMode);
@@ -114,14 +115,16 @@ class PortManagerTest : public ManagerTestBase {
    */
   PortSaiId addPort(const PortID& swId, cfg::PortSpeed portSpeed) {
     auto& portApi = saiApiTable->portApi();
+    // Fake ports have one lane each, numbered from 0 at PortID 1
+    uint32_t firstLane = swId - 1;
     std::vector<uint32_t> ls;
     if (portSpeed == cfg::PortSpeed::TWENTYFIVEG) {
-      ls.push_back(swId);
+      ls.push_back(firstLane);
     } else {
-      ls.push_back(swId);
-      ls.push_back(swId + 1);
-      ls.push_back(swId + 2);
-      ls.push_back(swId + 3);
+      ls.push_back(firstLane);
+      ls.push_back(firstLane + 1);
+      ls.push_back(firstLane + 2);
+      ls.push_back(firstLane + 3);
     }
     SaiPortTraits::Attributes::AdminState adminState{true};
     SaiPortTraits::Attributes::HwLaneList lanes(ls);
@@ -243,7 +246,7 @@ TEST_F(PortManagerTest, addPort) {
   std::shared_ptr<Port> swPort = makePort(p0);
   saiManagerTable->portManager().addPort(swPort);
   auto handle = saiManagerTable->portManager().getPortHandle(swPort->getID());
-  checkPort(PortID(0), handle, true);
+  checkPort(PortID(p0.id), handle, true);
 }
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 10, 3)
@@ -605,7 +608,7 @@ TEST_F(PortManagerTest, addTwoPorts) {
   std::shared_ptr<Port> port2 = makePort(p1);
   saiManagerTable->portManager().addPort(port2);
   auto handle = saiManagerTable->portManager().getPortHandle(port2->getID());
-  checkPort(PortID(10), handle, true);
+  checkPort(PortID(p1.id), handle, true);
 }
 
 TEST_F(PortManagerTest, triggerCableLengthMeasurement) {
@@ -669,13 +672,13 @@ TEST_F(PortManagerTest, getBySwId) {
   std::shared_ptr<Port> swPort = makePort(p1);
   saiManagerTable->portManager().addPort(swPort);
   SaiPortHandle* port =
-      saiManagerTable->portManager().getPortHandle(PortID(10));
+      saiManagerTable->portManager().getPortHandle(PortID(p1.id));
   EXPECT_TRUE(port);
   EXPECT_EQ(GET_OPT_ATTR(Port, AdminState, port->port->attributes()), true);
   EXPECT_EQ(GET_ATTR(Port, Speed, port->port->attributes()), 25000);
   auto hwLaneList = GET_ATTR(Port, HwLaneList, port->port->attributes());
   EXPECT_EQ(hwLaneList.size(), 1);
-  EXPECT_EQ(hwLaneList[0], 10);
+  EXPECT_EQ(hwLaneList[0], p1.id - 1);
 }
 
 TEST_F(PortManagerTest, getNonExistent) {
@@ -689,17 +692,19 @@ TEST_F(PortManagerTest, getNonExistent) {
 TEST_F(PortManagerTest, removePort) {
   std::shared_ptr<Port> swPort = makePort(p0);
   saiManagerTable->portManager().addPort(swPort);
-  SaiPortHandle* port = saiManagerTable->portManager().getPortHandle(PortID(0));
+  SaiPortHandle* port =
+      saiManagerTable->portManager().getPortHandle(PortID(p0.id));
   EXPECT_TRUE(port);
   saiManagerTable->portManager().removePort(swPort);
-  port = saiManagerTable->portManager().getPortHandle(PortID(0));
+  port = saiManagerTable->portManager().getPortHandle(PortID(p0.id));
   EXPECT_FALSE(port);
 }
 
 TEST_F(PortManagerTest, removeNonExistentPort) {
   std::shared_ptr<Port> swPort = makePort(p0);
   saiManagerTable->portManager().addPort(swPort);
-  SaiPortHandle* port = saiManagerTable->portManager().getPortHandle(PortID(0));
+  SaiPortHandle* port =
+      saiManagerTable->portManager().getPortHandle(PortID(p0.id));
   EXPECT_TRUE(port);
   TestPort p10;
   p10.id = 10;
@@ -758,7 +763,7 @@ TEST_F(PortManagerTest, changeNonExistentPort) {
 }
 
 TEST_F(PortManagerTest, portConsolidationAddPort) {
-  PortID portId(0);
+  PortID portId(p0.id);
   // adds a port "behind the back of" PortManager
   auto saiId0 = addPort(portId, cfg::PortSpeed::TWENTYFIVEG);
   // loads the added port into SaiStore
@@ -768,7 +773,7 @@ TEST_F(PortManagerTest, portConsolidationAddPort) {
   // add a port with the same lanes through PortManager
   std::shared_ptr<Port> swPort = makePort(p0);
   saiManagerTable->portManager().addPort(swPort);
-  auto handle1 = saiManagerTable->portManager().getPortHandle(PortID(0));
+  auto handle1 = saiManagerTable->portManager().getPortHandle(PortID(p0.id));
   auto saiId1 = handle1->port->adapterKey();
 
   checkPort(portId, handle1, true);
@@ -816,7 +821,7 @@ TEST_F(PortManagerTest, updateStats) {
   std::shared_ptr<Port> swPort = makePort(p0);
   saiManagerTable->portManager().addPort(swPort);
   auto handle = saiManagerTable->portManager().getPortHandle(swPort->getID());
-  checkPort(PortID(0), handle, true);
+  checkPort(PortID(p0.id), handle, true);
   saiManagerTable->portManager().updateStats(swPort->getID());
   auto portStat =
       saiManagerTable->portManager().getLastPortStat(swPort->getID());
@@ -885,7 +890,7 @@ TEST_F(PortManagerTest, subsumedPorts) {
 }
 
 TEST_F(PortManagerTest, getTransceiverID) {
-  std::vector<uint16_t> controllingPorts = {0, 4, 24};
+  std::vector<uint16_t> controllingPorts = {1, 5, 25};
   std::vector<uint16_t> expectedTcvrIDs = {0, 1, 6};
   for (auto i = 0; i < controllingPorts.size(); i++) {
     for (auto lane = 0; lane < 4; lane++) {
@@ -901,7 +906,7 @@ TEST_F(PortManagerTest, attributesFromSwPort) {
   std::shared_ptr<Port> swPort = makePort(p0);
   auto& portMgr = saiManagerTable->portManager();
   portMgr.addPort(swPort);
-  auto portHandle = portMgr.getPortHandle(PortID(0));
+  auto portHandle = portMgr.getPortHandle(PortID(p0.id));
   auto attrs = portMgr.attributesFromSwPort(swPort);
   EXPECT_EQ(attrs, portHandle->port->attributes());
 }

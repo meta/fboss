@@ -458,7 +458,11 @@ std::shared_ptr<Interface> ManagerTestBase::makeInterface(
       testInterface.subnet.first.asV4(), testInterface.subnet.second);
   interface->setAddresses(addresses);
   if (type == cfg::InterfaceType::PORT) {
-    interface->setPortID(PortID(testInterface.id));
+    // A port interface sits on its first host's port; PortID 0 is the CPU
+    interface->setPortID(PortID(
+        testInterface.remoteHosts.empty()
+            ? testInterface.id
+            : testInterface.remoteHosts.front().port.id));
   }
   return interface;
 }
