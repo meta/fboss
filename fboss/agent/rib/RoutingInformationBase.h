@@ -406,6 +406,15 @@ class RibRouteTables {
   void updateRibNamedNextHopGroups(const RibUpdateFn& updateRibFn);
   void updateFibNamedNextHopGroups(
       const std::function<void(const NextHopIDManager*)>& stateUpdateFn);
+  using RouterIDAndClientToRoutes = std::map<
+      std::pair<RouterID, ClientID>,
+      std::vector<RibRouteUpdater::RouteEntry>>;
+  void reprogramRoutes(
+      const SwitchIdScopeResolver* resolver,
+      const RouterIDAndClientToRoutes& routesToReprogram,
+      folly::StringPiece updateType,
+      const RibToSwitchStateFunction& ribToSwitchStateFunc,
+      void* cookie);
 
   /*
    * Currently, route updates to separate VRFs are made to be sequential. In the

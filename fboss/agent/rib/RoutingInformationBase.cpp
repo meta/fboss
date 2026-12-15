@@ -2827,9 +2827,7 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
     const std::vector<std::pair<std::string, RouteNextHopSet>>& groups,
     const RibToSwitchStateFunction& ribToSwitchStateFunc,
     void* cookie) {
-  using RouteKey = std::pair<RouterID, ClientID>;
-  std::map<RouteKey, std::vector<RibRouteUpdater::RouteEntry>>
-      routesToReprogram;
+  RouterIDAndClientToRoutes routesToReprogram;
   std::unordered_map<std::string, NextHopIDManager::MySidSet>
       nameToAffectedMySids;
   std::set<folly::CIDRNetwork> mySidsToReresolve;
@@ -2942,8 +2940,22 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
         routeTables, nhIdManager, groupNames, lockedRouteTables->ecmpWidth);
   }
 
-  for (auto& [key, routes] : routesToReprogram) {
-    auto& [rid, clientID] = key;
+  reprogramRoutes(
+      resolver,
+      routesToReprogram,
+      "named nhg update",
+      ribToSwitchStateFunc,
+      cookie);
+}
+
+void RibRouteTables::reprogramRoutes(
+    const SwitchIdScopeResolver* resolver,
+    const RouterIDAndClientToRoutes& routesToReprogram,
+    folly::StringPiece updateType,
+    const RibToSwitchStateFunction& ribToSwitchStateFunc,
+    void* cookie) {
+  for (const auto& [key, routes] : routesToReprogram) {
+    const auto& [rid, clientID] = key;
     std::vector<folly::CIDRNetwork> emptyDel;
     update(
         resolver,
@@ -2953,7 +2965,7 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
         routes,
         emptyDel,
         false,
-        "named nhg update",
+        updateType,
         ribToSwitchStateFunc,
         cookie);
   }
