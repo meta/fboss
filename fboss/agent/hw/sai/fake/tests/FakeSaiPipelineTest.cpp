@@ -902,6 +902,27 @@ TEST_F(FakeSaiPipelineTest, AclMatchesEtherType) {
   EXPECT_TRUE(rx(in_, v6).egress.empty());
 }
 
+TEST_F(FakeSaiPipelineTest, AclIpProtocolMatchesIPv6NextHeader) {
+  setupRouted();
+  addNeighbor(outRif_, "2001:db8::2");
+  addRoute("2001:db8:1::/64", addNextHop(outRif_, "2001:db8::2"));
+  auto table = addAclTable();
+  auto& deny = addAclEntry(table, 100);
+  deny.fieldIpProtocolEnable = true;
+  deny.fieldIpProtocolData = 6;
+  deny.fieldIpProtocolMask = 0xFF;
+  deny.actionPacketActionEnable = true;
+  deny.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+
+  Pkt v6;
+  v6.etherType = 0x86DD;
+  v6.srcIp = folly::IPAddress("2001:db8::9");
+  v6.dstIp = folly::IPAddress("2001:db8:1::1");
+  EXPECT_EQ(rx(in_, v6).egress.size(), 1);
+  v6.proto = 6;
+  EXPECT_TRUE(rx(in_, v6).egress.empty());
+}
+
 TEST_F(FakeSaiPipelineTest, AclTrapUsesUserTrapAndCopyForwards) {
   setupRouted();
   auto table = addAclTable();

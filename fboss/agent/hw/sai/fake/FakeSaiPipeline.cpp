@@ -311,8 +311,10 @@ bool aclEntryMatches(
       !maskedEq(meta.l4DstPort, e.fieldL4DstPortData, e.fieldL4DstPortMask)) {
     return false;
   }
+  // IP_PROTOCOL matches the IPv6 next header too; FBOSS programs it for v6
+  // entries when the table has no IPV6_NEXT_HEADER qualifier
   if (e.fieldIpProtocolEnable &&
-      !(meta.isIPv4 &&
+      !((meta.isIPv4 || meta.isIPv6) &&
         maskedEq(meta.ipProto, e.fieldIpProtocolData, e.fieldIpProtocolMask))) {
     return false;
   }
