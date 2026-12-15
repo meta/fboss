@@ -170,6 +170,14 @@ class PolicyRouteBindingTest : public ::testing::Test {
         &switchState_);
   }
 
+  void addPolicy(const std::string& name, const std::string& defaultNhg) {
+    ClassBasedPolicy policy;
+    policy.name() = name;
+    policy.defaultNexthopGroup() = defaultNhg;
+    rib_.addOrUpdatePolicies(
+        scopeResolver(), {policy}, ribToSwitchStateUpdate, &switchState_);
+  }
+
   bool resolvesToPolicyDefaultNhg(const std::string& prefix) const {
     auto route = findRoute<folly::IPAddressV6>(
         kRid, folly::IPAddress::createNetwork(prefix), switchState_);
@@ -345,6 +353,56 @@ TEST_F(PolicyRouteBindingTest, routeToNonDefaultNhgIsNotFlagged) {
 
   EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:6::/64"));
   EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:7::/64"));
+}
+
+TEST_F(PolicyRouteBindingTest, policyAddedAfterRouteFlagsRoute) {
+  NamedRouteDestination namedDest;
+  namedDest.nextHopGroup() = kSharedName;
+  addRoute("2001:db8:8::/64", namedDest);
+  addRouteVia("2001:db8:9::/64", "2001:db8:8::1");
+  ASSERT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:8::/64"));
+
+  addPolicy("latePolicy", kSharedName);
+  EXPECT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:8::/64"));
+  EXPECT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:9::/64"));
+
+  rib_.removePolicies(
+      scopeResolver(), {"latePolicy"}, ribToSwitchStateUpdate, &switchState_);
+  EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:8::/64"));
+  EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:9::/64"));
+}
+
+TEST_F(PolicyRouteBindingTest, policyDefaultChangeMovesFlag) {
+  NamedRouteDestination oldDefault;
+  oldDefault.nextHopGroup() = kPolicyDefaultNhg;
+  addRoute("2001:db8:a::/64", oldDefault);
+  NamedRouteDestination newDefault;
+  newDefault.nextHopGroup() = kSharedName;
+  addRoute("2001:db8:b::/64", newDefault);
+  ASSERT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:a::/64"));
+  ASSERT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:b::/64"));
+
+  addPolicy(kSharedName, kSharedName);
+
+  EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:a::/64"));
+  EXPECT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:b::/64"));
+}
+
+TEST_F(
+    PolicyRouteBindingTest,
+    sharedDefaultNhgKeepsFlagUntilLastPolicyRemoved) {
+  NamedRouteDestination namedDest;
+  namedDest.nextHopGroup() = kPolicyDefaultNhg;
+  addRoute("2001:db8:e::/64", namedDest);
+  addPolicy("secondPolicy", kPolicyDefaultNhg);
+
+  rib_.removePolicies(
+      scopeResolver(), {"secondPolicy"}, ribToSwitchStateUpdate, &switchState_);
+  EXPECT_TRUE(resolvesToPolicyDefaultNhg("2001:db8:e::/64"));
+
+  rib_.removePolicies(
+      scopeResolver(), {kSharedName}, ribToSwitchStateUpdate, &switchState_);
+  EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:e::/64"));
 }
 
 } // namespace facebook::fboss
