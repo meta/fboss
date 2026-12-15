@@ -13,6 +13,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 extern "C" {
@@ -27,6 +28,38 @@ struct FakeSai;
 // uni-router flows), compiled from the FakeSai object stores. Only the tables
 // that FBOSS programs are modeled.
 
+// ENHANCED_REMOTE (ERSPAN) and SFLOW sessions carry the outer headers; a LOCAL
+// (SPAN) session only has the monitor port.
+struct FwdMirrorSession {
+  sai_int32_t type{SAI_MIRROR_SESSION_TYPE_LOCAL};
+  // Local front panel port; a system port monitor port is resolved to it
+  sai_object_id_t monitorPort{SAI_NULL_OBJECT_ID};
+  sai_uint16_t truncateSize{0}; // 0: no truncation
+  sai_uint32_t sampleRate{0}; // 0 or 1: every packet
+  folly::MacAddress srcMac;
+  folly::MacAddress dstMac;
+  folly::IPAddress srcIp;
+  folly::IPAddress dstIp;
+  uint8_t tos{0};
+  uint8_t ttl{0};
+  sai_uint16_t greProtocolType{0};
+  sai_uint16_t udpSrcPort{0};
+  sai_uint16_t udpDstPort{0};
+};
+
+struct FwdSamplePacket {
+  sai_int32_t type{SAI_SAMPLEPACKET_TYPE_SLOW_PATH};
+  sai_uint32_t sampleRate{0};
+};
+
+// Mirror and sample bindings of one port direction
+struct FwdPortMirror {
+  std::vector<sai_object_id_t> mirrorSessions;
+  std::optional<FwdSamplePacket> sample;
+  // Destinations of SAI_SAMPLEPACKET_TYPE_MIRROR_SESSION samples
+  std::vector<sai_object_id_t> sampleMirrorSessions;
+};
+
 struct FwdPort {
   bool adminState{false};
   uint16_t pvid{0};
@@ -38,6 +71,8 @@ struct FwdPort {
   sai_object_id_t dscpToTcMap{SAI_NULL_OBJECT_ID};
   sai_object_id_t tcToQueueMap{SAI_NULL_OBJECT_ID};
   std::vector<sai_object_id_t> ingressAclTables;
+  FwdPortMirror ingressMirror;
+  FwdPortMirror egressMirror;
 };
 
 struct FwdLag {
@@ -199,6 +234,8 @@ struct ForwardingDb {
   folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 64>> dscpToTc;
   folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 16>> tcToQueue;
 
+  folly::F14FastMap<sai_object_id_t, FwdMirrorSession> mirrorSessions;
+
   FwdHash ecmpHashV4;
   FwdHash ecmpHashV6;
   FwdHash lagHashV4;
@@ -222,5 +259,9 @@ class ForwardingDbManager {
   std::unique_ptr<ForwardingDb> db_;
   uint64_t builtGeneration_{0};
 };
+
+// Mirror sessions and per-port mirror/sample bindings, defined in
+// FakeSaiPipelineMirror.cpp. Runs after ports and system ports are compiled.
+void compileMirrors(ForwardingDb& db, const FakeSai& fs);
 
 } // namespace facebook::fboss
