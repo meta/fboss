@@ -2516,6 +2516,8 @@ std::set<cfg::AclTableQualifier> SaiAclTableManager::getSupportedQualifierSet(
     }
     if (isFake) {
       bcmQualifiers.insert(cfg::AclTableQualifier::L4_DST_PORT_RANGE);
+      // The fake ASIC reports ACL_ENTRY_ETHER_TYPE, so tests qualify on it
+      bcmQualifiers.insert(cfg::AclTableQualifier::ETHER_TYPE);
     }
 
     return bcmQualifiers;
