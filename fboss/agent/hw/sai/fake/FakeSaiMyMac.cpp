@@ -20,6 +20,7 @@ sai_status_t create_my_mac_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<folly::MacAddress> macAddress;
   std::optional<folly::MacAddress> macAddressMask;
@@ -49,6 +50,7 @@ sai_status_t create_my_mac_fn(
 }
 
 sai_status_t remove_my_mac_fn(sai_object_id_t my_mac_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->myMacManager.remove(my_mac_id);
   return SAI_STATUS_SUCCESS;
@@ -57,6 +59,7 @@ sai_status_t remove_my_mac_fn(sai_object_id_t my_mac_id) {
 sai_status_t set_my_mac_attribute_fn(
     sai_object_id_t /* my_mac_id */,
     const sai_attribute_t* /* attr */) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   return SAI_STATUS_INVALID_PARAMETER;
 }
 

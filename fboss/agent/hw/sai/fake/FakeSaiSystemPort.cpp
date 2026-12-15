@@ -20,6 +20,7 @@ sai_status_t create_system_port_fn(
     sai_object_id_t switch_id,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   sai_system_port_config_t config;
   bool adminState{false};
@@ -50,6 +51,7 @@ sai_status_t create_system_port_fn(
 }
 
 sai_status_t remove_system_port_fn(sai_object_id_t system_port_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->systemPortManager.remove(system_port_id);
   return SAI_STATUS_SUCCESS;
@@ -58,6 +60,7 @@ sai_status_t remove_system_port_fn(sai_object_id_t system_port_id) {
 sai_status_t set_system_port_attribute_fn(
     sai_object_id_t system_port_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& systemPort = fs->systemPortManager.get(system_port_id);
   if (!attr) {

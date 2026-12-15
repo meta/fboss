@@ -21,6 +21,7 @@ sai_status_t create_next_hop_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<sai_next_hop_type_t> type;
   std::optional<folly::IPAddress> ip;
@@ -132,6 +133,7 @@ sai_status_t create_next_hop_fn(
 }
 
 sai_status_t remove_next_hop_fn(sai_object_id_t next_hop_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->nextHopManager.remove(next_hop_id);
   return SAI_STATUS_SUCCESS;
@@ -140,6 +142,7 @@ sai_status_t remove_next_hop_fn(sai_object_id_t next_hop_id) {
 sai_status_t set_next_hop_attribute_fn(
     sai_object_id_t next_hop_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& nextHop = fs->nextHopManager.get(next_hop_id);
   switch (attr->id) {

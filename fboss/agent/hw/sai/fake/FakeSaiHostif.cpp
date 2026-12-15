@@ -58,6 +58,7 @@ sai_status_t create_hostif_trap_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<sai_hostif_trap_type_t> trapType;
   std::optional<sai_packet_action_t> packetAction;
@@ -95,6 +96,7 @@ sai_status_t create_hostif_trap_fn(
 }
 
 sai_status_t remove_hostif_trap_fn(sai_object_id_t hostif_trap_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->hostIfTrapManager.remove(hostif_trap_id);
   return SAI_STATUS_SUCCESS;
@@ -103,6 +105,7 @@ sai_status_t remove_hostif_trap_fn(sai_object_id_t hostif_trap_id) {
 sai_status_t set_hostif_trap_attribute_fn(
     sai_object_id_t hostif_trap_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& trap = fs->hostIfTrapManager.get(hostif_trap_id);
   switch (attr->id) {
@@ -153,6 +156,7 @@ sai_status_t create_hostif_trap_group_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   uint32_t queueId = 0;
   sai_object_id_t policer = 0;
@@ -173,6 +177,7 @@ sai_status_t create_hostif_trap_group_fn(
 }
 
 sai_status_t remove_hostif_trap_group_fn(sai_object_id_t hostif_trap_group_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->hostifTrapGroupManager.remove(hostif_trap_group_id);
   return SAI_STATUS_SUCCESS;
@@ -181,6 +186,7 @@ sai_status_t remove_hostif_trap_group_fn(sai_object_id_t hostif_trap_group_id) {
 sai_status_t set_hostif_trap_group_attribute_fn(
     sai_object_id_t /* hostif_trap_group_id */,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   switch (attr->id) {
     default:
       return SAI_STATUS_INVALID_PARAMETER;
@@ -215,6 +221,7 @@ sai_status_t create_hostif_user_defined_trap_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<sai_hostif_user_defined_trap_type_t> trapType;
   sai_object_id_t trapGroup = 0;
@@ -245,6 +252,7 @@ sai_status_t create_hostif_user_defined_trap_fn(
 
 sai_status_t remove_hostif_user_defined_trap_fn(
     sai_object_id_t hostif_user_defined_trap_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->hostIfTrapManager.remove(hostif_user_defined_trap_id);
   return SAI_STATUS_SUCCESS;
@@ -253,6 +261,7 @@ sai_status_t remove_hostif_user_defined_trap_fn(
 sai_status_t set_hostif_user_defined_trap_attribute_fn(
     sai_object_id_t hostif_user_defined_trap_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& trap =
       fs->hostIfUserDefinedTrapManager.get(hostif_user_defined_trap_id);

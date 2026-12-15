@@ -177,6 +177,7 @@ facebook::fboss::FakeSwitch::getRegNoticeSwitchAsicSdkHealthCategory(
 sai_status_t set_switch_attribute_fn(
     sai_object_id_t switch_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& sw = fs->switchManager.get(switch_id);
   sai_status_t res;
@@ -409,6 +410,7 @@ sai_status_t create_switch_fn(
     sai_object_id_t* switch_id,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   *switch_id = fs->switchManager.create();
   for (int i = 0; i < attr_count; ++i) {
@@ -425,6 +427,7 @@ sai_status_t create_switch_fn(
 }
 
 sai_status_t remove_switch_fn(sai_object_id_t switch_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->switchManager.remove(switch_id);
   return SAI_STATUS_SUCCESS;

@@ -21,6 +21,7 @@ sai_status_t create_port_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<bool> adminState;
   std::vector<uint32_t> lanes;
@@ -543,6 +544,7 @@ sai_status_t create_port_fn(
 }
 
 sai_status_t remove_port_fn(sai_object_id_t port_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   if (FakeSai::getInstance()->getCpuPort() == port_id) {
     // ignore removing CPU port
     return SAI_STATUS_SUCCESS;
@@ -559,6 +561,7 @@ sai_status_t remove_port_fn(sai_object_id_t port_id) {
 sai_status_t set_port_attribute_fn(
     sai_object_id_t port_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& port = fs->portManager.get(port_id);
   sai_status_t res = SAI_STATUS_SUCCESS;

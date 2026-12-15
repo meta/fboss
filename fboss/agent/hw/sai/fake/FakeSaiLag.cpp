@@ -9,6 +9,7 @@ using facebook::fboss::FakeLagMember;
 using facebook::fboss::FakeSai;
 
 sai_status_t remove_lag_fn(sai_object_id_t lag_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->lagManager.remove(lag_id);
   return SAI_STATUS_SUCCESS;
@@ -17,6 +18,7 @@ sai_status_t remove_lag_fn(sai_object_id_t lag_id) {
 sai_status_t set_lag_attribute_fn(
     sai_object_id_t lag_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& lag = fs->lagManager.get(lag_id);
   switch (attr->id) {
@@ -77,6 +79,7 @@ sai_status_t create_lag_fn(
     sai_object_id_t /*switch_id*/,
     uint32_t count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   *lag_id = fs->lagManager.create();
   for (auto i = 0; i < count; i++) {
@@ -93,6 +96,7 @@ sai_status_t create_lag_member_fn(
     sai_object_id_t /*switch_id*/,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
 
   sai_object_id_t lag_id = SAI_NULL_OBJECT_ID;
@@ -119,6 +123,7 @@ sai_status_t create_lag_member_fn(
 }
 
 sai_status_t remove_lag_member_fn(sai_object_id_t lag_member_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->lagManager.removeMember(lag_member_id);
   return SAI_STATUS_SUCCESS;
@@ -127,6 +132,7 @@ sai_status_t remove_lag_member_fn(sai_object_id_t lag_member_id) {
 sai_status_t set_lag_member_attribute_fn(
     sai_object_id_t /*lag_member_id*/,
     const sai_attribute_t* /*attr*/) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   return SAI_STATUS_NOT_IMPLEMENTED;
 }
 

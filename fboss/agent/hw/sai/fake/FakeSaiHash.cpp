@@ -18,6 +18,7 @@ using facebook::fboss::FakeSai;
 sai_status_t set_hash_attribute_fn(
     sai_object_id_t id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   if (!attr) {
     return SAI_STATUS_INVALID_PARAMETER;
   }
@@ -51,6 +52,7 @@ sai_status_t create_hash_fn(
     sai_object_id_t /*switch_id*/,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   *id = fs->hashManager.create();
   for (int i = 0; i < attr_count; ++i) {
@@ -60,6 +62,7 @@ sai_status_t create_hash_fn(
 }
 
 sai_status_t remove_hash_fn(sai_object_id_t hash_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->hashManager.remove(hash_id);
   return SAI_STATUS_SUCCESS;

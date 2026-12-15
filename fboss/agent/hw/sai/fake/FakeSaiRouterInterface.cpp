@@ -21,6 +21,7 @@ sai_status_t create_router_interface_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<int32_t> type;
   std::optional<sai_object_id_t> portOrVlanId;
@@ -92,6 +93,7 @@ sai_status_t create_router_interface_fn(
 }
 
 sai_status_t remove_router_interface_fn(sai_object_id_t router_interface_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   // Refuse while next hops or neighbors use the router interface
   for (const auto& [nextHopId, nextHop] : fs->nextHopManager.map()) {
@@ -111,6 +113,7 @@ sai_status_t remove_router_interface_fn(sai_object_id_t router_interface_id) {
 sai_status_t set_router_interface_attribute_fn(
     sai_object_id_t router_interface_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& ri = fs->routeInterfaceManager.get(router_interface_id);
   switch (attr->id) {

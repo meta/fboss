@@ -22,6 +22,7 @@ sai_status_t create_next_hop_group_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<int32_t> type;
   sai_object_id_t ars_id = SAI_NULL_OBJECT_ID;
@@ -70,6 +71,7 @@ sai_status_t create_next_hop_group_fn(
 }
 
 sai_status_t remove_next_hop_group_fn(sai_object_id_t next_hop_group_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->nextHopGroupManager.remove(next_hop_group_id);
   return SAI_STATUS_SUCCESS;
@@ -131,6 +133,7 @@ sai_status_t get_next_hop_group_attribute_fn(
 sai_status_t set_next_hop_group_attribute_fn(
     sai_object_id_t next_hop_group_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& nextHopGroup = fs->nextHopGroupManager.get(next_hop_group_id);
   switch (attr->id) {
@@ -151,6 +154,7 @@ sai_status_t create_next_hop_group_member_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<sai_object_id_t> nextHopGroupId;
   std::optional<sai_object_id_t> nextHopId;
@@ -204,6 +208,7 @@ sai_status_t create_next_hop_group_member_fn(
 
 sai_status_t remove_next_hop_group_member_fn(
     sai_object_id_t next_hop_group_member_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->nextHopGroupManager.removeMember(next_hop_group_member_id);
   return SAI_STATUS_SUCCESS;
@@ -247,6 +252,7 @@ sai_status_t get_next_hop_group_member_attribute_fn(
 sai_status_t set_next_hop_group_member_attribute_fn(
     sai_object_id_t next_hop_group_member_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& nextHopGroupMember =
       fs->nextHopGroupManager.getMember(next_hop_group_member_id);
@@ -274,6 +280,7 @@ sai_status_t set_next_hop_group_members_attribute_fn(
     const sai_attribute_t* attr_list,
     sai_bulk_op_error_mode_t /* mode */,
     sai_status_t* object_statuses) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto setMemberAttribute = [](auto& attr, auto& member) {
     switch (attr.id) {

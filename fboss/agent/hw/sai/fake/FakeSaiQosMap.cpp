@@ -21,6 +21,7 @@ sai_status_t create_qos_map_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<int32_t> type;
   std::vector<sai_qos_map_t> mapToValueList;
@@ -49,6 +50,7 @@ sai_status_t create_qos_map_fn(
 }
 
 sai_status_t remove_qos_map_fn(sai_object_id_t qos_map_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->qosMapManager.remove(qos_map_id);
   return SAI_STATUS_SUCCESS;
@@ -57,6 +59,7 @@ sai_status_t remove_qos_map_fn(sai_object_id_t qos_map_id) {
 sai_status_t set_qos_map_attribute_fn(
     sai_object_id_t qos_map_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& qm = fs->qosMapManager.get(qos_map_id);
   switch (attr->id) {

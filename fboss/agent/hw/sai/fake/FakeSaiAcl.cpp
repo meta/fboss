@@ -130,6 +130,7 @@ sai_status_t create_acl_table_fn(
     sai_object_id_t /*switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
 
   std::optional<sai_int32_t> stage;
@@ -375,6 +376,7 @@ sai_status_t create_acl_table_fn(
 }
 
 sai_status_t remove_acl_table_fn(sai_object_id_t acl_table_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->aclTableManager.remove(acl_table_id);
   return SAI_STATUS_SUCCESS;
@@ -383,6 +385,7 @@ sai_status_t remove_acl_table_fn(sai_object_id_t acl_table_id) {
 sai_status_t set_acl_table_attribute_fn(
     sai_object_id_t /*acl_table_id*/,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   switch (attr->id) {
     default:
       // SAI spec does not support setting any attribute for ACL table post
@@ -654,6 +657,7 @@ void acl_entry_copy_u8list_from_attr(
 sai_status_t set_acl_entry_attribute_fn(
     sai_object_id_t acl_entry_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& aclEntry = fs->aclEntryManager.get(acl_entry_id);
   sai_status_t res;
@@ -1407,6 +1411,7 @@ sai_status_t create_acl_entry_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
 
   std::optional<sai_object_id_t> tableId;
@@ -1442,6 +1447,7 @@ sai_status_t create_acl_entry_fn(
 }
 
 sai_status_t remove_acl_entry_fn(sai_object_id_t acl_entry_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->aclEntryManager.remove(acl_entry_id);
   return SAI_STATUS_SUCCESS;
@@ -1601,6 +1607,7 @@ sai_status_t create_acl_range_fn(
     sai_object_id_t /*switch_id*/,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
 
   std::optional<sai_int32_t> type;
@@ -1627,6 +1634,7 @@ sai_status_t create_acl_range_fn(
 }
 
 sai_status_t remove_acl_range_fn(sai_object_id_t acl_range_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->aclRangeManager.remove(acl_range_id);
   return SAI_STATUS_SUCCESS;
@@ -1635,6 +1643,7 @@ sai_status_t remove_acl_range_fn(sai_object_id_t acl_range_id) {
 sai_status_t set_acl_range_attribute_fn(
     sai_object_id_t /*acl_range_id*/,
     const sai_attribute_t* /*attr*/) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   return SAI_STATUS_NOT_SUPPORTED;
 }
 
@@ -1665,6 +1674,7 @@ sai_status_t create_acl_table_group_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
 
   std::optional<sai_int32_t> stage;
@@ -1700,6 +1710,7 @@ sai_status_t create_acl_table_group_fn(
 }
 
 sai_status_t remove_acl_table_group_fn(sai_object_id_t acl_table_group_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->aclTableGroupManager.remove(acl_table_group_id);
   return SAI_STATUS_SUCCESS;
@@ -1708,6 +1719,7 @@ sai_status_t remove_acl_table_group_fn(sai_object_id_t acl_table_group_id) {
 sai_status_t set_acl_table_group_attribute_fn(
     sai_object_id_t /*acl_table_group_id*/,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   switch (attr->id) {
     default:
       // SAI spec does not support setting any attribute for ACL table group
@@ -1779,6 +1791,7 @@ sai_status_t create_acl_table_group_member_fn(
     sai_object_id_t /*switch_id*/,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
 
   std::optional<sai_object_id_t> tableGroupId;
@@ -1814,6 +1827,7 @@ sai_status_t create_acl_table_group_member_fn(
 
 sai_status_t remove_acl_table_group_member_fn(
     sai_object_id_t acl_table_group_member_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->aclTableGroupManager.removeMember(acl_table_group_member_id);
   return SAI_STATUS_SUCCESS;
@@ -1822,6 +1836,7 @@ sai_status_t remove_acl_table_group_member_fn(
 sai_status_t set_acl_table_group_member_attribute_fn(
     sai_object_id_t /*acl_table_group_member_id*/,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   return SAI_STATUS_NOT_IMPLEMENTED;
 
   switch (attr->id) {

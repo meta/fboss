@@ -22,6 +22,7 @@ sai_status_t create_vlan_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<uint16_t> vlanId;
   for (int i = 0; i < attr_count; ++i) {
@@ -41,6 +42,7 @@ sai_status_t create_vlan_fn(
 }
 
 sai_status_t remove_vlan_fn(sai_object_id_t vlan_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->vlanManager.remove(vlan_id);
   return SAI_STATUS_SUCCESS;
@@ -79,6 +81,7 @@ sai_status_t get_vlan_attribute_fn(
 sai_status_t set_vlan_attribute_fn(
     sai_object_id_t /* vlan_id */,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   switch (attr->id) {
     default:
       return SAI_STATUS_NOT_SUPPORTED;
@@ -89,6 +92,7 @@ sai_status_t set_vlan_attribute_fn(
 sai_status_t set_vlan_member_attribute_fn(
     sai_object_id_t /* vlan_member_id */,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   sai_status_t res;
   if (!attr) {
     return SAI_STATUS_INVALID_PARAMETER;
@@ -106,6 +110,7 @@ sai_status_t create_vlan_member_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<sai_object_id_t> vlanId;
   for (int i = 0; i < attr_count; ++i) {
@@ -143,6 +148,7 @@ sai_status_t create_vlan_member_fn(
 }
 
 sai_status_t remove_vlan_member_fn(sai_object_id_t vlan_member_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->vlanManager.removeMember(vlan_member_id);
   return SAI_STATUS_SUCCESS;

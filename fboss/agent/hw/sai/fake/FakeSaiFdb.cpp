@@ -71,6 +71,7 @@ sai_status_t create_fdb_entry_fn(
     const sai_fdb_entry_t* fdb_entry,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto mac = facebook::fboss::fromSaiMacAddress(fdb_entry->mac_address);
   sai_object_id_t bridgePortId = 0;
@@ -105,6 +106,7 @@ sai_status_t create_fdb_entry_fn(
 }
 
 sai_status_t remove_fdb_entry_fn(const sai_fdb_entry_t* fdb_entry) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto mac = facebook::fboss::fromSaiMacAddress(fdb_entry->mac_address);
   fs->fdbManager.remove(
@@ -115,6 +117,7 @@ sai_status_t remove_fdb_entry_fn(const sai_fdb_entry_t* fdb_entry) {
 sai_status_t set_fdb_entry_attribute_fn(
     const sai_fdb_entry_t* fdb_entry,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto mac = facebook::fboss::fromSaiMacAddress(fdb_entry->mac_address);
   auto fdbKey = std::make_tuple(fdb_entry->switch_id, fdb_entry->bv_id, mac);
@@ -177,6 +180,7 @@ sai_status_t flush_fdb_entries_fn(
     sai_object_id_t switch_id,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   std::optional<sai_object_id_t> bridgePortId;
   sai_int32_t entryType{SAI_FDB_FLUSH_ENTRY_TYPE_ALL};
   for (int i = 0; i < attr_count; ++i) {
