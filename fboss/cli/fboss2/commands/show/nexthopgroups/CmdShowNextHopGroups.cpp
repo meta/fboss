@@ -27,7 +27,7 @@ std::string getGroupId(const cli::NextHopGroupEntry& group) {
 }
 
 bool isNamedGroup(const NextHopGroup& group) {
-  return apache::thrift::get_pointer(group.name()) != nullptr;
+  return group.name().has_value();
 }
 
 cli::ShowNextHopGroupsModel createNextHopGroupsModel(
