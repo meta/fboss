@@ -160,7 +160,7 @@ TEST_F(SwitchApiTest, setDefaultVlanId) {
 TEST_F(SwitchApiTest, getCpuPort) {
   auto cpuPort =
       switchApi->getAttribute(switchId, SaiSwitchTraits::Attributes::CpuPort{});
-  EXPECT_EQ(cpuPort, 0);
+  EXPECT_EQ(sai_object_type_query(cpuPort), SAI_OBJECT_TYPE_PORT);
 }
 
 TEST_F(SwitchApiTest, setCpuPort) {

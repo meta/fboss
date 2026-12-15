@@ -153,9 +153,13 @@ TEST_F(AclTableGroupManagerTest, addAclTableGroupMember) {
 
   AclTableGroupMemberSaiId aclTableGroupMemberId =
       aclTableGroupMemberHandle->aclTableGroupMember->adapterKey();
-  auto tableIdGot = saiApiTable->aclApi().getAttribute(
+  auto tableGroupIdGot = saiApiTable->aclApi().getAttribute(
       aclTableGroupMemberId,
       SaiAclTableGroupMemberTraits::Attributes::TableGroupId());
+  EXPECT_EQ(tableGroupIdGot, aclTableGroupHandle->aclTableGroup->adapterKey());
+  auto tableIdGot = saiApiTable->aclApi().getAttribute(
+      aclTableGroupMemberId,
+      SaiAclTableGroupMemberTraits::Attributes::TableId());
   EXPECT_EQ(tableIdGot, aclTableId);
 }
 

@@ -52,8 +52,10 @@ class FakeRouterInterface {
  private:
   folly::MacAddress srcMac_;
 };
-using FakeRouterInterfaceManager =
-    FakeManager<sai_object_id_t, FakeRouterInterface>;
+using FakeRouterInterfaceManager = FakeManager<
+    sai_object_id_t,
+    FakeRouterInterface,
+    fakeOidBase(SAI_OBJECT_TYPE_ROUTER_INTERFACE)>;
 
 void populate_router_interface_api(
     sai_router_interface_api_t** router_interface_api);

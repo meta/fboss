@@ -335,8 +335,9 @@ TEST_F(RouterInterfaceStoreTest, routerFormatTest) {
 #endif
     };
     auto obj = createObj<SaiVlanRouterInterfaceTraits>(k, c, 0);
-    std::string expected =
-        "RouterInterfaceSaiId(0): "
+    std::string expected = fmt::format(
+                               "RouterInterfaceSaiId({}): ",
+                               static_cast<sai_object_id_t>(obj.adapterKey())) +
         "(VirtualRouterId: 0, Type: 1, VlanId: 41, "
         "SrcMac: 41:41:41:41:41:41, Mtu: 9000"
 #if SAI_API_VERSION >= SAI_VERSION(1, 9, 0)
@@ -359,8 +360,9 @@ TEST_F(RouterInterfaceStoreTest, routerFormatTest) {
 #endif
     };
     auto obj = createObj<SaiPortRouterInterfaceTraits>(k, c, 0);
-    auto expected =
-        "RouterInterfaceSaiId(1): "
+    auto expected = fmt::format(
+                        "RouterInterfaceSaiId({}): ",
+                        static_cast<sai_object_id_t>(obj.adapterKey())) +
         "(VirtualRouterId: 0, Type: 0, PortId: 41, "
         "SrcMac: 41:41:41:41:41:41, Mtu: 9000"
 #if SAI_API_VERSION >= SAI_VERSION(1, 9, 0)
@@ -376,9 +378,9 @@ TEST_F(RouterInterfaceStoreTest, routerFormatTest) {
     auto mplsObj = createObj<SaiMplsRouterInterfaceTraits>(
         mplsIntfAhk, mplsIntfCreateAttr, 0);
 
-    auto expected1 =
-        "RouterInterfaceSaiId(2): "
-        "(VirtualRouterId: 0, Type: 3)";
+    auto expected1 = fmt::format(
+        "RouterInterfaceSaiId({}): (VirtualRouterId: 0, Type: 3)",
+        static_cast<sai_object_id_t>(mplsObj.adapterKey()));
     EXPECT_EQ(expected1, fmt::format("{}", mplsObj));
   }
 }

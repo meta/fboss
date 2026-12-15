@@ -330,11 +330,14 @@ TEST_F(MySidManagerWithNextHopIdTest, addWithMultipleResolvedNextHops) {
       key, SaiMySidEntryTraits::Attributes::EndpointBehavior{});
   EXPECT_EQ(gotBehavior, SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UA);
 
-  // In fake SAI, NHG members are managed/deferred so the NHG adapter key
-  // is SAI_NULL_OBJECT_ID, which correctly triggers DROP packet action
   auto gotAction = srv6Api.getAttribute(
       key, SaiMySidEntryTraits::Attributes::PacketAction{});
-  EXPECT_EQ(gotAction, SAI_PACKET_ACTION_DROP);
+  EXPECT_EQ(gotAction, SAI_PACKET_ACTION_FORWARD);
+
+  auto gotNextHopId =
+      srv6Api.getAttribute(key, SaiMySidEntryTraits::Attributes::NextHopId{});
+  EXPECT_EQ(
+      sai_object_type_query(gotNextHopId), SAI_OBJECT_TYPE_NEXT_HOP_GROUP);
 }
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
@@ -958,13 +961,12 @@ TEST_F(MySidBindingSidTest, addWithResolvedSrv6NextHopGroup) {
 
   auto gotAction = srv6Api.getAttribute(
       key, SaiMySidEntryTraits::Attributes::PacketAction{});
-  // In fake SAI, NHG members are managed/deferred so the NHG adapter key
-  // is SAI_NULL_OBJECT_ID, which correctly triggers DROP packet action.
-  EXPECT_EQ(gotAction, SAI_PACKET_ACTION_DROP);
+  EXPECT_EQ(gotAction, SAI_PACKET_ACTION_FORWARD);
 
   auto gotNextHopId =
       srv6Api.getAttribute(key, SaiMySidEntryTraits::Attributes::NextHopId{});
-  EXPECT_EQ(gotNextHopId, SAI_NULL_OBJECT_ID);
+  EXPECT_EQ(
+      sai_object_type_query(gotNextHopId), SAI_OBJECT_TYPE_NEXT_HOP_GROUP);
 
   auto nhgHandle =
       saiManagerTable->nextHopGroupManager().incRefOrAddNextHopGroup(

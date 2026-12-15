@@ -22,6 +22,14 @@ extern "C" {
 
 namespace facebook::fboss {
 
+// Fake OIDs carry their SAI object type in the upper bits, as vendor SAIs do,
+// so sai_object_type_query() works and OIDs of different types never collide.
+inline constexpr int kFakeOidTypeShift = 48;
+
+constexpr size_t fakeOidBase(sai_object_type_t type) {
+  return static_cast<size_t>(type) << kFakeOidTypeShift;
+}
+
 template <typename K, typename T, size_t count = 0>
 class FakeManager {
  public:
@@ -88,8 +96,9 @@ size_t FakeManager<K, T, count>::count_ = count;
  * The parent fake needs to have a FakeManager<sai_object_id_t, MemberT> of its
  * own for managing its members, exposed by the function fm()
  */
-template <typename GroupT, typename MemberT>
-class FakeManagerWithMembers : public FakeManager<sai_object_id_t, GroupT> {
+template <typename GroupT, typename MemberT, size_t count = 0>
+class FakeManagerWithMembers
+    : public FakeManager<sai_object_id_t, GroupT, count> {
  public:
   template <typename... Args>
   sai_object_id_t createMember(sai_object_id_t groupId, Args&&... args) {

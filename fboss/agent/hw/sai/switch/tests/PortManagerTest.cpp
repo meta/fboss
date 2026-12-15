@@ -915,8 +915,10 @@ TEST_F(PortManagerTest, swPortFromAttributes) {
   auto& portMgr = saiManagerTable->portManager();
   portMgr.addPort(swPort);
   auto attrs = portMgr.attributesFromSwPort(swPort);
-  auto newPort =
-      portMgr.swPortFromAttributes(attrs, PortSaiId(1), cfg::SwitchType::NPU);
+  auto newPort = portMgr.swPortFromAttributes(
+      attrs,
+      portMgr.getPortHandle(swPort->getID())->port->adapterKey(),
+      cfg::SwitchType::NPU);
   EXPECT_EQ(attrs, portMgr.attributesFromSwPort(newPort));
 }
 

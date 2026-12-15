@@ -25,23 +25,31 @@ class FakeVlanMember {
   std::optional<sai_int32_t> vlanTaggingMode;
 };
 
+using FakeVlanMemberManager = FakeManager<
+    sai_object_id_t,
+    FakeVlanMember,
+    fakeOidBase(SAI_OBJECT_TYPE_VLAN_MEMBER)>;
+
 class FakeVlan {
  public:
   explicit FakeVlan(uint16_t vlanId) : vlanId(vlanId) {}
   uint16_t vlanId;
   sai_object_id_t id;
-  FakeManager<sai_object_id_t, FakeVlanMember>& fm() {
+  FakeVlanMemberManager& fm() {
     return fm_;
   }
-  const FakeManager<sai_object_id_t, FakeVlanMember>& fm() const {
+  const FakeVlanMemberManager& fm() const {
     return fm_;
   }
 
  private:
-  FakeManager<sai_object_id_t, FakeVlanMember> fm_;
+  FakeVlanMemberManager fm_;
 };
 
-using FakeVlanManager = FakeManagerWithMembers<FakeVlan, FakeVlanMember>;
+using FakeVlanManager = FakeManagerWithMembers<
+    FakeVlan,
+    FakeVlanMember,
+    fakeOidBase(SAI_OBJECT_TYPE_VLAN)>;
 
 void populate_vlan_api(sai_vlan_api_t** vlan_api);
 

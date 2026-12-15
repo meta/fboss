@@ -1000,6 +1000,24 @@ sai_status_t set_port_attribute_fn(
   return res;
 }
 
+namespace {
+sai_object_id_t systemPortOidForPort(
+    const FakeSai& fs,
+    sai_object_id_t portId,
+    const facebook::fboss::FakePort& port) {
+  if (portId == fs.cpuPortId) {
+    return fs.cpuSystemPortId;
+  }
+  for (const auto& [sysPortId, sysPort] : fs.systemPortManager.map()) {
+    if (port.systemPortId != 0 && sysPortId != fs.cpuSystemPortId &&
+        sysPort.config.port_id == port.systemPortId) {
+      return sysPortId;
+    }
+  }
+  return SAI_NULL_OBJECT_ID;
+}
+} // namespace
+
 sai_status_t get_port_attribute_fn(
     sai_object_id_t port_id,
     uint32_t attr_count,
@@ -1439,7 +1457,7 @@ sai_status_t get_port_attribute_fn(
         break;
 #endif
       case SAI_PORT_ATTR_SYSTEM_PORT:
-        attr[i].value.u16 = port.systemPortId;
+        attr[i].value.oid = systemPortOidForPort(*fs, port_id, port);
         break;
       case SAI_PORT_ATTR_ARS_ENABLE:
         attr[i].value.booldata = port.ars_enable;

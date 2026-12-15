@@ -40,6 +40,11 @@ class FakeNextHopGroupMember {
   sai_object_id_t monitoredObject;
 };
 
+using FakeNextHopGroupMemberManager = FakeManager<
+    sai_object_id_t,
+    FakeNextHopGroupMember,
+    fakeOidBase(SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER)>;
+
 class FakeNextHopGroup {
  public:
   FakeNextHopGroup(int32_t type) : type(type) {}
@@ -62,19 +67,21 @@ class FakeNextHopGroup {
   sai_uint64_t ars_fail_pkt_count{0};
   sai_uint64_t ars_port_reassign_count{0};
   sai_object_id_t id;
-  FakeManager<sai_object_id_t, FakeNextHopGroupMember>& fm() {
+  FakeNextHopGroupMemberManager& fm() {
     return fm_;
   }
-  const FakeManager<sai_object_id_t, FakeNextHopGroupMember>& fm() const {
+  const FakeNextHopGroupMemberManager& fm() const {
     return fm_;
   }
 
  private:
-  FakeManager<sai_object_id_t, FakeNextHopGroupMember> fm_;
+  FakeNextHopGroupMemberManager fm_;
 };
 
-using FakeNextHopGroupManager =
-    FakeManagerWithMembers<FakeNextHopGroup, FakeNextHopGroupMember>;
+using FakeNextHopGroupManager = FakeManagerWithMembers<
+    FakeNextHopGroup,
+    FakeNextHopGroupMember,
+    fakeOidBase(SAI_OBJECT_TYPE_NEXT_HOP_GROUP)>;
 
 void populate_next_hop_group_api(sai_next_hop_group_api_t** next_hop_group_api);
 

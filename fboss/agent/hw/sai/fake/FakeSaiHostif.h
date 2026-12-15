@@ -57,9 +57,14 @@ class FakeHostifTrapGroup {
   sai_object_id_t id;
 };
 
-using FakeHostifTrapManager = FakeManager<sai_object_id_t, FakeHostifTrap>;
-using FakeHostifUserDefinedTrapManager =
-    FakeManager<sai_object_id_t, FakeHostifUserDefinedTrap>;
+using FakeHostifTrapManager = FakeManager<
+    sai_object_id_t,
+    FakeHostifTrap,
+    fakeOidBase(SAI_OBJECT_TYPE_HOSTIF_TRAP)>;
+using FakeHostifUserDefinedTrapManager = FakeManager<
+    sai_object_id_t,
+    FakeHostifUserDefinedTrap,
+    fakeOidBase(SAI_OBJECT_TYPE_HOSTIF_USER_DEFINED_TRAP)>;
 using FakeHostifTrapGroupManager =
     FakeManager<sai_object_id_t, FakeHostifTrapGroup>;
 

@@ -53,7 +53,10 @@ struct FakeNextHop {
 };
 
 // first next hop begins with 1
-using FakeNextHopManager = FakeManager<sai_object_id_t, FakeNextHop, 1>;
+using FakeNextHopManager = FakeManager<
+    sai_object_id_t,
+    FakeNextHop,
+    fakeOidBase(SAI_OBJECT_TYPE_NEXT_HOP)>;
 
 void populate_next_hop_api(sai_next_hop_api_t** next_hop_api);
 

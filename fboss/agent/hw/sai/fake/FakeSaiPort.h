@@ -255,7 +255,8 @@ struct FakePortLlrProfile {
 };
 #endif
 
-using FakePortManager = FakeManager<sai_object_id_t, FakePort>;
+using FakePortManager =
+    FakeManager<sai_object_id_t, FakePort, fakeOidBase(SAI_OBJECT_TYPE_PORT)>;
 using FakePortSerdesManager = FakeManager<sai_object_id_t, FakePortSerdes>;
 using FakePortConnectorManager =
     FakeManager<sai_object_id_t, FakePortConnector>;

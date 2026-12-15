@@ -60,8 +60,10 @@ class FakeAclTableGroup {
   FakeManager<sai_object_id_t, FakeAclTableGroupMember> fm_;
 };
 
-using FakeAclTableGroupManager =
-    FakeManagerWithMembers<FakeAclTableGroup, FakeAclTableGroupMember>;
+using FakeAclTableGroupManager = FakeManagerWithMembers<
+    FakeAclTableGroup,
+    FakeAclTableGroupMember,
+    fakeOidBase(SAI_OBJECT_TYPE_ACL_TABLE_GROUP)>;
 
 class FakeAclEntry {
  public:
@@ -448,7 +450,10 @@ class FakeAclRange {
 using FakeAclEntryManager = FakeManager<sai_object_id_t, FakeAclEntry>;
 using FakeAclCounterManager = FakeManager<sai_object_id_t, FakeAclCounter>;
 using FakeAclRangeManager = FakeManager<sai_object_id_t, FakeAclRange>;
-using FakeAclTableManager = FakeManager<sai_object_id_t, FakeAclTable>;
+using FakeAclTableManager = FakeManager<
+    sai_object_id_t,
+    FakeAclTable,
+    fakeOidBase(SAI_OBJECT_TYPE_ACL_TABLE)>;
 
 void populate_acl_api(sai_acl_api_t** acl_api);
 

@@ -535,11 +535,12 @@ TEST_F(RouteManagerTest, addToCpuRoute) {
   auto saiRouteHandle =
       saiManagerTable->routeManager().getRouteHandle(saiEntry);
   auto saiRoute = saiRouteHandle->route;
-  // sai_object_id_t of cpu port is 0 in FakeSai
   EXPECT_EQ(
       GET_ATTR(Route, PacketAction, saiRoute->attributes()),
       SAI_PACKET_ACTION_FORWARD);
-  EXPECT_EQ(GET_OPT_ATTR(Route, NextHopId, saiRoute->attributes()), 0);
+  EXPECT_EQ(
+      GET_OPT_ATTR(Route, NextHopId, saiRoute->attributes()),
+      saiManagerTable->switchManager().getCpuPort());
 }
 
 TEST_F(RouteManagerTest, addRemoteInterfaceRoute) {

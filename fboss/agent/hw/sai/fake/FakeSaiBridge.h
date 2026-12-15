@@ -35,6 +35,11 @@ class FakeBridgePort {
   int32_t learningMode;
 };
 
+using FakeBridgePortManager = FakeManager<
+    sai_object_id_t,
+    FakeBridgePort,
+    fakeOidBase(SAI_OBJECT_TYPE_BRIDGE_PORT)>;
+
 class FakeBridge {
  public:
   explicit FakeBridge(sai_bridge_type_t type) : type(type) {}
@@ -42,15 +47,15 @@ class FakeBridge {
   FakeBridge() : type(SAI_BRIDGE_TYPE_1Q) {}
   sai_object_id_t id;
   sai_bridge_type_t type;
-  FakeManager<sai_object_id_t, FakeBridgePort>& fm() {
+  FakeBridgePortManager& fm() {
     return fm_;
   }
-  const FakeManager<sai_object_id_t, FakeBridgePort>& fm() const {
+  const FakeBridgePortManager& fm() const {
     return fm_;
   }
 
  private:
-  FakeManager<sai_object_id_t, FakeBridgePort> fm_;
+  FakeBridgePortManager fm_;
 };
 
 using FakeBridgeManager = FakeManagerWithMembers<FakeBridge, FakeBridgePort>;

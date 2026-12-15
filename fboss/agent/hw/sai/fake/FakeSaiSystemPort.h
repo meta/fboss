@@ -38,7 +38,10 @@ struct FakeSystemPort {
   std::vector<sai_object_id_t> queueIdList;
 };
 
-using FakeSystemPortManager = FakeManager<sai_object_id_t, FakeSystemPort>;
+using FakeSystemPortManager = FakeManager<
+    sai_object_id_t,
+    FakeSystemPort,
+    fakeOidBase(SAI_OBJECT_TYPE_SYSTEM_PORT)>;
 
 void populate_system_port_api(sai_system_port_api_t** system_port_api);
 }; // namespace facebook::fboss

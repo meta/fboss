@@ -26,20 +26,28 @@ struct FakeLagMember {
   bool egressDisable_;
 };
 
+using FakeLagMemberManager = FakeManager<
+    sai_object_id_t,
+    FakeLagMember,
+    fakeOidBase(SAI_OBJECT_TYPE_LAG_MEMBER)>;
+
 struct FakeLag {
   sai_object_id_t id;
   std::array<char, 32> label;
   uint16_t vlan;
-  FakeManager<sai_object_id_t, FakeLagMember>& fm() {
+  FakeLagMemberManager& fm() {
     return fm_;
   }
-  const FakeManager<sai_object_id_t, FakeLagMember>& fm() const {
+  const FakeLagMemberManager& fm() const {
     return fm_;
   }
-  FakeManager<sai_object_id_t, FakeLagMember> fm_;
+  FakeLagMemberManager fm_;
 };
 
-using FakeLagManager = FakeManagerWithMembers<FakeLag, FakeLagMember>;
+using FakeLagManager = FakeManagerWithMembers<
+    FakeLag,
+    FakeLagMember,
+    fakeOidBase(SAI_OBJECT_TYPE_LAG)>;
 
 void populate_lag_api(sai_lag_api_t** lag_api);
 
