@@ -191,7 +191,7 @@ BspPlatformMappingThrift Parser::getBspPlatformMappingFromCsv(
     ioControlInfo.devicePath() = first.ioPath().value();
     std::map<int, int> laneToLedMap;
     for (auto& ledLine : tcvrConfigRows) {
-      if (apache::thrift::get_pointer(ledLine.tcvrLaneIdList()) == nullptr) {
+      if (!ledLine.tcvrLaneIdList().has_value()) {
         continue;
       }
       for (auto iter =
@@ -203,7 +203,7 @@ BspPlatformMappingThrift Parser::getBspPlatformMappingFromCsv(
         if (laneId < MIN_LANE_ID || laneId > MAX_LANE_ID) {
           throw std::runtime_error("Invalid lane id");
         }
-        if (apache::thrift::get_pointer(ledLine.ledId()) != nullptr) {
+        if (ledLine.ledId().has_value()) {
           laneToLedMap[laneId] = *apache::thrift::get_pointer(ledLine.ledId());
         }
       }
@@ -220,7 +220,7 @@ BspPlatformMappingThrift Parser::getBspPlatformMappingFromCsv(
 
   std::map<int, LedMapping> ledsMap;
   for (auto& tl : tcrList) {
-    if (apache::thrift::get_pointer(tl.ledId()) == nullptr) {
+    if (!tl.ledId().has_value()) {
       continue;
     }
 
