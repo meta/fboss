@@ -935,3 +935,88 @@ device:
       CTR_ING_EFLEX_OPERMODE_PIPEUNIQUE: 1
       CTR_EGR_EFLEX_OPERMODE_PIPEUNIQUE: 1
 ...
+---
+device:
+  0:
+    TM_LL_SCHEDULER_PORT_PROFILE:
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+      :
+        WRR: 0
+        TM_LL_SCHEDULER_Q_PROFILE_ID: 0
+        TM_LL_SCHEDULER_OB_Q_PROFILE_ID: 0
+...
+---
+device:
+  0:
+    TM_LL_SCHEDULER_NODE_PROFILE:
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 0
+      :
+        START_SCHED_Q: 0
+        NUM_SCHED_Q: 2
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 1
+      :
+        START_SCHED_Q: 2
+        NUM_SCHED_Q: 1
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 2
+      :
+        START_SCHED_Q: 3
+        NUM_SCHED_Q: 3
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 3
+      :
+        START_SCHED_Q: 6
+        NUM_SCHED_Q: 1
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 4
+      :
+        START_SCHED_Q: 7
+        NUM_SCHED_Q: 1
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 5
+      :
+        START_SCHED_Q: 8
+        NUM_SCHED_Q: 3
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 6
+      :
+        START_SCHED_Q: 11
+        NUM_SCHED_Q: 3
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 7
+      :
+        START_SCHED_Q: 14
+        NUM_SCHED_Q: 0
+...
+---
+device:
+  0:
+    TM_LL_SCHEDULER_NODE_PROFILE:
+      ?
+        PORT_ID: [[1, 1], [3, 3], [5, 5], [7, 7], [9, 9], [11, 11], [13, 13], [15,
+        15], [17, 17], [19, 19], [21, 21], [23, 23], [25, 25], [27, 27]]
+        TM_LL_SCHEDULER_NODE_ID: 7
+      :
+        START_SCHED_Q: 14
+        NUM_SCHED_Q: 2
+...
