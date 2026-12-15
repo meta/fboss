@@ -60,6 +60,17 @@ struct FakeSai {
   static std::shared_ptr<FakeSai> getInstance();
   static void clear();
 
+  // Software dataplane, enabled with --enable_fake_pipeline
+  bool dataplaneEnabled{false};
+  sai_packet_event_notification_fn packetRxCallback{nullptr};
+  sai_fdb_event_notification_fn fdbEventCallback{nullptr};
+  // Bumped by every SAI call that changes forwarding state, so the dataplane
+  // knows to recompile its tables before the next packet.
+  uint64_t forwardingGeneration{0};
+  void markForwardingDbDirty() {
+    ++forwardingGeneration;
+  }
+
   FakeAclTableGroupManager aclTableGroupManager;
   FakeAclEntryManager aclEntryManager;
   FakeAclCounterManager aclCounterManager;

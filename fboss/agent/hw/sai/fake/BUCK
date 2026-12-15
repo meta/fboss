@@ -107,6 +107,7 @@ cpp_library(
     external_deps = ["boost"],
     exported_external_deps = [
         "boost",
+        "gflags",
         "sai",
     ],
 )

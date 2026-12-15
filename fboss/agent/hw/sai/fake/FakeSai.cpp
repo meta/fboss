@@ -11,6 +11,12 @@
 
 #include <folly/FileUtil.h>
 #include <folly/Singleton.h>
+#include <gflags/gflags.h>
+
+DEFINE_bool(
+    enable_fake_pipeline,
+    false,
+    "Forward packets through a software dataplane in fake SAI");
 
 namespace {
 struct singleton_tag_type {};
@@ -129,6 +135,7 @@ sai_status_t sai_api_initialize(
   // Create the CPU port
   sai_create_cpu_port();
 
+  fs->dataplaneEnabled = FLAGS_enable_fake_pipeline;
   fs->initialized = true;
   return SAI_STATUS_SUCCESS;
 }

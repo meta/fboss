@@ -259,9 +259,14 @@ sai_status_t set_switch_attribute_fn(
     case SAI_SWITCH_ATTR_FDB_EVENT_NOTIFY:
       sw.setFdbEventNotify(
           reinterpret_cast<sai_fdb_event_notification_fn>(attr->value.ptr));
+      fs->fdbEventCallback =
+          reinterpret_cast<sai_fdb_event_notification_fn>(attr->value.ptr);
+      break;
+    case SAI_SWITCH_ATTR_PACKET_EVENT_NOTIFY:
+      fs->packetRxCallback =
+          reinterpret_cast<sai_packet_event_notification_fn>(attr->value.ptr);
       break;
     case SAI_SWITCH_ATTR_PORT_STATE_CHANGE_NOTIFY:
-    case SAI_SWITCH_ATTR_PACKET_EVENT_NOTIFY:
     case SAI_SWITCH_ATTR_TAM_EVENT_NOTIFY:
     case SAI_SWITCH_ATTR_QUEUE_PFC_DEADLOCK_NOTIFY:
     case SAI_SWITCH_ATTR_SWITCH_ASIC_SDK_HEALTH_EVENT_NOTIFY:
