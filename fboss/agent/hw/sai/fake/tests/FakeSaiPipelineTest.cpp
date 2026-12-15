@@ -2001,6 +2001,50 @@ TEST_F(FakeSaiPipelineTest, TtlErrorForwardActionForwardsTtlZero) {
   EXPECT_EQ(parsePacket(*result.egress[0].packet).ttl, 0);
 }
 
+TEST_F(FakeSaiPipelineTest, AclRedirectOverridesRoute) {
+  setupRouted();
+  auto other = addPort();
+  auto otherRif = addPortRif(other);
+  addNeighbor(otherRif, "10.0.3.2");
+  auto otherNh = addNextHop(otherRif, "10.0.3.2");
+  auto nhg = fs_->nextHopGroupManager.create(SAI_NEXT_HOP_GROUP_TYPE_ECMP);
+  fs_->nextHopGroupManager.createMember(
+      nhg, nhg, otherNh, std::optional<sai_uint32_t>{});
+  auto table = addAclTable();
+  auto& pbr = addAclEntry(table, 100);
+  pbr.fieldL4DstPortEnable = true;
+  pbr.fieldL4DstPortData = 443;
+  pbr.fieldL4DstPortMask = 0xFFFF;
+  pbr.actionRedirectEnable = true;
+  pbr.actionRedirectData = nhg;
+  fs_->markForwardingDbDirty();
+
+  Pkt https;
+  https.dstPort = 443;
+  EXPECT_EQ(rx(in_, https).egress.at(0).port, other);
+  EXPECT_EQ(rx(in_, Pkt{}).egress.at(0).port, out_);
+}
+
+TEST_F(FakeSaiPipelineTest, AclRouteDestinationMatchesRouteNextHop) {
+  setupRouted();
+  auto table = addAclTable();
+  auto& entry = addAclEntry(table, 100);
+  entry.fieldRouteDestinationEnable = true;
+  entry.fieldRouteDestinationData = nh_;
+  entry.actionPacketActionEnable = true;
+  entry.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+  fs_->markForwardingDbDirty();
+  EXPECT_TRUE(rx(in_, Pkt{}).egress.empty());
+
+  auto other = addPort();
+  auto otherRif = addPortRif(other);
+  addNeighbor(otherRif, "10.0.3.2");
+  addRoute("10.0.3.0/24", addNextHop(otherRif, "10.0.3.2"));
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.3.1");
+  EXPECT_EQ(rx(in_, p).egress.size(), 1);
+}
+
 namespace {
 // Guarded by gCapture->mutex
 // NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)

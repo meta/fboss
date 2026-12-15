@@ -33,6 +33,8 @@ struct FakeSaiPipeline::Context {
   bool mirrorCopy{false};
   // VR of the MPLS router interface an in-segment entry popped into
   std::optional<sai_object_id_t> vrOverride;
+  // SAI_ACL_ENTRY_ATTR_ACTION_REDIRECT: next hop or group replacing the route
+  sai_object_id_t redirect{SAI_NULL_OBJECT_ID};
 
   sai_object_id_t vr() const {
     if (vrOverride) {
@@ -50,6 +52,7 @@ struct FakeSaiPipeline::AclDecision {
   std::optional<uint8_t> tc;
   std::optional<uint8_t> dscp;
   sai_object_id_t userTrap{SAI_NULL_OBJECT_ID};
+  sai_object_id_t redirect{SAI_NULL_OBJECT_ID};
   std::vector<sai_object_id_t> ingressMirrors;
   std::vector<sai_object_id_t> egressMirrors;
 };

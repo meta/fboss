@@ -201,6 +201,11 @@ class AclKeys {
     return route_ ? route_->metadata : 0;
   }
 
+  sai_object_id_t routeNextHop() {
+    resolveRoute();
+    return route_ ? route_->nextHop : SAI_NULL_OBJECT_ID;
+  }
+
   uint32_t neighborDstMeta() {
     resolveRoute();
     if (!route_ || route_->neighborRif == SAI_NULL_OBJECT_ID) {
@@ -242,10 +247,9 @@ bool aclEntryMatches(
     uint32_t portUserMeta) {
   // Qualifiers FBOSS never programs on a forwarding path are not modeled; an
   // entry that uses one cannot match.
-  if (e.fieldBthOpcodeEnable || e.fieldRouteDestinationEnable ||
-      e.userDefinedFieldGroupMinEnable || e.userDefinedFieldGroupMin1Enable ||
-      e.userDefinedFieldGroupMin2Enable || e.userDefinedFieldGroupMin3Enable ||
-      e.userDefinedFieldGroupMin4Enable) {
+  if (e.fieldBthOpcodeEnable || e.userDefinedFieldGroupMinEnable ||
+      e.userDefinedFieldGroupMin1Enable || e.userDefinedFieldGroupMin2Enable ||
+      e.userDefinedFieldGroupMin3Enable || e.userDefinedFieldGroupMin4Enable) {
     return false;
   }
   if (e.fieldSrcIpV4Enable &&
@@ -395,6 +399,10 @@ bool aclEntryMatches(
   if (e.fieldPortUserMetaEnable &&
       !maskedEq(
           portUserMeta, e.fieldPortUserMetaData, e.fieldPortUserMetaMask)) {
+    return false;
+  }
+  if (e.fieldRouteDestinationEnable &&
+      keys.routeNextHop() != e.fieldRouteDestinationData) {
     return false;
   }
   if (e.fieldFdbDstUserMetaEnable &&
@@ -878,6 +886,9 @@ FakeSaiPipeline::AclDecision FakeSaiPipeline::evaluateAcls(
       if (entry.actionSetUserTrapEnable) {
         decision.userTrap = entry.actionSetUserTrapData;
       }
+      if (entry.actionRedirectEnable) {
+        decision.redirect = entry.actionRedirectData;
+      }
       if (entry.actionMirrorIngressEnable) {
         decision.ingressMirrors.insert(
             decision.ingressMirrors.end(),
@@ -924,6 +935,9 @@ bool FakeSaiPipeline::applyIngressAcls(
   }
   if (decision.dscp) {
     writeDscp(pkt, meta, *decision.dscp);
+  }
+  if (decision.redirect != SAI_NULL_OBJECT_ID) {
+    ctx.redirect = decision.redirect;
   }
   // FBOSS selects the CPU queue with SET_TC, or a user trap whose trap group
   // carries the same queue (SaiAclTableManager::addAclEntry).
@@ -1072,7 +1086,18 @@ void FakeSaiPipeline::routerFlow(
     drop(ctx, "IP multicast not modeled");
     return;
   }
+  if (ctx.redirect != SAI_NULL_OBJECT_ID) {
+    forwardToNextHop(ctx, std::move(pkt), meta, ctx.redirect);
+    return;
+  }
+  routeAndForward(ctx, std::move(pkt), meta);
+}
 
+void FakeSaiPipeline::routeAndForward(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta) {
+  const auto& db = ctx.db;
   // Router table
   auto route = routeLookup(db, ctx.vr(), meta.dstIP);
   if (!route) {
@@ -1099,8 +1124,15 @@ void FakeSaiPipeline::routerFlow(
     default:
       break;
   }
+  forwardToNextHop(ctx, std::move(pkt), meta, route->nextHop);
+}
 
-  auto nextHop = route->nextHop;
+void FakeSaiPipeline::forwardToNextHop(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    sai_object_id_t nextHop) {
+  const auto& db = ctx.db;
   if (nextHop == SAI_NULL_OBJECT_ID) {
     drop(ctx, "route without next hop");
     return;

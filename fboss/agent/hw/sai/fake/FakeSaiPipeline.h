@@ -113,6 +113,15 @@ class FakeSaiPipeline {
       Context& ctx,
       std::unique_ptr<folly::IOBuf> pkt,
       PacketMetadata& meta);
+  void routeAndForward(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta);
+  void forwardToNextHop(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      sai_object_id_t nextHop);
   void routeToNeighbor(
       Context& ctx,
       std::unique_ptr<folly::IOBuf> pkt,
