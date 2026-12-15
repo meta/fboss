@@ -50,6 +50,15 @@ inline int statsCollectionBenchmarkIterations(const AgentEnsemble* ensemble) {
   return 10'000;
 }
 
+// Qumran4D, a VOQ ASIC without fabric ports, fails switch create when the
+// config has remote DSF interface nodes, so it collects stats for its local
+// ports only.
+inline bool statsCollectionAddsRemoteDsfNodes(SwSwitch* sw) {
+  return sw->getSwitchInfoTable().haveVoqSwitches() &&
+      sw->getHwAsicTable()->isFeatureSupportedOnAllAsic(
+          HwAsic::Feature::FABRIC_PORTS);
+}
+
 // Route counters the stats benchmarks program, with the per ASIC caps applied.
 // Shared for the same reason as the iteration count.
 inline void programStatsCollectionRouteCounters(
@@ -160,8 +169,10 @@ inline void runStatsCollectionBenchmark(bool alwaysCollectVoqStats = false) {
               config, ensemble.getL3Asics(), ensemble.isSai());
           utility::addCpuQueueConfig(
               config, ensemble.getL3Asics(), ensemble.isSai());
-          config.dsfNodes() =
-              *utility::addRemoteIntfNodeCfg(*config.dsfNodes());
+          if (statsCollectionAddsRemoteDsfNodes(ensemble.getSw())) {
+            config.dsfNodes() =
+                *utility::addRemoteIntfNodeCfg(*config.dsfNodes());
+          }
           config.loadBalancers()->push_back(
               utility::getEcmpFullHashConfig(ensemble.getL3Asics()));
         }
@@ -172,7 +183,7 @@ inline void runStatsCollectionBenchmark(bool alwaysCollectVoqStats = false) {
       createAgentEnsemble(initialConfigFn, false /*disableLinkStateToggler*/);
 
   // Setup Remote Intf and System Ports
-  if (ensemble->getSw()->getSwitchInfoTable().haveVoqSwitches()) {
+  if (statsCollectionAddsRemoteDsfNodes(ensemble->getSw())) {
     utility::setupRemoteIntfAndSysPorts(
         ensemble->getSw(),
         ensemble->getSw()->getHwAsicTable()->isFeatureSupportedOnAllAsic(
