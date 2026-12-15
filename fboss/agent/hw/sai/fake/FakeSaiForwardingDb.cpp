@@ -222,6 +222,34 @@ void compileRouting(ForwardingDb& db, const FakeSai& fs) {
   }
 }
 
+void compileAclsAndTraps(ForwardingDb& db, const FakeSai& fs) {
+  for (const auto& [tableId, table] : fs.aclTableManager.map()) {
+    db.aclTables[tableId].stage = table.stage;
+    if (table.stage == SAI_ACL_STAGE_EGRESS) {
+      db.egressAclTables.push_back(tableId);
+    }
+  }
+  std::sort(db.egressAclTables.begin(), db.egressAclTables.end());
+  for (const auto& [_, entry] : fs.aclEntryManager.map()) {
+    auto tableIt = db.aclTables.find(entry.tableId);
+    if (entry.enabled && tableIt != db.aclTables.end()) {
+      tableIt->second.entries.push_back(entry);
+    }
+  }
+  for (auto& [_, table] : db.aclTables) {
+    std::stable_sort(
+        table.entries.begin(),
+        table.entries.end(),
+        [](const auto& a, const auto& b) { return a.priority > b.priority; });
+  }
+  for (const auto& [rangeId, range] : fs.aclRangeManager.map()) {
+    db.aclRanges[rangeId] = {range.type, range.limit};
+  }
+  for (const auto& [trapId, trap] : fs.hostIfTrapManager.map()) {
+    db.traps[trap.trapType] = {trapId, trap.packetAction};
+  }
+}
+
 } // namespace
 
 bool ForwardingDb::isRouterMac(
@@ -258,6 +286,7 @@ std::unique_ptr<ForwardingDb> ForwardingDbManager::build(const FakeSai& fs) {
   compileBridge(*db, fs);
   compileRouterInterfaces(*db, fs);
   compileRouting(*db, fs);
+  compileAclsAndTraps(*db, fs);
   return db;
 }
 
