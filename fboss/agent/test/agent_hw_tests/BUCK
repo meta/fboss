@@ -8,6 +8,7 @@ load("//fboss:THIRD-PARTY-VERSIONS.bzl", "BCM_SDKS", "to_impl_suffix", "to_versi
 load(
     "//fboss/agent/hw/sai/impl:impl.bzl",
     "SAI_BRCM_IMPLS",
+    "SAI_FAKE_IMPLS",
     "SAI_LEABA_IMPLS",
     "SAI_NVIDIA_IMPLS",
     "get_link_group_map",
@@ -707,7 +708,7 @@ _sai_agent_hw_test_prefix = "sai_agent_hw_test"
         ]
         + (["//fboss/agent/platforms/sai:bcm-required-symbols"] if sai_impl.name == "fake" or sai_impl.name == "leaba" else []),
     )
-    for sai_impl in SAI_BRCM_IMPLS + SAI_LEABA_IMPLS + SAI_NVIDIA_IMPLS
+    for sai_impl in SAI_FAKE_IMPLS + SAI_BRCM_IMPLS + SAI_LEABA_IMPLS + SAI_NVIDIA_IMPLS
 ]
 
 # (prefix, agent_ensemble) pairs for scale test binaries
