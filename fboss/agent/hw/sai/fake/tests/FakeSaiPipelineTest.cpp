@@ -118,6 +118,20 @@ struct Pkt {
   }
 };
 
+bool ipv4ChecksumValid(const folly::IOBuf& pkt, size_t l3Offset) {
+  auto copy = pkt.clone();
+  copy->coalesce();
+  const uint8_t* p = copy->data() + l3Offset;
+  uint32_t sum = 0;
+  for (int i = 0; i < 20; i += 2) {
+    sum += (p[i] << 8) | p[i + 1];
+  }
+  while (sum >> 16) {
+    sum = (sum & 0xFFFF) + (sum >> 16);
+  }
+  return sum == 0xFFFF;
+}
+
 } // namespace
 
 class FakeSaiPipelineTest : public ::testing::Test {
@@ -566,4 +580,224 @@ TEST_F(FakeSaiBridgeTest, MyMacEntryRoutes) {
   auto result = rx(ports_[0], p);
   ASSERT_EQ(result.egress.size(), 1);
   EXPECT_EQ(result.egress[0].port, ports_[1]);
+}
+
+// --- Router flow ---
+
+TEST_F(FakeSaiPipelineTest, RoutedPacketIsRewritten) {
+  setupRouted();
+  auto result = rx(in_, Pkt{});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(meta.dstMac, kNbrMac);
+  EXPECT_EQ(meta.srcMac, folly::MacAddress("02:00:00:00:00:02"));
+  EXPECT_EQ(meta.ttl, 63);
+  EXPECT_TRUE(ipv4ChecksumValid(*result.egress[0].packet, meta.l3Offset));
+  EXPECT_EQ(pipeline().portCounters(in_).inUcastPkts, 1);
+  EXPECT_EQ(pipeline().portCounters(out_).outUcastPkts, 1);
+}
+
+TEST_F(FakeSaiPipelineTest, IPv6Routed) {
+  setupRouted();
+  addNeighbor(outRif_, "2001:db8::2");
+  addRoute("2001:db8:1::/64", addNextHop(outRif_, "2001:db8::2"));
+  Pkt p;
+  p.etherType = 0x86DD;
+  p.srcIp = folly::IPAddress("2001:db8::9");
+  p.dstIp = folly::IPAddress("2001:db8:1::1");
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ttl, 63);
+}
+
+TEST_F(FakeSaiPipelineTest, NotRouterMacOnPortRifDrops) {
+  setupRouted();
+  Pkt p;
+  p.dstMac = kHostMac2;
+  EXPECT_TRUE(rx(in_, p).egress.empty());
+}
+
+TEST_F(FakeSaiPipelineTest, LongestPrefixWins) {
+  setupRouted();
+  auto other = addPort();
+  auto otherRif = addPortRif(other);
+  addNeighbor(otherRif, "10.0.3.2");
+  addRoute("10.0.2.128/25", addNextHop(otherRif, "10.0.3.2"));
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.2.200");
+  EXPECT_EQ(rx(in_, p).egress.at(0).port, other);
+  p.dstIp = folly::IPAddress("10.0.2.5");
+  EXPECT_EQ(rx(in_, p).egress.at(0).port, out_);
+}
+
+TEST_F(FakeSaiPipelineTest, VrfIsolation) {
+  setupRouted();
+  auto vr2 = fs_->virtualRouteManager.create();
+  auto port2 = addPort();
+  addPortRif(port2, vr2);
+  auto result = rx(port2, Pkt{});
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "no route");
+}
+
+TEST_F(FakeSaiPipelineTest, RouteActionsAndCpuNextHop) {
+  setupRouted();
+  auto ip2me = addTrap(SAI_HOSTIF_TRAP_TYPE_IP2ME);
+  auto bgp = addTrap(SAI_HOSTIF_TRAP_TYPE_BGP);
+  addRoute("10.0.3.0/24", SAI_NULL_OBJECT_ID, SAI_PACKET_ACTION_DROP);
+  addRoute("10.0.4.0/24", SAI_NULL_OBJECT_ID, SAI_PACKET_ACTION_TRAP);
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.3.1");
+  EXPECT_TRUE(rx(in_, p).egress.empty());
+
+  p.dstIp = folly::IPAddress("10.0.4.1");
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ip2me);
+
+  p.dstIp = folly::IPAddress("10.0.0.1");
+  p.proto = 6;
+  p.dstPort = 179;
+  result = rx(in_, p);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, bgp);
+  EXPECT_EQ(result.punts[0].ingressPort, in_);
+}
+
+TEST_F(FakeSaiPipelineTest, ConnectedSubnetAndHostRoutes) {
+  setupRouted();
+  auto neighborMiss = addTrap(SAI_HOSTIF_TRAP_TYPE_NEIGHBOR_MISS);
+  addRoute("10.0.5.0/24", outRif_);
+  addNeighbor(outRif_, "10.0.5.7", kHostMac2);
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.5.7");
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).dstMac, kHostMac2);
+
+  p.dstIp = folly::IPAddress("10.0.5.8");
+  result = rx(in_, p);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, neighborMiss);
+
+  // Neighbor without NO_HOST_ROUTE installs a host route
+  addNeighbor(outRif_, "10.0.7.7", kHostMac2, 0, true, false);
+  p.dstIp = folly::IPAddress("10.0.7.7");
+  EXPECT_EQ(rx(in_, p).egress.size(), 1);
+}
+
+TEST_F(FakeSaiPipelineTest, EcmpSpreadsAndIsStable) {
+  setupRouted();
+  auto nhg = fs_->nextHopGroupManager.create(SAI_NEXT_HOP_GROUP_TYPE_ECMP);
+  std::set<sai_object_id_t> ports;
+  for (int i = 0; i < 4; ++i) {
+    auto port = addPort();
+    auto rif = addPortRif(port);
+    auto ip = fmt::format("10.1.{}.2", i);
+    addNeighbor(rif, ip);
+    fs_->nextHopGroupManager.createMember(
+        nhg, nhg, addNextHop(rif, ip), std::optional<sai_uint32_t>{});
+    ports.insert(port);
+  }
+  fs_->markForwardingDbDirty();
+  addRoute("10.9.0.0/16", nhg);
+
+  std::set<sai_object_id_t> hit;
+  for (uint16_t sport = 1000; sport < 1200; ++sport) {
+    Pkt p;
+    p.dstIp = folly::IPAddress("10.9.0.1");
+    p.srcPort = sport;
+    auto first = rx(in_, p).egress.at(0).port;
+    EXPECT_EQ(rx(in_, p).egress.at(0).port, first);
+    hit.insert(first);
+  }
+  EXPECT_EQ(hit, ports);
+}
+
+TEST_F(FakeSaiPipelineTest, WeightedEcmpHonorsWeights) {
+  setupRouted();
+  auto nhg = fs_->nextHopGroupManager.create(SAI_NEXT_HOP_GROUP_TYPE_ECMP);
+  std::array<sai_object_id_t, 2> ports{};
+  for (int i = 0; i < 2; ++i) {
+    ports[i] = addPort();
+    auto rif = addPortRif(ports[i]);
+    auto ip = fmt::format("10.1.{}.2", i);
+    addNeighbor(rif, ip);
+    fs_->nextHopGroupManager.createMember(
+        nhg, nhg, addNextHop(rif, ip), std::optional<sai_uint32_t>(i ? 3 : 1));
+  }
+  fs_->markForwardingDbDirty();
+  addRoute("10.9.0.0/16", nhg);
+  int heavy = 0;
+  constexpr int kFlows = 2000;
+  for (uint16_t sport = 0; sport < kFlows; ++sport) {
+    Pkt p;
+    p.dstIp = folly::IPAddress("10.9.0.1");
+    p.srcPort = sport;
+    heavy += rx(in_, p).egress.at(0).port == ports[1];
+  }
+  EXPECT_GT(heavy, kFlows * 0.65);
+  EXPECT_LT(heavy, kFlows * 0.85);
+}
+
+TEST_F(FakeSaiPipelineTest, NeighborEncapIndexAndRemoteNeighbor) {
+  in_ = addPort();
+  out_ = addPort();
+  inRif_ = addPortRif(in_);
+  outRif_ = addPortRif(out_);
+  folly::MacAddress encapMac("00:00:00:00:e0:01");
+  addNeighbor(outRif_, "10.0.2.2", encapMac, 7);
+  addRoute("10.0.2.0/24", addNextHop(outRif_, "10.0.2.2"));
+  auto result = rx(in_, Pkt{});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).dstMac, encapMac);
+
+  addNeighbor(outRif_, "10.0.3.2", kNbrMac, 0, false /* isLocal */);
+  addRoute("10.0.3.0/24", addNextHop(outRif_, "10.0.3.2"));
+  Pkt remote;
+  remote.dstIp = folly::IPAddress("10.0.3.1");
+  EXPECT_TRUE(rx(in_, remote).egress.empty());
+}
+
+// --- ERIF check ---
+
+TEST_F(FakeSaiPipelineTest, TtlErrorTrapsOrDrops) {
+  setupRouted();
+  Pkt p;
+  p.ttl = 1;
+  auto result = rx(in_, p);
+  EXPECT_TRUE(result.egress.empty());
+  EXPECT_TRUE(result.punts.empty());
+
+  auto ttlTrap = addTrap(SAI_HOSTIF_TRAP_TYPE_TTL_ERROR);
+  result = rx(in_, p);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ttlTrap);
+}
+
+TEST_F(FakeSaiPipelineTest, DisableTtlDecrementForwardsTtlOne) {
+  setupRouted();
+  addRoute("10.0.6.0/24", addNextHop(outRif_, "10.0.2.2", true));
+  Pkt p;
+  p.ttl = 1;
+  p.dstIp = folly::IPAddress("10.0.6.1");
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ttl, 1);
+}
+
+TEST_F(FakeSaiPipelineTest, MtuErrorTraps) {
+  setupRouted();
+  fs_->routeInterfaceManager.get(outRif_).mtu = 100;
+  auto mtuTrap = addTrap(SAI_HOSTIF_TRAP_TYPE_L3_MTU_ERROR);
+  Pkt p;
+  p.payload = 200;
+  auto result = rx(in_, p);
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, mtuTrap);
 }
