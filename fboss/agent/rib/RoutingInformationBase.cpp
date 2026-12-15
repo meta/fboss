@@ -3095,12 +3095,35 @@ void RibRouteTables::removePolicies(
     const std::vector<std::string>& policyNames,
     const RibToSwitchStateFunction& ribToSwitchStateFunc,
     void* cookie) {
-  updateRibNamedNextHopGroups([&](NextHopIDManager* nextHopIDManager) {
-    for (const auto& name : policyNames) {
-      nextHopIDManager->removePolicy(name);
+  RouterIDAndClientToRoutes routesToReprogram;
+  {
+    auto lockedRouteTables = synchronizedRouteTables_.wlock();
+    if (!lockedRouteTables->nextHopIDManager) {
+      throw FbossError("NextHopIDManager not initialized");
     }
-  });
-  reprogramRoutes(resolver, {}, "policy delete", ribToSwitchStateFunc, cookie);
+    auto* nhIdManager = lockedRouteTables->nextHopIDManager.get();
+    const auto& policyToNamedNhg = nhIdManager->getPbrPolicyToNamedNhg();
+    std::set<std::string> defaultNames;
+    for (const auto& name : policyNames) {
+      if (auto it = policyToNamedNhg.find(name); it != policyToNamedNhg.end()) {
+        defaultNames.insert(it->second.defaultNexthopGroup);
+      }
+    }
+    for (const auto& name : policyNames) {
+      nhIdManager->removePolicy(name);
+    }
+    routesToReprogram = getRoutesForNamedNhgs(
+        lockedRouteTables->routerIDToRouteTable,
+        *nhIdManager,
+        symmetricDifference(
+            defaultNames, policyDefaultNhgs(*nhIdManager, defaultNames)));
+  }
+  reprogramRoutes(
+      resolver,
+      routesToReprogram,
+      "policy delete",
+      ribToSwitchStateFunc,
+      cookie);
 }
 
 void RoutingInformationBase::addOrUpdateNamedNextHopGroups(
