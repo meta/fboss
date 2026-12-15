@@ -563,11 +563,7 @@ void FakeSaiPipeline::srv6RouteOuter(
     drop(ctx, "SRv6 underlay: no route");
     return;
   }
-  if (route->counter != SAI_NULL_OBJECT_ID) {
-    auto& counter = counterStats_[route->counter];
-    counter.packets++;
-    counter.bytes += meta.pktLen;
-  }
+  countCounter(route->counter, meta.pktLen);
   if (route->neighborRif != SAI_NULL_OBJECT_ID) {
     routeToNeighbor(
         ctx, std::move(pkt), meta, route->neighborRif, meta.dstIP, true);

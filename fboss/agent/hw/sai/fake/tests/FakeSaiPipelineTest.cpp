@@ -843,7 +843,7 @@ TEST_F(FakeSaiPipelineTest, IngressAclDropCountsAndPriority) {
   deny.actionCounterData = counter;
 
   EXPECT_TRUE(rx(in_, Pkt{}).egress.empty());
-  EXPECT_EQ(fs_->aclCounterManager.get(counter).counterPackets, 1);
+  EXPECT_EQ(stat(counter, SAI_ACL_COUNTER_ATTR_PACKETS), 1);
   Pkt https;
   https.dstPort = 443;
   EXPECT_EQ(rx(in_, https).egress.size(), 1);
@@ -2233,8 +2233,8 @@ TEST_F(FakeSaiPipelineTest, RouteCounterCountsHits) {
   auto pkt = Pkt{}.build();
   auto len = pkt->computeChainDataLength();
   ASSERT_EQ(pipeline().processPacket(in_, std::move(pkt)).egress.size(), 1);
-  EXPECT_EQ(pipeline().counterStats(kCounter).packets, 1);
-  EXPECT_EQ(pipeline().counterStats(kCounter).bytes, len);
+  EXPECT_EQ(stat(kCounter, SAI_COUNTER_STAT_PACKETS), 1);
+  EXPECT_EQ(stat(kCounter, SAI_COUNTER_STAT_BYTES), len);
 }
 
 namespace {

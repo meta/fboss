@@ -1480,11 +1480,10 @@ sai_status_t set_acl_counter_attribute_fn(
       break;
 #endif
     case SAI_ACL_COUNTER_ATTR_PACKETS:
-      aclCounter.counterPackets = attr->value.u64;
-      res = SAI_STATUS_SUCCESS;
-      break;
     case SAI_ACL_COUNTER_ATTR_BYTES:
-      aclCounter.counterBytes = attr->value.u64;
+      // FBOSS sets 0 to clear the counter
+      fs->stats.clear(acl_counter_id, attr->id);
+      fs->stats.add(acl_counter_id, attr->id, attr->value.u64);
       res = SAI_STATUS_SUCCESS;
       break;
     default:
@@ -1536,10 +1535,8 @@ sai_status_t get_acl_counter_attribute_fn(
         attr_list[i].value.booldata = aclCounter.enableByteCount;
         break;
       case SAI_ACL_COUNTER_ATTR_PACKETS:
-        attr_list[i].value.u64 = aclCounter.counterPackets;
-        break;
       case SAI_ACL_COUNTER_ATTR_BYTES:
-        attr_list[i].value.u64 = aclCounter.counterBytes;
+        attr_list[i].value.u64 = fs->stats.get(acl_counter_id, attr_list[i].id);
         break;
       default:
         return SAI_STATUS_NOT_SUPPORTED;

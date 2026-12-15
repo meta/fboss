@@ -55,11 +55,6 @@ struct PipelineResult {
   std::vector<std::string> drops;
 };
 
-struct PipelineQueueCounters {
-  uint64_t packets{0};
-  uint64_t bytes{0};
-};
-
 // Software dataplane for FakeSai following the OCP SAI behavioral model
 // (pipeline_v11): ingress port/LAG, .1Q bridge, .1Q uni-router (with the VOQ
 // split neighbor tables), ACLs, egress LAG/port. Callers must serialize calls
@@ -80,9 +75,6 @@ class FakeSaiPipeline {
   PipelineResult sendBypass(
       sai_object_id_t portOrLag,
       std::unique_ptr<folly::IOBuf> packet);
-
-  // Packets and bytes of a SAI counter object bound to a route
-  PipelineQueueCounters& counterStats(sai_object_id_t counter);
 
   const ForwardingDb& forwardingDb();
 
@@ -200,6 +192,8 @@ class FakeSaiPipeline {
       sai_object_id_t port,
       uint8_t queue,
       uint64_t bytes);
+  // Counts a packet on a SAI counter object (COUNTER_ID); no-op for null
+  void countCounter(sai_object_id_t counter, uint64_t bytes);
   uint32_t hashPacket(
       const FwdHash& v4,
       const FwdHash& v6,
@@ -330,7 +324,6 @@ class FakeSaiPipeline {
   folly::F14FastMap<FwdFdbKey, sai_object_id_t, FwdFdbKeyHash> learnedFdb_;
 
   std::deque<LoopedPacket> loopbackQueue_;
-  folly::F14FastMap<sai_object_id_t, PipelineQueueCounters> counterStats_;
 
   // Packets seen by the deterministic 1:N samplers: per port for
   // samplepackets, per session for a mirror session's own sample rate.

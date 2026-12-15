@@ -431,9 +431,6 @@ class FakeAclCounter {
   bool enablePacketCount{false};
   bool enableByteCount{false};
 
-  sai_uint64_t counterPackets{0};
-  sai_uint64_t counterBytes{0};
-
   sai_object_id_t id;
 };
 

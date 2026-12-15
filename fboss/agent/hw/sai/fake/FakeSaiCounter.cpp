@@ -11,7 +11,6 @@
 #include "fboss/agent/hw/sai/fake/FakeSaiCounter.h"
 
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
-#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
 
 extern "C" {
 #include "fboss/agent/hw/sai/api/fake/saifakeextensions.h"
@@ -95,40 +94,14 @@ sai_status_t remove_counter_fn(sai_object_id_t counter_id) {
   return SAI_STATUS_SUCCESS;
 }
 
-namespace {
-uint64_t* pipelineCounter(sai_object_id_t counterId, sai_stat_id_t id) {
-  auto fs = FakeSai::getInstance();
-  if (!fs->dataplaneEnabled) {
-    return nullptr;
-  }
-  auto& counters = fs->pipeline->counterStats(counterId);
-  switch (id) {
-    case SAI_COUNTER_STAT_PACKETS:
-      return &counters.packets;
-    case SAI_COUNTER_STAT_BYTES:
-      return &counters.bytes;
-    default:
-      return nullptr;
-  }
-}
-} // namespace
-
-// Counters come from the dataplane when it is enabled and are 0 otherwise.
 sai_status_t get_counter_stats_ext_fn(
     sai_object_id_t counter_id,
     uint32_t number_of_counters,
     const sai_stat_id_t* counter_ids,
     sai_stats_mode_t mode,
     uint64_t* counters) {
-  for (uint32_t i = 0; i < number_of_counters; ++i) {
-    counters[i] = 0;
-    if (auto* counter = pipelineCounter(counter_id, counter_ids[i])) {
-      counters[i] = *counter;
-      if (mode == SAI_STATS_MODE_READ_AND_CLEAR) {
-        *counter = 0;
-      }
-    }
-  }
+  FakeSai::getInstance()->stats.read(
+      counter_id, number_of_counters, counter_ids, mode, counters);
   return SAI_STATUS_SUCCESS;
 }
 
@@ -149,11 +122,8 @@ sai_status_t clear_counter_stats_fn(
     sai_object_id_t counter_id,
     uint32_t number_of_counters,
     const sai_stat_id_t* counter_ids) {
-  for (uint32_t i = 0; i < number_of_counters; ++i) {
-    if (auto* counter = pipelineCounter(counter_id, counter_ids[i])) {
-      *counter = 0;
-    }
-  }
+  FakeSai::getInstance()->stats.clear(
+      counter_id, number_of_counters, counter_ids);
   return SAI_STATUS_SUCCESS;
 }
 

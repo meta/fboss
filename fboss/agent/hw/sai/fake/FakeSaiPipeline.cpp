@@ -520,8 +520,12 @@ void FakeSaiPipeline::countQueue(
   fs_->stats.add(queueId, SAI_QUEUE_STAT_BYTES, bytes);
 }
 
-PipelineQueueCounters& FakeSaiPipeline::counterStats(sai_object_id_t counter) {
-  return counterStats_[counter];
+void FakeSaiPipeline::countCounter(sai_object_id_t counter, uint64_t bytes) {
+  if (counter == SAI_NULL_OBJECT_ID) {
+    return;
+  }
+  fs_->stats.add(counter, SAI_COUNTER_STAT_PACKETS);
+  fs_->stats.add(counter, SAI_COUNTER_STAT_BYTES, bytes);
 }
 
 PipelineResult FakeSaiPipeline::processPacket(
@@ -873,12 +877,10 @@ FakeSaiPipeline::AclDecision FakeSaiPipeline::evaluateAcls(
         continue;
       }
       if (entry.actionCounterEnable) {
-        auto& counters = fs_->aclCounterManager.map();
-        auto counterIt = counters.find(entry.actionCounterData);
-        if (counterIt != counters.end()) {
-          counterIt->second.counterPackets++;
-          counterIt->second.counterBytes += meta.pktLen;
-        }
+        // ACL counters keep their counts under the counter attribute ids
+        fs_->stats.add(entry.actionCounterData, SAI_ACL_COUNTER_ATTR_PACKETS);
+        fs_->stats.add(
+            entry.actionCounterData, SAI_ACL_COUNTER_ATTR_BYTES, meta.pktLen);
       }
       if (entry.actionPacketActionEnable) {
         switch (entry.actionPacketActionData) {
@@ -1141,11 +1143,7 @@ void FakeSaiPipeline::routeAndForward(
     drop(ctx, "no route");
     return;
   }
-  if (route->counter != SAI_NULL_OBJECT_ID) {
-    auto& counter = counterStats_[route->counter];
-    counter.packets++;
-    counter.bytes += meta.pktLen;
-  }
+  countCounter(route->counter, meta.pktLen);
   if (route->neighborRif != SAI_NULL_OBJECT_ID) {
     routeToNeighbor(
         ctx, std::move(pkt), meta, route->neighborRif, meta.dstIP, false);
