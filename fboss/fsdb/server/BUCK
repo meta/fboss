@@ -25,6 +25,30 @@ cpp_library(
 )
 
 cpp_library(
+    name = "subscription_end_tracker",
+    srcs = [
+        "SubscriptionEndTracker.cpp",
+    ],
+    headers = [
+        "SubscriptionEndTracker.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly:operation_cancelled",
+        "fbsource//xplat/folly:string",
+        "//thrift/lib/cpp/util:enum_utils",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:exception_wrapper",
+        "fbsource//xplat/folly/coro:async_generator",
+        "fbsource//xplat/folly/coro:invoke",
+        "fbsource//xplat/folly/coro:result",
+        "//fboss/fsdb/if:fsdb-cpp2-types",
+        "//fboss/fsdb/if:fsdb_common-cpp2-types",
+        "//thrift/lib/cpp:thrift-core",
+    ],
+)
+
+cpp_library(
     name = "handler",
     srcs = [
         "FsdbConfig.cpp",

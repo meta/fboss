@@ -74,6 +74,23 @@ struct OperSubscriberInfo {
   21: optional string peerAddress;
 }
 
+// Why a subscription stream ended, as recorded by the server.
+enum SubscriptionEndReason {
+  // Client cancelled the stream.
+  CLIENT_CANCELLED = 0,
+  // Stream torn down with no recorded reason, e.g. cancelled between items or
+  // never started.
+  TORN_DOWN = 1,
+  // Server completed the stream.
+  SERVER_CLOSED = 2,
+  // Subscriber fell behind and its serve queue filled up.
+  SERVE_QUEUE_FULL = 3,
+  // ALL_PUBLISHERS_GONE or PUBLISHER_GR_DISCONNECT.
+  PUBLISHERS_GONE = 4,
+  // Any other error.
+  ERROR = 5,
+}
+
 @cpp.Type{template = "folly::F14FastMap"}
 typedef map<
   fsdb_common.PublisherId,

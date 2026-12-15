@@ -19,3 +19,20 @@ cpp_unittest(
         "//fboss/lib/thrift_service_client:thrift-service-client",
     ],
 )
+
+cpp_unittest(
+    name = "subscription_end_tracker_tests",
+    srcs = [
+        "SubscriptionEndTrackerTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly:cancellation_token",
+        "fbsource//xplat/folly:operation_cancelled",
+        "fbsource//xplat/folly/coro:blocking_wait",
+        "fbsource//xplat/folly/coro:task",
+        "fbsource//xplat/folly/coro:with_cancellation",
+        "//fboss/fsdb/server:subscription_end_tracker",
+        "//thrift/lib/cpp/util:enum_utils",
+    ],
+)

@@ -14,6 +14,16 @@ target_link_libraries(fsdb_oper_metadata_tracker
   fsdb_oper_cpp2
 )
 
+add_library(fsdb_subscription_end_tracker
+  fboss/fsdb/server/SubscriptionEndTracker.cpp
+)
+
+target_link_libraries(fsdb_subscription_end_tracker
+  fsdb_common_cpp2
+  fsdb_cpp2
+  Folly::folly
+)
+
 add_library(fsdb_handler
   fboss/fsdb/server/FsdbConfig.cpp
   fboss/fsdb/server/ServiceHandler.cpp
