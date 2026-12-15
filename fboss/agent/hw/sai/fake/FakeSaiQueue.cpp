@@ -9,6 +9,7 @@
  */
 #include "fboss/agent/hw/sai/fake/FakeSaiQueue.h"
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
 
 #include <optional>
 
@@ -156,40 +157,62 @@ sai_status_t get_queue_attribute_fn(
   return SAI_STATUS_SUCCESS;
 }
 
-sai_status_t get_queue_stats_fn(
-    sai_object_id_t /*queeue*/,
-    uint32_t num_of_counters,
-    const sai_stat_id_t* /*counter_ids*/,
-    uint64_t* counters) {
-  for (auto i = 0; i < num_of_counters; ++i) {
-    counters[i] = 0;
+namespace {
+uint64_t* pipelineQueueCounter(sai_object_id_t queueId, sai_stat_id_t id) {
+  auto fs = FakeSai::getInstance();
+  if (!fs->dataplaneEnabled || !fs->queueManager.exists(queueId)) {
+    return nullptr;
   }
-  return SAI_STATUS_SUCCESS;
+  const auto& queue = fs->queueManager.get(queueId);
+  auto& counters = fs->pipeline->queueCounters(queue.port, queue.index);
+  switch (id) {
+    case SAI_QUEUE_STAT_PACKETS:
+      return &counters.packets;
+    case SAI_QUEUE_STAT_BYTES:
+      return &counters.bytes;
+    default:
+      return nullptr;
+  }
 }
+} // namespace
 
-/*
- * In fake sai there isn't a dataplane, so all stats
- * stay at 0. Leverage the corresponding non _ext
- * stats fn to get the stats. If stats are always 0,
- * modes (READ, READ_AND_CLEAR) don't matter
- */
+// Counters come from the dataplane when it is enabled and are 0 otherwise.
 sai_status_t get_queue_stats_ext_fn(
     sai_object_id_t queue,
     uint32_t num_of_counters,
     const sai_stat_id_t* counter_ids,
-    sai_stats_mode_t /*mode*/,
+    sai_stats_mode_t mode,
     uint64_t* counters) {
-  return get_queue_stats_fn(queue, num_of_counters, counter_ids, counters);
+  for (auto i = 0; i < num_of_counters; ++i) {
+    counters[i] = 0;
+    if (auto* counter = pipelineQueueCounter(queue, counter_ids[i])) {
+      counters[i] = *counter;
+      if (mode == SAI_STATS_MODE_READ_AND_CLEAR) {
+        *counter = 0;
+      }
+    }
+  }
+  return SAI_STATUS_SUCCESS;
 }
-/*
- *  noop clear stats API. Since fake doesnt have a
- *  dataplane stats are always set to 0, so
- *  no need to clear them
- */
+
+sai_status_t get_queue_stats_fn(
+    sai_object_id_t queue,
+    uint32_t num_of_counters,
+    const sai_stat_id_t* counter_ids,
+    uint64_t* counters) {
+  return get_queue_stats_ext_fn(
+      queue, num_of_counters, counter_ids, SAI_STATS_MODE_READ, counters);
+}
+
 sai_status_t clear_queue_stats_fn(
-    sai_object_id_t /* queue_id */,
+    sai_object_id_t queue_id,
     uint32_t number_of_counters,
     const sai_stat_id_t* counter_ids) {
+  for (auto i = 0; i < number_of_counters; ++i) {
+    if (auto* counter = pipelineQueueCounter(queue_id, counter_ids[i])) {
+      *counter = 0;
+    }
+  }
   return SAI_STATUS_SUCCESS;
 }
 
