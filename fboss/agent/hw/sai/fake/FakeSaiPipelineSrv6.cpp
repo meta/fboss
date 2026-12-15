@@ -268,7 +268,11 @@ bool FakeSaiPipeline::mySidFlow(
   switch (entry.packetAction) {
     case SAI_PACKET_ACTION_DROP:
     case SAI_PACKET_ACTION_DENY:
-      drop(ctx, "my SID action drop");
+      drop(
+          ctx,
+          "my SID action drop",
+          true,
+          SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
       return true;
     case SAI_PACKET_ACTION_TRAP:
       puntToCpu(ctx, *pkt, meta);
@@ -294,7 +298,11 @@ bool FakeSaiPipeline::mySidFlow(
       srv6BindingEncap(ctx, std::move(pkt), meta, entry);
       break;
     default:
-      drop(ctx, "my SID behavior not modeled");
+      drop(
+          ctx,
+          "my SID behavior not modeled",
+          true,
+          SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
       break;
   }
   return true;
@@ -324,7 +332,11 @@ void FakeSaiPipeline::srv6EndpointShift(
     // End of the uSID carrier: the next carrier comes from the SRH
     uint8_t segmentsLeft = meta.srhSegmentsLeft - 1;
     if (segmentsLeft > meta.srhLastEntry) {
-      drop(ctx, "my SID: segments left beyond last entry");
+      drop(
+          ctx,
+          "my SID: segments left beyond last entry",
+          true,
+          SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
       return;
     }
     auto next = srhSegment(*pkt, meta, segmentsLeft);
@@ -336,13 +348,21 @@ void FakeSaiPipeline::srv6EndpointShift(
   } else if (hasUsd(entry.flavor)) {
     auto inner = stripOuterIPv6(*pkt, meta);
     if (!inner) {
-      drop(ctx, "my SID: USD payload is not IP");
+      drop(
+          ctx,
+          "my SID: USD payload is not IP",
+          true,
+          SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
       return;
     }
     routeAndForward(ctx, std::move(inner), meta);
     return;
   } else {
-    drop(ctx, "my SID: no segment left");
+    drop(
+        ctx,
+        "my SID: no segment left",
+        true,
+        SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
     return;
   }
 
@@ -351,7 +371,11 @@ void FakeSaiPipeline::srv6EndpointShift(
   } else if (entry.behavior == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UN) {
     routeAndForward(ctx, std::move(pkt), meta);
   } else {
-    drop(ctx, "my SID: uA without next hop");
+    drop(
+        ctx,
+        "my SID: uA without next hop",
+        true,
+        SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
   }
 }
 
@@ -363,7 +387,11 @@ void FakeSaiPipeline::srv6DecapAndLookup(
   const auto& db = ctx.db;
   if ((toUint128(meta.dstIP.asV6()) & bitsAfter(entry.prefixLen())) ||
       (meta.hasSrh && meta.srhSegmentsLeft > 0)) {
-    drop(ctx, "my SID: decap SID is not the last segment");
+    drop(
+        ctx,
+        "my SID: decap SID is not the last segment",
+        true,
+        SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
     return;
   }
   const FwdSrv6Tunnel* tunnel = nullptr;
@@ -381,7 +409,11 @@ void FakeSaiPipeline::srv6DecapAndLookup(
   uint8_t outerEcn = meta.ecn;
   auto inner = stripOuterIPv6(*pkt, meta);
   if (!inner) {
-    drop(ctx, "my SID: decap payload is not IP");
+    drop(
+        ctx,
+        "my SID: decap payload is not IP",
+        true,
+        SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
     return;
   }
   uint8_t ttl = tunnel->decapTtlMode == SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL
@@ -426,7 +458,11 @@ void FakeSaiPipeline::srv6BindingEncap(
   uint8_t tclass = (meta.dscp << 2) | meta.ecn;
   auto inner = stripOuterIPv6(*pkt, meta);
   if (!inner) {
-    drop(ctx, "my SID: B6 payload is not IP");
+    drop(
+        ctx,
+        "my SID: B6 payload is not IP",
+        true,
+        SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
     return;
   }
   auto nextHop = pickMember(
@@ -434,7 +470,11 @@ void FakeSaiPipeline::srv6BindingEncap(
       entry.nextHop,
       hashPacket(ctx.db.ecmpHashV4, ctx.db.ecmpHashV6, meta, ctx.ingressPort));
   if (!ctx.db.srv6NextHops.count(nextHop)) {
-    drop(ctx, "my SID: B6 next hop is not an SRv6 SID list");
+    drop(
+        ctx,
+        "my SID: B6 next hop is not an SRv6 SID list",
+        true,
+        SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
     return;
   }
   srv6Encap(ctx, std::move(inner), meta, nextHop, hopLimit, tclass);
