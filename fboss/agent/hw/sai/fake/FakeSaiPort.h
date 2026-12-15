@@ -149,6 +149,22 @@ struct FakePort {
   sai_uint16_t intMetadata{0};
 #endif
   std::function<void()> onGetAttribute; // test-only hook
+
+  // Ports have no cables, so the link comes up only when looped back
+  bool isLoopback() const {
+    bool loopback =
+        internalLoopbackMode != SAI_PORT_INTERNAL_LOOPBACK_MODE_NONE;
+#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
+    loopback = loopback || loopbackMode == SAI_PORT_LOOPBACK_MODE_PHY ||
+        loopbackMode == SAI_PORT_LOOPBACK_MODE_MAC;
+#endif
+    return loopback;
+  }
+  bool linkUp() const {
+    return adminState && isLoopback();
+  }
+  // Last oper status sent through the port state change notification
+  bool reportedLinkUp{false};
 };
 
 struct FakePortSerdes {

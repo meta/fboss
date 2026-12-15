@@ -271,6 +271,10 @@ sai_status_t set_switch_attribute_fn(
           reinterpret_cast<sai_packet_event_notification_fn>(attr->value.ptr);
       break;
     case SAI_SWITCH_ATTR_PORT_STATE_CHANGE_NOTIFY:
+      fs->portStateChangeCallback =
+          reinterpret_cast<sai_port_state_change_notification_fn>(
+              attr->value.ptr);
+      break;
     case SAI_SWITCH_ATTR_TAM_EVENT_NOTIFY:
     case SAI_SWITCH_ATTR_QUEUE_PFC_DEADLOCK_NOTIFY:
     case SAI_SWITCH_ATTR_SWITCH_ASIC_SDK_HEALTH_EVENT_NOTIFY:

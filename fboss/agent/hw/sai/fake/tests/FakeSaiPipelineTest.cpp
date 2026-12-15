@@ -1065,9 +1065,20 @@ struct RxCapture {
   std::condition_variable cv;
   std::vector<std::pair<sai_object_id_t, sai_object_id_t>> punts;
   std::vector<std::pair<folly::MacAddress, sai_object_id_t>> learned;
+  std::vector<std::pair<sai_object_id_t, int32_t>> linkEvents;
 };
 // NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)
 RxCapture* gCapture = nullptr;
+
+void onPortStateChange(
+    uint32_t count,
+    const sai_port_oper_status_notification_t* data) {
+  std::lock_guard<std::mutex> g(gCapture->mutex);
+  for (uint32_t i = 0; i < count; ++i) {
+    gCapture->linkEvents.emplace_back(data[i].port_id, data[i].port_state);
+  }
+  gCapture->cv.notify_all();
+}
 
 void onPacketRx(
     sai_object_id_t /* switch_id */,
@@ -1125,6 +1136,9 @@ class FakeSaiApiIntegrationTest : public FakeSaiPipelineTest {
     switchApi_->set_switch_attribute(kSwitchId, &attr);
     attr.id = SAI_SWITCH_ATTR_FDB_EVENT_NOTIFY;
     attr.value.ptr = reinterpret_cast<void*>(&onFdbEvent);
+    switchApi_->set_switch_attribute(kSwitchId, &attr);
+    attr.id = SAI_SWITCH_ATTR_PORT_STATE_CHANGE_NOTIFY;
+    attr.value.ptr = reinterpret_cast<void*>(&onPortStateChange);
     switchApi_->set_switch_attribute(kSwitchId, &attr);
   }
 
@@ -1206,6 +1220,36 @@ TEST_F(FakeSaiApiIntegrationTest, PortStatsReadAndClear) {
   EXPECT_GT(values[1], 0);
   portApi->get_port_stats(out_, ids.size(), ids.data(), values.data());
   EXPECT_EQ(values[0], 0);
+}
+
+TEST_F(FakeSaiApiIntegrationTest, LinkFollowsLoopbackMode) {
+  auto port = addPort();
+  sai_port_api_t* portApi = nullptr;
+  sai_api_query(SAI_API_PORT, reinterpret_cast<void**>(&portApi));
+  auto operStatus = [&] {
+    sai_attribute_t attr;
+    attr.id = SAI_PORT_ATTR_OPER_STATUS;
+    portApi->get_port_attribute(port, 1, &attr);
+    return attr.value.s32;
+  };
+  auto setLoopback = [&](sai_port_loopback_mode_t mode) {
+    sai_attribute_t attr;
+    attr.id = SAI_PORT_ATTR_LOOPBACK_MODE;
+    attr.value.s32 = mode;
+    portApi->set_port_attribute(port, &attr);
+  };
+  EXPECT_EQ(operStatus(), SAI_PORT_OPER_STATUS_DOWN);
+
+  setLoopback(SAI_PORT_LOOPBACK_MODE_PHY);
+  EXPECT_EQ(operStatus(), SAI_PORT_OPER_STATUS_UP);
+  setLoopback(SAI_PORT_LOOPBACK_MODE_NONE);
+  EXPECT_EQ(operStatus(), SAI_PORT_OPER_STATUS_DOWN);
+
+  const std::vector<std::pair<sai_object_id_t, int32_t>> expected{
+      {port, SAI_PORT_OPER_STATUS_UP}, {port, SAI_PORT_OPER_STATUS_DOWN}};
+  ASSERT_TRUE(
+      waitFor(capture_, [&] { return capture_.linkEvents.size() == 2; }));
+  EXPECT_EQ(capture_.linkEvents, expected);
 }
 
 TEST_F(FakeSaiApiIntegrationTest, FdbLearnDeliveredViaCallback) {

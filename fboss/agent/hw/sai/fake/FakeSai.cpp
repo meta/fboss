@@ -102,6 +102,26 @@ void FakeSai::shutdownDataplane() {
   pipeline.reset();
 }
 
+void FakeSai::syncPortLinkState(sai_object_id_t portId) {
+  if (!dataplaneEnabled) {
+    return;
+  }
+  auto& port = portManager.get(portId);
+  bool up = port.linkUp();
+  if (up == port.reportedLinkUp) {
+    return;
+  }
+  port.reportedLinkUp = up;
+  if (!notificationThread || !portStateChangeCallback) {
+    return;
+  }
+  sai_port_oper_status_notification_t data{};
+  data.port_id = portId;
+  data.port_state = up ? SAI_PORT_OPER_STATUS_UP : SAI_PORT_OPER_STATUS_DOWN;
+  notificationThread->getEventBase()->runInEventBaseThread(
+      [callback = portStateChangeCallback, data]() { callback(1, &data); });
+}
+
 void FakeSai::deliverNotifications(
     sai_object_id_t switchId,
     PipelineResult result) {

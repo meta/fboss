@@ -540,6 +540,7 @@ sai_status_t create_port_fn(
   if (fabricSystemPort.has_value()) {
     port.fabricSystemPort = fabricSystemPort.value();
   }
+  fs->syncPortLinkState(*port_id);
 
   return SAI_STATUS_SUCCESS;
 }
@@ -1001,6 +1002,7 @@ sai_status_t set_port_attribute_fn(
       res = SAI_STATUS_INVALID_PARAMETER;
       break;
   }
+  fs->syncPortLinkState(port_id);
   return res;
 }
 
@@ -1135,7 +1137,9 @@ sai_status_t get_port_attribute_fn(
         attr->value.u32 = port.metadata;
         break;
       case SAI_PORT_ATTR_OPER_STATUS:
-        attr->value.s32 = SAI_PORT_OPER_STATUS_UP;
+        attr->value.s32 = !fs->dataplaneEnabled || port.linkUp()
+            ? SAI_PORT_OPER_STATUS_UP
+            : SAI_PORT_OPER_STATUS_DOWN;
         break;
       case SAI_PORT_ATTR_QOS_DSCP_TO_TC_MAP:
         attr->value.oid = port.qosDscpToTcMap;

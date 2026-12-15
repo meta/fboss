@@ -71,6 +71,7 @@ struct FakeSai {
   bool dataplaneEnabled{false};
   sai_packet_event_notification_fn packetRxCallback{nullptr};
   sai_fdb_event_notification_fn fdbEventCallback{nullptr};
+  sai_port_state_change_notification_fn portStateChangeCallback{nullptr};
   // Bumped by every SAI call that changes forwarding state, so the dataplane
   // knows to recompile its tables before the next packet.
   uint64_t forwardingGeneration{0};
@@ -84,6 +85,8 @@ struct FakeSai {
   void initDataplane();
   void shutdownDataplane();
   void deliverNotifications(sai_object_id_t switchId, PipelineResult result);
+  // Reports a port's oper status change once the dataplane is enabled
+  void syncPortLinkState(sai_object_id_t portId);
 
   FakeAclTableGroupManager aclTableGroupManager;
   FakeAclEntryManager aclEntryManager;

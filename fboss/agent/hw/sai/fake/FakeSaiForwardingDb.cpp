@@ -69,13 +69,7 @@ void compilePortsAndLags(ForwardingDb& db, const FakeSai& fs) {
     auto& fwd = db.ports[portId];
     fwd.adminState = port.adminState;
     fwd.pvid = port.vlanId;
-    fwd.loopback =
-        port.internalLoopbackMode != SAI_PORT_INTERNAL_LOOPBACK_MODE_NONE;
-#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
-    fwd.loopback = fwd.loopback ||
-        port.loopbackMode == SAI_PORT_LOOPBACK_MODE_PHY ||
-        port.loopbackMode == SAI_PORT_LOOPBACK_MODE_MAC;
-#endif
+    fwd.loopback = port.isLoopback();
     fwd.mtu = port.mtu;
     fwd.disableTtlDecrement = port.disableTtlDecrement;
     fwd.userMeta = port.metadata;
