@@ -254,11 +254,11 @@ RetType CmdShowLldp::createModel(
               apache::thrift::get_pointer(entry.localPortName())) {
         lldpDetails.localPort() = *localPortName;
       }
-      lldpDetails.systemName() = apache::thrift::get_pointer(entry.systemName())
+      lldpDetails.systemName() = entry.systemName().has_value()
           ? *apache::thrift::get_pointer(entry.systemName())
           : entry.printableChassisId().value();
       lldpDetails.remotePort() = entry.printablePortId().value();
-      if (apache::thrift::get_pointer(entry.systemDescription())) {
+      if (entry.systemDescription().has_value()) {
         lldpDetails.remotePlatform() =
             *apache::thrift::get_pointer(entry.systemDescription());
       }
