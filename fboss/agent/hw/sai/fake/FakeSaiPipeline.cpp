@@ -675,7 +675,7 @@ void FakeSaiPipeline::countIngress(
     sai_object_id_t port,
     const PacketMetadata& meta) {
   auto& counters = portCounters_[port];
-  counters.inOctets += meta.pktLen;
+  counters.inOctets += meta.pktLen + kFcsBytes;
   if (meta.dstMac.isBroadcast()) {
     counters.inBroadcastPkts++;
   } else if (meta.dstMac.isMulticast()) {
@@ -1417,8 +1417,7 @@ void FakeSaiPipeline::portEgress(
   }
 
   const auto& egressPort = portIt->second;
-  constexpr size_t kFcsLen = 4;
-  if (egressPort.mtu != 0 && meta.pktLen + kFcsLen > egressPort.mtu) {
+  if (egressPort.mtu != 0 && meta.pktLen + kFcsBytes > egressPort.mtu) {
     counters.outDiscards++;
     drop(ctx, "port MTU exceeded", false);
     return;
@@ -1436,7 +1435,7 @@ void FakeSaiPipeline::portEgress(
   queueStats.packets++;
   queueStats.bytes += meta.pktLen;
 
-  counters.outOctets += meta.pktLen;
+  counters.outOctets += meta.pktLen + kFcsBytes;
   if (meta.dstMac.isBroadcast()) {
     counters.outBroadcastPkts++;
   } else if (meta.dstMac.isMulticast()) {

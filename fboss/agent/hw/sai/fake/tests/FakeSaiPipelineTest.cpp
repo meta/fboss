@@ -1238,7 +1238,8 @@ TEST_F(FakeSaiApiIntegrationTest, PortStatsReadAndClear) {
       SAI_STATS_MODE_READ_AND_CLEAR,
       values.data());
   EXPECT_EQ(values[0], 1);
-  EXPECT_GT(values[1], 0);
+  // Octet counters include the 4 byte FCS
+  EXPECT_EQ(values[1], Pkt{}.build()->computeChainDataLength() + 4);
   portApi->get_port_stats(out_, ids.size(), ids.data(), values.data());
   EXPECT_EQ(values[0], 0);
 }

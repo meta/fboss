@@ -106,6 +106,8 @@ class FakeSaiPipeline {
   // per call are bounded.
   static constexpr int kMaxLoopbackDepth = 300;
   static constexpr size_t kMaxLoopbackPackets = 4096;
+  // Packets carry no FCS, but port octet counters include it
+  static constexpr uint64_t kFcsBytes = 4;
 
  private:
   struct Context;
