@@ -849,6 +849,24 @@ TEST_F(FakeSaiPipelineTest, IngressAclDropCountsAndPriority) {
   EXPECT_EQ(rx(in_, https).egress.size(), 1);
 }
 
+TEST_F(FakeSaiPipelineTest, AclMatchesEtherType) {
+  setupRouted();
+  auto table = addAclTable();
+  auto& deny = addAclEntry(table, 100);
+  deny.fieldEtherTypeEnable = true;
+  deny.fieldEtherTypeData = 0x86DD;
+  deny.fieldEtherTypeMask = 0xFFFF;
+  deny.actionPacketActionEnable = true;
+  deny.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+
+  EXPECT_EQ(rx(in_, Pkt{}).egress.size(), 1);
+  Pkt v6;
+  v6.etherType = 0x86DD;
+  v6.srcIp = folly::IPAddress("2001:db8::1");
+  v6.dstIp = folly::IPAddress("2001:db8:2::1");
+  EXPECT_TRUE(rx(in_, v6).egress.empty());
+}
+
 TEST_F(FakeSaiPipelineTest, AclTrapUsesUserTrapAndCopyForwards) {
   setupRouted();
   auto table = addAclTable();

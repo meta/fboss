@@ -358,6 +358,10 @@ bool aclEntryMatches(
             meta.icmpCode, e.fieldIcmpV6CodeData, e.fieldIcmpV6CodeMask))) {
     return false;
   }
+  if (e.fieldEtherTypeEnable &&
+      !maskedEq(meta.etherType, e.fieldEtherTypeData, e.fieldEtherTypeMask)) {
+    return false;
+  }
   if (e.fieldDscpEnable &&
       !((meta.isIPv4 || meta.isIPv6) &&
         maskedEq(meta.dscp, e.fieldDscpData, e.fieldDscpMask))) {
