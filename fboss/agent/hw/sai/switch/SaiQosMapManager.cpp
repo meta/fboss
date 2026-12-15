@@ -60,6 +60,12 @@ std::shared_ptr<SaiQosMap> SaiQosMapManager::setExpToTcQosMap(
   std::vector<sai_qos_map_t> mapToValueList;
   const auto& newExpMap = qosPolicy->getExpMap();
   const auto& entries = newExpMap->cref<switch_state_tags::from>();
+  if (entries->empty()) {
+    // Some SAIs reject an MPLS_EXP_TO_TC qos map with an empty list (the
+    // Broadcom DNX SAI returns SAI_STATUS_INSUFFICIENT_RESOURCES on Qumran4D).
+    // SaiSwitchManager::setQosPolicy already treats a null map as no map.
+    return nullptr;
+  }
   mapToValueList.reserve(entries->size());
   for (const auto& entry : std::as_const(*entries)) {
     sai_qos_map_t mapping{};
@@ -86,6 +92,9 @@ std::shared_ptr<SaiQosMap> SaiQosMapManager::setTcToExpQosMap(
   std::vector<sai_qos_map_t> mapToValueList;
   const auto& newExpMap = qosPolicy->getExpMap();
   const auto& entries = newExpMap->cref<switch_state_tags::to>();
+  if (entries->empty()) {
+    return nullptr;
+  }
   mapToValueList.reserve(entries->size());
   for (const auto& entry : std::as_const(*entries)) {
     sai_qos_map_t mapping{};
