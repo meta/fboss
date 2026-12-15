@@ -308,6 +308,12 @@ class FakeSaiPipeline {
       std::unique_ptr<folly::IOBuf> pkt,
       PacketMetadata& meta,
       const FwdMySid& entry);
+  // uDT46
+  void srv6DecapAndLookup(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdMySid& entry);
 
   FakeSai* fs_;
   ForwardingDbManager fwdDbMgr_;

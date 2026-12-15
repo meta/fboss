@@ -285,6 +285,11 @@ bool FakeSaiPipeline::mySidFlow(
     case SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UA:
       srv6EndpointShift(ctx, std::move(pkt), meta, entry);
       break;
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 1)
+    case SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UDT46:
+      srv6DecapAndLookup(ctx, std::move(pkt), meta, entry);
+      break;
+#endif
     default:
       drop(ctx, "my SID behavior not modeled");
       break;
@@ -340,6 +345,57 @@ void FakeSaiPipeline::srv6EndpointShift(
   } else {
     drop(ctx, "my SID: uA without next hop");
   }
+}
+
+void FakeSaiPipeline::srv6DecapAndLookup(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    const FwdMySid& entry) {
+  const auto& db = ctx.db;
+  if ((toUint128(meta.dstIP.asV6()) & bitsAfter(entry.prefixLen())) ||
+      (meta.hasSrh && meta.srhSegmentsLeft > 0)) {
+    drop(ctx, "my SID: decap SID is not the last segment");
+    return;
+  }
+  const FwdSrv6Tunnel* tunnel = nullptr;
+  if (auto tunnelIt = db.srv6Tunnels.find(entry.tunnel);
+      tunnelIt != db.srv6Tunnels.end()) {
+    tunnel = &tunnelIt->second;
+  }
+  FwdSrv6Tunnel defaults;
+  if (!tunnel) {
+    tunnel = &defaults;
+  }
+
+  uint8_t outerTtl = meta.ttl;
+  uint8_t outerDscp = meta.dscp;
+  uint8_t outerEcn = meta.ecn;
+  auto inner = stripOuterIPv6(*pkt, meta);
+  if (!inner) {
+    drop(ctx, "my SID: decap payload is not IP");
+    return;
+  }
+  uint8_t ttl = tunnel->decapTtlMode == SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL
+      ? outerTtl
+      : meta.ttl;
+  uint8_t dscp = tunnel->decapDscpMode == SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL
+      ? outerDscp
+      : meta.dscp;
+  uint8_t ecn = meta.ecn;
+  if (tunnel->decapEcnMode == SAI_TUNNEL_DECAP_ECN_MODE_COPY_FROM_OUTER) {
+    ecn = outerEcn;
+  } else if (outerEcn == 0x03 && ecn != 0) {
+    ecn = 0x03;
+  }
+  writeTtlAndTos(*inner, meta, ttl, dscp, ecn);
+
+  auto mapIt = db.dscpToTc.find(tunnel->decapDscpToTcMap);
+  if (mapIt != db.dscpToTc.end()) {
+    ctx.tc = mapIt->second[dscp & 0x3F];
+  }
+  ctx.vrOverride = entry.vrf;
+  routeAndForward(ctx, std::move(inner), meta);
 }
 void FakeSaiPipeline::srv6EncapFlow(
     Context& ctx,

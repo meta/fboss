@@ -2986,6 +2986,57 @@ TEST_F(FakeSaiSrv6Test, UaLastUsidTakesNextSegmentWithPsp) {
   EXPECT_EQ(l3Bytes(*innerFrame(pkt)), l3Bytes(*inner.build()));
 }
 
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 1)
+TEST_F(FakeSaiSrv6Test, Udt46DecapsIntoVrf) {
+  auto decapTunnel = fs_->tunnelManager.create(
+      SAI_TUNNEL_TYPE_SRV6,
+      sai_object_id_t{SAI_NULL_OBJECT_ID},
+      sai_object_id_t{SAI_NULL_OBJECT_ID},
+      std::optional<sai_tunnel_ttl_mode_t>(),
+      std::optional<sai_tunnel_dscp_mode_t>(),
+      std::optional<sai_tunnel_decap_ecn_mode_t>());
+  fs_->tunnelManager.get(decapTunnel).ecnMode =
+      SAI_TUNNEL_DECAP_ECN_MODE_COPY_FROM_OUTER;
+  addMySid(
+      "3001:db8:7fff::",
+      0,
+      16,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UDT46,
+      SAI_NULL_OBJECT_ID,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_NONE,
+      SAI_PACKET_ACTION_FORWARD,
+      decapTunnel);
+  Pkt inner;
+  inner.dscp = 42;
+  inner.ttl = 64;
+  auto result =
+      rx(in_,
+         srv6Frame(
+             inner,
+             folly::IPAddressV6("3001:db8:7fff::"),
+             {},
+             0,
+             24,
+             (24 << 2) | 3));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  auto meta = parsePacket(pkt);
+  EXPECT_TRUE(meta.isIPv4);
+  EXPECT_EQ(meta.dstIP, inner.dstIp);
+  // Uniform decap: TTL and DSCP come from the outer header
+  EXPECT_EQ(meta.ttl, 23);
+  EXPECT_EQ(meta.dscp, 24);
+  EXPECT_EQ(meta.ecn, 3);
+  EXPECT_TRUE(ipv4ChecksumValid(pkt, meta.l3Offset));
+
+  result = rx(in_, srv6Frame(inner, folly::IPAddressV6("3001:db8:7fff:1:2::")));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "my SID: decap SID is not the last segment");
+}
+#endif
+
 TEST_F(FakeSaiSrv6Test, MySidDropActionAndUnclaimedSid) {
   addMySid(
       "fdad:ffff:1::",
