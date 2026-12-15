@@ -65,7 +65,10 @@ class FakeCounter {
   std::vector<int8_t> labelExtended_;
 };
 
-using FakeCounterManager = FakeManager<sai_object_id_t, FakeCounter>;
+using FakeCounterManager = FakeManager<
+    sai_object_id_t,
+    FakeCounter,
+    fakeOidBase(SAI_OBJECT_TYPE_COUNTER)>;
 
 void populate_counter_api(sai_counter_api_t** counter_api);
 
