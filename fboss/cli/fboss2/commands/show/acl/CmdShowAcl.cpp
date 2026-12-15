@@ -199,55 +199,55 @@ RetType CmdShowAcl::createModel(
         aclDetails.dstIpPrefixLength() =
             folly::copy(entry.dstIpPrefixLength().value());
       }
-      if (apache::thrift::get_pointer(entry.proto())) {
+      if (entry.proto().has_value()) {
         aclDetails.proto() =
             static_cast<int16_t>(*apache::thrift::get_pointer(entry.proto()));
       }
-      if (apache::thrift::get_pointer(entry.srcPort())) {
+      if (entry.srcPort().has_value()) {
         aclDetails.srcPort() = *apache::thrift::get_pointer(entry.srcPort());
       }
-      if (apache::thrift::get_pointer(entry.dstPort())) {
+      if (entry.dstPort().has_value()) {
         aclDetails.dstPort() = *apache::thrift::get_pointer(entry.dstPort());
       }
-      if (apache::thrift::get_pointer(entry.ipFrag())) {
+      if (entry.ipFrag().has_value()) {
         aclDetails.ipFrag() =
             static_cast<int16_t>(*apache::thrift::get_pointer(entry.ipFrag()));
       }
-      if (apache::thrift::get_pointer(entry.dscp())) {
+      if (entry.dscp().has_value()) {
         aclDetails.dscp() =
             static_cast<int16_t>(*apache::thrift::get_pointer(entry.dscp()));
       }
-      if (apache::thrift::get_pointer(entry.ipType())) {
+      if (entry.ipType().has_value()) {
         aclDetails.ipType() =
             static_cast<int16_t>(*apache::thrift::get_pointer(entry.ipType()));
       }
-      if (apache::thrift::get_pointer(entry.icmpType())) {
+      if (entry.icmpType().has_value()) {
         aclDetails.icmpType() = static_cast<int16_t>(
             *apache::thrift::get_pointer(entry.icmpType()));
       }
-      if (apache::thrift::get_pointer(entry.icmpCode())) {
+      if (entry.icmpCode().has_value()) {
         aclDetails.icmpCode() = static_cast<int16_t>(
             *apache::thrift::get_pointer(entry.icmpCode()));
       }
-      if (apache::thrift::get_pointer(entry.ttl())) {
+      if (entry.ttl().has_value()) {
         aclDetails.ttl() = *apache::thrift::get_pointer(entry.ttl());
       }
-      if (apache::thrift::get_pointer(entry.l4SrcPort())) {
+      if (entry.l4SrcPort().has_value()) {
         aclDetails.l4SrcPort() =
             *apache::thrift::get_pointer(entry.l4SrcPort());
       }
-      if (apache::thrift::get_pointer(entry.l4DstPort())) {
+      if (entry.l4DstPort().has_value()) {
         aclDetails.l4DstPort() =
             *apache::thrift::get_pointer(entry.l4DstPort());
       }
-      if (apache::thrift::get_pointer(entry.dstMac())) {
+      if (entry.dstMac().has_value()) {
         aclDetails.dstMac() = *apache::thrift::get_pointer(entry.dstMac());
       }
-      if (apache::thrift::get_pointer(entry.lookupClassL2())) {
+      if (entry.lookupClassL2().has_value()) {
         aclDetails.lookupClassL2() = static_cast<int16_t>(
             *apache::thrift::get_pointer(entry.lookupClassL2()));
       }
-      if (apache::thrift::get_pointer(entry.lookupClassPort())) {
+      if (entry.lookupClassPort().has_value()) {
         aclDetails.lookupClassPort() = utils::getAclLookupClassPortStr(
             entry.lookupClassPort().to_optional());
       }
@@ -282,7 +282,7 @@ RetType CmdShowAcl::createModel(
         }
       }
       aclDetails.actionType() = entry.actionType().value();
-      if (apache::thrift::get_pointer(entry.enabled())) {
+      if (entry.enabled().has_value()) {
         aclDetails.enabled() = *apache::thrift::get_pointer(entry.enabled());
       }
       model.aclTableEntries()[aclTableName].push_back(aclDetails);
