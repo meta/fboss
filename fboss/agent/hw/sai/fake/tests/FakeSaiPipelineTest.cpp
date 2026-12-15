@@ -2597,6 +2597,9 @@ TEST_F(FakeSaiTunnelTest, AclRedirectToEncapNextHop) {
 
 namespace {
 
+const folly::IPAddressV6 kTunnelSrc{"2001:db8::1"};
+const std::string kUnderlayNbr{"fe80::2"};
+
 // Wraps the IP packet of inner in an outer IPv6 header and optional SRH.
 std::unique_ptr<folly::IOBuf> srv6Frame(
     const Pkt& inner,
@@ -2655,6 +2658,14 @@ std::unique_ptr<folly::IOBuf> innerFrame(const folly::IOBuf& pkt) {
   return folly::IOBuf::copyBuffer(b.data(), b.size());
 }
 
+uint32_t flowLabel(const folly::IOBuf& pkt) {
+  auto meta = parsePacket(pkt);
+  auto copy = pkt.clone();
+  copy->coalesce();
+  const uint8_t* l3 = copy->data() + meta.l3Offset;
+  return ((l3[1] & 0x0F) << 16) | (l3[2] << 8) | l3[3];
+}
+
 } // namespace
 
 TEST_F(FakeSaiPipelineTest, ParseSrh) {
@@ -2679,3 +2690,165 @@ TEST_F(FakeSaiPipelineTest, ParseSrh) {
   EXPECT_EQ(srhSegment(*frame, meta, 1), first);
   EXPECT_EQ(parsePacket(*innerFrame(*frame)).dstIP, inner.dstIp);
 }
+
+#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
+
+class FakeSaiSrv6Test : public FakeSaiPipelineTest {
+ protected:
+  // Routed setup plus an IPv6 link-local underlay next hop out of out_.
+  void SetUp() override {
+    FakeSaiPipelineTest::SetUp();
+    setupRouted();
+    addNeighbor(outRif_, kUnderlayNbr);
+    underlayNh_ = addNextHop(outRif_, kUnderlayNbr);
+    tunnel_ = addSrv6Tunnel(outRif_);
+  }
+
+  PipelineResult rx(sai_object_id_t port, std::unique_ptr<folly::IOBuf> pkt) {
+    return pipeline().processPacket(port, std::move(pkt));
+  }
+  using FakeSaiPipelineTest::rx;
+
+  sai_object_id_t addSrv6Tunnel(sai_object_id_t underlayRif) {
+    auto tunnel = fs_->tunnelManager.create(
+        SAI_TUNNEL_TYPE_SRV6,
+        underlayRif,
+        sai_object_id_t{SAI_NULL_OBJECT_ID},
+        std::optional<sai_tunnel_ttl_mode_t>(),
+        std::optional<sai_tunnel_dscp_mode_t>(),
+        std::optional<sai_tunnel_decap_ecn_mode_t>());
+    auto& t = fs_->tunnelManager.get(tunnel);
+    t.encapSrcIp = saiIpV6(folly::IPAddress(kTunnelSrc));
+    t.encapTtlMode = SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL;
+    t.encapDscpMode = SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL;
+    fs_->markForwardingDbDirty();
+    return tunnel;
+  }
+
+  sai_object_id_t addSidList(
+      const std::vector<std::string>& sids,
+      sai_object_id_t underlayNextHop,
+      sai_int32_t type = SAI_SRV6_SIDLIST_TYPE_ENCAPS_RED) {
+    std::vector<std::array<uint8_t, 16>> segments;
+    segments.reserve(sids.size());
+    for (const auto& sid : sids) {
+      segments.push_back(folly::IPAddressV6(sid).toByteArray());
+    }
+    auto sidList = fs_->srv6SidListManager.create(
+        type, std::move(segments), underlayNextHop);
+    fs_->markForwardingDbDirty();
+    return sidList;
+  }
+
+  sai_object_id_t addSrv6NextHop(
+      sai_object_id_t sidList,
+      sai_object_id_t tunnel) {
+    auto nh = fs_->nextHopManager.create(
+        SAI_NEXT_HOP_TYPE_SRV6_SIDLIST,
+        folly::IPAddress("::"),
+        sai_object_id_t{SAI_NULL_OBJECT_ID},
+        std::vector<sai_uint32_t>{},
+        false);
+    auto& nextHop = fs_->nextHopManager.get(nh);
+    nextHop.tunnelId = tunnel;
+    nextHop.srv6SidlistId = sidList;
+    fs_->markForwardingDbDirty();
+    return nh;
+  }
+
+  // SRv6 next hop over tunnel_ whose SID list resolves to underlayNh_
+  sai_object_id_t addSrv6Path(const std::vector<std::string>& sids) {
+    return addSrv6NextHop(addSidList(sids, underlayNh_), tunnel_);
+  }
+
+  // Keyed as SaiSrv6MySidManager does: 32-bit block, node or function len.
+  void addMySid(
+      const std::string& sid,
+      uint8_t nodeLen,
+      uint8_t functionLen,
+      sai_int32_t behavior,
+      sai_object_id_t nextHop,
+      sai_int32_t flavor = SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_NONE,
+      sai_int32_t action = SAI_PACKET_ACTION_FORWARD,
+      sai_object_id_t tunnel = SAI_NULL_OBJECT_ID) {
+    sai_my_sid_entry_t entry{};
+    entry.switch_id = kSwitchId;
+    entry.vr_id = kVr;
+    entry.locator_block_len = 32;
+    entry.locator_node_len = nodeLen;
+    entry.function_len = functionLen;
+    entry.args_len = 0;
+    auto bytes = folly::IPAddressV6(sid).toByteArray();
+    for (size_t i = 0; i < bytes.size(); ++i) {
+      entry.sid[i] = bytes[i];
+    }
+    FakeSaiMySidEntry key(entry);
+    fs_->mySidEntryManager.create(key);
+    auto& attrs = fs_->mySidEntryManager.get(key);
+    attrs.endpointBehavior = behavior;
+    attrs.endpointBehaviorFlavor = flavor;
+    attrs.nextHopId = nextHop;
+    attrs.vrf = kVr;
+    attrs.packetAction = action;
+    attrs.tunnelId = tunnel;
+    fs_->markForwardingDbDirty();
+  }
+
+  sai_object_id_t underlayNh_{}, tunnel_{};
+};
+
+TEST_F(FakeSaiSrv6Test, EncapSingleSidHasNoSrh) {
+  addRoute("100.0.0.0/24", addSrv6Path({"3001:db8:1:2:3:4:5:6"}));
+  Pkt p;
+  p.dstIp = folly::IPAddress("100.0.0.1");
+  p.ttl = 24;
+  p.dscp = 42;
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  auto outer = parsePacket(pkt);
+  EXPECT_TRUE(outer.isIPv6);
+  EXPECT_FALSE(outer.hasSrh);
+  EXPECT_EQ(outer.ipProto, 4);
+  EXPECT_EQ(outer.dstMac, kNbrMac);
+  EXPECT_EQ(outer.srcIP, folly::IPAddress(kTunnelSrc));
+  EXPECT_EQ(outer.dstIP, folly::IPAddress("3001:db8:1:2:3:4:5:6"));
+  // Uniform: outer copies the decremented inner TTL and the inner DSCP
+  EXPECT_EQ(outer.ttl, 23);
+  EXPECT_EQ(outer.dscp, 42);
+  EXPECT_NE(flowLabel(pkt), 0);
+  auto innerBuf = innerFrame(pkt);
+  auto inner = parsePacket(*innerBuf);
+  EXPECT_EQ(inner.dstIP, p.dstIp);
+  EXPECT_EQ(inner.ttl, 23);
+  EXPECT_TRUE(ipv4ChecksumValid(*innerBuf, inner.l3Offset));
+}
+
+TEST_F(FakeSaiSrv6Test, EncapMultiSidAddsReducedSrh) {
+  addRoute(
+      "2800:2::/64",
+      addSrv6Path({"3001:db8:1::", "3001:db8:2::", "3001:db8:3::"}));
+  Pkt p;
+  p.etherType = 0x86DD;
+  p.srcIp = folly::IPAddress("1::10");
+  p.dstIp = folly::IPAddress("2800:2::1");
+  p.ttl = 24;
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  const auto& pkt = *result.egress[0].packet;
+  auto outer = parsePacket(pkt);
+  EXPECT_EQ(outer.dstIP, folly::IPAddress("3001:db8:1::"));
+  ASSERT_TRUE(outer.hasSrh);
+  EXPECT_EQ(outer.ipProto, 43);
+  EXPECT_EQ(outer.payloadProto(), 41);
+  EXPECT_EQ(outer.srhSegmentsLeft, 2);
+  EXPECT_EQ(outer.srhLastEntry, 1);
+  EXPECT_EQ(srhSegment(pkt, outer, 0), folly::IPAddressV6("3001:db8:3::"));
+  EXPECT_EQ(srhSegment(pkt, outer, 1), folly::IPAddressV6("3001:db8:2::"));
+  auto inner = parsePacket(*innerFrame(pkt));
+  EXPECT_EQ(inner.dstIP, p.dstIp);
+  EXPECT_EQ(inner.ttl, 23);
+}
+
+#endif
