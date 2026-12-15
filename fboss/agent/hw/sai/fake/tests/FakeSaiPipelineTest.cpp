@@ -1243,6 +1243,20 @@ TEST_F(FakeSaiApiIntegrationTest, PortStatsReadAndClear) {
   EXPECT_EQ(values[0], 0);
 }
 
+TEST_F(FakeSaiApiIntegrationTest, EtherStatsCountUnicast) {
+  setupRouted();
+  rx(in_, Pkt{});
+  sai_port_api_t* portApi = nullptr;
+  sai_api_query(SAI_API_PORT, reinterpret_cast<void**>(&portApi));
+  auto read = [&](sai_object_id_t port, sai_stat_id_t id) {
+    uint64_t value = 0;
+    portApi->get_port_stats(port, 1, &id, &value);
+    return value;
+  };
+  EXPECT_EQ(read(in_, SAI_PORT_STAT_ETHER_STATS_RX_NO_ERRORS), 1);
+  EXPECT_EQ(read(out_, SAI_PORT_STAT_ETHER_STATS_TX_NO_ERRORS), 1);
+}
+
 TEST_F(FakeSaiApiIntegrationTest, LinkFollowsLoopbackMode) {
   auto port = addPort();
   sai_port_api_t* portApi = nullptr;

@@ -1525,6 +1525,9 @@ uint64_t* pipelinePortCounter(
     case SAI_PORT_STAT_IF_IN_OCTETS:
       return &counters.inOctets;
     case SAI_PORT_STAT_IF_IN_UCAST_PKTS:
+    // FBOSS reads unicast counts from the ether stats when the ASIC
+    // supports SAI_PORT_ETHER_STATS, as the fake ASIC does
+    case SAI_PORT_STAT_ETHER_STATS_RX_NO_ERRORS:
       return &counters.inUcastPkts;
     case SAI_PORT_STAT_IF_IN_MULTICAST_PKTS:
       return &counters.inMulticastPkts;
@@ -1535,6 +1538,7 @@ uint64_t* pipelinePortCounter(
     case SAI_PORT_STAT_IF_OUT_OCTETS:
       return &counters.outOctets;
     case SAI_PORT_STAT_IF_OUT_UCAST_PKTS:
+    case SAI_PORT_STAT_ETHER_STATS_TX_NO_ERRORS:
       return &counters.outUcastPkts;
     case SAI_PORT_STAT_IF_OUT_MULTICAST_PKTS:
       return &counters.outMulticastPkts;
