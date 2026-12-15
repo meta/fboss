@@ -315,11 +315,13 @@ bool HwTestThriftHandler::verifyPGSettings(int portId, bool pfcEnabled) {
     const auto bufferPool =
         pgConfig->cref<switch_state_tags::bufferPoolConfig>();
     {
-      auto want = bufferPool->cref<common_if_tags::headroomBytes>()->cref() *
+      auto headroom =
+          bufferPool->cref<common_if_tags::headroomBytes>()->cref() *
           static_cast<const SaiSwitch*>(hwSwitch_)
               ->getPlatform()
               ->getAsic()
               ->getNumMemoryBuffers();
+      auto want = platform->getAsic()->alignBufferBytes(headroom);
       auto got = SaiApiTable::getInstance()->bufferApi().getAttribute(
           static_cast<const SaiSwitch*>(hwSwitch_)
               ->managerTable()
@@ -345,7 +347,8 @@ bool HwTestThriftHandler::verifyPGSettings(int portId, bool pfcEnabled) {
                 ->getPlatform()
                 ->getAsic()
                 ->getNumMemoryBuffers();
-        want += shared + reserved;
+        want =
+            platform->getAsic()->alignBufferBytes(headroom + shared + reserved);
         got = SaiApiTable::getInstance()->bufferApi().getAttribute(
             static_cast<const SaiSwitch*>(hwSwitch_)
                 ->managerTable()
