@@ -1,3 +1,0 @@
-"Test Case","Platform","ASIC SDK","Status","Result Time"
-"warm_boot.AgentEnsembleEmptyLinkTest.CheckInit","tahansb800bc_fp_only","14.2.0.0_odp","PASSED","2026-12-07T20:47:24Z"
-"cold_boot.AgentEnsembleEmptyLinkTest.CheckInit","tahansb800bc_fp_only","14.2.0.0_odp","PASSED","2026-12-07T20:47:21Z"

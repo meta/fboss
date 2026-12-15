@@ -1,4 +1,4 @@
 "Test Case","Platform","Status","Result Time"
-"FanSensorFsdbIntegrationTests.sensorUpdate","montblanc","PASSED","2026-12-12T00:27:07Z"
-"FanSensorFsdbIntegrationTests.qsfpSync","montblanc","PASSED","2026-12-12T00:26:55Z"
-"FanSensorFsdbIntegrationTests.fsdbRestart","montblanc","PASSED","2026-12-12T00:26:32Z"
+"FanSensorFsdbIntegrationTests.sensorUpdate","montblanc","PASSED","2026-12-15T00:20:50Z"
+"FanSensorFsdbIntegrationTests.qsfpSync","montblanc","PASSED","2026-12-15T00:20:39Z"
+"FanSensorFsdbIntegrationTests.fsdbRestart","montblanc","PASSED","2026-12-15T00:20:16Z"
