@@ -2102,6 +2102,38 @@ TEST_F(NextHopIDManagerTest, deallocateNamedNextHopGroup) {
       manager_->deallocateNamedNextHopGroup("non_existent_group"), FbossError);
 }
 
+TEST_F(NextHopIDManagerTest, namedNextHopGroupCounter) {
+  RouteNextHopSet nhSet;
+  nhSet.emplace(
+      ResolvedNextHop(folly::IPAddress("10.0.0.1"), InterfaceID(1), 1));
+  manager_->allocateNamedNextHopGroup("group1", nhSet);
+
+  // 1. A group stores its counter.
+  manager_->setNamedNhgCounter("group1", "siteX_gold_cnt");
+  const std::map<std::string, std::string> nameToCounter{
+      {"group1", "siteX_gold_cnt"}};
+  EXPECT_EQ(manager_->getNamedNhgToCounterName(), nameToCounter);
+
+  // 2. Setting another counter replaces it.
+  manager_->setNamedNhgCounter("group1", "siteZ_gold_cnt");
+  EXPECT_EQ(
+      manager_->getNamedNhgToCounterName().at("group1"), "siteZ_gold_cnt");
+
+  // 3. Setting no counter clears it.
+  manager_->setNamedNhgCounter("group1", std::nullopt);
+  EXPECT_TRUE(manager_->getNamedNhgToCounterName().empty());
+
+  // 4. Deallocating the group drops its counter.
+  manager_->setNamedNhgCounter("group1", "siteX_gold_cnt");
+  manager_->deallocateNamedNextHopGroup("group1");
+  EXPECT_TRUE(manager_->getNamedNhgToCounterName().empty());
+
+  // 5. A group that doesn't exist can't get a counter.
+  EXPECT_THROW(
+      manager_->setNamedNhgCounter("group1", "siteX_gold_cnt"), FbossError);
+  EXPECT_TRUE(manager_->getNamedNhgToCounterName().empty());
+}
+
 TEST_F(NextHopIDManagerTest, namedNextHopGroupWarmBoot) {
   // Test that named next-hop groups work with warm boot reconstruction
   // For now this is a placeholder - full warm boot test requires

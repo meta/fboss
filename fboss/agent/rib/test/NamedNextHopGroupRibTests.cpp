@@ -986,6 +986,51 @@ TEST_F(NamedNextHopGroupRibTest, TeAgentNamedNhgUpdatesRouteCounterID) {
   EXPECT_TRUE(managerCopy->hasRoutesForNamedNhg("nhg2"));
 }
 
+TEST_F(NamedNextHopGroupRibTest, NamedNhgCounterSurvivesWarmBoot) {
+  sw_->initialConfigApplied(std::chrono::steady_clock::now());
+  waitForStateUpdates(sw_);
+  ThriftHandler handler(sw_);
+  auto addGroup = [&](const std::optional<std::string>& counterName) {
+    NextHopGroup group;
+    group.name() = "nhg1";
+    group.nexthops() =
+        util::fromRouteNextHopSet(makeResolvedNextHops({"1::10"}));
+    if (counterName) {
+      group.counterName() = *counterName;
+    }
+    auto groups = std::make_unique<std::vector<NextHopGroup>>();
+    groups->push_back(std::move(group));
+    handler.addNamedNextHopGroups(std::move(groups));
+  };
+  auto echoedCounter = [&handler]() {
+    std::vector<NextHopGroup> groups;
+    handler.getNamedNextHopGroups(
+        groups, std::make_unique<std::vector<std::string>>());
+    EXPECT_EQ(groups.size(), 1);
+    return groups.at(0).counterName().to_optional();
+  };
+
+  // 1. The counter reaches switch state and is echoed back.
+  addGroup("siteX_gold_cnt");
+  EXPECT_EQ(echoedCounter(), "siteX_gold_cnt");
+
+  // 2. A manager rebuilt from switch state restores it.
+  NextHopIDManager rebooted;
+  rebooted.reconstructFromSwitchStateMaps(
+      sw_->getState()->getFibsInfoMap(), nullptr, nullptr, nullptr);
+  const std::map<std::string, std::string> nameToCounter{
+      {"nhg1", "siteX_gold_cnt"}};
+  EXPECT_EQ(rebooted.getNamedNhgToCounterName(), nameToCounter);
+
+  // 3. Re-adding the group without a counter clears it.
+  addGroup(std::nullopt);
+  EXPECT_EQ(echoedCounter(), std::nullopt);
+
+  // 4. An empty or overlong counter is rejected.
+  EXPECT_THROW(addGroup(""), FbossError);
+  EXPECT_THROW(addGroup(std::string(256, 'c')), FbossError);
+}
+
 // Driven off a bare RIB rather than SwSwitch: publishing a class-based policy
 // drives PBR ACL synthesis, which a fake switch has no table group to program.
 namespace {
