@@ -84,6 +84,7 @@ cpp_library(
         "FakeSaiNextHopGroup.h",
         "FakeSaiParser.h",
         "FakeSaiPipeline.h",
+        "FakeSaiPipelineContext.h",
         "FakeSaiPolicer.h",
         "FakeSaiPort.h",
         "FakeSaiQosMap.h",

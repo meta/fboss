@@ -4,6 +4,7 @@
 // LICENSE file in the root directory of this source tree.
 #include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiPipelineContext.h"
 
 #include <folly/hash/Hash.h>
 #include <folly/io/Cursor.h>
@@ -14,35 +15,6 @@
 namespace facebook::fboss {
 
 using namespace fake_pkt;
-
-struct FakeSaiPipeline::Context {
-  const ForwardingDb& db;
-  PipelineResult& result;
-  int depth{0};
-  // Null when the packet was injected by the CPU
-  sai_object_id_t ingressPort{SAI_NULL_OBJECT_ID};
-  sai_object_id_t ingressLag{SAI_NULL_OBJECT_ID};
-  sai_object_id_t l2If{SAI_NULL_OBJECT_ID};
-  sai_object_id_t ingressBridgePort{SAI_NULL_OBJECT_ID};
-  sai_object_id_t ingressRif{SAI_NULL_OBJECT_ID};
-  uint16_t vid{0};
-  uint8_t tc{0};
-  bool punted{false};
-
-  sai_object_id_t vr() const {
-    auto it = db.rifs.find(ingressRif);
-    return it == db.rifs.end() ? db.defaultVr : it->second.vr;
-  }
-};
-
-struct FakeSaiPipeline::AclDecision {
-  bool drop{false};
-  bool trap{false};
-  bool copy{false};
-  std::optional<uint8_t> tc;
-  std::optional<uint8_t> dscp;
-  sai_object_id_t userTrap{SAI_NULL_OBJECT_ID};
-};
 
 namespace {
 

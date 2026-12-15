@@ -1,0 +1,46 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+//
+// This source code is licensed under the BSD-style license found in the
+// LICENSE file in the root directory of this source tree.
+#pragma once
+
+// Per-packet state shared by the FakeSaiPipeline*.cpp feature files. Not part
+// of the pipeline's public interface.
+
+#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
+
+#include <optional>
+#include <vector>
+
+namespace facebook::fboss {
+
+struct FakeSaiPipeline::Context {
+  const ForwardingDb& db;
+  PipelineResult& result;
+  int depth{0};
+  // Null when the packet was injected by the CPU
+  sai_object_id_t ingressPort{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressLag{SAI_NULL_OBJECT_ID};
+  sai_object_id_t l2If{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressBridgePort{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressRif{SAI_NULL_OBJECT_ID};
+  uint16_t vid{0};
+  uint8_t tc{0};
+  bool punted{false};
+
+  sai_object_id_t vr() const {
+    auto it = db.rifs.find(ingressRif);
+    return it == db.rifs.end() ? db.defaultVr : it->second.vr;
+  }
+};
+
+struct FakeSaiPipeline::AclDecision {
+  bool drop{false};
+  bool trap{false};
+  bool copy{false};
+  std::optional<uint8_t> tc;
+  std::optional<uint8_t> dscp;
+  sai_object_id_t userTrap{SAI_NULL_OBJECT_ID};
+};
+
+} // namespace facebook::fboss
