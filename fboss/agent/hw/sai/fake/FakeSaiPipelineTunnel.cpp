@@ -331,7 +331,8 @@ void FakeSaiPipeline::encapIpInIp(
   pkt->coalesce();
   const uint8_t* data = pkt->data();
   const uint8_t* inner = data + meta.l3Offset;
-  size_t innerLen = ipPacketLen(inner, meta.isIPv4, meta.l3Len());
+  // Like hardware, encapsulate every byte after L2, not just the IP length
+  size_t innerLen = meta.l3Len();
   uint8_t innerTtl = nextHop.disableTtlDecrement
       ? meta.ttl
       : static_cast<uint8_t>(meta.ttl - 1);
