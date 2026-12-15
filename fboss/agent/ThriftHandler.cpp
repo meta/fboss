@@ -4881,6 +4881,7 @@ void ThriftHandler::getNamedNextHopGroups(
   auto refCounts = ctx->fibInfo->getNextHopSetIdRefCountsFromRoutes();
   FibInfo::getNextHopSetIdRefCountsFromMySid(state, refCounts);
   auto pbrHeldIds = nhgIdsReferencedByPbr(state, ctx->nameToSetId);
+  const auto namedNhgToCounterName = ctx->fibInfo->getNamedNhgToCounterName();
 
   std::unordered_set<std::string> foundNames;
   for (const auto& [name, nextHopSetId] : ctx->nameToSetId) {
@@ -4894,6 +4895,10 @@ void ThriftHandler::getNamedNextHopGroups(
     thriftGroup.isProgrammed() =
         refCounts.count(NextHopSetID(nextHopSetId)) > 0 ||
         pbrHeldIds.count(nextHopSetId) > 0;
+    if (auto counterIt = namedNhgToCounterName.find(name);
+        counterIt != namedNhgToCounterName.end()) {
+      thriftGroup.counterName() = counterIt->second;
+    }
     try {
       auto nextHops = ctx->fibInfo->resolveNextHopSetFromId(nextHopSetId);
       thriftGroup.nexthops() =

@@ -817,6 +817,7 @@ void NextHopIDManager::reconstructFibPass(
         nameToNextHopSetID_[name] = primarySetId;
       }
     }
+    namedNhgToCounterName_ = fibInfo->getNamedNhgToCounterName();
   }
 }
 

@@ -844,6 +844,7 @@ void clearNextHopIdsForFibInfo(
     overrideIdToNhSet->clear();
   }
   fibInfo->setNameToNextHopSetId({});
+  fibInfo->setNamedNhgToCounterName({});
 
   // MPLS labelFib for this switch (matched by SwitchIdList key)
   if (auto multiLabelFib = state.getLabelForwardingInformationBase()) {

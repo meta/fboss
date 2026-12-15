@@ -116,7 +116,11 @@ std::shared_ptr<SwitchState> SwitchStateNextHopIdUpdater::operator()(
     }
   }
 
-  if (!nhopChanged && !setChanged && !namedChanged) {
+  const auto& ribCounterMap = nextHopIDManager_->getNamedNhgToCounterName();
+  const bool counterChanged =
+      fibInfo->getNamedNhgToCounterName() != ribCounterMap;
+
+  if (!nhopChanged && !setChanged && !namedChanged && !counterChanged) {
     return state;
   }
 
@@ -142,6 +146,9 @@ std::shared_ptr<SwitchState> SwitchStateNextHopIdUpdater::operator()(
     }
     if (namedChanged) {
       fibInfoPtr->setNameToNextHopSetId(updatedNameMap);
+    }
+    if (counterChanged) {
+      fibInfoPtr->setNamedNhgToCounterName(ribCounterMap);
     }
   }
 
