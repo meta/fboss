@@ -626,6 +626,18 @@ TEST_F(AgentPbrTest, ClassNhgSingleIpv6Nexthop) {
   verifyNhgShapes(NhgShape::SRV6, NhgShape::SINGLE_IPV6);
 }
 
+TEST_F(AgentPbrTest, DefaultNhgSingleSrv6Nexthop) {
+  verifyNhgShapes(NhgShape::SINGLE_SRV6, NhgShape::SRV6);
+}
+
+TEST_F(AgentPbrTest, DefaultNhgIpv6Nexthops) {
+  verifyNhgShapes(NhgShape::IPV6, NhgShape::SRV6);
+}
+
+TEST_F(AgentPbrTest, DefaultNhgSingleIpv6Nexthop) {
+  verifyNhgShapes(NhgShape::SINGLE_IPV6, NhgShape::SRV6);
+}
+
 TEST_F(AgentPbrTest, PbrRedirectNhgMemberChange) {
   auto setup = [this]() {
     auto helper = ecmpHelper();
