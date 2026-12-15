@@ -56,6 +56,8 @@ extern "C" {
 
 namespace facebook::fboss {
 
+class FakeSaiPipeline;
+
 struct FakeSai {
   static std::shared_ptr<FakeSai> getInstance();
   static void clear();
@@ -70,6 +72,9 @@ struct FakeSai {
   void markForwardingDbDirty() {
     ++forwardingGeneration;
   }
+  std::unique_ptr<FakeSaiPipeline> pipeline;
+  void initDataplane();
+  void shutdownDataplane();
 
   FakeAclTableGroupManager aclTableGroupManager;
   FakeAclEntryManager aclEntryManager;

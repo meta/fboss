@@ -1,0 +1,372 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+//
+// This source code is licensed under the BSD-style license found in the
+// LICENSE file in the root directory of this source tree.
+#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
+#include "fboss/agent/hw/sai/fake/FakeSai.h"
+
+#include <folly/hash/Hash.h>
+#include <folly/io/Cursor.h>
+#include <folly/logging/xlog.h>
+
+#include <cstring>
+
+namespace facebook::fboss {
+
+using namespace fake_pkt;
+
+struct FakeSaiPipeline::Context {
+  const ForwardingDb& db;
+  PipelineResult& result;
+  int depth{0};
+  // Null when the packet was injected by the CPU
+  sai_object_id_t ingressPort{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressLag{SAI_NULL_OBJECT_ID};
+  sai_object_id_t l2If{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressBridgePort{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressRif{SAI_NULL_OBJECT_ID};
+  uint16_t vid{0};
+  uint8_t tc{0};
+  bool punted{false};
+
+  sai_object_id_t vr() const {
+    auto it = db.rifs.find(ingressRif);
+    return it == db.rifs.end() ? db.defaultVr : it->second.vr;
+  }
+};
+
+struct FakeSaiPipeline::AclDecision {
+  bool drop{false};
+  bool trap{false};
+  bool copy{false};
+  std::optional<uint8_t> tc;
+  std::optional<uint8_t> dscp;
+  sai_object_id_t userTrap{SAI_NULL_OBJECT_ID};
+};
+
+namespace {
+
+bool isLagObject(sai_object_id_t oid) {
+  return sai_object_type_query(oid) == SAI_OBJECT_TYPE_LAG;
+}
+
+} // namespace
+
+FakeSaiPipeline::FakeSaiPipeline(FakeSai* fs) : fs_(fs) {}
+
+const ForwardingDb& FakeSaiPipeline::forwardingDb() {
+  return fwdDbMgr_.get(*fs_);
+}
+
+PipelinePortCounters& FakeSaiPipeline::portCounters(sai_object_id_t port) {
+  return portCounters_[port];
+}
+
+PipelineQueueCounters& FakeSaiPipeline::queueCounters(
+    sai_object_id_t port,
+    uint8_t queue) {
+  return queueCounters_[port][queue & 0x0F];
+}
+
+PipelineResult FakeSaiPipeline::processPacket(
+    sai_object_id_t ingressPort,
+    std::unique_ptr<folly::IOBuf> packet) {
+  return processPacketImpl(ingressPort, std::move(packet), 0);
+}
+
+PipelineResult FakeSaiPipeline::processPacketImpl(
+    sai_object_id_t ingressPort,
+    std::unique_ptr<folly::IOBuf> packet,
+    int depth) {
+  PipelineResult result;
+  Context ctx{forwardingDb(), result, depth};
+  ctx.ingressPort = ingressPort;
+  ingress(ctx, std::move(packet));
+  return result;
+}
+
+PipelineResult FakeSaiPipeline::injectFromCpu(
+    std::unique_ptr<folly::IOBuf> packet) {
+  PipelineResult result;
+  Context ctx{forwardingDb(), result};
+  ingress(ctx, std::move(packet));
+  return result;
+}
+
+PipelineResult FakeSaiPipeline::sendBypass(
+    sai_object_id_t portOrLag,
+    std::unique_ptr<folly::IOBuf> packet) {
+  PipelineResult result;
+  Context ctx{forwardingDb(), result};
+  auto meta = parsePacket(*packet);
+  if (!meta.valid) {
+    drop(ctx, "runt packet", false);
+    return result;
+  }
+  if (isLagObject(portOrLag)) {
+    auto lagIt = ctx.db.lags.find(portOrLag);
+    if (lagIt == ctx.db.lags.end() || lagIt->second.egressMembers.empty()) {
+      drop(ctx, "LAG has no egress members", false);
+      return result;
+    }
+    const auto& members = lagIt->second.egressMembers;
+    portOrLag = members
+        [hashPacket(ctx.db.lagHashV4, ctx.db.lagHashV6, meta, {}) %
+         members.size()];
+  }
+  portEgress(ctx, std::move(packet), meta, portOrLag, false);
+  return result;
+}
+
+void FakeSaiPipeline::drop(Context& ctx, std::string reason, bool ingress) {
+  XLOG(DBG4) << "fake pipeline drop: " << reason;
+  if (ingress && ctx.ingressPort != SAI_NULL_OBJECT_ID) {
+    portCounters_[ctx.ingressPort].inDiscards++;
+  }
+  ctx.result.drops.push_back(std::move(reason));
+}
+
+void FakeSaiPipeline::punt(
+    Context& ctx,
+    sai_object_id_t trapId,
+    const folly::IOBuf& pkt) {
+  if (ctx.punted) {
+    return;
+  }
+  ctx.punted = true;
+  ctx.result.punts.push_back(
+      {trapId,
+       ctx.ingressPort == SAI_NULL_OBJECT_ID ? ctx.db.cpuPort : ctx.ingressPort,
+       ctx.ingressLag,
+       pkt.clone()});
+}
+
+void FakeSaiPipeline::countIngress(
+    sai_object_id_t port,
+    const PacketMetadata& meta) {
+  auto& counters = portCounters_[port];
+  counters.inOctets += meta.pktLen;
+  if (meta.dstMac.isBroadcast()) {
+    counters.inBroadcastPkts++;
+  } else if (meta.dstMac.isMulticast()) {
+    counters.inMulticastPkts++;
+  } else {
+    counters.inUcastPkts++;
+  }
+}
+
+uint8_t FakeSaiPipeline::trafficClass(
+    const ForwardingDb& db,
+    sai_object_id_t ingressPort,
+    const PacketMetadata& meta) const {
+  if (!(meta.isIPv4 || meta.isIPv6)) {
+    return 0;
+  }
+  auto portIt = db.ports.find(ingressPort);
+  if (portIt == db.ports.end()) {
+    return 0;
+  }
+  auto mapIt = db.dscpToTc.find(portIt->second.dscpToTcMap);
+  return mapIt == db.dscpToTc.end() ? 0 : mapIt->second[meta.dscp & 0x3F];
+}
+
+uint32_t FakeSaiPipeline::hashPacket(
+    const FwdHash& v4,
+    const FwdHash& v6,
+    const PacketMetadata& meta,
+    sai_object_id_t ingressPort) const {
+  const auto& config = meta.isIPv6 ? v6 : v4;
+  auto has = [&](sai_native_hash_field_t field) {
+    return config.fields == 0 ? (field == SAI_NATIVE_HASH_FIELD_SRC_IP ||
+                                 field == SAI_NATIVE_HASH_FIELD_DST_IP ||
+                                 field == SAI_NATIVE_HASH_FIELD_IP_PROTOCOL ||
+                                 field == SAI_NATIVE_HASH_FIELD_L4_SRC_PORT ||
+                                 field == SAI_NATIVE_HASH_FIELD_L4_DST_PORT)
+                              : (config.fields & (1ULL << field)) != 0;
+  };
+  uint32_t hash = folly::hash::fnv32_buf(&config.seed, sizeof(config.seed));
+  auto mix = [&](const void* data, size_t len) {
+    hash = folly::hash::fnv32_buf(data, len, hash);
+  };
+  if (meta.isIPv4 || meta.isIPv6) {
+    if (has(SAI_NATIVE_HASH_FIELD_SRC_IP)) {
+      mix(meta.srcIP.bytes(), meta.srcIP.byteCount());
+    }
+    if (has(SAI_NATIVE_HASH_FIELD_DST_IP)) {
+      mix(meta.dstIP.bytes(), meta.dstIP.byteCount());
+    }
+    if (has(SAI_NATIVE_HASH_FIELD_IP_PROTOCOL)) {
+      mix(&meta.ipProto, sizeof(meta.ipProto));
+    }
+    if (has(SAI_NATIVE_HASH_FIELD_L4_SRC_PORT)) {
+      mix(&meta.l4SrcPort, sizeof(meta.l4SrcPort));
+    }
+    if (has(SAI_NATIVE_HASH_FIELD_L4_DST_PORT)) {
+      mix(&meta.l4DstPort, sizeof(meta.l4DstPort));
+    }
+  } else {
+    mix(meta.srcMac.bytes(), folly::MacAddress::SIZE);
+    mix(meta.dstMac.bytes(), folly::MacAddress::SIZE);
+  }
+  if (has(SAI_NATIVE_HASH_FIELD_IN_PORT)) {
+    mix(&ingressPort, sizeof(ingressPort));
+  }
+  if (has(SAI_NATIVE_HASH_FIELD_VLAN_ID)) {
+    mix(&meta.vlanId, sizeof(meta.vlanId));
+  }
+  if (has(SAI_NATIVE_HASH_FIELD_ETHERTYPE)) {
+    mix(&meta.etherType, sizeof(meta.etherType));
+  }
+  return hash;
+}
+
+// --- Ingress port flow ---
+
+void FakeSaiPipeline::ingress(Context& ctx, std::unique_ptr<folly::IOBuf> pkt) {
+  if (ctx.depth > kMaxLoopbackDepth) {
+    drop(ctx, "loopback depth exceeded");
+    return;
+  }
+  auto meta = parsePacket(*pkt);
+  const auto& db = ctx.db;
+  bool fromCpu = ctx.ingressPort == SAI_NULL_OBJECT_ID;
+
+  if (!fromCpu) {
+    countIngress(ctx.ingressPort, meta);
+    if (!meta.valid) {
+      drop(ctx, "runt packet");
+      return;
+    }
+    auto portIt = db.ports.find(ctx.ingressPort);
+    if (portIt == db.ports.end() || !portIt->second.adminState) {
+      drop(ctx, "ingress port down");
+      return;
+    }
+    const auto& port = portIt->second;
+    ctx.ingressLag = port.lag;
+    ctx.l2If = port.lag != SAI_NULL_OBJECT_ID ? port.lag : ctx.ingressPort;
+    ctx.vid = meta.vlanTagged && meta.vlanId != 0 ? meta.vlanId : port.pvid;
+    ctx.tc = trafficClass(db, ctx.ingressPort, meta);
+  } else {
+    if (!meta.valid) {
+      drop(ctx, "runt packet");
+      return;
+    }
+    ctx.vid = meta.vlanId;
+  }
+
+  // Ingress l2 interface type table
+  auto rifIt = db.l2IfToPortRif.find(ctx.l2If);
+  if (!fromCpu && rifIt != db.l2IfToPortRif.end()) {
+    ctx.ingressRif = rifIt->second;
+    if (!applyIngressAcls(ctx, *pkt, meta)) {
+      return;
+    }
+    routerFlow(ctx, std::move(pkt), meta);
+    return;
+  }
+  auto bpIt = db.l2IfToBridgePort.find(ctx.l2If);
+  if (!fromCpu && bpIt == db.l2IfToBridgePort.end()) {
+    drop(ctx, "no l2 interface");
+    return;
+  }
+  if (!fromCpu) {
+    ctx.ingressBridgePort = bpIt->second;
+  }
+  auto vlanIt = db.vlans.find(ctx.vid);
+  if (vlanIt != db.vlans.end() && vlanIt->second.rif != SAI_NULL_OBJECT_ID &&
+      db.isRouterMac(meta.dstMac, vlanIt->second.rif, ctx.vid)) {
+    ctx.ingressRif = vlanIt->second.rif;
+  }
+  if (!applyIngressAcls(ctx, *pkt, meta)) {
+    return;
+  }
+  if (fromCpu && vlanIt == db.vlans.end()) {
+    routerFlow(ctx, std::move(pkt), meta);
+    return;
+  }
+  bridgeFlow(ctx, std::move(pkt), meta);
+}
+
+// --- Ingress ACL ---
+
+bool FakeSaiPipeline::applyIngressAcls(
+    Context& /* ctx */,
+    folly::IOBuf& /* pkt */,
+    PacketMetadata& /* meta */) {
+  return true;
+}
+
+// --- .1Q bridge flow ---
+
+void FakeSaiPipeline::bridgeFlow(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> /* pkt */,
+    PacketMetadata& /* meta */) {
+  drop(ctx, "bridge flow not modeled");
+}
+
+// --- .1Q uni-router flow ---
+
+void FakeSaiPipeline::routerFlow(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> /* pkt */,
+    PacketMetadata& /* meta */) {
+  drop(ctx, "router flow not modeled");
+}
+
+// --- Egress ---
+
+void FakeSaiPipeline::portEgress(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    const PacketMetadata& meta,
+    sai_object_id_t port,
+    bool applyEgressAcl) {
+  const auto& db = ctx.db;
+  auto portIt = db.ports.find(port);
+  if (portIt == db.ports.end()) {
+    drop(ctx, "egress port not found", false);
+    return;
+  }
+  auto& counters = portCounters_[port];
+  if (!portIt->second.adminState) {
+    counters.outDiscards++;
+    drop(ctx, "egress port down", false);
+    return;
+  }
+  auto queueMapIt = db.tcToQueue.find(portIt->second.tcToQueueMap);
+  uint8_t queue =
+      queueMapIt == db.tcToQueue.end() ? ctx.tc : queueMapIt->second[ctx.tc];
+  auto& queueStats = queueCounters(port, queue);
+  queueStats.packets++;
+  queueStats.bytes += meta.pktLen;
+
+  counters.outOctets += meta.pktLen;
+  if (meta.dstMac.isBroadcast()) {
+    counters.outBroadcastPkts++;
+  } else if (meta.dstMac.isMulticast()) {
+    counters.outMulticastPkts++;
+  } else {
+    counters.outUcastPkts++;
+  }
+
+  if (portIt->second.internalLoopbackMode !=
+      SAI_PORT_INTERNAL_LOOPBACK_MODE_NONE) {
+    auto looped = processPacketImpl(port, std::move(pkt), ctx.depth + 1);
+    auto append = [](auto& to, auto& from) {
+      to.insert(
+          to.end(),
+          std::make_move_iterator(from.begin()),
+          std::make_move_iterator(from.end()));
+    };
+    append(ctx.result.egress, looped.egress);
+    append(ctx.result.punts, looped.punts);
+    append(ctx.result.learned, looped.learned);
+    append(ctx.result.drops, looped.drops);
+    return;
+  }
+  ctx.result.egress.push_back({port, std::move(pkt)});
+}
+
+} // namespace facebook::fboss

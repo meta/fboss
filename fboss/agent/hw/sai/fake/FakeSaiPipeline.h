@@ -1,0 +1,198 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+//
+// This source code is licensed under the BSD-style license found in the
+// LICENSE file in the root directory of this source tree.
+#pragma once
+
+#include <folly/MacAddress.h>
+#include <folly/container/F14Map.h>
+#include <folly/io/IOBuf.h>
+
+#include "fboss/agent/hw/sai/fake/FakeSaiForwardingDb.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiParser.h"
+
+#include <array>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+extern "C" {
+#include <sai.h>
+}
+
+namespace facebook::fboss {
+
+struct FakeSai;
+
+struct EgressPacket {
+  sai_object_id_t port{SAI_NULL_OBJECT_ID};
+  std::unique_ptr<folly::IOBuf> packet;
+};
+
+struct PuntPacket {
+  sai_object_id_t trapId{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressPort{SAI_NULL_OBJECT_ID};
+  sai_object_id_t ingressLag{SAI_NULL_OBJECT_ID};
+  std::unique_ptr<folly::IOBuf> packet;
+};
+
+struct FdbLearnEvent {
+  sai_object_id_t vlan{SAI_NULL_OBJECT_ID};
+  folly::MacAddress mac;
+  sai_object_id_t bridgePort{SAI_NULL_OBJECT_ID};
+};
+
+// Everything one packet produced. A packet can fan out (flood, CPU copy,
+// internal loopback), so each outcome is a list.
+struct PipelineResult {
+  std::vector<EgressPacket> egress;
+  std::vector<PuntPacket> punts;
+  std::vector<FdbLearnEvent> learned;
+  std::vector<std::string> drops;
+};
+
+struct PipelinePortCounters {
+  uint64_t inOctets{0};
+  uint64_t inUcastPkts{0};
+  uint64_t inMulticastPkts{0};
+  uint64_t inBroadcastPkts{0};
+  uint64_t inDiscards{0};
+  uint64_t outOctets{0};
+  uint64_t outUcastPkts{0};
+  uint64_t outMulticastPkts{0};
+  uint64_t outBroadcastPkts{0};
+  uint64_t outDiscards{0};
+};
+
+struct PipelineQueueCounters {
+  uint64_t packets{0};
+  uint64_t bytes{0};
+};
+
+// Software dataplane for FakeSai following the OCP SAI behavioral model
+// (pipeline_v11): ingress port/LAG, .1Q bridge, .1Q uni-router (with the VOQ
+// split neighbor tables), ACLs, egress LAG/port. Callers must serialize calls
+// with SAI object changes, as FBOSS's SaiApi lock does.
+class FakeSaiPipeline {
+ public:
+  explicit FakeSaiPipeline(FakeSai* fs);
+
+  // Packet received on a front panel port.
+  PipelineResult processPacket(
+      sai_object_id_t ingressPort,
+      std::unique_ptr<folly::IOBuf> packet);
+
+  // SAI_HOSTIF_TX_TYPE_PIPELINE_LOOKUP: forwarded as if received from the CPU.
+  PipelineResult injectFromCpu(std::unique_ptr<folly::IOBuf> packet);
+
+  // SAI_HOSTIF_TX_TYPE_PIPELINE_BYPASS: sent straight out of a port or LAG.
+  PipelineResult sendBypass(
+      sai_object_id_t portOrLag,
+      std::unique_ptr<folly::IOBuf> packet);
+
+  PipelinePortCounters& portCounters(sai_object_id_t port);
+  PipelineQueueCounters& queueCounters(sai_object_id_t port, uint8_t queue);
+
+  const ForwardingDb& forwardingDb();
+
+  static constexpr int kMaxLoopbackDepth = 4;
+
+ private:
+  struct Context;
+  struct AclDecision;
+
+  void ingress(Context& ctx, std::unique_ptr<folly::IOBuf> pkt);
+  void bridgeFlow(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta);
+  void routerFlow(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta);
+  void routeToNeighbor(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      sai_object_id_t rif,
+      const folly::IPAddress& neighborIp,
+      bool disableTtlDecrement);
+  void punt(Context& ctx, sai_object_id_t trapId, const folly::IOBuf& pkt);
+  void
+  puntToCpu(Context& ctx, const folly::IOBuf& pkt, const PacketMetadata& meta);
+  // Returns false if the trap consumed the packet.
+  bool applyTrap(
+      Context& ctx,
+      sai_int32_t trapType,
+      const folly::IOBuf& pkt,
+      const char* dropReason = nullptr);
+  void drop(Context& ctx, std::string reason, bool ingress = true);
+
+  AclDecision evaluateAcls(
+      Context& ctx,
+      const std::vector<sai_object_id_t>& tables,
+      const PacketMetadata& meta,
+      sai_object_id_t outPort);
+  // Returns false if the ACL dropped or trapped the packet.
+  bool applyIngressAcls(Context& ctx, folly::IOBuf& pkt, PacketMetadata& meta);
+
+  void learn(
+      Context& ctx,
+      const FwdVlan& vlan,
+      uint16_t vid,
+      const PacketMetadata& meta);
+  const FwdFdbEntry* fdbLookup(
+      const ForwardingDb& db,
+      uint16_t vid,
+      const folly::MacAddress& mac) const;
+  void flood(
+      Context& ctx,
+      const folly::IOBuf& pkt,
+      const PacketMetadata& meta,
+      uint16_t vid);
+  void bridgePortEgress(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata meta,
+      sai_object_id_t bridgePort,
+      uint16_t vid);
+  void l2InterfaceEgress(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata meta,
+      sai_object_id_t l2If);
+  void portEgress(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      const PacketMetadata& meta,
+      sai_object_id_t port,
+      bool applyEgressAcl);
+
+  PipelineResult processPacketImpl(
+      sai_object_id_t ingressPort,
+      std::unique_ptr<folly::IOBuf> packet,
+      int depth);
+  void countIngress(sai_object_id_t port, const PacketMetadata& meta);
+  uint32_t hashPacket(
+      const FwdHash& v4,
+      const FwdHash& v6,
+      const PacketMetadata& meta,
+      sai_object_id_t ingressPort) const;
+  uint8_t trafficClass(
+      const ForwardingDb& db,
+      sai_object_id_t ingressPort,
+      const PacketMetadata& meta) const;
+
+  FakeSai* fs_;
+  ForwardingDbManager fwdDbMgr_;
+
+  // Entries learned in hardware learning mode, until FBOSS programs them.
+  folly::F14FastMap<FwdFdbKey, sai_object_id_t, FwdFdbKeyHash> learnedFdb_;
+
+  folly::F14FastMap<sai_object_id_t, PipelinePortCounters> portCounters_;
+  folly::F14FastMap<sai_object_id_t, std::array<PipelineQueueCounters, 16>>
+      queueCounters_;
+};
+
+} // namespace facebook::fboss

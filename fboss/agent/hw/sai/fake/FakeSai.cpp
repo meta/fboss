@@ -8,6 +8,7 @@
  *
  */
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
 
 #include <folly/FileUtil.h>
 #include <folly/Singleton.h>
@@ -82,6 +83,19 @@ void FakeSai::clear() {
   fs->mySidEntryManager.clear();
 #endif
   fs->systemPortManager.clear();
+  if (fs->pipeline) {
+    fs->pipeline = std::make_unique<FakeSaiPipeline>(fs.get());
+  }
+}
+
+void FakeSai::initDataplane() {
+  pipeline = std::make_unique<FakeSaiPipeline>(this);
+  dataplaneEnabled = true;
+}
+
+void FakeSai::shutdownDataplane() {
+  dataplaneEnabled = false;
+  pipeline.reset();
 }
 
 sai_object_id_t FakeSai::getCpuPort() {
@@ -135,7 +149,9 @@ sai_status_t sai_api_initialize(
   // Create the CPU port
   sai_create_cpu_port();
 
-  fs->dataplaneEnabled = FLAGS_enable_fake_pipeline;
+  if (FLAGS_enable_fake_pipeline) {
+    fs->initDataplane();
+  }
   fs->initialized = true;
   return SAI_STATUS_SUCCESS;
 }
