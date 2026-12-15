@@ -3355,9 +3355,22 @@ bool SaiSwitch::isPortUp(PortID port) const {
 void SaiSwitch::clearPortStats(
     const std::unique_ptr<std::vector<int32_t>>& ports) {
   auto& portManager = managerTable_->portManager();
+  // On a VOQ switch, traffic queued for a port is dropped in the ingress VOQs
+  // of its system port, which the port and egress queue clear does not cover.
+  std::shared_ptr<SwitchState> state;
+  if (getSwitchType() == cfg::SwitchType::VOQ && getSwitchId().has_value()) {
+    state = getProgrammedState();
+  }
   for (auto port : *ports) {
     std::lock_guard<std::mutex> lock(saiSwitchMutex_);
     portManager.clearStats(static_cast<PortID>(port));
+    // The list can hold other switches' ports, which have no handle here.
+    auto swPort = state ? state->getPorts()->getNodeIf(PortID(port)) : nullptr;
+    if (swPort && portManager.getPortHandle(PortID(port)) &&
+        SaiSystemPortManager::hasSystemPort(swPort->getPortType())) {
+      managerTable_->systemPortManager().clearVoqStats(
+          getSystemPortID(PortID(port), state, SwitchID(*getSwitchId())));
+    }
   }
 }
 
