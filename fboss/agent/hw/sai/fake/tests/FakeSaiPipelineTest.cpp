@@ -2207,3 +2207,159 @@ TEST_F(FakeSaiApiIntegrationTest, RouteCounterReadViaCounterApi) {
       kCounter, ids.size(), ids.data(), values.data());
   EXPECT_EQ(values[0], 0);
 }
+
+// --- IP-in-IP tunnels ---
+
+namespace {
+
+sai_ip_address_t saiIpV6(const folly::IPAddress& ip) {
+  sai_ip_address_t addr{};
+  addr.addr_family = SAI_IP_ADDR_FAMILY_IPV6;
+  for (size_t i = 0; i < 16; ++i) {
+    addr.addr.ip6[i] = ip.bytes()[i];
+  }
+  return addr;
+}
+
+// IPv6 outer header (the only outer family FBOSS configures) around inner.
+std::unique_ptr<folly::IOBuf> ipInIp(
+    const Pkt& inner,
+    const folly::IPAddress& outerSrc,
+    const folly::IPAddress& outerDst,
+    uint8_t outerTtl = 64,
+    uint8_t outerTos = 0,
+    uint8_t innerEcn = 0) {
+  constexpr size_t kL3 = 14;
+  auto innerBuf = inner.build();
+  innerBuf->coalesce();
+  bool innerV4 = inner.etherType == 0x0800;
+  std::vector<uint8_t> innerIp(
+      innerBuf->data() + kL3, innerBuf->data() + innerBuf->length());
+  if (innerV4) {
+    innerIp[1] |= innerEcn;
+  } else {
+    innerIp[1] |= innerEcn << 4;
+  }
+  std::vector<uint8_t> b(innerBuf->data(), innerBuf->data() + 12);
+  b.push_back(0x86);
+  b.push_back(0xDD);
+  b.push_back(0x60 | (outerTos >> 4));
+  b.push_back((outerTos & 0x0F) << 4);
+  b.push_back(0);
+  b.push_back(0);
+  b.push_back(innerIp.size() >> 8);
+  b.push_back(innerIp.size() & 0xFF);
+  b.push_back(innerV4 ? 4 : 41);
+  b.push_back(outerTtl);
+  b.insert(b.end(), outerSrc.bytes(), outerSrc.bytes() + 16);
+  b.insert(b.end(), outerDst.bytes(), outerDst.bytes() + 16);
+  size_t innerStart = b.size();
+  b.insert(b.end(), innerIp.begin(), innerIp.end());
+  auto buf = folly::IOBuf::copyBuffer(b.data(), b.size());
+  if (innerV4) {
+    recalcIPv4Checksum(*buf, innerStart);
+  }
+  return buf;
+}
+
+} // namespace
+
+class FakeSaiTunnelTest : public FakeSaiPipelineTest {
+ protected:
+  void SetUp() override {
+    FakeSaiPipelineTest::SetUp();
+    setupRouted();
+    addNeighbor(outRif_, "2001:db8::2");
+    addRoute("2001:db8:1::/64", addNextHop(outRif_, "2001:db8::2"));
+  }
+
+  // FBOSS decap tunnel: underlay and overlay are the same router interface
+  // (SaiTunnelManager::addTunnel) and the term entry is in the default VR.
+  sai_object_id_t addDecapTunnel(
+      sai_tunnel_ttl_mode_t ttlMode,
+      sai_tunnel_dscp_mode_t dscpMode,
+      sai_tunnel_decap_ecn_mode_t ecnMode =
+          SAI_TUNNEL_DECAP_ECN_MODE_COPY_FROM_OUTER,
+      sai_tunnel_term_table_entry_type_t termType =
+          SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2MP,
+      std::optional<folly::IPAddress> termSrc = std::nullopt) {
+    auto tunnel = fs_->tunnelManager.create(
+        SAI_TUNNEL_TYPE_IPINIP,
+        inRif_,
+        inRif_,
+        std::optional<sai_tunnel_ttl_mode_t>(ttlMode),
+        std::optional<sai_tunnel_dscp_mode_t>(dscpMode),
+        std::optional<sai_tunnel_decap_ecn_mode_t>(ecnMode));
+    std::optional<sai_ip_address_t> src;
+    if (termSrc) {
+      src = saiIpV6(*termSrc);
+    }
+    fs_->tunnelTermManager.create(
+        termType,
+        kVr,
+        saiIpV6(kTermDst),
+        SAI_TUNNEL_TYPE_IPINIP,
+        tunnel,
+        src,
+        std::optional<sai_ip_address_t>(),
+        std::optional<sai_ip_address_t>());
+    fs_->markForwardingDbDirty();
+    return tunnel;
+  }
+
+  Pkt innerV6() const {
+    Pkt inner;
+    inner.etherType = 0x86DD;
+    inner.srcIp = folly::IPAddress("4004::23");
+    inner.dstIp = folly::IPAddress("2001:db8:1::3");
+    inner.ttl = 50;
+    inner.dscp = 10;
+    return inner;
+  }
+
+  Pkt innerV4() const {
+    Pkt inner;
+    inner.ttl = 50;
+    inner.dscp = 10;
+    return inner;
+  }
+
+  const folly::IPAddress kTermDst{"2000::1"};
+  const folly::IPAddress kOuterSrc{"1000::1"};
+};
+
+TEST_F(FakeSaiTunnelTest, DecapV6InV6PipeKeepsInnerTtlAndDscp) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL, SAI_TUNNEL_DSCP_MODE_PIPE_MODEL);
+  auto outer = ipInIp(innerV6(), kOuterSrc, kTermDst, 64, 46 << 2);
+  auto outerLen = outer->computeChainDataLength();
+  auto result = pipeline().processPacket(in_, std::move(outer));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  auto meta = parsePacket(pkt);
+  EXPECT_TRUE(meta.isIPv6);
+  EXPECT_EQ(meta.srcIP, folly::IPAddress("4004::23"));
+  EXPECT_EQ(meta.dstIP, folly::IPAddress("2001:db8:1::3"));
+  EXPECT_EQ(meta.ipProto, 17);
+  EXPECT_EQ(meta.ttl, 49);
+  EXPECT_EQ(meta.dscp, 10);
+  EXPECT_EQ(meta.dstMac, kNbrMac);
+  EXPECT_EQ(pkt.computeChainDataLength(), outerLen - 40);
+}
+
+TEST_F(FakeSaiTunnelTest, DecapV4InV6UniformCopiesOuterTtlAndDscp) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL, SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL);
+  auto result = pipeline().processPacket(
+      in_, ipInIp(innerV4(), kOuterSrc, kTermDst, 64, 46 << 2));
+  ASSERT_EQ(result.egress.size(), 1);
+  const auto& pkt = *result.egress[0].packet;
+  auto meta = parsePacket(pkt);
+  EXPECT_TRUE(meta.isIPv4);
+  EXPECT_EQ(meta.etherType, 0x0800);
+  EXPECT_EQ(meta.dstIP, folly::IPAddress("10.0.2.1"));
+  EXPECT_EQ(meta.ttl, 63);
+  EXPECT_EQ(meta.dscp, 46);
+  EXPECT_TRUE(ipv4ChecksumValid(pkt, meta.l3Offset));
+}
