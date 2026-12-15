@@ -250,6 +250,24 @@ void compileAclsAndTraps(ForwardingDb& db, const FakeSai& fs) {
   }
 }
 
+void compileQos(ForwardingDb& db, const FakeSai& fs) {
+  for (const auto& [mapId, qosMap] : fs.qosMapManager.map()) {
+    if (qosMap.type == SAI_QOS_MAP_TYPE_DSCP_TO_TC) {
+      auto& table = db.dscpToTc[mapId];
+      table.fill(0);
+      for (const auto& entry : qosMap.mapToValueList) {
+        table[entry.key.dscp & 0x3F] = entry.value.tc;
+      }
+    } else if (qosMap.type == SAI_QOS_MAP_TYPE_TC_TO_QUEUE) {
+      auto& table = db.tcToQueue[mapId];
+      std::iota(table.begin(), table.end(), 0);
+      for (const auto& entry : qosMap.mapToValueList) {
+        table[entry.key.tc & 0x0F] = entry.value.queue_index;
+      }
+    }
+  }
+}
+
 } // namespace
 
 bool ForwardingDb::isRouterMac(
@@ -287,6 +305,7 @@ std::unique_ptr<ForwardingDb> ForwardingDbManager::build(const FakeSai& fs) {
   compileRouterInterfaces(*db, fs);
   compileRouting(*db, fs);
   compileAclsAndTraps(*db, fs);
+  compileQos(*db, fs);
   return db;
 }
 
