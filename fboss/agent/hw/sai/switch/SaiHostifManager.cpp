@@ -471,8 +471,14 @@ void SaiHostifManager::processVoqDelta(
     throw FbossError(
         "Got non-empty cpu voq state on platform not supporting VOQ");
   }
-  if (newVoqs->empty() &&
-      platform_->getAsic()->isSupported(HwAsic::Feature::VOQ)) {
+  // The fake ASIC claims VOQ support even when it runs as an NPU switch,
+  // which has no CPU VOQs to populate.
+  const auto* asic = platform_->getAsic();
+  const bool isFakeNonVoqSwitch =
+      asic->getAsicType() == cfg::AsicType::ASIC_TYPE_FAKE &&
+      asic->getSwitchType() != cfg::SwitchType::VOQ;
+  if (newVoqs->empty() && asic->isSupported(HwAsic::Feature::VOQ) &&
+      !isFakeNonVoqSwitch) {
     // TODO(daiweix): remove this if clause after populating cpu voq
     // configs everywhere. For now, use the same voq config from egq
     const auto& oldQueues =
