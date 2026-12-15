@@ -117,6 +117,7 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::SAI_MPLS_NEXTHOP_OUTSEG_TYPE:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
+    case HwAsic::Feature::EGRESS_TTL1_TRAP_DROP:
       return true;
     // Features not expected to work on SIM
     case HwAsic::Feature::SHARED_INGRESS_EGRESS_BUFFER_POOL:

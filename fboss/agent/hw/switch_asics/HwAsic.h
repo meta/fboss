@@ -680,6 +680,9 @@ class HwAsic {
     // Buffer pool shared watermark (SAI_BUFFER_POOL_STAT_WATERMARK_BYTES). The
     // headroom watermark is BUFFER_POOL_HEADROOM_WATERMARK.
     BUFFER_POOL_WATERMARK,
+    // The SDK's default egress TTL1 trap drops a routed packet whose TTL
+    // expires at egress, so a VoQ switch does not send it out with TTL 0.
+    EGRESS_TTL1_TRAP_DROP,
   };
 
   enum class AsicMode {
