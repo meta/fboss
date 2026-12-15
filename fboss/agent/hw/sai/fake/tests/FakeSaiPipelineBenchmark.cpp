@@ -159,6 +159,75 @@ void runL3(size_t iters, int routes, int ecmpWidth) {
   setup.rehire();
 }
 
+void runAcl(size_t iters, int rules) {
+  folly::BenchmarkSuspender setup;
+  Topology topo;
+  topo.addRoutes(1, topo.addNextHop());
+  auto& fs = topo.fs();
+  auto table = fs.aclTableManager.create(
+      SAI_ACL_STAGE_INGRESS,
+      std::vector<sai_int32_t>{},
+      std::vector<sai_int32_t>{},
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      std::vector<sai_int32_t>{},
+      false,
+      false,
+      sai_object_id_t{0},
+      sai_object_id_t{0},
+      sai_object_id_t{0},
+      sai_object_id_t{0},
+      sai_object_id_t{0});
+  fs.switchManager.get(kSwitchId).setIngressAcl(table);
+  for (int i = 0; i < rules; ++i) {
+    auto& entry = fs.aclEntryManager.get(fs.aclEntryManager.create(table));
+    entry.priority = rules - i;
+    entry.fieldSrcIpV4Enable = true;
+    entry.fieldSrcIpV4Data = folly::IPAddressV4::fromLongHBO(0xc0a80000 + i);
+    entry.fieldSrcIpV4Mask = folly::IPAddressV4("255.255.255.255");
+    entry.actionPacketActionEnable = true;
+    entry.actionPacketActionData = SAI_PACKET_ACTION_DROP;
+  }
+  fs.markForwardingDbDirty();
+  topo.pipeline().forwardingDb();
+  auto pkt = makePacket(kRouterMac, 0x0b000005);
+  setup.dismiss();
+  for (size_t i = 0; i < iters; ++i) {
+    auto result = topo.pipeline().processPacket(topo.in(), pkt->clone());
+    folly::doNotOptimizeAway(result);
+  }
+  setup.rehire();
+}
+
 } // namespace
 
 BENCHMARK(PacketParse, iters) {
@@ -189,6 +258,52 @@ BENCHMARK(Ecmp_4way, iters) {
 
 BENCHMARK(Ecmp_64way, iters) {
   runL3(iters, 1, 64);
+}
+
+BENCHMARK(L2Forward_10kFdbEntries, iters) {
+  folly::BenchmarkSuspender setup;
+  Topology topo;
+  auto& fs = topo.fs();
+  auto vlan = fs.vlanManager.create(uint16_t{10});
+  std::array<sai_object_id_t, 2> bps{};
+  std::array<sai_object_id_t, 2> ports{};
+  for (int i = 0; i < 2; ++i) {
+    ports[i] = topo.addPort();
+    fs.portManager.get(ports[i]).vlanId = 10;
+    bps[i] = fs.bridgeManager.createMember(
+        0,
+        SAI_BRIDGE_PORT_TYPE_PORT,
+        ports[i],
+        true,
+        SAI_BRIDGE_PORT_FDB_LEARNING_MODE_DISABLE);
+    auto member = fs.vlanManager.createMember(vlan, vlan);
+    fs.vlanManager.getMember(member).bridgePortId = bps[i];
+  }
+  for (uint64_t i = 0; i < 10000; ++i) {
+    fs.fdbManager.create(
+        FakeFdbEntry{
+            kSwitchId, vlan, folly::MacAddress::fromHBO(0x020000000000 + i)},
+        bps[1],
+        SAI_FDB_ENTRY_TYPE_STATIC,
+        0u);
+  }
+  fs.markForwardingDbDirty();
+  topo.pipeline().forwardingDb();
+  auto pkt = makePacket(folly::MacAddress::fromHBO(0x020000000000 + 9999), 0);
+  setup.dismiss();
+  for (size_t i = 0; i < iters; ++i) {
+    auto result = topo.pipeline().processPacket(ports[0], pkt->clone());
+    folly::doNotOptimizeAway(result);
+  }
+  setup.rehire();
+}
+
+BENCHMARK(Acl_10Rules, iters) {
+  runAcl(iters, 10);
+}
+
+BENCHMARK(Acl_100Rules, iters) {
+  runAcl(iters, 100);
 }
 
 int main(int argc, char** argv) {
