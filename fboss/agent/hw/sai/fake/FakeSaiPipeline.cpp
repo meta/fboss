@@ -46,8 +46,51 @@ struct FakeSaiPipeline::AclDecision {
 
 namespace {
 
+bool isPortObject(sai_object_id_t oid) {
+  return sai_object_type_query(oid) == SAI_OBJECT_TYPE_PORT;
+}
+
 bool isLagObject(sai_object_id_t oid) {
   return sai_object_type_query(oid) == SAI_OBJECT_TYPE_LAG;
+}
+
+// Adds, rewrites or strips the 802.1Q tag to match the egress member.
+std::unique_ptr<folly::IOBuf> setVlanTag(
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    std::optional<uint16_t> vid) {
+  if (!vid && !meta.vlanTagged) {
+    return pkt;
+  }
+  pkt->coalesce();
+  const uint8_t* data = pkt->data();
+  size_t payloadOffset =
+      2 * folly::MacAddress::SIZE + (meta.vlanTagged ? kVlanTagLen : 0);
+  size_t newLen = pkt->length() - payloadOffset + 2 * folly::MacAddress::SIZE +
+      (vid ? kVlanTagLen : 0);
+  auto out = folly::IOBuf::create(newLen);
+  uint8_t* dst = out->writableData();
+  std::memcpy(dst, data, 2 * folly::MacAddress::SIZE);
+  size_t offset = 2 * folly::MacAddress::SIZE;
+  if (vid) {
+    uint16_t tci = (meta.pcp << 13) | (*vid & 0x0FFF);
+    dst[offset++] = kEtherTypeVlan >> 8;
+    dst[offset++] = kEtherTypeVlan & 0xFF;
+    dst[offset++] = tci >> 8;
+    dst[offset++] = tci & 0xFF;
+  }
+  std::memcpy(
+      dst + offset, data + payloadOffset, pkt->length() - payloadOffset);
+  out->append(newLen);
+
+  ssize_t delta =
+      static_cast<ssize_t>(newLen) - static_cast<ssize_t>(pkt->length());
+  meta.l3Offset += delta;
+  meta.l4Offset += delta;
+  meta.pktLen = newLen;
+  meta.vlanTagged = vid.has_value();
+  meta.vlanId = vid.value_or(0);
+  return out;
 }
 
 // Control plane protocols the switch traps before forwarding.
@@ -374,11 +417,109 @@ bool FakeSaiPipeline::applyIngressAcls(
 
 // --- .1Q bridge flow ---
 
+const FwdFdbEntry* FakeSaiPipeline::fdbLookup(
+    const ForwardingDb& db,
+    uint16_t vid,
+    const folly::MacAddress& mac) const {
+  auto it = db.fdb.find(FwdFdbKey{vid, mac});
+  return it == db.fdb.end() ? nullptr : &it->second;
+}
+
+void FakeSaiPipeline::learn(
+    Context& ctx,
+    const FwdVlan& vlan,
+    uint16_t vid,
+    const PacketMetadata& meta) {
+  if (ctx.ingressBridgePort == SAI_NULL_OBJECT_ID ||
+      meta.srcMac.isMulticast() || meta.srcMac.u64HBO() == 0) {
+    return;
+  }
+  auto bpIt = ctx.db.bridgePorts.find(ctx.ingressBridgePort);
+  if (bpIt == ctx.db.bridgePorts.end()) {
+    return;
+  }
+  auto mode = bpIt->second.learningMode;
+  if (mode != SAI_BRIDGE_PORT_FDB_LEARNING_MODE_HW &&
+      mode != SAI_BRIDGE_PORT_FDB_LEARNING_MODE_FDB_NOTIFICATION) {
+    return;
+  }
+  FwdFdbKey key{vid, meta.srcMac};
+  auto programmed = fdbLookup(ctx.db, vid, meta.srcMac);
+  if (programmed && programmed->bridgePort == ctx.ingressBridgePort) {
+    return;
+  }
+  auto learnedIt = learnedFdb_.find(key);
+  if (learnedIt != learnedFdb_.end() &&
+      learnedIt->second == ctx.ingressBridgePort) {
+    return;
+  }
+  learnedFdb_[key] = ctx.ingressBridgePort;
+  ctx.result.learned.push_back({vlan.oid, meta.srcMac, ctx.ingressBridgePort});
+}
+
 void FakeSaiPipeline::bridgeFlow(
     Context& ctx,
-    std::unique_ptr<folly::IOBuf> /* pkt */,
-    PacketMetadata& /* meta */) {
-  drop(ctx, "bridge flow not modeled");
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta) {
+  const auto& db = ctx.db;
+  auto vlanIt = db.vlans.find(ctx.vid);
+  if (vlanIt == db.vlans.end()) {
+    drop(ctx, "unknown VLAN");
+    return;
+  }
+  if (ctx.ingressBridgePort != SAI_NULL_OBJECT_ID) {
+    auto bpIt = db.bridgePorts.find(ctx.ingressBridgePort);
+    if (bpIt == db.bridgePorts.end() || !bpIt->second.adminState) {
+      drop(ctx, "bridge port down");
+      return;
+    }
+  }
+  learn(ctx, vlanIt->second, ctx.vid, meta);
+
+  // L3 interface table
+  if (ctx.ingressRif != SAI_NULL_OBJECT_ID) {
+    routerFlow(ctx, std::move(pkt), meta);
+    return;
+  }
+
+  if (!meta.dstMac.isMulticast()) {
+    sai_object_id_t egressBp = SAI_NULL_OBJECT_ID;
+    if (auto fdb = fdbLookup(db, ctx.vid, meta.dstMac)) {
+      egressBp = fdb->bridgePort;
+    } else {
+      auto learnedIt = learnedFdb_.find(FwdFdbKey{ctx.vid, meta.dstMac});
+      if (learnedIt != learnedFdb_.end()) {
+        egressBp = learnedIt->second;
+      }
+    }
+    if (egressBp != SAI_NULL_OBJECT_ID) {
+      if (egressBp == ctx.ingressBridgePort) {
+        drop(ctx, "same port bridging");
+        return;
+      }
+      bridgePortEgress(ctx, std::move(pkt), meta, egressBp, ctx.vid);
+      return;
+    }
+  }
+  // Unknown unicast, broadcast and multicast: SAI default is flood.
+  flood(ctx, *pkt, meta, ctx.vid);
+}
+
+void FakeSaiPipeline::flood(
+    Context& ctx,
+    const folly::IOBuf& pkt,
+    const PacketMetadata& meta,
+    uint16_t vid) {
+  auto vlanIt = ctx.db.vlans.find(vid);
+  if (vlanIt == ctx.db.vlans.end()) {
+    drop(ctx, "flood to unknown VLAN");
+    return;
+  }
+  for (const auto& member : vlanIt->second.members) {
+    if (member.bridgePort != ctx.ingressBridgePort) {
+      bridgePortEgress(ctx, pkt.clone(), meta, member.bridgePort, vid);
+    }
+  }
 }
 
 // --- .1Q uni-router flow ---
@@ -391,6 +532,60 @@ void FakeSaiPipeline::routerFlow(
 }
 
 // --- Egress ---
+
+void FakeSaiPipeline::bridgePortEgress(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata meta,
+    sai_object_id_t bridgePort,
+    uint16_t vid) {
+  const auto& db = ctx.db;
+  auto bpIt = db.bridgePorts.find(bridgePort);
+  if (bpIt == db.bridgePorts.end() || !bpIt->second.adminState) {
+    drop(ctx, "egress bridge port down", false);
+    return;
+  }
+  // Egress vlan filtering table: tagging mode of the member
+  bool tagged = false;
+  auto vlanIt = db.vlans.find(vid);
+  if (vlanIt != db.vlans.end()) {
+    for (const auto& member : vlanIt->second.members) {
+      if (member.bridgePort == bridgePort) {
+        tagged = member.tagged;
+        break;
+      }
+    }
+  }
+  pkt = setVlanTag(
+      std::move(pkt),
+      meta,
+      tagged ? std::optional<uint16_t>(vid) : std::nullopt);
+  l2InterfaceEgress(ctx, std::move(pkt), meta, bpIt->second.l2If);
+}
+
+void FakeSaiPipeline::l2InterfaceEgress(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata meta,
+    sai_object_id_t l2If) {
+  if (isLagObject(l2If)) {
+    // Egress LAG table
+    auto lagIt = ctx.db.lags.find(l2If);
+    if (lagIt == ctx.db.lags.end() || lagIt->second.egressMembers.empty()) {
+      drop(ctx, "LAG has no egress members", false);
+      return;
+    }
+    const auto& members = lagIt->second.egressMembers;
+    l2If = members
+        [hashPacket(ctx.db.lagHashV4, ctx.db.lagHashV6, meta, ctx.ingressPort) %
+         members.size()];
+  }
+  if (!isPortObject(l2If)) {
+    drop(ctx, "egress interface is not a port", false);
+    return;
+  }
+  portEgress(ctx, std::move(pkt), meta, l2If, true);
+}
 
 void FakeSaiPipeline::portEgress(
     Context& ctx,
