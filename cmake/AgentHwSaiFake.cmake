@@ -14,6 +14,7 @@ add_library(fake_sai
     fboss/agent/hw/sai/fake/FakeSaiCounter.cpp
     fboss/agent/hw/sai/fake/FakeSaiDebugCounter.cpp
     fboss/agent/hw/sai/fake/FakeSaiFdb.cpp
+    fboss/agent/hw/sai/fake/FakeSaiForwardingDb.cpp
     fboss/agent/hw/sai/fake/FakeSaiHash.cpp
     fboss/agent/hw/sai/fake/FakeSaiHostif.cpp
     fboss/agent/hw/sai/fake/FakeSaiInSegEntry.cpp
@@ -54,6 +55,7 @@ target_link_libraries(fake_sai
   address_util
   sai_version
   sai_fake_extensions
+  radix_tree
   Folly::folly
 )
 

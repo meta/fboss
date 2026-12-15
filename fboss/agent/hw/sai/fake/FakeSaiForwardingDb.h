@@ -1,0 +1,226 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+//
+// This source code is licensed under the BSD-style license found in the
+// LICENSE file in the root directory of this source tree.
+#pragma once
+
+#include <folly/IPAddress.h>
+#include <folly/MacAddress.h>
+#include <folly/container/F14Map.h>
+
+#include "fboss/agent/hw/sai/fake/FakeSaiAcl.h"
+#include "fboss/lib/RadixTree.h"
+
+#include <array>
+#include <memory>
+#include <vector>
+
+extern "C" {
+#include <sai.h>
+}
+
+namespace facebook::fboss {
+
+struct FakeSai;
+
+// Tables of the OCP SAI behavioral model (pipeline_v11: .1Q bridge and .1Q
+// uni-router flows), compiled from the FakeSai object stores. Only the tables
+// that FBOSS programs are modeled.
+
+struct FwdPort {
+  bool adminState{false};
+  uint16_t pvid{0};
+  sai_int32_t internalLoopbackMode{SAI_PORT_INTERNAL_LOOPBACK_MODE_NONE};
+  bool disableTtlDecrement{false};
+  sai_uint32_t userMeta{0};
+  // Ingress LAG table
+  sai_object_id_t lag{SAI_NULL_OBJECT_ID};
+  sai_object_id_t dscpToTcMap{SAI_NULL_OBJECT_ID};
+  sai_object_id_t tcToQueueMap{SAI_NULL_OBJECT_ID};
+  std::vector<sai_object_id_t> ingressAclTables;
+};
+
+struct FwdLag {
+  // Egress LAG table: members with egress enabled
+  std::vector<sai_object_id_t> egressMembers;
+};
+
+// l2_if is a port or a LAG
+struct FwdBridgePort {
+  sai_object_id_t l2If{SAI_NULL_OBJECT_ID};
+  bool adminState{false};
+  sai_int32_t learningMode{SAI_BRIDGE_PORT_FDB_LEARNING_MODE_HW};
+};
+
+struct FwdVlanMember {
+  sai_object_id_t bridgePort{SAI_NULL_OBJECT_ID};
+  bool tagged{false};
+};
+
+struct FwdVlan {
+  sai_object_id_t oid{SAI_NULL_OBJECT_ID};
+  std::vector<FwdVlanMember> members;
+  sai_object_id_t rif{SAI_NULL_OBJECT_ID};
+};
+
+struct FwdRif {
+  sai_int32_t type{SAI_ROUTER_INTERFACE_TYPE_PORT};
+  sai_object_id_t vr{SAI_NULL_OBJECT_ID};
+  folly::MacAddress srcMac;
+  sai_uint32_t mtu{0};
+  // PORT RIF: port, LAG or system port. VLAN RIF: the VLAN id.
+  sai_object_id_t l2If{SAI_NULL_OBJECT_ID};
+  uint16_t vid{0};
+};
+
+struct FwdMyMac {
+  folly::MacAddress mac;
+  folly::MacAddress mask;
+  uint16_t vid{0}; // 0 matches any VLAN
+};
+
+struct FwdFdbKey {
+  uint16_t vid;
+  folly::MacAddress mac;
+  bool operator==(const FwdFdbKey& other) const {
+    return vid == other.vid && mac == other.mac;
+  }
+};
+
+struct FwdFdbKeyHash {
+  size_t operator()(const FwdFdbKey& k) const {
+    return std::hash<uint64_t>()((k.mac.u64HBO() << 12) | k.vid);
+  }
+};
+
+struct FwdFdbEntry {
+  sai_object_id_t bridgePort{SAI_NULL_OBJECT_ID};
+  sai_uint32_t metadata{0};
+};
+
+struct FwdRoute {
+  sai_int32_t action{SAI_PACKET_ACTION_FORWARD};
+  sai_object_id_t nextHop{SAI_NULL_OBJECT_ID};
+  sai_uint32_t metadata{0};
+  // Set for the host route a neighbor entry installs (unless NO_HOST_ROUTE)
+  sai_object_id_t neighborRif{SAI_NULL_OBJECT_ID};
+};
+
+struct FwdNextHop {
+  sai_int32_t type{SAI_NEXT_HOP_TYPE_IP};
+  sai_object_id_t rif{SAI_NULL_OBJECT_ID};
+  folly::IPAddress ip;
+  bool disableTtlDecrement{false};
+};
+
+struct FwdNeighborKey {
+  sai_object_id_t rif;
+  folly::IPAddress ip;
+  bool operator==(const FwdNeighborKey& other) const {
+    return rif == other.rif && ip == other.ip;
+  }
+};
+
+struct FwdNeighborKeyHash {
+  size_t operator()(const FwdNeighborKey& k) const {
+    return std::hash<sai_object_id_t>()(k.rif) ^ (k.ip.hash() << 1);
+  }
+};
+
+// Neighbor-Forwarding table entry. A non-zero encapIndex points into the
+// Neighbor-Encapsulation table (VOQ switches); otherwise dstMac is used.
+struct FwdNeighbor {
+  folly::MacAddress dstMac;
+  sai_uint32_t encapIndex{0};
+  bool isLocal{true};
+  sai_uint32_t metadata{0};
+};
+
+struct FwdTrap {
+  sai_object_id_t oid{SAI_NULL_OBJECT_ID};
+  sai_int32_t action{SAI_PACKET_ACTION_TRAP};
+};
+
+struct FwdAclRange {
+  sai_int32_t type{SAI_ACL_RANGE_TYPE_L4_SRC_PORT_RANGE};
+  sai_u32_range_t limit{};
+};
+
+struct FwdAclTable {
+  sai_int32_t stage{SAI_ACL_STAGE_INGRESS};
+  // Sorted by descending priority
+  std::vector<FakeAclEntry> entries;
+};
+
+// Bitmask over sai_native_hash_field_t values; empty means the default 5-tuple.
+struct FwdHash {
+  uint64_t fields{0};
+  uint32_t seed{0};
+};
+
+using FwdRouteTable = facebook::network::RadixTree<folly::IPAddress, FwdRoute>;
+
+struct ForwardingDb {
+  sai_object_id_t switchId{SAI_NULL_OBJECT_ID};
+  sai_object_id_t cpuPort{SAI_NULL_OBJECT_ID};
+  sai_object_id_t defaultVr{SAI_NULL_OBJECT_ID};
+  folly::MacAddress switchSrcMac;
+
+  folly::F14FastMap<sai_object_id_t, FwdPort> ports;
+  folly::F14FastMap<sai_object_id_t, FwdLag> lags;
+  folly::F14FastMap<sai_object_id_t, sai_object_id_t> systemPortToPort;
+
+  // Ingress l2 interface type table
+  folly::F14FastMap<sai_object_id_t, sai_object_id_t> l2IfToBridgePort;
+  folly::F14FastMap<sai_object_id_t, sai_object_id_t> l2IfToPortRif;
+
+  folly::F14FastMap<sai_object_id_t, FwdBridgePort> bridgePorts;
+  folly::F14FastMap<uint16_t, FwdVlan> vlans;
+  folly::F14FastMap<sai_object_id_t, uint16_t> vlanOidToVid;
+  folly::F14FastMap<FwdFdbKey, FwdFdbEntry, FwdFdbKeyHash> fdb;
+
+  // L3 interface table: router MACs
+  folly::F14FastMap<sai_object_id_t, FwdRif> rifs;
+  std::vector<FwdMyMac> myMacs;
+
+  folly::F14NodeMap<sai_object_id_t, FwdRouteTable> routeTables;
+  folly::F14FastMap<sai_object_id_t, std::vector<sai_object_id_t>>
+      nextHopGroups; // members repeated by weight
+  folly::F14FastMap<sai_object_id_t, FwdNextHop> nextHops;
+  folly::F14FastMap<FwdNeighborKey, FwdNeighbor, FwdNeighborKeyHash> neighbors;
+  folly::F14FastMap<sai_uint32_t, folly::MacAddress> neighborEncap;
+
+  folly::F14FastMap<sai_int32_t, FwdTrap> traps;
+  folly::F14FastMap<sai_object_id_t, FwdAclTable> aclTables;
+  folly::F14FastMap<sai_object_id_t, FwdAclRange> aclRanges;
+  std::vector<sai_object_id_t> switchIngressAclTables;
+  std::vector<sai_object_id_t> egressAclTables;
+
+  folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 64>> dscpToTc;
+  folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 16>> tcToQueue;
+
+  FwdHash ecmpHashV4;
+  FwdHash ecmpHashV6;
+  FwdHash lagHashV4;
+  FwdHash lagHashV6;
+
+  bool isRouterMac(
+      const folly::MacAddress& mac,
+      sai_object_id_t rif,
+      uint16_t vid) const;
+};
+
+class ForwardingDbManager {
+ public:
+  // Returns a snapshot consistent with fs, recompiling it first if any
+  // forwarding object changed since the last build.
+  const ForwardingDb& get(const FakeSai& fs);
+
+  static std::unique_ptr<ForwardingDb> build(const FakeSai& fs);
+
+ private:
+  std::unique_ptr<ForwardingDb> db_;
+  uint64_t builtGeneration_{0};
+};
+
+} // namespace facebook::fboss

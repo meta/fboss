@@ -229,7 +229,7 @@ class FakeSwitch {
   bool getUseEcnThresholds() {
     return UseEcnThresholds_;
   }
-  sai_object_id_t getIngressAcl() {
+  sai_object_id_t getIngressAcl() const {
     return ingressAcl_;
   }
   void setIngressAcl(sai_object_id_t oid) {
