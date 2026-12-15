@@ -97,7 +97,10 @@ struct FakeMirror {
   sai_uint32_t sampleRate;
 };
 
-using FakeMirrorManager = FakeManager<sai_object_id_t, FakeMirror>;
+using FakeMirrorManager = FakeManager<
+    sai_object_id_t,
+    FakeMirror,
+    fakeOidBase(SAI_OBJECT_TYPE_MIRROR_SESSION)>;
 
 void populate_mirror_api(sai_mirror_api_t** mirror_api);
 

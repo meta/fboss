@@ -21,6 +21,7 @@ sai_status_t create_mirror_session_fn(
     sai_object_id_t /* switch_id */,
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   std::optional<sai_mirror_session_type_t> type;
   std::optional<sai_object_id_t> monitorPort;
@@ -152,6 +153,7 @@ sai_status_t create_mirror_session_fn(
 }
 
 sai_status_t remove_mirror_session_fn(sai_object_id_t mirror_session_id) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   fs->mirrorManager.remove(mirror_session_id);
   return SAI_STATUS_SUCCESS;
@@ -160,6 +162,7 @@ sai_status_t remove_mirror_session_fn(sai_object_id_t mirror_session_id) {
 sai_status_t set_mirror_session_attribute_fn(
     sai_object_id_t mirror_session_id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
   auto& mirrorSession = fs->mirrorManager.get(mirror_session_id);
   switch (attr->id) {
