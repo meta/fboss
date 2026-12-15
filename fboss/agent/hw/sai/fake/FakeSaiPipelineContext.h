@@ -31,8 +31,13 @@ struct FakeSaiPipeline::Context {
   std::vector<sai_object_id_t> aclEgressMirrors{};
   // Set while a mirror copy is sent, so copies are never mirrored or sampled
   bool mirrorCopy{false};
+  // VR of the MPLS router interface an in-segment entry popped into
+  std::optional<sai_object_id_t> vrOverride;
 
   sai_object_id_t vr() const {
+    if (vrOverride) {
+      return *vrOverride;
+    }
     auto it = db.rifs.find(ingressRif);
     return it == db.rifs.end() ? db.defaultVr : it->second.vr;
   }

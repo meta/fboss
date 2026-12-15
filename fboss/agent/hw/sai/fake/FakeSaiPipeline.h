@@ -211,6 +211,25 @@ class FakeSaiPipeline {
       bool sampled);
   void puntSample(Context& ctx, const folly::IOBuf& pkt);
 
+  // MPLS (FakeSaiPipelineMpls.cpp)
+  void mplsFlow(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta);
+  void mplsEgress(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdNextHop& nextHop,
+      size_t numPop,
+      uint8_t ttl,
+      uint8_t exp);
+  uint32_t hashMpls(
+      const FwdHash& v4,
+      const FwdHash& v6,
+      const PacketMetadata& meta,
+      sai_object_id_t ingressPort) const;
+
   FakeSai* fs_;
   ForwardingDbManager fwdDbMgr_;
 

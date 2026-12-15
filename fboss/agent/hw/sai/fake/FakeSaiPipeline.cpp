@@ -640,6 +640,9 @@ uint8_t FakeSaiPipeline::trafficClass(
     const ForwardingDb& db,
     sai_object_id_t ingressPort,
     const PacketMetadata& meta) const {
+  if (meta.isMpls) {
+    return db.mplsExpToTc ? (*db.mplsExpToTc)[meta.mplsExp & 0x07] : 0;
+  }
   if (!(meta.isIPv4 || meta.isIPv6)) {
     return 0;
   }
@@ -656,6 +659,9 @@ uint32_t FakeSaiPipeline::hashPacket(
     const FwdHash& v6,
     const PacketMetadata& meta,
     sai_object_id_t ingressPort) const {
+  if (meta.isMpls) {
+    return hashMpls(v4, v6, meta, ingressPort);
+  }
   const auto& config = meta.isIPv6 ? v6 : v4;
   auto has = [&](sai_native_hash_field_t field) {
     return config.fields == 0 ? (field == SAI_NATIVE_HASH_FIELD_SRC_IP ||
@@ -1021,6 +1027,10 @@ void FakeSaiPipeline::routerFlow(
   bool fromCpu = ctx.ingressPort == SAI_NULL_OBJECT_ID;
   if (!fromCpu && !db.isRouterMac(meta.dstMac, ctx.ingressRif, ctx.vid)) {
     drop(ctx, "not router MAC");
+    return;
+  }
+  if (meta.isMpls) {
+    mplsFlow(ctx, std::move(pkt), meta);
     return;
   }
   if (!(meta.isIPv4 || meta.isIPv6)) {
