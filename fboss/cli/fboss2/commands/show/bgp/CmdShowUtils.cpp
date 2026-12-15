@@ -922,22 +922,19 @@ const std::vector<std::string> printRoutesInformation(
           ? fmt::format("[{}]", printClusterList(*clusterList))
           : "[]";
 
-      const std::string communitiesStr =
-          (apache::thrift::get_pointer(path.communities()))
+      const std::string communitiesStr = (path.communities().has_value())
           ? printCommunities(
                 *apache::thrift::get_pointer(path.communities()), hostInfo)
           : "";
-      const std::string extCommunitiesStr =
-          (apache::thrift::get_pointer(path.extCommunities()))
+      const std::string extCommunitiesStr = (path.extCommunities().has_value())
           ? printExtCommunities(
                 *apache::thrift::get_pointer(path.extCommunities()))
           : "";
-      const std::string localPrefsStr =
-          (apache::thrift::get_pointer(path.local_pref()))
+      const std::string localPrefsStr = (path.local_pref().has_value())
           ? printLocalPrefs(
                 *apache::thrift::get_pointer(path.local_pref()), prefMnemonics)
           : "";
-      const std::string originStr = (apache::thrift::get_pointer(path.origin()))
+      const std::string originStr = (path.origin().has_value())
           ? formatBgpOrigin(*apache::thrift::get_pointer(path.origin()))
           : nettools::bgplib::kNullMessage;
 
@@ -977,7 +974,7 @@ const std::vector<std::string> printRoutesInformation(
 
       if (showPolicy) {
         std::string policyStr = "Not set";
-        if (apache::thrift::get_pointer(path.policy_name()) &&
+        if (path.policy_name().has_value() &&
             !apache::thrift::get_pointer(path.policy_name())->empty()) {
           policyStr = *apache::thrift::get_pointer(path.policy_name());
         }
