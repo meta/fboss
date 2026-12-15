@@ -329,7 +329,8 @@ bool operator==(const RouteNextHopEntry& a, const RouteNextHopEntry& b) {
       b.getNormalizedResolvedNextHopSetID() &&
       a.getResolvedNextHopSetID() == b.getResolvedNextHopSetID() &&
       a.getClientNextHopSetID() == b.getClientNextHopSetID() &&
-      a.getOverrideNextHopSetID() == b.getOverrideNextHopSetID();
+      a.getOverrideNextHopSetID() == b.getOverrideNextHopSetID() &&
+      a.getResolvesToPolicyDefaultNhg() == b.getResolvesToPolicyDefaultNhg();
 }
 
 bool operator<(const RouteNextHopEntry& a, const RouteNextHopEntry& b) {

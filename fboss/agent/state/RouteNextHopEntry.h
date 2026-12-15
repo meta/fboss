@@ -219,6 +219,14 @@ class RouteNextHopEntry
     }
   }
 
+  bool getResolvesToPolicyDefaultNhg() const {
+    return safe_cref<switch_state_tags::resolvesToPolicyDefaultNhg>()->cref();
+  }
+
+  void setResolvesToPolicyDefaultNhg(bool resolves) {
+    set<switch_state_tags::resolvesToPolicyDefaultNhg>(resolves);
+  }
+
   const std::optional<AclLookupClass> getClassID() const {
     if (auto classID = safe_cref<switch_state_tags::classID>()) {
       return classID->cref();
