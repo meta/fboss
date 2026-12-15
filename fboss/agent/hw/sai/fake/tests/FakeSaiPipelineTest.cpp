@@ -31,6 +31,7 @@ const folly::MacAddress kHostMac2{"00:11:22:33:44:66"};
 const folly::MacAddress kNbrMac{"00:aa:bb:cc:dd:ee"};
 constexpr sai_object_id_t kSwitchId = 0;
 constexpr sai_object_id_t kVr = 0;
+constexpr sai_object_id_t kDefaultBridge = 0;
 
 struct Pkt {
   folly::MacAddress dstMac{kRouterMac};
@@ -215,6 +216,45 @@ class FakeSaiPipelineTest : public ::testing::Test {
         fs_->hostIfTrapManager.create(type, action, 1u, sai_object_id_t{0});
     fs_->markForwardingDbDirty();
     return trap;
+  }
+
+  sai_object_id_t addBridgePort(
+      sai_object_id_t portOrLag,
+      sai_int32_t learningMode = SAI_BRIDGE_PORT_FDB_LEARNING_MODE_DISABLE) {
+    auto bp = fs_->bridgeManager.createMember(
+        kDefaultBridge,
+        SAI_BRIDGE_PORT_TYPE_PORT,
+        portOrLag,
+        true,
+        learningMode);
+    fs_->markForwardingDbDirty();
+    return bp;
+  }
+
+  sai_object_id_t addVlan(uint16_t vid) {
+    auto vlan = fs_->vlanManager.create(vid);
+    fs_->markForwardingDbDirty();
+    return vlan;
+  }
+
+  void addVlanMember(sai_object_id_t vlan, sai_object_id_t bp, bool tagged) {
+    auto member = fs_->vlanManager.createMember(vlan, vlan);
+    auto& m = fs_->vlanManager.getMember(member);
+    m.bridgePortId = bp;
+    m.vlanTaggingMode =
+        tagged ? SAI_VLAN_TAGGING_MODE_TAGGED : SAI_VLAN_TAGGING_MODE_UNTAGGED;
+    fs_->markForwardingDbDirty();
+  }
+
+  void setPvid(sai_object_id_t port, uint16_t vid) {
+    fs_->portManager.get(port).vlanId = vid;
+    fs_->markForwardingDbDirty();
+  }
+
+  void addFdb(sai_object_id_t vlan, folly::MacAddress mac, sai_object_id_t bp) {
+    fs_->fdbManager.create(
+        FakeFdbEntry{kSwitchId, vlan, mac}, bp, SAI_FDB_ENTRY_TYPE_STATIC, 0u);
+    fs_->markForwardingDbDirty();
   }
 
   // Two routed ports: traffic enters on in_ and is routed to out_.
