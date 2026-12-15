@@ -832,7 +832,10 @@ uint32_t FakeSaiPipeline::hashPacket(
   if (has(SAI_NATIVE_HASH_FIELD_ETHERTYPE)) {
     mix(&meta.etherType, sizeof(meta.etherType));
   }
-  return hash;
+  // The low bits of an FNV hash depend only on the low bits of each input
+  // byte, and members are picked by hash modulo the group size, so mix the
+  // high bits in
+  return folly::hash::jenkins_rev_mix32(hash);
 }
 
 // --- Ingress port flow ---

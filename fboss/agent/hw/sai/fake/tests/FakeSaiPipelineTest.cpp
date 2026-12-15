@@ -737,6 +737,41 @@ TEST_F(FakeSaiPipelineTest, EcmpSpreadsAndIsStable) {
   EXPECT_EQ(hit, ports);
 }
 
+TEST_F(FakeSaiPipelineTest, EcmpBalancesStructuredFlows) {
+  setupRouted();
+  auto nhg = fs_->nextHopGroupManager.create(SAI_NEXT_HOP_GROUP_TYPE_ECMP);
+  for (int i = 0; i < 4; ++i) {
+    auto rif = addPortRif(addPort());
+    auto ip = fmt::format("10.1.{}.2", i);
+    addNeighbor(rif, ip);
+    fs_->nextHopGroupManager.createMember(
+        nhg, nhg, addNextHop(rif, ip), std::optional<sai_uint32_t>{});
+  }
+  fs_->markForwardingDbDirty();
+  addRoute("10.9.0.0/16", nhg);
+
+  addRoute("2800::/16", nhg);
+  // The flows of the agent load balancing tests: source and destination
+  // addresses and ports swept together, each member allowed 25% deviation
+  // from an even share
+  std::map<sai_object_id_t, int> perPort;
+  for (int i = 0; i < 100; ++i) {
+    for (int j = 0; j < 100; ++j) {
+      Pkt p;
+      p.etherType = 0x86DD;
+      p.srcIp = folly::IPAddress(fmt::format("1001::1:{}", i + 1));
+      p.dstIp = folly::IPAddress(fmt::format("2800:2::{}", j + 1));
+      p.srcPort = 10000 + i;
+      p.dstPort = 20000 + j;
+      ++perPort[rx(in_, p).egress.at(0).port];
+    }
+  }
+  ASSERT_EQ(perPort.size(), 4);
+  for (const auto& [port, count] : perPort) {
+    EXPECT_NEAR(count, 2500, 2500 * 0.25) << "port " << port;
+  }
+}
+
 TEST_F(FakeSaiPipelineTest, WeightedEcmpHonorsWeights) {
   setupRouted();
   auto nhg = fs_->nextHopGroupManager.create(SAI_NEXT_HOP_GROUP_TYPE_ECMP);
