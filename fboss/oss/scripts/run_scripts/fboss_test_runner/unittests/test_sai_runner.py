@@ -2,14 +2,17 @@
 # @noautodeps
 """Tests for SaiTestRunner."""
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fboss_test_runner.errors import TestRunnerUsageError
 from fboss_test_runner.runners.sai_test_runner import (
     SAI_HW_KNOWN_BAD_TESTS,
     SAI_UNSUPPORTED_TESTS,
     SaiTestRunner,
 )
+from fboss_test_runner.tier_selection import TestMetadataRule, TestProfile, TestTier
 
 
 @pytest.fixture
@@ -23,9 +26,18 @@ def _make_args(**overrides):
     args.platform_mapping_override_path = None
     args.known_bad_tests_file = None
     args.unsupported_tests_file = None
+    args.profile = None
     for k, v in overrides.items():
         setattr(args, k, v)
     return args
+
+
+def _rule(pattern: str, tier: TestTier, profile: TestProfile) -> TestMetadataRule:
+    return TestMetadataRule(
+        test_name_pattern=pattern,
+        tier=tier,
+        profiles=(profile,),
+    )
 
 
 class TestSaiReplayerLoggingFlags:
@@ -79,3 +91,94 @@ class TestDefaultTestsFiles:
             patch(self._EXISTS, return_value=True),
         ):
             assert sai_runner._get_unsupported_tests_file() == SAI_UNSUPPORTED_TESTS
+
+
+class TestTierFiltering:
+    @staticmethod
+    def _write_metadata(tmp_path, rules):
+        path = tmp_path / "sai_test_metadata.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "rules": [
+                        {
+                            "testNamePattern": rule.test_name_pattern,
+                            "tier": rule.tier.value,
+                            "requiredCapabilities": [
+                                capability.value
+                                for capability in rule.required_capabilities
+                            ],
+                            "profiles": [profile.value for profile in rule.profiles],
+                        }
+                        for rule in rules
+                    ]
+                }
+            )
+        )
+        return str(path)
+
+    def test_expands_tier_patterns_with_gtest_and_intersects_candidates(
+        self, sai_runner, tmp_path
+    ):
+        metadata = self._write_metadata(
+            tmp_path,
+            [
+                _rule("*Route*", TestTier.T0, TestProfile.TRADITIONAL),
+                _rule("*Vlan*", TestTier.T0, TestProfile.TRADITIONAL),
+                _rule("*Acl*", TestTier.T1, TestProfile.TRADITIONAL),
+            ],
+        )
+        candidates = ["Other.Test", "HwVlanTest.Add", "HwRouteTest.Add"]
+        with (
+            patch.object(sai_runner, "args", new=_make_args()),
+            patch.object(sai_runner, "_get_tier_metadata_file", return_value=metadata),
+            patch.object(
+                sai_runner,
+                "_list_tests_to_run",
+                return_value=["HwRouteTest.Add", "HwVlanTest.Add"],
+            ) as expand_patterns,
+        ):
+            selected = sai_runner._filter_tests_for_tier(candidates, TestTier.T0)
+
+        expand_patterns.assert_called_once_with("*Route*:*Vlan*")
+        assert selected == ["HwVlanTest.Add", "HwRouteTest.Add"]
+
+    def test_maps_scale_up_profile(self, sai_runner, tmp_path):
+        metadata = self._write_metadata(
+            tmp_path,
+            [
+                _rule("Traditional.*", TestTier.T0, TestProfile.TRADITIONAL),
+                _rule("ScaleUp.*", TestTier.T0, TestProfile.SCALE_UP),
+            ],
+        )
+        with (
+            patch.object(sai_runner, "args", new=_make_args(profile="s")),
+            patch.object(sai_runner, "_get_tier_metadata_file", return_value=metadata),
+            patch.object(
+                sai_runner, "_list_tests_to_run", return_value=["ScaleUp.Test"]
+            ) as expand_patterns,
+        ):
+            selected = sai_runner._filter_tests_for_tier(
+                ["Traditional.Test", "ScaleUp.Test"], TestTier.T0
+            )
+
+        expand_patterns.assert_called_once_with("ScaleUp.*")
+        assert selected == ["ScaleUp.Test"]
+
+    def test_rejects_unknown_profile(self, sai_runner, tmp_path):
+        metadata = self._write_metadata(tmp_path, [])
+        with (
+            patch.object(sai_runner, "args", new=_make_args(profile="unknown")),
+            patch.object(sai_runner, "_get_tier_metadata_file", return_value=metadata),
+            pytest.raises(TestRunnerUsageError, match="profile values 't' and 's'"),
+        ):
+            sai_runner._filter_tests_for_tier([], TestTier.T0)
+
+    def test_reports_missing_metadata_file(self, sai_runner, tmp_path):
+        missing = str(tmp_path / "missing.json")
+        with (
+            patch.object(sai_runner, "args", new=_make_args()),
+            patch.object(sai_runner, "_get_tier_metadata_file", return_value=missing),
+            pytest.raises(TestRunnerUsageError, match="Unable to load test metadata"),
+        ):
+            sai_runner._filter_tests_for_tier([], TestTier.T0)

@@ -5,9 +5,17 @@
 from argparse import ArgumentParser
 
 from fboss_test_runner.constants import OPT_ARG_PLATFORM_MAPPING_OVERRIDE_PATH
+from fboss_test_runner.errors import TestRunnerUsageError
 from fboss_test_runner.runners.test_runner import TestRunner
 from fboss_test_runner.runners.utils import run_script
 from fboss_test_runner.services.fboss_agent_utils import agent_can_warm_boot_file_path
+from fboss_test_runner.tier_selection import (
+    load_test_metadata_rules,
+    select_test_patterns_for_tier,
+    TestMetadataError,
+    TestProfile,
+    TestTier,
+)
 
 SAI_HW_KNOWN_BAD_TESTS = (
     "./share/hw_known_bad_tests/sai_known_bad_tests.materialized_JSON"
@@ -15,9 +23,43 @@ SAI_HW_KNOWN_BAD_TESTS = (
 SAI_UNSUPPORTED_TESTS = (
     "./share/sai_hw_unsupported_tests/sai_hw_unsupported_tests.materialized_JSON"
 )
+SAI_TEST_METADATA = "./share/hw_sanity_tests/sai_test_metadata.json"
+
+_PROFILE_TO_METADATA = {
+    "t": TestProfile.TRADITIONAL,
+    "s": TestProfile.SCALE_UP,
+}
 
 
 class SaiTestRunner(TestRunner):
+    def _get_tier_metadata_file(self) -> str:
+        return SAI_TEST_METADATA
+
+    def _filter_tests_for_tier(self, tests: list[str], tier: TestTier) -> list[str]:
+        metadata_file = self._get_tier_metadata_file()
+        try:
+            rules = load_test_metadata_rules(metadata_file)
+        except TestMetadataError as error:
+            raise TestRunnerUsageError(str(error)) from error
+
+        profile = self.args.profile
+        if profile is not None:
+            try:
+                metadata_profile = _PROFILE_TO_METADATA[profile]
+            except KeyError as error:
+                raise TestRunnerUsageError(
+                    f"--tier supports --profile values 't' and 's', got {profile!r}"
+                ) from error
+        else:
+            metadata_profile = None
+
+        patterns = select_test_patterns_for_tier(rules, tier, profile=metadata_profile)
+        if not patterns:
+            return []
+
+        tier_tests = set(self._list_tests_to_run(":".join(patterns)))
+        return [test for test in tests if test in tier_tests]
+
     def add_subcommand_arguments(self, sub_parser: ArgumentParser) -> None:
         super().add_subcommand_arguments(sub_parser)
         self._add_sai_arguments(sub_parser)
