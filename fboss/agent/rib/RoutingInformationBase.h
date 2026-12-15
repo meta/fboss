@@ -147,7 +147,8 @@ class RibRouteTables {
       const SwitchIdScopeResolver* resolver,
       const std::vector<std::pair<std::string, RouteNextHopSet>>& groups,
       const RibToSwitchStateFunction& ribToSwitchStateFunc,
-      void* cookie);
+      void* cookie,
+      const std::map<std::string, std::string>& namedNhgToCounterName = {});
 
   void deleteNamedNextHopGroups(
       const std::vector<std::string>& names,
@@ -837,7 +838,8 @@ class RoutingInformationBase {
       const SwitchIdScopeResolver* resolver,
       const std::vector<std::pair<std::string, RouteNextHopSet>>& groups,
       const RibToSwitchStateFunction& ribToSwitchStateFunc,
-      void* cookie);
+      void* cookie,
+      const std::map<std::string, std::string>& namedNhgToCounterName = {});
 
   void deleteNamedNextHopGroups(
       const std::vector<std::string>& names,

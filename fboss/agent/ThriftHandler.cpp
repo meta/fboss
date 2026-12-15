@@ -4608,7 +4608,7 @@ void ThriftHandler::addNamedNextHopGroupsImpl(
   /*
    * Named NHG are associated with counters in HW. The base SAI counter label
    * holds 31 characters; with FLAGS_srv6 the extended label attribute allows up
-   * to 255. Restrict the group name to the corresponding limit here.
+   * to 255. Restrict the group and counter names to the corresponding limit.
    */
   static constexpr size_t kMaxGroupNameLen = 31;
   static constexpr size_t kMaxExtendedGroupNameLen = 255;
@@ -4618,9 +4618,28 @@ void ThriftHandler::addNamedNextHopGroupsImpl(
   auto defaultVxlanTunnelId = getDefaultVxlanTunnelId(sw_->getConfig());
   auto state = sw_->getState();
   std::vector<std::pair<std::string, RouteNextHopSet>> groups;
+  std::map<std::string, std::string> namedNhgToCounterName;
   for (auto& group : *nextHopGroups) {
     if (!group.name().has_value() || group.name()->empty()) {
       throw FbossError("Named next-hop group must have a name");
+    }
+    if (group.counterName().has_value()) {
+      if (group.counterName()->empty()) {
+        throw FbossError(
+            "Named next-hop group ", *group.name(), " has an empty counter");
+      }
+      if (group.counterName()->size() > maxGroupNameLen) {
+        throw FbossError(
+            "Named next-hop group ",
+            *group.name(),
+            " counter exceeds max length of ",
+            maxGroupNameLen,
+            " characters: ",
+            *group.counterName());
+      }
+      namedNhgToCounterName[*group.name()] = *group.counterName();
+    } else {
+      namedNhgToCounterName.erase(*group.name());
     }
     if (group.name()->size() > maxGroupNameLen) {
       throw FbossError(
@@ -4651,7 +4670,11 @@ void ThriftHandler::addNamedNextHopGroupsImpl(
   // RibToSwitchStateUpdater syncs FIB routes, mySids, and NHG ID maps
   // to switch state in a single pass.
   rib->addOrUpdateNamedNextHopGroups(
-      sw_->getScopeResolver(), groups, createRibToSwitchStateFunction(), sw_);
+      sw_->getScopeResolver(),
+      groups,
+      createRibToSwitchStateFunction(),
+      sw_,
+      namedNhgToCounterName);
 }
 
 void ThriftHandler::deleteNamedNextHopGroups(

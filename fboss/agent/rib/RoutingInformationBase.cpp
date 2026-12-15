@@ -2851,7 +2851,8 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
     const SwitchIdScopeResolver* resolver,
     const std::vector<std::pair<std::string, RouteNextHopSet>>& groups,
     const RibToSwitchStateFunction& ribToSwitchStateFunc,
-    void* cookie) {
+    void* cookie,
+    const std::map<std::string, std::string>& namedNhgToCounterName) {
   RouterIDAndClientToRoutes routesToReprogram;
   std::set<std::string> updatedNames;
   std::unordered_map<std::string, NextHopIDManager::MySidSet>
@@ -2889,6 +2890,12 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
 
     for (const auto& [name, nextHopSet] : groups) {
       auto result = nhIdManager->allocateNamedNextHopGroup(name, nextHopSet);
+      auto counterIt = namedNhgToCounterName.find(name);
+      nhIdManager->setNamedNhgCounter(
+          name,
+          counterIt == namedNhgToCounterName.end()
+              ? std::nullopt
+              : std::make_optional(counterIt->second));
       if (result.isNew) {
         continue;
       }
@@ -3130,7 +3137,8 @@ void RoutingInformationBase::addOrUpdateNamedNextHopGroups(
     const SwitchIdScopeResolver* resolver,
     const std::vector<std::pair<std::string, RouteNextHopSet>>& groups,
     const RibToSwitchStateFunction& ribToSwitchStateFunc,
-    void* cookie) {
+    void* cookie,
+    const std::map<std::string, std::string>& namedNhgToCounterName) {
   // Pre-validate all groups before entering the RIB thread. If any group is
   // invalid, throw before any state is mutated. This matches the MySid batch
   // validation pattern (mySidFromEntry pre-validates all entries before
@@ -3149,7 +3157,11 @@ void RoutingInformationBase::addOrUpdateNamedNextHopGroups(
   ribUpdateEventBase_.runInFbossEventBaseThreadAndWait([&]() {
     try {
       ribTables_.addOrUpdateNamedNextHopGroups(
-          resolver, groups, ribToSwitchStateFunc, cookie);
+          resolver,
+          groups,
+          ribToSwitchStateFunc,
+          cookie,
+          namedNhgToCounterName);
     } catch (const std::exception&) {
       exceptionPtr = std::current_exception();
     }
