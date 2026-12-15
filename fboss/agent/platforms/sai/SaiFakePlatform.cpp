@@ -15,14 +15,6 @@
 
 #include <cstring>
 namespace {
-std::vector<int> getControllingPortIDs() {
-  std::vector<int> results;
-  for (int i = 0; i < 128; i += 4) {
-    results.push_back(i);
-  }
-  return results;
-}
-
 const folly::MacAddress kLocalMac("02:00:00:00:00:01");
 } // namespace
 
@@ -32,7 +24,8 @@ SaiFakePlatform::SaiFakePlatform(
     std::unique_ptr<PlatformProductInfo> productInfo)
     : SaiPlatform(
           std::move(productInfo),
-          std::make_unique<FakeTestPlatformMapping>(getControllingPortIDs()),
+          std::make_unique<FakeTestPlatformMapping>(
+              fakeSaiControllingPortIds()),
           kLocalMac) {
   agentDirUtil_ = std::make_unique<AgentDirectoryUtil>(
       tmpDir_.path().string() + "/volatile",

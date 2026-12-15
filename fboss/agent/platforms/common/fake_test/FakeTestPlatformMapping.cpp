@@ -242,6 +242,15 @@ static const std::unordered_map<
 } // namespace
 
 namespace facebook::fboss {
+
+std::vector<int> fakeSaiControllingPortIds() {
+  std::vector<int> controllingPorts;
+  for (int i = 0; i < 128; i += 4) {
+    controllingPorts.push_back(i);
+  }
+  return controllingPorts;
+}
+
 FakeTestPlatformMapping::FakeTestPlatformMapping(
     std::vector<int> controllingPortIds,
     int portsPerSlot,

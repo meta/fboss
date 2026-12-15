@@ -20,6 +20,9 @@ enum class FakeTestPlatformMappingType {
   XPHY_BACKPLANE,
 };
 
+// Controlling ports of the fake SAI platform
+std::vector<int> fakeSaiControllingPortIds();
+
 class FakeTestPlatformMapping : public PlatformMapping {
  public:
   explicit FakeTestPlatformMapping(

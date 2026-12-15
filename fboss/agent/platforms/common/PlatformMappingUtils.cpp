@@ -49,16 +49,6 @@
 #include "fboss/agent/platforms/common/yangra2/Yangra2PlatformMapping.h"
 #include "fboss/lib/platforms/PlatformDescriptor.h"
 
-namespace {
-std::vector<int> getFakeSaiControllingPortIDs() {
-  std::vector<int> controllingPorts;
-  for (int i = 0; i < 128; i += 4) {
-    controllingPorts.push_back(i);
-  }
-  return controllingPorts;
-}
-} // namespace
-
 namespace facebook::fboss::utility {
 
 std::unique_ptr<PlatformMapping> initPlatformMapping(
@@ -160,7 +150,7 @@ std::unique_ptr<PlatformMapping> initPlatformMapping(PlatformType type) {
         return std::make_unique<PlatformMapping>(platformMappingStr);
       }
       return std::make_unique<FakeTestPlatformMapping>(
-          getFakeSaiControllingPortIDs());
+          fakeSaiControllingPortIds());
     }
     case PlatformType::PLATFORM_WEDGE400C_SIM:
       return platformMappingStr.empty()
@@ -226,8 +216,8 @@ std::unique_ptr<PlatformMapping> initPlatformMapping(PlatformType type) {
           ? std::make_unique<Yangra2PlatformMapping>()
           : std::make_unique<Yangra2PlatformMapping>(platformMappingStr);
     case PlatformType::PLATFORM_FAKE_SAI: {
-      std::vector<int> controllingPorts = getFakeSaiControllingPortIDs();
-      return std::make_unique<FakeTestPlatformMapping>(controllingPorts);
+      return std::make_unique<FakeTestPlatformMapping>(
+          fakeSaiControllingPortIds());
     }
     case PlatformType::PLATFORM_LASSEN_DEPRECATED:
     case PlatformType::PLATFORM_CLOUDRIPPER_DEPRECATED:
