@@ -4,6 +4,8 @@ load("@fbcode_macros//build_defs:thrift_library.bzl", "thrift_library")
 
 oncall("fboss_agent_push")
 
+export_file(name = "HwSwitchFb303Stats.cpp")
+
 export_file(name = "hardware_stats.thrift")
 
 thrift_library(

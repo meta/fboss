@@ -6,6 +6,8 @@ load("//fboss/qsfp_service:qsfp_service.bzl", "QSFP_COMMON_COMPILER_FLAGS", "all
 
 oncall("fboss_optics_phy")
 
+export_file(name = "StatsPublisher.cpp")
+
 export_file(name = "TransceiverManager.cpp")
 
 # Default qsfp service binary
