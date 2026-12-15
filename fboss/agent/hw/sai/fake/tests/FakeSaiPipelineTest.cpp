@@ -386,3 +386,184 @@ TEST_F(FakeSaiPipelineTest, ObjectTypeQuery) {
       sai_object_type_query(fs_->lagManager.create()), SAI_OBJECT_TYPE_LAG);
   EXPECT_NE(port, SAI_NULL_OBJECT_ID);
 }
+
+// --- Ingress port flow ---
+
+TEST_F(FakeSaiPipelineTest, AdminDownPortDrops) {
+  setupRouted();
+  fs_->portManager.get(in_).adminState = false;
+  fs_->markForwardingDbDirty();
+  auto result = rx(in_, Pkt{});
+  EXPECT_TRUE(result.egress.empty());
+  EXPECT_EQ(pipeline().portCounters(in_).inDiscards, 1);
+}
+
+TEST_F(FakeSaiPipelineTest, NoL2InterfaceDrops) {
+  auto port = addPort();
+  auto result = rx(port, Pkt{});
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "no l2 interface");
+}
+
+TEST_F(FakeSaiPipelineTest, IngressLagMemberUsesLagRif) {
+  auto lag = fs_->lagManager.create();
+  auto member = addPort();
+  fs_->lagManager.createMember(lag, lag, member, false);
+  addPortRif(lag);
+  out_ = addPort();
+  outRif_ = addPortRif(out_);
+  addNeighbor(outRif_, "10.0.2.2");
+  addRoute("10.0.2.0/24", addNextHop(outRif_, "10.0.2.2"));
+  auto cpuTrap = addTrap(SAI_HOSTIF_TRAP_TYPE_IP2ME);
+  addRoute("10.0.9.9/32", fs_->getCpuPort());
+
+  auto result = rx(member, Pkt{});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+
+  Pkt toMe;
+  toMe.dstIp = folly::IPAddress("10.0.9.9");
+  result = rx(member, toMe);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, cpuTrap);
+  EXPECT_EQ(result.punts[0].ingressPort, member);
+  EXPECT_EQ(result.punts[0].ingressLag, lag);
+}
+
+// --- .1Q bridge flow ---
+
+class FakeSaiBridgeTest : public FakeSaiPipelineTest {
+ protected:
+  void SetUp() override {
+    FakeSaiPipelineTest::SetUp();
+    vlan_ = addVlan(kVid);
+    for (int i = 0; i < 3; ++i) {
+      ports_[i] = addPort();
+      setPvid(ports_[i], kVid);
+      bps_[i] = addBridgePort(ports_[i]);
+      addVlanMember(vlan_, bps_[i], i == 2 /* tagged */);
+    }
+  }
+
+  static constexpr uint16_t kVid = 100;
+  sai_object_id_t vlan_{};
+  std::array<sai_object_id_t, 3> ports_{};
+  std::array<sai_object_id_t, 3> bps_{};
+};
+
+TEST_F(FakeSaiBridgeTest, FdbHitTagsPerEgressMember) {
+  addFdb(vlan_, kHostMac2, bps_[2]);
+  Pkt p;
+  p.dstMac = kHostMac2;
+  auto result = rx(ports_[0], p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, ports_[2]);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_TRUE(meta.vlanTagged);
+  EXPECT_EQ(meta.vlanId, kVid);
+
+  // Tagged ingress to an untagged member is stripped
+  addFdb(vlan_, kHostMac, bps_[1]);
+  p.dstMac = kHostMac;
+  p.srcMac = kHostMac2;
+  p.vlan = kVid;
+  result = rx(ports_[2], p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, ports_[1]);
+  EXPECT_FALSE(parsePacket(*result.egress[0].packet).vlanTagged);
+}
+
+TEST_F(FakeSaiBridgeTest, UnknownUnicastFloodsExceptIngress) {
+  Pkt p;
+  p.dstMac = folly::MacAddress("00:de:ad:be:ef:00");
+  auto result = rx(ports_[0], p);
+  std::set<sai_object_id_t> out;
+  for (const auto& e : result.egress) {
+    out.insert(e.port);
+  }
+  EXPECT_EQ(out, (std::set<sai_object_id_t>{ports_[1], ports_[2]}));
+}
+
+TEST_F(FakeSaiBridgeTest, FdbFlushViaSaiFloodsAgain) {
+  addFdb(vlan_, kHostMac2, bps_[2]);
+  Pkt p;
+  p.dstMac = kHostMac2;
+  ASSERT_EQ(rx(ports_[0], p).egress.size(), 1);
+
+  sai_fdb_api_t* fdbApi = nullptr;
+  sai_api_query(SAI_API_FDB, reinterpret_cast<void**>(&fdbApi));
+  sai_attribute_t attr;
+  attr.id = SAI_FDB_FLUSH_ATTR_BRIDGE_PORT_ID;
+  attr.value.oid = bps_[2];
+  ASSERT_EQ(fdbApi->flush_fdb_entries(kSwitchId, 1, &attr), SAI_STATUS_SUCCESS);
+  EXPECT_EQ(rx(ports_[0], p).egress.size(), 2);
+}
+
+TEST_F(FakeSaiBridgeTest, SamePortIsFiltered) {
+  addFdb(vlan_, kHostMac2, bps_[0]);
+  Pkt p;
+  p.dstMac = kHostMac2;
+  auto result = rx(ports_[0], p);
+  EXPECT_TRUE(result.egress.empty());
+}
+
+TEST_F(FakeSaiBridgeTest, HardwareLearningNotifiesOnce) {
+  fs_->bridgeManager.getMember(bps_[0]).learningMode =
+      SAI_BRIDGE_PORT_FDB_LEARNING_MODE_HW;
+  fs_->markForwardingDbDirty();
+  Pkt p;
+  p.dstMac = folly::MacAddress::BROADCAST;
+  auto result = rx(ports_[0], p);
+  ASSERT_EQ(result.learned.size(), 1);
+  EXPECT_EQ(result.learned[0].mac, kHostMac);
+  EXPECT_EQ(result.learned[0].bridgePort, bps_[0]);
+  EXPECT_EQ(result.learned[0].vlan, vlan_);
+  EXPECT_TRUE(rx(ports_[0], p).learned.empty());
+
+  // Learned entry forwards before FBOSS programs it
+  Pkt reply;
+  reply.dstMac = kHostMac;
+  reply.srcMac = kHostMac2;
+  result = rx(ports_[1], reply);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, ports_[0]);
+}
+
+TEST_F(FakeSaiBridgeTest, LearningDisabledDoesNotNotify) {
+  Pkt p;
+  p.dstMac = folly::MacAddress::BROADCAST;
+  EXPECT_TRUE(rx(ports_[0], p).learned.empty());
+}
+
+TEST_F(FakeSaiBridgeTest, VlanRifRoutesRouterMac) {
+  auto vlanRif = fs_->routeInterfaceManager.create(
+      kVr, vlan_, SAI_ROUTER_INTERFACE_TYPE_VLAN);
+  fs_->routeInterfaceManager.get(vlanRif).setSrcMac(kRouterMac);
+  addNeighbor(vlanRif, "10.0.2.2", kHostMac2);
+  addFdb(vlan_, kHostMac2, bps_[2]);
+  addRoute("10.0.2.0/24", addNextHop(vlanRif, "10.0.2.2"));
+
+  auto result = rx(ports_[0], Pkt{});
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, ports_[2]);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(meta.dstMac, kHostMac2);
+  EXPECT_EQ(meta.srcMac, kRouterMac);
+  EXPECT_EQ(meta.vlanId, kVid);
+  EXPECT_EQ(meta.ttl, 63);
+}
+
+TEST_F(FakeSaiBridgeTest, MyMacEntryRoutes) {
+  auto vlanRif = fs_->routeInterfaceManager.create(
+      kVr, vlan_, SAI_ROUTER_INTERFACE_TYPE_VLAN);
+  folly::MacAddress myMac("02:00:00:00:99:99");
+  fs_->myMacManager.create(myMac, folly::MacAddress::BROADCAST, kVid);
+  addNeighbor(vlanRif, "10.0.2.2", kHostMac2);
+  addFdb(vlan_, kHostMac2, bps_[1]);
+  addRoute("10.0.2.0/24", addNextHop(vlanRif, "10.0.2.2"));
+  Pkt p;
+  p.dstMac = myMac;
+  auto result = rx(ports_[0], p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, ports_[1]);
+}
