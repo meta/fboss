@@ -4637,7 +4637,8 @@ void ThriftHandler::addNamedNextHopGroupsImpl(
         *group.nexthops(),
         true /* allowV6NonLinkLocal */,
         combineDuplicatedNextHops);
-    if (hasSrv6AndNonSrv6NextHops(nextHops)) {
+    if (!FLAGS_allow_mixed_ip_srv6_nhop_groups &&
+        hasSrv6AndNonSrv6NextHops(nextHops)) {
       throw FbossError(
           "Named next-hop group ",
           *group.name(),
