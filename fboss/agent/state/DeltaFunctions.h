@@ -74,13 +74,11 @@ template <
     typename AddFn,
     typename RemoveFn,
     typename... Args>
-detail::EnableIfChangedAddRmFn<
-    ChangedFn,
-    AddFn,
-    RemoveFn,
-    typename Delta::NodeWrapper,
-    Args...>
-forEachChanged(
+  requires(
+      detail::ChangedCallback<ChangedFn, Delta, Args...> &&
+      detail::AddedOrRemovedCallback<AddFn, Delta, Args...> &&
+      detail::AddedOrRemovedCallback<RemoveFn, Delta, Args...>)
+LoopAction forEachChanged(
     const Delta& delta,
     ChangedFn changedFn,
     AddFn addedFn,
@@ -117,7 +115,8 @@ forEachChanged(
  * Invoke the specified function for each modified node.
  */
 template <typename Delta, typename ChangedFn, typename... Args>
-detail::EnableIfChangedFn<ChangedFn, typename Delta::NodeWrapper, Args...>
+  requires detail::ChangedCallback<ChangedFn, Delta, Args...>
+LoopAction
 forEachChanged(const Delta& delta, ChangedFn changedFn, const Args&... args) {
   for (const auto& entry : delta) {
     const auto& oldNode = entry.getOld();
@@ -144,7 +143,8 @@ forEachChanged(const Delta& delta, ChangedFn changedFn, const Args&... args) {
  * Invoke the specified function for each added node.
  */
 template <typename Delta, typename AddedFn, typename... Args>
-detail::EnableIfAddRmFn<AddedFn, typename Delta::NodeWrapper, Args...>
+  requires detail::AddedOrRemovedCallback<AddedFn, Delta, Args...>
+LoopAction
 forEachAdded(const Delta& delta, AddedFn addedFn, const Args&... args) {
   for (const auto& entry : delta) {
     if (!entry.getOld()) {
@@ -161,7 +161,8 @@ forEachAdded(const Delta& delta, AddedFn addedFn, const Args&... args) {
  * Invoke the specified function for each removed node.
  */
 template <typename Delta, typename RemovedFn, typename... Args>
-detail::EnableIfAddRmFn<RemovedFn, typename Delta::NodeWrapper, Args...>
+  requires detail::AddedOrRemovedCallback<RemovedFn, Delta, Args...>
+LoopAction
 forEachRemoved(const Delta& delta, RemovedFn removedFn, const Args&... args) {
   for (const auto& entry : delta) {
     if (!entry.getNew()) {
