@@ -467,6 +467,7 @@ sai_status_t create_tunnel_map_entry_fn(
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   sai_tunnel_map_type_t type{};
   sai_object_id_t mapId{};
   sai_uint32_t vniKey{};
@@ -504,6 +505,7 @@ sai_status_t create_tunnel_map_entry_fn(
 
 sai_status_t remove_tunnel_map_entry_fn(sai_object_id_t tunnel_map_entry_id) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   fs->tunnelMapEntryManager.remove(tunnel_map_entry_id);
   return SAI_STATUS_SUCCESS;
 }
@@ -545,6 +547,7 @@ sai_status_t set_tunnel_map_entry_attribute_fn(
     sai_object_id_t tunnel_map_entry_id,
     const sai_attribute_t* attr) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   auto& entry = fs->tunnelMapEntryManager.get(tunnel_map_entry_id);
   switch (attr->id) {
     case SAI_TUNNEL_MAP_ENTRY_ATTR_TUNNEL_MAP_TYPE:
