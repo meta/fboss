@@ -2658,6 +2658,14 @@ std::unique_ptr<folly::IOBuf> innerFrame(const folly::IOBuf& pkt) {
   return folly::IOBuf::copyBuffer(b.data(), b.size());
 }
 
+std::string l3Bytes(const folly::IOBuf& frame) {
+  auto meta = parsePacket(frame);
+  auto copy = frame.clone();
+  copy->coalesce();
+  return std::string(
+      reinterpret_cast<const char*>(copy->data() + meta.l3Offset),
+      copy->length() - meta.l3Offset);
+}
 uint32_t flowLabel(const folly::IOBuf& pkt) {
   auto meta = parsePacket(pkt);
   auto copy = pkt.clone();
@@ -2906,4 +2914,153 @@ TEST_F(FakeSaiSrv6Test, EcmpOverSrv6NextHops) {
           folly::IPAddress("3001:db8:1::"), folly::IPAddress("3001:db8:2::")}));
 }
 
+TEST_F(FakeSaiSrv6Test, UnShiftsAndForwardsToNextHop) {
+  addMySid(
+      "3001:db8:1::",
+      16,
+      0,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UN,
+      underlayNh_);
+  Pkt inner;
+  auto result =
+      rx(in_, srv6Frame(inner, folly::IPAddressV6("3001:db8:1:2:3::")));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  auto outer = parsePacket(pkt);
+  EXPECT_EQ(outer.dstIP, folly::IPAddress("3001:db8:2:3::"));
+  EXPECT_EQ(outer.ttl, 23);
+  EXPECT_EQ(l3Bytes(*innerFrame(pkt)), l3Bytes(*inner.build()));
+}
+
+TEST_F(FakeSaiSrv6Test, UaShiftsOrDecapsLastUsid) {
+  addMySid(
+      "fdad:ffff:1::",
+      0,
+      16,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UA,
+      underlayNh_,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USD);
+  Pkt inner;
+  auto result =
+      rx(in_, srv6Frame(inner, folly::IPAddressV6("fdad:ffff:1:aa::")));
+  ASSERT_EQ(result.egress.size(), 1);
+  auto outer = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(outer.dstIP, folly::IPAddress("fdad:ffff:aa::"));
+  EXPECT_EQ(outer.ttl, 23);
+
+  // Last uSID and no SRH: USD exposes the inner packet, which is routed
+  inner.ttl = 64;
+  result = rx(in_, srv6Frame(inner, folly::IPAddressV6("fdad:ffff:1::")));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  auto decapped = parsePacket(*result.egress[0].packet);
+  EXPECT_TRUE(decapped.isIPv4);
+  EXPECT_EQ(decapped.dstIP, inner.dstIp);
+  EXPECT_EQ(decapped.ttl, 63);
+}
+
+TEST_F(FakeSaiSrv6Test, UaLastUsidTakesNextSegmentWithPsp) {
+  addMySid(
+      "fdad:ffff:1::",
+      0,
+      16,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UA,
+      underlayNh_,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USD);
+  Pkt inner;
+  auto result =
+      rx(in_,
+         srv6Frame(
+             inner,
+             folly::IPAddressV6("fdad:ffff:1::"),
+             {folly::IPAddressV6("3001:db8:9::")},
+             1));
+  ASSERT_EQ(result.egress.size(), 1);
+  const auto& pkt = *result.egress[0].packet;
+  auto outer = parsePacket(pkt);
+  EXPECT_EQ(outer.dstIP, folly::IPAddress("3001:db8:9::"));
+  EXPECT_FALSE(outer.hasSrh);
+  EXPECT_EQ(outer.ipProto, 4);
+  EXPECT_EQ(outer.ttl, 23);
+  EXPECT_EQ(l3Bytes(*innerFrame(pkt)), l3Bytes(*inner.build()));
+}
+
+TEST_F(FakeSaiSrv6Test, MySidDropActionAndUnclaimedSid) {
+  addMySid(
+      "fdad:ffff:1::",
+      0,
+      16,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UA,
+      SAI_NULL_OBJECT_ID,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USD,
+      SAI_PACKET_ACTION_DROP);
+  auto result =
+      rx(in_, srv6Frame(Pkt{}, folly::IPAddressV6("fdad:ffff:1:aa::")));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "my SID action drop");
+  EXPECT_EQ(pipeline().portCounters(in_).inDiscards, 1);
+
+  // A uSID in the block that no entry claims falls through to the route table
+  result = rx(in_, srv6Frame(Pkt{}, folly::IPAddressV6("fdad:ffff:3:4::")));
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "no route");
+}
+
+// IP-in-IP termination runs before the my SID table: a packet whose DA a
+// term entry claims is decapsulated as IP-in-IP even if it is also a SID.
+TEST_F(FakeSaiSrv6Test, TunnelTermEntryWinsOverMySid) {
+  addMySid(
+      "3001:db8:1::",
+      16,
+      0,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UN,
+      underlayNh_);
+  auto tunnel = fs_->tunnelManager.create(
+      SAI_TUNNEL_TYPE_IPINIP,
+      inRif_,
+      inRif_,
+      std::optional<sai_tunnel_ttl_mode_t>(),
+      std::optional<sai_tunnel_dscp_mode_t>(),
+      std::optional<sai_tunnel_decap_ecn_mode_t>());
+  fs_->tunnelTermManager.create(
+      SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2MP,
+      kVr,
+      saiIpV6(folly::IPAddress("3001:db8:1:2::")),
+      SAI_TUNNEL_TYPE_IPINIP,
+      tunnel,
+      std::optional<sai_ip_address_t>(),
+      std::optional<sai_ip_address_t>(),
+      std::optional<sai_ip_address_t>());
+  fs_->markForwardingDbDirty();
+  Pkt inner;
+  auto result = rx(in_, srv6Frame(inner, folly::IPAddressV6("3001:db8:1:2::")));
+  ASSERT_EQ(result.egress.size(), 1);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_TRUE(meta.isIPv4);
+  EXPECT_EQ(meta.dstIP, inner.dstIp);
+
+  // Without a term entry the same SID is a uN shift
+  result = rx(in_, srv6Frame(inner, folly::IPAddressV6("3001:db8:1:3::")));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(
+      parsePacket(*result.egress[0].packet).dstIP,
+      folly::IPAddress("3001:db8:3::"));
+}
+
+TEST_F(FakeSaiSrv6Test, ShiftWithHopLimitOneTraps) {
+  addMySid(
+      "3001:db8:1::",
+      16,
+      0,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UN,
+      underlayNh_);
+  auto ttlTrap = addTrap(SAI_HOSTIF_TRAP_TYPE_TTL_ERROR);
+  auto result =
+      rx(in_, srv6Frame(Pkt{}, folly::IPAddressV6("3001:db8:1:2::"), {}, 0, 1));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ttlTrap);
+}
 #endif

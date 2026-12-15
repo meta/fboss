@@ -21,6 +21,53 @@ constexpr uint8_t kIpProtoIPv6 = 41;
 // SAI_TUNNEL_ATTR_ENCAP_TTL_VAL default; FBOSS never sets it
 constexpr uint8_t kEncapPipeTtl = 255;
 
+using Uint128 = unsigned __int128;
+
+Uint128 toUint128(const folly::IPAddressV6& ip) {
+  Uint128 value = 0;
+  for (auto byte : ip.toByteArray()) {
+    value = (value << 8) | byte;
+  }
+  return value;
+}
+
+folly::IPAddressV6 fromUint128(Uint128 value) {
+  folly::ByteArray16 bytes;
+  for (int i = 15; i >= 0; --i) {
+    bytes[i] = static_cast<uint8_t>(value);
+    value >>= 8;
+  }
+  return folly::IPAddressV6(bytes);
+}
+
+// Bits of an address after the first `bits` bits
+Uint128 bitsAfter(unsigned bits) {
+  return bits >= 128 ? 0 : ~Uint128(0) >> bits;
+}
+
+// Drops the usidLen-bit uSID that follows the locator block and shifts the
+// rest of the carrier up behind the block.
+folly::IPAddressV6
+usidShift(const folly::IPAddressV6& dst, unsigned blockLen, unsigned usidLen) {
+  auto value = toUint128(dst);
+  auto rest = (value & bitsAfter(blockLen + usidLen)) << usidLen;
+  return fromUint128((value & ~bitsAfter(blockLen)) | rest);
+}
+
+bool hasPsp(sai_int32_t flavor) {
+  return flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP ||
+      flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USP ||
+      flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USD ||
+      flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USP_AND_USD;
+}
+
+bool hasUsd(sai_int32_t flavor) {
+  return flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_USD ||
+      flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_USD_AND_USP ||
+      flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USD ||
+      flavor == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_FLAVOR_PSP_AND_USP_AND_USD;
+}
+
 const FwdRoute* FOLLY_NULLABLE lookupRoute(
     const ForwardingDb& db,
     sai_object_id_t vr,
@@ -78,6 +125,20 @@ void writeTtlAndTos(
   meta.ecn = ecn & 0x03;
 }
 
+void setDstIp(
+    folly::IOBuf& pkt,
+    PacketMetadata& meta,
+    const folly::IPAddressV6& dst) {
+  std::memcpy(writableL3(pkt, meta) + kIPv6DstOffset, dst.bytes(), 16);
+  meta.dstIP = dst;
+}
+
+void setSegmentsLeft(folly::IOBuf& pkt, PacketMetadata& meta, uint8_t sl) {
+  writableL3(pkt, meta);
+  pkt.writableData()[meta.srhOffset + kSrhSegmentsLeftOffset] = sl;
+  meta.srhSegmentsLeft = sl;
+}
+
 // Replaces bytes [begin, end) (at or after l3Offset) with insert and sets the
 // ethertype in front of the L3 header. meta still describes the input.
 std::unique_ptr<folly::IOBuf> spliceL3(
@@ -101,6 +162,47 @@ std::unique_ptr<folly::IOBuf> spliceL3(
   out->append(newLen);
   dst[meta.l3Offset - 2] = etherType >> 8;
   dst[meta.l3Offset - 1] = etherType & 0xFF;
+  return out;
+}
+
+// Removes the outer IPv6 header and SRH. Null if the payload is not IP.
+std::unique_ptr<folly::IOBuf> stripOuterIPv6(
+    folly::IOBuf& pkt,
+    PacketMetadata& meta) {
+  uint16_t etherType;
+  switch (meta.payloadProto()) {
+    case kIpProtoIpInIp:
+      etherType = kEtherTypeIPv4;
+      break;
+    case kIpProtoIPv6:
+      etherType = kEtherTypeIPv6;
+      break;
+    default:
+      return nullptr;
+  }
+  auto out = spliceL3(pkt, meta, meta.l3Offset, meta.l4Offset, {}, etherType);
+  meta = parsePacket(*out);
+  return out;
+}
+
+std::unique_ptr<folly::IOBuf> removeSrh(
+    folly::IOBuf& pkt,
+    PacketMetadata& meta) {
+  auto out = spliceL3(
+      pkt,
+      meta,
+      meta.srhOffset,
+      meta.srhOffset + meta.srhLen,
+      {},
+      kEtherTypeIPv6);
+  uint8_t* l3 = out->writableData() + meta.l3Offset;
+  l3[kIPv6NextHeaderOffset] = meta.srhNextHeader;
+  uint16_t payloadLen =
+      ((l3[kIPv6PayloadLenOffset] << 8) | l3[kIPv6PayloadLenOffset + 1]) -
+      meta.srhLen;
+  l3[kIPv6PayloadLenOffset] = payloadLen >> 8;
+  l3[kIPv6PayloadLenOffset + 1] = payloadLen & 0xFF;
+  meta = parsePacket(*out);
   return out;
 }
 
@@ -150,6 +252,95 @@ std::vector<uint8_t> buildSrv6Header(
 
 } // namespace
 
+bool FakeSaiPipeline::mySidFlow(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf>& pkt,
+    PacketMetadata& meta) {
+  auto tableIt = ctx.db.mySidTables.find(ctx.vr());
+  if (tableIt == ctx.db.mySidTables.end()) {
+    return false;
+  }
+  auto it = tableIt->second.longestMatch(meta.dstIP, meta.dstIP.bitCount());
+  if (it == tableIt->second.end()) {
+    return false;
+  }
+  const auto& entry = it->value();
+  switch (entry.packetAction) {
+    case SAI_PACKET_ACTION_DROP:
+    case SAI_PACKET_ACTION_DENY:
+      drop(ctx, "my SID action drop");
+      return true;
+    case SAI_PACKET_ACTION_TRAP:
+      puntToCpu(ctx, *pkt, meta);
+      return true;
+    case SAI_PACKET_ACTION_COPY:
+    case SAI_PACKET_ACTION_LOG:
+      puntToCpu(ctx, *pkt, meta);
+      break;
+    default:
+      break;
+  }
+  switch (entry.behavior) {
+    case SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UN:
+    case SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UA:
+      srv6EndpointShift(ctx, std::move(pkt), meta, entry);
+      break;
+    default:
+      drop(ctx, "my SID behavior not modeled");
+      break;
+  }
+  return true;
+}
+
+void FakeSaiPipeline::srv6EndpointShift(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    const FwdMySid& entry) {
+  if (meta.ttl <= 1) {
+    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+    return;
+  }
+  const auto& dst = meta.dstIP.asV6();
+  if (toUint128(dst) & bitsAfter(entry.prefixLen())) {
+    setDstIp(
+        *pkt,
+        meta,
+        usidShift(dst, entry.blockLen, entry.nodeLen + entry.functionLen));
+  } else if (meta.hasSrh && meta.srhSegmentsLeft > 0) {
+    // End of the uSID carrier: the next carrier comes from the SRH
+    uint8_t segmentsLeft = meta.srhSegmentsLeft - 1;
+    if (segmentsLeft > meta.srhLastEntry) {
+      drop(ctx, "my SID: segments left beyond last entry");
+      return;
+    }
+    auto next = srhSegment(*pkt, meta, segmentsLeft);
+    setSegmentsLeft(*pkt, meta, segmentsLeft);
+    setDstIp(*pkt, meta, next);
+    if (segmentsLeft == 0 && hasPsp(entry.flavor)) {
+      pkt = removeSrh(*pkt, meta);
+    }
+  } else if (hasUsd(entry.flavor)) {
+    auto inner = stripOuterIPv6(*pkt, meta);
+    if (!inner) {
+      drop(ctx, "my SID: USD payload is not IP");
+      return;
+    }
+    routeAndForward(ctx, std::move(inner), meta);
+    return;
+  } else {
+    drop(ctx, "my SID: no segment left");
+    return;
+  }
+
+  if (entry.nextHop != SAI_NULL_OBJECT_ID) {
+    forwardToNextHop(ctx, std::move(pkt), meta, entry.nextHop);
+  } else if (entry.behavior == SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UN) {
+    routeAndForward(ctx, std::move(pkt), meta);
+  } else {
+    drop(ctx, "my SID: uA without next hop");
+  }
+}
 void FakeSaiPipeline::srv6EncapFlow(
     Context& ctx,
     std::unique_ptr<folly::IOBuf> pkt,
@@ -306,6 +497,15 @@ void FakeSaiPipeline::srv6RouteOuter(
   }
   routeToNeighbor(
       ctx, std::move(pkt), meta, nhIt->second.rif, nhIt->second.ip, true);
+}
+
+#else
+
+bool FakeSaiPipeline::mySidFlow(
+    Context& /* ctx */,
+    std::unique_ptr<folly::IOBuf>& /* pkt */,
+    PacketMetadata& /* meta */) {
+  return false;
 }
 
 #endif

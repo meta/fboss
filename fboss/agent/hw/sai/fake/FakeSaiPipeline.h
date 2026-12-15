@@ -275,6 +275,12 @@ class FakeSaiPipeline {
       sai_object_id_t ingressPort) const;
 
   // SRv6 (FakeSaiPipelineSrv6.cpp)
+  // My SID table in ctx.vr(). Returns false, leaving pkt untouched, if no
+  // entry matches.
+  bool mySidFlow(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf>& pkt,
+      PacketMetadata& meta);
   // H.Encaps.Red for a routed packet whose next hop is an SRv6 SID list.
   void srv6EncapFlow(
       Context& ctx,
@@ -296,6 +302,12 @@ class FakeSaiPipeline {
       PacketMetadata& meta,
       sai_object_id_t vr,
       uint32_t hash);
+  // uN / uA
+  void srv6EndpointShift(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdMySid& entry);
 
   FakeSai* fs_;
   ForwardingDbManager fwdDbMgr_;

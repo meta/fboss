@@ -1115,6 +1115,10 @@ void FakeSaiPipeline::routeAndForward(
     std::unique_ptr<folly::IOBuf> pkt,
     PacketMetadata& meta) {
   const auto& db = ctx.db;
+  // My SID table
+  if (meta.isIPv6 && mySidFlow(ctx, pkt, meta)) {
+    return;
+  }
   // Router table
   auto route = routeLookup(db, ctx.vr(), meta.dstIP);
   if (!route) {
