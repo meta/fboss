@@ -109,12 +109,14 @@ sai_status_t create_tunnel_fn(
   tunnel.decapQosDscpToTcMap = decapQosDscpToTcMap;
   tunnel.encapMappers = encapMappers;
   tunnel.decapMappers = decapMappers;
+  fs->markForwardingDbDirty();
   return SAI_STATUS_SUCCESS;
 }
 
 sai_status_t remove_tunnel_fn(sai_object_id_t tunnel_id) {
   auto fs = FakeSai::getInstance();
   fs->tunnelManager.remove(tunnel_id);
+  fs->markForwardingDbDirty();
   return SAI_STATUS_SUCCESS;
 }
 
@@ -253,7 +255,7 @@ sai_status_t set_tunnel_attribute_fn(
     default:
       return SAI_STATUS_INVALID_PARAMETER;
   }
-
+  fs->markForwardingDbDirty();
   return SAI_STATUS_SUCCESS;
 }
 
@@ -328,7 +330,6 @@ sai_status_t create_tunnel_term_table_entry_fn(
       case SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_SRC_IP_MASK:
         srcIpMask = attr_list[i].value.ipaddr;
         break;
-        return SAI_STATUS_ATTR_NOT_IMPLEMENTED_0;
       case SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_TUNNEL_TYPE:
         tunnelType = static_cast<sai_tunnel_type_t>(attr_list[i].value.s32);
         break;
@@ -339,19 +340,22 @@ sai_status_t create_tunnel_term_table_entry_fn(
         return SAI_STATUS_INVALID_PARAMETER;
     }
   }
-  if (type == SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2MP) {
-    *tunnel_term_table_entry_id = fs->tunnelTermManager.create(
-        type, vrId, dstIp, tunnelType, tunnelId, srcIp, dstIpMask, srcIpMask);
-    return SAI_STATUS_SUCCESS;
-  } else {
-    return SAI_STATUS_ATTR_NOT_SUPPORTED_0;
+  bool needsSrcIp = type == SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2P ||
+      type == SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_MP2P;
+  if (needsSrcIp && !srcIp) {
+    return SAI_STATUS_MANDATORY_ATTRIBUTE_MISSING;
   }
+  *tunnel_term_table_entry_id = fs->tunnelTermManager.create(
+      type, vrId, dstIp, tunnelType, tunnelId, srcIp, dstIpMask, srcIpMask);
+  fs->markForwardingDbDirty();
+  return SAI_STATUS_SUCCESS;
 }
 
 sai_status_t remove_tunnel_term_table_entry_fn(
     sai_object_id_t tunnel_term_table_entry_id) {
   auto fs = FakeSai::getInstance();
   fs->tunnelTermManager.remove(tunnel_term_table_entry_id);
+  fs->markForwardingDbDirty();
   return SAI_STATUS_SUCCESS;
 }
 
@@ -601,6 +605,7 @@ sai_status_t set_tunnel_term_table_entry_attribute_fn(
     default:
       return SAI_STATUS_INVALID_PARAMETER;
   }
+  fs->markForwardingDbDirty();
   return SAI_STATUS_SUCCESS;
 }
 
