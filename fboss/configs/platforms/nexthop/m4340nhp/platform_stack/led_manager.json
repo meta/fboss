@@ -69,7 +69,7 @@
       "fruType": "PSU",
       "presenceDetection": {
         "sysfsFileHandle": {
-          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu1_present",
+          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu1_ok",
           "desiredValue": 1
         }
       }
@@ -79,7 +79,7 @@
       "fruType": "PSU",
       "presenceDetection": {
         "sysfsFileHandle": {
-          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu2_present",
+          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu2_ok",
           "desiredValue": 1
         }
       }
@@ -89,7 +89,7 @@
       "fruType": "PSU",
       "presenceDetection": {
         "sysfsFileHandle": {
-          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu3_present",
+          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu3_ok",
           "desiredValue": 1
         }
       }
@@ -99,7 +99,7 @@
       "fruType": "PSU",
       "presenceDetection": {
         "sysfsFileHandle": {
-          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu4_present",
+          "presenceFilePath": "/run/devmap/sensors/PSU_PRESENT/psu4_ok",
           "desiredValue": 1
         }
       }

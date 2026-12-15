@@ -20,6 +20,10 @@
         "kernelDeviceName": "24c64"
       },
       "pmUnitName": "SMB"
+    },
+    "PSU_SLOT": {
+      "numOutgoingI2cBuses": 1,
+      "pmUnitName": "PSU"
     }
   },
   "pmUnitConfigs": {
@@ -458,58 +462,6 @@
           "pmUnitScopedName": "DCDC17"
         },
         {
-          "busName": "SMB_MUX_0@3",
-          "address": "0x5a",
-          "kernelDeviceName": "pmbus",
-          "pmUnitScopedName": "PSU1"
-        },
-        {
-          "busName": "SMB_MUX_0@3",
-          "address": "0x52",
-          "kernelDeviceName": "24c02",
-          "pmUnitScopedName": "PSU1_EEPROM",
-          "isEeprom": true
-        },
-        {
-          "busName": "SMB_MUX_0@2",
-          "address": "0x5a",
-          "kernelDeviceName": "pmbus",
-          "pmUnitScopedName": "PSU2"
-        },
-        {
-          "busName": "SMB_MUX_0@2",
-          "address": "0x52",
-          "kernelDeviceName": "24c02",
-          "pmUnitScopedName": "PSU2_EEPROM",
-          "isEeprom": true
-        },
-        {
-          "busName": "SMB_MUX_0@1",
-          "address": "0x5a",
-          "kernelDeviceName": "pmbus",
-          "pmUnitScopedName": "PSU3"
-        },
-        {
-          "busName": "SMB_MUX_0@1",
-          "address": "0x52",
-          "kernelDeviceName": "24c02",
-          "pmUnitScopedName": "PSU3_EEPROM",
-          "isEeprom": true
-        },
-        {
-          "busName": "SMB_MUX_0@0",
-          "address": "0x5a",
-          "kernelDeviceName": "pmbus",
-          "pmUnitScopedName": "PSU4"
-        },
-        {
-          "busName": "SMB_MUX_0@0",
-          "address": "0x52",
-          "kernelDeviceName": "24c02",
-          "pmUnitScopedName": "PSU4_EEPROM",
-          "isEeprom": true
-        },
-        {
           "busName": "SMB_MUX_2@0",
           "address": "0x4c",
           "kernelDeviceName": "lm90",
@@ -542,7 +494,81 @@
           "pmUnitScopedName": "MGMT_EEPROM",
           "isEeprom": true
         }
-      ]
+      ],
+      "outgoingSlotConfigs": {
+        "PSU_SLOT@0": {
+          "slotType": "PSU_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/SMB_SLOT@0/[SMB_IOB_PSU_PRESENT]",
+              "presenceFileName": "psu1_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "SMB_MUX_0@3"
+          ]
+        },
+        "PSU_SLOT@1": {
+          "slotType": "PSU_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/SMB_SLOT@0/[SMB_IOB_PSU_PRESENT]",
+              "presenceFileName": "psu2_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "SMB_MUX_0@2"
+          ]
+        },
+        "PSU_SLOT@2": {
+          "slotType": "PSU_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/SMB_SLOT@0/[SMB_IOB_PSU_PRESENT]",
+              "presenceFileName": "psu3_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "SMB_MUX_0@1"
+          ]
+        },
+        "PSU_SLOT@3": {
+          "slotType": "PSU_SLOT",
+          "presenceDetection": {
+            "sysfsFileHandle": {
+              "devicePath": "/SMB_SLOT@0/[SMB_IOB_PSU_PRESENT]",
+              "presenceFileName": "psu4_present",
+              "desiredValue": 1
+            }
+          },
+          "outgoingI2cBusNames": [
+            "SMB_MUX_0@0"
+          ]
+        }
+      }
+    },
+    "PSU": {
+      "pluggedInSlotType": "PSU_SLOT",
+      "i2cDeviceConfigs": [
+        {
+          "busName": "INCOMING@0",
+          "address": "0x5a",
+          "kernelDeviceName": "dps800",
+          "pmUnitScopedName": "PSU_PMBUS"
+        },
+        {
+          "busName": "INCOMING@0",
+          "address": "0x52",
+          "kernelDeviceName": "24c02",
+          "pmUnitScopedName": "PSU_EEPROM",
+          "isEeprom": true
+        }
+      ],
+      "outgoingSlotConfigs": {},
+      "pciDeviceConfigs": []
     }
   },
   "i2cAdaptersFromCpu": [
@@ -589,14 +615,14 @@
     "/run/devmap/sensors/SWITCH_CARD_TEMP_SENSOR_1": "/SMB_SLOT@0/[SWITCH_CARD_TEMP_SENSOR_1]",
     "/run/devmap/sensors/SWITCH_CARD_TEMP_SENSOR_2": "/SMB_SLOT@0/[SWITCH_CARD_TEMP_SENSOR_2]",
     "/run/devmap/sensors/SWITCH_CARD_TEMP_SENSOR_3": "/SMB_SLOT@0/[SWITCH_CARD_TEMP_SENSOR_3]",
-    "/run/devmap/eeproms/PSU1_EEPROM": "/SMB_SLOT@0/[PSU1_EEPROM]",
-    "/run/devmap/eeproms/PSU2_EEPROM": "/SMB_SLOT@0/[PSU2_EEPROM]",
-    "/run/devmap/eeproms/PSU3_EEPROM": "/SMB_SLOT@0/[PSU3_EEPROM]",
-    "/run/devmap/eeproms/PSU4_EEPROM": "/SMB_SLOT@0/[PSU4_EEPROM]",
-    "/run/devmap/sensors/PSU1": "/SMB_SLOT@0/[PSU1]",
-    "/run/devmap/sensors/PSU2": "/SMB_SLOT@0/[PSU2]",
-    "/run/devmap/sensors/PSU3": "/SMB_SLOT@0/[PSU3]",
-    "/run/devmap/sensors/PSU4": "/SMB_SLOT@0/[PSU4]",
+    "/run/devmap/eeproms/PSU1_EEPROM": "/SMB_SLOT@0/PSU_SLOT@0/[PSU_EEPROM]",
+    "/run/devmap/eeproms/PSU2_EEPROM": "/SMB_SLOT@0/PSU_SLOT@1/[PSU_EEPROM]",
+    "/run/devmap/eeproms/PSU3_EEPROM": "/SMB_SLOT@0/PSU_SLOT@2/[PSU_EEPROM]",
+    "/run/devmap/eeproms/PSU4_EEPROM": "/SMB_SLOT@0/PSU_SLOT@3/[PSU_EEPROM]",
+    "/run/devmap/sensors/PSU1": "/SMB_SLOT@0/PSU_SLOT@0/[PSU_PMBUS]",
+    "/run/devmap/sensors/PSU2": "/SMB_SLOT@0/PSU_SLOT@1/[PSU_PMBUS]",
+    "/run/devmap/sensors/PSU3": "/SMB_SLOT@0/PSU_SLOT@2/[PSU_PMBUS]",
+    "/run/devmap/sensors/PSU4": "/SMB_SLOT@0/PSU_SLOT@3/[PSU_PMBUS]",
     "/run/devmap/sensors/MGMT_TEMP_SENSOR": "/SMB_SLOT@0/[MGMT_TEMP_SENSOR]",
     "/run/devmap/sensors/DCDC0": "/SMB_SLOT@0/[DCDC0]",
     "/run/devmap/sensors/DCDC1": "/SMB_SLOT@0/[DCDC1]",
