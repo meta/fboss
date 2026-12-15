@@ -132,6 +132,13 @@ struct NextHopGroup {
   3: optional bool isProgrammed;
   // NextHopSetId of the group. Output only; ignored when adding groups.
   4: optional i64 id;
+  // Name of the counter that measures demand toward one site. Every named
+  // NHG toward a router in that site carries the same name, so they share
+  // one counter. getNamedNextHopGroups returns each group's counter name,
+  // which is the same for all groups in a site. A named NHG that a
+  // class-based (PBR) policy uses must have a counter, or adding the policy
+  // is rejected.
+  5: optional string counterName;
 }
 
 /*
