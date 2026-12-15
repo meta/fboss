@@ -85,6 +85,31 @@ NextHopT makeSrv6NextHop(PortID port, Args&&... args) {
       TunnelType::SRV6_ENCAP,
       std::string(kSrv6TunnelId));
 }
+
+enum class NhgShape { SRV6, SINGLE_SRV6, IPV6, SINGLE_IPV6 };
+
+std::vector<PortDescriptor> nhgPorts(
+    const std::vector<PortDescriptor>& ports,
+    NhgShape shape) {
+  if (shape == NhgShape::SINGLE_SRV6 || shape == NhgShape::SINGLE_IPV6) {
+    return {ports[0]};
+  }
+  return ports;
+}
+
+std::vector<PortID> nhgMembers(
+    const std::vector<PortDescriptor>& ports,
+    NhgShape shape) {
+  std::vector<PortID> members;
+  for (const auto& port : nhgPorts(ports, shape)) {
+    members.push_back(port.phyPortID());
+  }
+  return members;
+}
+
+bool isSrv6Member(NhgShape shape) {
+  return shape == NhgShape::SRV6 || shape == NhgShape::SINGLE_SRV6;
+}
 } // namespace
 
 class AgentPbrTest : public AgentHwTest {
@@ -133,13 +158,17 @@ class AgentPbrTest : public AgentHwTest {
   }
 
   RouteNextHopSet makeNamedNhgSet(
-      const std::vector<PortDescriptor>& ports) const {
+      const std::vector<PortDescriptor>& ports,
+      NhgShape shape = NhgShape::SRV6) const {
     auto helper = ecmpHelper();
     RouteNextHopSet nhops;
-    for (const auto& port : ports) {
-      nhops.insert(
-          makeSrv6NextHop<UnresolvedNextHop>(
-              port.phyPortID(), folly::IPAddress(helper.nhop(port).ip)));
+    for (const auto& port : nhgPorts(ports, shape)) {
+      folly::IPAddress ip(helper.nhop(port).ip);
+      if (isSrv6Member(shape)) {
+        nhops.insert(makeSrv6NextHop<UnresolvedNextHop>(port.phyPortID(), ip));
+      } else {
+        nhops.insert(UnresolvedNextHop(ip, ECMP_WEIGHT));
+      }
     }
     return nhops;
   }
@@ -385,6 +414,36 @@ class AgentPbrTest : public AgentHwTest {
       }
     });
   }
+
+  void verifyNhgShapes(NhgShape defaultShape, NhgShape classShape) {
+    auto setup = [&, this]() {
+      auto helper = ecmpHelper();
+      auto ports = helper.ecmpPortDescs(5);
+      applyNewState([&](const std::shared_ptr<SwitchState>& in) {
+        return helper.resolveNextHops(
+            in, {ports[0], ports[1], ports[2], ports[3]});
+      });
+      addOrUpdateNamedNhgs(
+          {{kDefaultNhg(), makeNamedNhgSet({ports[0], ports[1]}, defaultShape)},
+           {kClassNhg(), makeNamedNhgSet({ports[2], ports[3]}, classShape)}});
+      addClassBasedPolicy();
+      programPbrRoute(kDefaultNhg());
+    };
+
+    auto verify = [&, this]() {
+      auto ports = ecmpHelper().ecmpPortDescs(5);
+      auto classMembers = nhgMembers({ports[2], ports[3]}, classShape);
+      auto defaultMembers = nhgMembers({ports[0], ports[1]}, defaultShape);
+      auto injectPort = ports[4].phyPortID();
+      verifyRedirectAndCounter(classMembers, defaultMembers, injectPort);
+      if (!isSupportedOnAllAsics(HwAsic::Feature::PBR_ACL)) {
+        return;
+      }
+      verifyBurst(kNoMatchDscp, injectPort, defaultMembers, classMembers);
+    };
+
+    verifyAcrossWarmBoots(setup, verify);
+  }
 };
 
 class AgentPbrCountingAclTest : public AgentPbrTest {
@@ -553,6 +612,18 @@ TEST_F(AgentPbrTest, ProgramPolicyAclViaPolicyRoute) {
   };
 
   verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentPbrTest, ClassNhgSingleSrv6Nexthop) {
+  verifyNhgShapes(NhgShape::SRV6, NhgShape::SINGLE_SRV6);
+}
+
+TEST_F(AgentPbrTest, ClassNhgIpv6Nexthops) {
+  verifyNhgShapes(NhgShape::SRV6, NhgShape::IPV6);
+}
+
+TEST_F(AgentPbrTest, ClassNhgSingleIpv6Nexthop) {
+  verifyNhgShapes(NhgShape::SRV6, NhgShape::SINGLE_IPV6);
 }
 
 TEST_F(AgentPbrTest, PbrRedirectNhgMemberChange) {
