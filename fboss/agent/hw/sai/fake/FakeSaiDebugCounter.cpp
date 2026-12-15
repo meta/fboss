@@ -18,6 +18,7 @@ using facebook::fboss::FakeSai;
 sai_status_t set_debug_counter_attribute_fn(
     sai_object_id_t id,
     const sai_attribute_t* attr) {
+  FakeSai::getInstance()->markForwardingDbDirty();
   if (!attr) {
     return SAI_STATUS_INVALID_PARAMETER;
   }
@@ -98,6 +99,7 @@ sai_status_t create_debug_counter_fn(
 
 sai_status_t remove_debug_counter_fn(sai_object_id_t debug_counter_id) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   fs->debugCounterManager.remove(debug_counter_id);
   return SAI_STATUS_SUCCESS;
 }

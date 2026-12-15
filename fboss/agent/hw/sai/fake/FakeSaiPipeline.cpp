@@ -10,6 +10,7 @@
 #include <folly/io/Cursor.h>
 #include <folly/logging/xlog.h>
 
+#include <algorithm>
 #include <cstring>
 
 namespace facebook::fboss {
@@ -495,6 +496,29 @@ std::optional<sai_int32_t> protocolTrap(const PacketMetadata& meta) {
   return std::nullopt;
 }
 
+// Whether a debug counter listing `listed` counts a drop for `reason`: the
+// same reason, or a category that includes it.
+bool inDropReasonCovers(int32_t listed, sai_in_drop_reason_t reason) {
+  if (listed == reason) {
+    return true;
+  }
+  switch (listed) {
+    case SAI_IN_DROP_REASON_L2_ANY:
+      return reason == SAI_IN_DROP_REASON_L2_LOOPBACK_FILTER;
+    case SAI_IN_DROP_REASON_L3_ANY:
+      return reason == SAI_IN_DROP_REASON_TTL ||
+          reason == SAI_IN_DROP_REASON_EXCEEDS_L3_MTU ||
+          reason == SAI_IN_DROP_REASON_LPM4_MISS ||
+          reason == SAI_IN_DROP_REASON_LPM6_MISS ||
+          reason == SAI_IN_DROP_REASON_BLACKHOLE_ROUTE ||
+          reason == SAI_IN_DROP_REASON_UNRESOLVED_NEXT_HOP;
+    case SAI_IN_DROP_REASON_FDB_AND_BLACKHOLE_DISCARDS:
+      return reason == SAI_IN_DROP_REASON_BLACKHOLE_ROUTE;
+    default:
+      return false;
+  }
+}
+
 } // namespace
 
 FakeSaiPipeline::FakeSaiPipeline(FakeSai* fs) : fs_(fs) {}
@@ -590,12 +614,48 @@ PipelineResult FakeSaiPipeline::sendBypass(
   return result;
 }
 
-void FakeSaiPipeline::drop(Context& ctx, std::string reason, bool ingress) {
+void FakeSaiPipeline::drop(
+    Context& ctx,
+    std::string reason,
+    bool ingress,
+    std::optional<sai_in_drop_reason_t> inDropReason) {
   XLOG(DBG4) << "fake pipeline drop: " << reason;
   if (ingress && ctx.ingressPort != SAI_NULL_OBJECT_ID) {
     fs_->stats.add(ctx.ingressPort, SAI_PORT_STAT_IF_IN_DISCARDS);
   }
+  if (inDropReason) {
+    countInDrop(ctx, *inDropReason);
+  }
   ctx.result.drops.push_back(std::move(reason));
+}
+
+void FakeSaiPipeline::countInDrop(
+    const Context& ctx,
+    sai_in_drop_reason_t reason) {
+  for (const auto& counter : ctx.db.debugCounters) {
+    bool portCounter =
+        counter.type == SAI_DEBUG_COUNTER_TYPE_PORT_IN_DROP_REASONS;
+    bool switchCounter =
+        counter.type == SAI_DEBUG_COUNTER_TYPE_SWITCH_IN_DROP_REASONS;
+    if ((!portCounter && !switchCounter) ||
+        std::none_of(
+            counter.reasons.begin(),
+            counter.reasons.end(),
+            [reason](int32_t listed) {
+              return inDropReasonCovers(listed, reason);
+            })) {
+      continue;
+    }
+    // FBOSS reads port counters per port and also summed as switch stats
+    if (portCounter && ctx.ingressPort != SAI_NULL_OBJECT_ID) {
+      fs_->stats.add(
+          ctx.ingressPort,
+          SAI_PORT_STAT_IN_DROP_REASON_RANGE_BASE + counter.index);
+    }
+    fs_->stats.add(
+        ctx.db.switchId,
+        SAI_SWITCH_STAT_IN_DROP_REASON_RANGE_BASE + counter.index);
+  }
 }
 
 uint8_t FakeSaiPipeline::countCpuQueue(
@@ -632,11 +692,12 @@ bool FakeSaiPipeline::applyTrap(
     Context& ctx,
     sai_int32_t trapType,
     const folly::IOBuf& pkt,
-    const char* dropReason) {
+    const char* dropReason,
+    std::optional<sai_in_drop_reason_t> inDropReason) {
   auto it = ctx.db.traps.find(trapType);
   if (it == ctx.db.traps.end()) {
     if (dropReason) {
-      drop(ctx, dropReason);
+      drop(ctx, dropReason, true, inDropReason);
       return false;
     }
     return true;
@@ -651,13 +712,17 @@ bool FakeSaiPipeline::applyTrap(
       break;
     case SAI_PACKET_ACTION_DROP:
     case SAI_PACKET_ACTION_DENY:
-      drop(ctx, dropReason ? dropReason : "trap action drop");
+      drop(
+          ctx,
+          dropReason ? dropReason : "trap action drop",
+          true,
+          inDropReason);
       return false;
     default:
       break;
   }
   if (dropReason) {
-    drop(ctx, dropReason);
+    drop(ctx, dropReason, true, inDropReason);
     return false;
   }
   return true;
@@ -952,7 +1017,7 @@ bool FakeSaiPipeline::applyIngressAcls(
   }
   ctx.aclEgressMirrors = std::move(decision.egressMirrors);
   if (decision.drop) {
-    drop(ctx, "ingress ACL drop");
+    drop(ctx, "ingress ACL drop", true, SAI_IN_DROP_REASON_ACL_ANY);
     return false;
   }
   if (decision.tc) {
@@ -1059,7 +1124,11 @@ void FakeSaiPipeline::bridgeFlow(
     }
     if (egressBp != SAI_NULL_OBJECT_ID) {
       if (egressBp == ctx.ingressBridgePort) {
-        drop(ctx, "same port bridging");
+        drop(
+            ctx,
+            "same port bridging",
+            true,
+            SAI_IN_DROP_REASON_L2_LOOPBACK_FILTER);
         return;
       }
       bridgePortEgress(ctx, std::move(pkt), meta, egressBp, ctx.vid);
@@ -1140,7 +1209,12 @@ void FakeSaiPipeline::routeAndForward(
   // Router table
   auto route = routeLookup(db, ctx.vr(), meta.dstIP);
   if (!route) {
-    drop(ctx, "no route");
+    drop(
+        ctx,
+        "no route",
+        true,
+        meta.isIPv4 ? SAI_IN_DROP_REASON_LPM4_MISS
+                    : SAI_IN_DROP_REASON_LPM6_MISS);
     return;
   }
   countCounter(route->counter, meta.pktLen);
@@ -1152,7 +1226,7 @@ void FakeSaiPipeline::routeAndForward(
   switch (route->action) {
     case SAI_PACKET_ACTION_DROP:
     case SAI_PACKET_ACTION_DENY:
-      drop(ctx, "route action drop");
+      drop(ctx, "route action drop", true, SAI_IN_DROP_REASON_BLACKHOLE_ROUTE);
       return;
     case SAI_PACKET_ACTION_TRAP:
       puntToCpu(ctx, *pkt, meta);
@@ -1257,7 +1331,12 @@ void FakeSaiPipeline::routeToNeighbor(
   // Neighbor-Forwarding table
   auto nbrIt = db.neighbors.find(FwdNeighborKey{rifId, neighborIp});
   if (nbrIt == db.neighbors.end()) {
-    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_NEIGHBOR_MISS, *pkt, "neighbor miss");
+    applyTrap(
+        ctx,
+        SAI_HOSTIF_TRAP_TYPE_NEIGHBOR_MISS,
+        *pkt,
+        "neighbor miss",
+        SAI_IN_DROP_REASON_UNRESOLVED_NEXT_HOP);
     return;
   }
   const auto& neighbor = nbrIt->second;
@@ -1294,13 +1373,23 @@ void FakeSaiPipeline::routeToNeighbor(
     auto ttlTrapIt = db.traps.find(SAI_HOSTIF_TRAP_TYPE_TTL_ERROR);
     if (ttlTrapIt == db.traps.end() ||
         ttlTrapIt->second.action != SAI_PACKET_ACTION_FORWARD) {
-      applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+      applyTrap(
+          ctx,
+          SAI_HOSTIF_TRAP_TYPE_TTL_ERROR,
+          *pkt,
+          "TTL expired",
+          SAI_IN_DROP_REASON_TTL);
       return;
     }
     disableTtlDecrement = meta.ttl == 0;
   }
   if (rif.mtu != 0 && meta.l3Len() > rif.mtu) {
-    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_L3_MTU_ERROR, *pkt, "MTU exceeded");
+    applyTrap(
+        ctx,
+        SAI_HOSTIF_TRAP_TYPE_L3_MTU_ERROR,
+        *pkt,
+        "MTU exceeded",
+        SAI_IN_DROP_REASON_EXCEEDS_L3_MTU);
     return;
   }
 

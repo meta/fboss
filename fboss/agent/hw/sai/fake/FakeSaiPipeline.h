@@ -134,8 +134,15 @@ class FakeSaiPipeline {
       Context& ctx,
       sai_int32_t trapType,
       const folly::IOBuf& pkt,
-      const char* dropReason = nullptr);
-  void drop(Context& ctx, std::string reason, bool ingress = true);
+      const char* dropReason = nullptr,
+      std::optional<sai_in_drop_reason_t> inDropReason = std::nullopt);
+  // inDropReason classifies the drop for the debug counters that list it
+  void drop(
+      Context& ctx,
+      std::string reason,
+      bool ingress = true,
+      std::optional<sai_in_drop_reason_t> inDropReason = std::nullopt);
+  void countInDrop(const Context& ctx, sai_in_drop_reason_t reason);
 
   AclDecision evaluateAcls(
       Context& ctx,

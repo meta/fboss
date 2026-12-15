@@ -60,6 +60,12 @@ struct FwdPortMirror {
   std::vector<sai_object_id_t> sampleMirrorSessions;
 };
 
+struct FwdDebugCounter {
+  sai_uint32_t index{0};
+  sai_debug_counter_type_t type{SAI_DEBUG_COUNTER_TYPE_PORT_IN_DROP_REASONS};
+  std::vector<int32_t> reasons;
+};
+
 struct FwdPort {
   bool adminState{false};
   uint16_t pvid{0};
@@ -321,6 +327,8 @@ struct ForwardingDb {
   folly::F14FastMap<sai_uint32_t, folly::MacAddress> neighborEncap;
 
   folly::F14FastMap<sai_int32_t, FwdTrap> traps;
+  // Drop reason counters, read as port / switch stat RANGE_BASE + index
+  std::vector<FwdDebugCounter> debugCounters;
   // Hostif and user defined trap -> CPU queue of its trap group
   folly::F14FastMap<sai_object_id_t, uint8_t> trapQueues;
   folly::F14FastMap<sai_object_id_t, FwdAclTable> aclTables;

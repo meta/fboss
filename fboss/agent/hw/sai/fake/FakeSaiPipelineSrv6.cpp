@@ -306,7 +306,12 @@ void FakeSaiPipeline::srv6EndpointShift(
     PacketMetadata& meta,
     const FwdMySid& entry) {
   if (meta.ttl <= 1) {
-    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+    applyTrap(
+        ctx,
+        SAI_HOSTIF_TRAP_TYPE_TTL_ERROR,
+        *pkt,
+        "TTL expired",
+        SAI_IN_DROP_REASON_TTL);
     return;
   }
   const auto& dst = meta.dstIP.asV6();
@@ -407,7 +412,12 @@ void FakeSaiPipeline::srv6BindingEncap(
     PacketMetadata& meta,
     const FwdMySid& entry) {
   if (meta.ttl <= 1) {
-    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+    applyTrap(
+        ctx,
+        SAI_HOSTIF_TRAP_TYPE_TTL_ERROR,
+        *pkt,
+        "TTL expired",
+        SAI_IN_DROP_REASON_TTL);
     return;
   }
   // The new outer header inherits hop limit and traffic class from the one
@@ -442,7 +452,12 @@ void FakeSaiPipeline::srv6EncapFlow(
   auto nhIt = ctx.db.nextHops.find(srv6NextHop);
   if (nhIt == ctx.db.nextHops.end() || !nhIt->second.disableTtlDecrement) {
     if (meta.ttl <= 1) {
-      applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+      applyTrap(
+          ctx,
+          SAI_HOSTIF_TRAP_TYPE_TTL_ERROR,
+          *pkt,
+          "TTL expired",
+          SAI_IN_DROP_REASON_TTL);
       return;
     }
     writeTtlAndTos(*pkt, meta, meta.ttl - 1, meta.dscp, meta.ecn);

@@ -320,7 +320,12 @@ void FakeSaiPipeline::encapIpInIp(
 
   // The inner packet is routed (TTL checked and decremented) before encap.
   if (!nextHop.disableTtlDecrement && meta.ttl <= 1) {
-    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+    applyTrap(
+        ctx,
+        SAI_HOSTIF_TRAP_TYPE_TTL_ERROR,
+        *pkt,
+        "TTL expired",
+        SAI_IN_DROP_REASON_TTL);
     return;
   }
   pkt->coalesce();

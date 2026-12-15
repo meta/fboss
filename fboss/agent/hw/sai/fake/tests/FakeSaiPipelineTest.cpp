@@ -1307,6 +1307,40 @@ TEST_F(FakeSaiApiIntegrationTest, LinkFollowsLoopbackMode) {
   EXPECT_EQ(capture_.linkEvents, expected);
 }
 
+TEST_F(FakeSaiApiIntegrationTest, NullRouteDropCountsOnDebugCounter) {
+  setupRouted();
+  FakeRouteEntry key{
+      kSwitchId, kVr, folly::IPAddress::createNetwork("10.0.2.0/24")};
+  fs_->routeManager.get(key).packetAction = SAI_PACKET_ACTION_DROP;
+  sai_debug_counter_api_t* debugCounterApi = nullptr;
+  sai_api_query(
+      SAI_API_DEBUG_COUNTER, reinterpret_cast<void**>(&debugCounterApi));
+  int32_t reason = SAI_IN_DROP_REASON_FDB_AND_BLACKHOLE_DISCARDS;
+  std::array<sai_attribute_t, 2> attrs{};
+  attrs[0].id = SAI_DEBUG_COUNTER_ATTR_TYPE;
+  attrs[0].value.s32 = SAI_DEBUG_COUNTER_TYPE_PORT_IN_DROP_REASONS;
+  attrs[1].id = SAI_DEBUG_COUNTER_ATTR_IN_DROP_REASON_LIST;
+  attrs[1].value.s32list.count = 1;
+  attrs[1].value.s32list.list = &reason;
+  sai_object_id_t counter{};
+  ASSERT_EQ(
+      debugCounterApi->create_debug_counter(
+          &counter, kSwitchId, attrs.size(), attrs.data()),
+      SAI_STATUS_SUCCESS);
+  sai_attribute_t index{};
+  index.id = SAI_DEBUG_COUNTER_ATTR_INDEX;
+  debugCounterApi->get_debug_counter_attribute(counter, 1, &index);
+
+  EXPECT_TRUE(rx(in_, Pkt{}).egress.empty());
+  EXPECT_EQ(
+      stat(in_, SAI_PORT_STAT_IN_DROP_REASON_RANGE_BASE + index.value.u32), 1);
+  EXPECT_EQ(
+      stat(
+          kSwitchId,
+          SAI_SWITCH_STAT_IN_DROP_REASON_RANGE_BASE + index.value.u32),
+      1);
+}
+
 TEST_F(FakeSaiApiIntegrationTest, FdbLearnDeliveredViaCallback) {
   auto vlan = addVlan(10);
   auto port = addPort();

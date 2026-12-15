@@ -220,7 +220,7 @@ void FakeSaiPipeline::mplsFlow(
   // In-segment table
   auto inSegIt = db.inSegEntries.find(meta.mplsLabel);
   if (inSegIt == db.inSegEntries.end()) {
-    drop(ctx, "MPLS label miss");
+    drop(ctx, "MPLS label miss", true, SAI_IN_DROP_REASON_MPLS_MISS);
     return;
   }
   const auto& inSeg = inSegIt->second;
@@ -288,7 +288,11 @@ void FakeSaiPipeline::mplsFlow(
   if (!nh.disableTtlDecrement) {
     if (ttl <= 1) {
       applyTrap(
-          ctx, SAI_HOSTIF_TRAP_TYPE_MPLS_TTL_ERROR, *pkt, "MPLS TTL expired");
+          ctx,
+          SAI_HOSTIF_TRAP_TYPE_MPLS_TTL_ERROR,
+          *pkt,
+          "MPLS TTL expired",
+          SAI_IN_DROP_REASON_TTL);
       return;
     }
     --ttl;
@@ -323,7 +327,12 @@ void FakeSaiPipeline::pushLabels(
   uint8_t ttl = meta.ttl;
   if (!nextHop.disableTtlDecrement) {
     if (ttl <= 1) {
-      applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+      applyTrap(
+          ctx,
+          SAI_HOSTIF_TRAP_TYPE_TTL_ERROR,
+          *pkt,
+          "TTL expired",
+          SAI_IN_DROP_REASON_TTL);
       return;
     }
     --ttl;

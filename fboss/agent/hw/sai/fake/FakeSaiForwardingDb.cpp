@@ -330,6 +330,10 @@ std::unique_ptr<ForwardingDb> ForwardingDbManager::build(const FakeSai& fs) {
   compileRouterInterfaces(*db, fs);
   compileRouting(*db, fs);
   compileAclsAndTraps(*db, fs);
+  for (const auto& [_, counter] : fs.debugCounterManager.map()) {
+    db->debugCounters.push_back(
+        {counter.getIndex(), counter.getType(), counter.getDropReasons()});
+  }
   compileQos(*db, fs);
   compileMirrors(*db, fs);
   compileMpls(*db, fs);
