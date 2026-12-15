@@ -183,7 +183,8 @@
         20,
         26,
         10,
-        31
+        31,
+        32
     ],
     "minipack3n": [
         24,
@@ -492,7 +493,8 @@
         "VDM",
         "BMC_LITE",
         "PTP",
-        "CREDIT_BASED_FLOW_CONTROL"
+        "CREDIT_BASED_FLOW_CONTROL",
+        "LINK_LAYER_RETRANSMISSION"
     ],
     "minipack3n": [
         "ACTIVE_TRANSCEIVER",
