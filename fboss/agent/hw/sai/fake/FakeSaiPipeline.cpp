@@ -412,6 +412,32 @@ bool aclEntryMatches(
       !maskedEq(vid, e.fieldOuterVlanIdData, e.fieldOuterVlanIdMask)) {
     return false;
   }
+  if (e.fieldPortUserMetaEnable &&
+      !maskedEq(
+          portUserMeta, e.fieldPortUserMetaData, e.fieldPortUserMetaMask)) {
+    return false;
+  }
+  if (e.fieldFdbDstUserMetaEnable &&
+      !maskedEq(
+          keys.fdbDstMeta(),
+          e.fieldFdbDstUserMetaData,
+          e.fieldFdbDstUserMetaMask)) {
+    return false;
+  }
+  if (e.fieldRouteDstUserMetaEnable &&
+      !maskedEq(
+          keys.routeDstMeta(),
+          e.fieldRouteDstUserMetaData,
+          e.fieldRouteDstUserMetaMask)) {
+    return false;
+  }
+  if (e.fieldNeighborDstUserMetaEnable &&
+      !maskedEq(
+          keys.neighborDstMeta(),
+          e.fieldNeighborDstUserMetaData,
+          e.fieldNeighborDstUserMetaMask)) {
+    return false;
+  }
   return true;
 }
 
