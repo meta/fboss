@@ -191,7 +191,11 @@ void compileRouting(ForwardingDb& db, const FakeSai& fs) {
     db.routeTables[vrId].insert(
         cidr.first,
         cidr.second,
-        FwdRoute{route.packetAction, route.nextHopId, route.metadata});
+        FwdRoute{
+            route.packetAction,
+            route.nextHopId,
+            route.metadata,
+            route.counterId});
   }
   for (const auto& [nhId, nh] : fs.nextHopManager.map()) {
     db.nextHops[nhId] = {

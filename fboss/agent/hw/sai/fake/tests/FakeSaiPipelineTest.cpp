@@ -2100,6 +2100,20 @@ TEST_F(FakeSaiPipelineTest, PortMtuDropsOversizedFrames) {
   EXPECT_EQ(pipeline().portCounters(out_).outDiscards, 1);
 }
 
+TEST_F(FakeSaiPipelineTest, RouteCounterCountsHits) {
+  setupRouted();
+  constexpr sai_object_id_t kCounter = 0x77;
+  FakeRouteEntry key{
+      kSwitchId, kVr, folly::IPAddress::createNetwork("10.0.2.0/24")};
+  fs_->routeManager.get(key).counterId = kCounter;
+  fs_->markForwardingDbDirty();
+  auto pkt = Pkt{}.build();
+  auto len = pkt->computeChainDataLength();
+  ASSERT_EQ(pipeline().processPacket(in_, std::move(pkt)).egress.size(), 1);
+  EXPECT_EQ(pipeline().counterStats(kCounter).packets, 1);
+  EXPECT_EQ(pipeline().counterStats(kCounter).bytes, len);
+}
+
 namespace {
 // Guarded by gCapture->mutex
 // NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)
@@ -2153,4 +2167,43 @@ TEST_F(FakeSaiApiIntegrationTest, PuntCarriesCpuQueue) {
       SAI_STATUS_SUCCESS);
   ASSERT_TRUE(waitFor(capture_, [&] { return gPuntQueue.has_value(); }));
   EXPECT_EQ(*gPuntQueue, 6);
+}
+
+TEST_F(FakeSaiApiIntegrationTest, RouteCounterReadViaCounterApi) {
+  setupRouted();
+  // Above 32 bits, so a truncated COUNTER_ID would miss it
+  constexpr sai_object_id_t kCounter = 0x100000077;
+  sai_route_api_t* routeApi = nullptr;
+  sai_api_query(SAI_API_ROUTE, reinterpret_cast<void**>(&routeApi));
+  sai_route_entry_t entry{};
+  entry.switch_id = kSwitchId;
+  entry.vr_id = kVr;
+  entry.destination.addr_family = SAI_IP_ADDR_FAMILY_IPV4;
+  entry.destination.addr.ip4 = folly::IPAddressV4("10.0.2.0").toLong();
+  entry.destination.mask.ip4 = folly::IPAddressV4("255.255.255.0").toLong();
+  sai_attribute_t attr;
+  attr.id = SAI_ROUTE_ENTRY_ATTR_COUNTER_ID;
+  attr.value.oid = kCounter;
+  ASSERT_EQ(
+      routeApi->set_route_entry_attribute(&entry, &attr), SAI_STATUS_SUCCESS);
+  ASSERT_EQ(rx(in_, Pkt{}).egress.size(), 1);
+
+  sai_counter_api_t* counterApi = nullptr;
+  sai_api_query(SAI_API_COUNTER, reinterpret_cast<void**>(&counterApi));
+  std::array<sai_stat_id_t, 2> ids{
+      SAI_COUNTER_STAT_PACKETS, SAI_COUNTER_STAT_BYTES};
+  std::array<uint64_t, 2> values{};
+  ASSERT_EQ(
+      counterApi->get_counter_stats_ext(
+          kCounter,
+          ids.size(),
+          ids.data(),
+          SAI_STATS_MODE_READ_AND_CLEAR,
+          values.data()),
+      SAI_STATUS_SUCCESS);
+  EXPECT_EQ(values[0], 1);
+  EXPECT_GT(values[1], 0);
+  counterApi->get_counter_stats(
+      kCounter, ids.size(), ids.data(), values.data());
+  EXPECT_EQ(values[0], 0);
 }

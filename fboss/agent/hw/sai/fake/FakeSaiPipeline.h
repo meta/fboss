@@ -95,6 +95,8 @@ class FakeSaiPipeline {
 
   PipelinePortCounters& portCounters(sai_object_id_t port);
   PipelineQueueCounters& queueCounters(sai_object_id_t port, uint8_t queue);
+  // Packets and bytes of a SAI counter object bound to a route
+  PipelineQueueCounters& counterStats(sai_object_id_t counter);
 
   const ForwardingDb& forwardingDb();
 
@@ -265,6 +267,7 @@ class FakeSaiPipeline {
   folly::F14FastMap<sai_object_id_t, PipelinePortCounters> portCounters_;
   folly::F14FastMap<sai_object_id_t, std::array<PipelineQueueCounters, 16>>
       queueCounters_;
+  folly::F14FastMap<sai_object_id_t, PipelineQueueCounters> counterStats_;
 
   // Packets seen by the deterministic 1:N samplers: per port for
   // samplepackets, per session for a mirror session's own sample rate.

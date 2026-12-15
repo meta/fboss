@@ -513,6 +513,10 @@ PipelineQueueCounters& FakeSaiPipeline::queueCounters(
   return queueCounters_[port][queue & 0x0F];
 }
 
+PipelineQueueCounters& FakeSaiPipeline::counterStats(sai_object_id_t counter) {
+  return counterStats_[counter];
+}
+
 PipelineResult FakeSaiPipeline::processPacket(
     sai_object_id_t ingressPort,
     std::unique_ptr<folly::IOBuf> packet) {
@@ -1106,6 +1110,11 @@ void FakeSaiPipeline::routeAndForward(
   if (!route) {
     drop(ctx, "no route");
     return;
+  }
+  if (route->counter != SAI_NULL_OBJECT_ID) {
+    auto& counter = counterStats_[route->counter];
+    counter.packets++;
+    counter.bytes += meta.pktLen;
   }
   if (route->neighborRif != SAI_NULL_OBJECT_ID) {
     routeToNeighbor(

@@ -26,7 +26,7 @@ struct FakeRoute {
   sai_object_id_t nextHopId{0};
   int32_t packetAction{0};
   uint32_t metadata{0};
-  uint32_t counterId{0};
+  sai_object_id_t counterId{SAI_NULL_OBJECT_ID};
 };
 
 using FakeRouteEntry =

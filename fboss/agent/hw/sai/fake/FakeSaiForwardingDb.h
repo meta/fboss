@@ -142,6 +142,7 @@ struct FwdRoute {
   sai_int32_t action{SAI_PACKET_ACTION_FORWARD};
   sai_object_id_t nextHop{SAI_NULL_OBJECT_ID};
   sai_uint32_t metadata{0};
+  sai_object_id_t counter{SAI_NULL_OBJECT_ID};
   // Set for the host route a neighbor entry installs (unless NO_HOST_ROUTE)
   sai_object_id_t neighborRif{SAI_NULL_OBJECT_ID};
 };
