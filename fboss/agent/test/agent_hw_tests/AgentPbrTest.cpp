@@ -52,6 +52,8 @@ constexpr int kNumPkts = 10;
 constexpr uint64_t kVariance = 2;
 constexpr auto kPbrRoutePrefix = "2222::";
 constexpr auto kPbrDstIp = "2222::1";
+constexpr auto kAnchorPrefix = "3333::";
+constexpr auto kAnchorNextHop = "3333::1";
 constexpr auto kPbrSrcIp = "2001::1";
 constexpr auto kPbrSrcIpV4 = "10.0.0.1";
 constexpr auto kSrv6DecapCounter = "srv6_decap_counter";
@@ -186,6 +188,20 @@ class AgentPbrTest : public AgentHwTest {
     NamedRouteDestination namedDest;
     namedDest.nextHopGroup() = nhgName;
     route.namedRouteDestination() = namedDest;
+    auto updater = getSw()->getRouteUpdater();
+    updater.addRoute(RouterID(0), ClientID::BGPD, route);
+    updater.program();
+  }
+
+  void programPbrRouteVia(const std::string& nextHop) {
+    UnicastRoute route;
+    route.dest()->ip() =
+        facebook::network::toBinaryAddress(folly::IPAddress(kPbrRoutePrefix));
+    route.dest()->prefixLength() = 64;
+    NextHopThrift nhop;
+    nhop.address() =
+        facebook::network::toBinaryAddress(folly::IPAddress(nextHop));
+    route.nextHops() = {nhop};
     auto updater = getSw()->getRouteUpdater();
     updater.addRoute(RouterID(0), ClientID::BGPD, route);
     updater.program();
@@ -434,15 +450,48 @@ class AgentPbrTest : public AgentHwTest {
     };
 
     auto verify = [&, this]() {
-      auto ports = ecmpHelper().ecmpPortDescs(5);
-      auto classMembers = nhgMembers({ports[2], ports[3]}, classShape);
-      auto defaultMembers = nhgMembers({ports[0], ports[1]}, defaultShape);
-      auto injectPort = ports[4].phyPortID();
-      verifyRedirectAndCounter(classMembers, defaultMembers, injectPort);
-      if (!isSupportedOnAllAsics(HwAsic::Feature::PBR_ACL)) {
-        return;
+      verifyPbrForwarding(defaultShape, classShape);
+    };
+
+    verifyAcrossWarmBoots(setup, verify);
+  }
+
+  void verifyPbrForwarding(NhgShape defaultShape, NhgShape classShape) {
+    auto ports = ecmpHelper().ecmpPortDescs(5);
+    auto classMembers = nhgMembers({ports[2], ports[3]}, classShape);
+    auto defaultMembers = nhgMembers({ports[0], ports[1]}, defaultShape);
+    auto injectPort = ports[4].phyPortID();
+    verifyRedirectAndCounter(classMembers, defaultMembers, injectPort);
+    if (!isSupportedOnAllAsics(HwAsic::Feature::PBR_ACL)) {
+      return;
+    }
+    verifyBurst(kNoMatchDscp, injectPort, defaultMembers, classMembers);
+  }
+
+  void verifyRecursiveRouteOnSingleMemberDefaultNhg(bool policyLast) {
+    auto setup = [&, this]() {
+      auto helper = ecmpHelper();
+      auto ports = helper.ecmpPortDescs(5);
+      applyNewState([&](const std::shared_ptr<SwitchState>& in) {
+        return helper.resolveNextHops(
+            in, {ports[0], ports[1], ports[2], ports[3]});
+      });
+      addOrUpdateNamedNhgs(
+          {{kDefaultNhg(),
+            makeNamedNhgSet({ports[0], ports[1]}, NhgShape::SINGLE_SRV6)},
+           {kClassNhg(), makeNamedNhgSet({ports[2], ports[3]})}});
+      if (!policyLast) {
+        addClassBasedPolicy();
       }
-      verifyBurst(kNoMatchDscp, injectPort, defaultMembers, classMembers);
+      programPbrRoute(kDefaultNhg(), kAnchorPrefix);
+      programPbrRouteVia(kAnchorNextHop);
+      if (policyLast) {
+        addClassBasedPolicy();
+      }
+    };
+
+    auto verify = [this]() {
+      verifyPbrForwarding(NhgShape::SINGLE_SRV6, NhgShape::SRV6);
     };
 
     verifyAcrossWarmBoots(setup, verify);
@@ -655,6 +704,14 @@ TEST_F(AgentPbrTest, DefaultNhgIpv6Nexthops) {
 
 TEST_F(AgentPbrTest, DefaultNhgSingleIpv6Nexthop) {
   verifyNhgShapes(NhgShape::SINGLE_IPV6, NhgShape::SRV6);
+}
+
+TEST_F(AgentPbrTest, RecursiveRouteOnSingleMemberDefaultNhg) {
+  verifyRecursiveRouteOnSingleMemberDefaultNhg(false /*policyLast*/);
+}
+
+TEST_F(AgentPbrTest, RecursiveRouteOnSingleMemberDefaultNhgPolicyLast) {
+  verifyRecursiveRouteOnSingleMemberDefaultNhg(true /*policyLast*/);
 }
 
 TEST_F(AgentPbrMixedNhgTest, ClassNhgMixedNexthops) {
