@@ -847,6 +847,18 @@ FakeSaiPipeline::AclDecision FakeSaiPipeline::evaluateAcls(
       if (entry.actionSetUserTrapEnable) {
         decision.userTrap = entry.actionSetUserTrapData;
       }
+      if (entry.actionMirrorIngressEnable) {
+        decision.ingressMirrors.insert(
+            decision.ingressMirrors.end(),
+            entry.actionMirrorIngressData.begin(),
+            entry.actionMirrorIngressData.end());
+      }
+      if (entry.actionMirrorEgressEnable) {
+        decision.egressMirrors.insert(
+            decision.egressMirrors.end(),
+            entry.actionMirrorEgressData.begin(),
+            entry.actionMirrorEgressData.end());
+      }
       break;
     }
   }
@@ -867,6 +879,11 @@ bool FakeSaiPipeline::applyIngressAcls(
         portIt->second.ingressAclTables.end());
   }
   auto decision = evaluateAcls(ctx, tables, meta, SAI_NULL_OBJECT_ID);
+  // Mirror copies are taken as received, even if the ACL drops the packet
+  for (auto session : decision.ingressMirrors) {
+    emitMirrorCopy(ctx, session, pkt, false);
+  }
+  ctx.aclEgressMirrors = std::move(decision.egressMirrors);
   if (decision.drop) {
     drop(ctx, "ingress ACL drop");
     return false;
