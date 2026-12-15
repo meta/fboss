@@ -943,3 +943,116 @@ TEST_F(FakeSaiPipelineTest, EgressLagUsesEnabledMembers) {
     EXPECT_EQ(rx(in_, p).egress.at(0).port, m1);
   }
 }
+
+// --- Control plane traps ---
+
+TEST_F(FakeSaiBridgeTest, ArpRequestCopiedAndFlooded) {
+  auto arpTrap =
+      addTrap(SAI_HOSTIF_TRAP_TYPE_ARP_REQUEST, SAI_PACKET_ACTION_COPY);
+  Pkt arp;
+  arp.dstMac = folly::MacAddress::BROADCAST;
+  arp.etherType = 0x0806;
+  arp.arpOp = 1;
+  auto result = rx(ports_[0], arp);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, arpTrap);
+  EXPECT_EQ(result.egress.size(), 2);
+  EXPECT_EQ(pipeline().portCounters(ports_[0]).inBroadcastPkts, 1);
+}
+
+TEST_F(FakeSaiBridgeTest, LacpTrappedNotForwarded) {
+  auto lacpTrap = addTrap(SAI_HOSTIF_TRAP_TYPE_LACP);
+  Pkt lacp;
+  lacp.dstMac = folly::MacAddress("01:80:c2:00:00:02");
+  lacp.etherType = 0x8809;
+  auto result = rx(ports_[0], lacp);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, lacpTrap);
+  EXPECT_TRUE(result.egress.empty());
+}
+
+TEST_F(FakeSaiPipelineTest, NdpPuntedOnce) {
+  setupRouted();
+  auto ndp = addTrap(
+      SAI_HOSTIF_TRAP_TYPE_IPV6_NEIGHBOR_DISCOVERY, SAI_PACKET_ACTION_COPY);
+  addTrap(SAI_HOSTIF_TRAP_TYPE_IP2ME);
+  addRoute("2001:db8::1/128", fs_->getCpuPort());
+  Pkt ns;
+  ns.etherType = 0x86DD;
+  ns.srcIp = folly::IPAddress("2001:db8::2");
+  ns.dstIp = folly::IPAddress("2001:db8::1");
+  ns.proto = 58;
+  ns.icmpType = 135;
+  ns.ttl = 255;
+  auto result = rx(in_, ns);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ndp);
+}
+
+// --- Loopback, bypass and CPU injection ---
+
+TEST_F(FakeSaiPipelineTest, InternalLoopbackReinjects) {
+  setupRouted();
+  auto ip2me = addTrap(SAI_HOSTIF_TRAP_TYPE_IP2ME);
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+  fs_->portManager.get(out_).internalLoopbackMode =
+      SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
+  fs_->markForwardingDbDirty();
+  Pkt p;
+  p.dstMac = folly::MacAddress("02:00:00:00:00:02");
+  p.dstIp = folly::IPAddress("10.0.0.1");
+  auto result = pipeline().sendBypass(out_, p.build());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ip2me);
+  EXPECT_EQ(result.punts[0].ingressPort, out_);
+}
+
+TEST_F(FakeSaiPipelineTest, LoopbackDepthIsBounded) {
+  auto port = addPort();
+  auto vlan = addVlan(10);
+  setPvid(port, 10);
+  addVlanMember(vlan, addBridgePort(port), false);
+  auto peer = addPort();
+  setPvid(peer, 10);
+  addVlanMember(vlan, addBridgePort(peer), false);
+  for (auto p : {port, peer}) {
+    fs_->portManager.get(p).internalLoopbackMode =
+        SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
+  }
+  fs_->markForwardingDbDirty();
+  Pkt bcast;
+  bcast.dstMac = folly::MacAddress::BROADCAST;
+  auto result = rx(port, bcast);
+  ASSERT_FALSE(result.drops.empty());
+  EXPECT_EQ(result.drops.back(), "loopback depth exceeded");
+}
+
+TEST_F(FakeSaiPipelineTest, BypassToLagPicksMember) {
+  auto lag = fs_->lagManager.create();
+  auto m1 = addPort();
+  fs_->lagManager.createMember(lag, lag, m1, false);
+  fs_->markForwardingDbDirty();
+  auto result = pipeline().sendBypass(lag, Pkt{}.build());
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, m1);
+}
+
+TEST_F(FakeSaiPipelineTest, CpuInjectedPacketIsRouted) {
+  setupRouted();
+  auto result = pipeline().injectFromCpu(Pkt{}.build());
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+}
+
+// --- Lazy ForwardingDb rebuild ---
+
+TEST_F(FakeSaiPipelineTest, RebuildsOnlyAfterChanges) {
+  setupRouted();
+  const auto* before = &pipeline().forwardingDb();
+  EXPECT_EQ(before, &pipeline().forwardingDb());
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.9.1");
+  EXPECT_TRUE(rx(in_, p).egress.empty());
+  addRoute("10.0.9.0/24", nh_);
+  EXPECT_EQ(rx(in_, p).egress.size(), 1);
+}
