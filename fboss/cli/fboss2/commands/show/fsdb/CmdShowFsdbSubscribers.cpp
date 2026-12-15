@@ -69,7 +69,7 @@ void printSubscriberDetail(
       << std::endl;
 
   std::string subscribedSince = "--";
-  if (apache::thrift::get_pointer(subscriber.subscribedSince())) {
+  if (subscriber.subscribedSince().has_value()) {
     subscribedSince = fsdb_cli_format::epochSecondsAsLocalTime(
         *apache::thrift::get_pointer(subscriber.subscribedSince()));
   }
@@ -265,7 +265,7 @@ void CmdShowFsdbSubscribers::printOutput(
       }
 
       std::string subscribedSince = "--";
-      if (apache::thrift::get_pointer(subscriber.subscribedSince())) {
+      if (subscriber.subscribedSince().has_value()) {
         subscribedSince = fsdb_cli_format::epochSecondsAsLocalTime(
             *apache::thrift::get_pointer(subscriber.subscribedSince()));
       }
