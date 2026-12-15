@@ -33,7 +33,9 @@
 #include "fboss/agent/rib/RibMySidUpdater.h"
 #include "fboss/agent/rib/RouteUpdater.h"
 
+#include <algorithm>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <set>
@@ -47,6 +49,29 @@
 namespace facebook::fboss {
 
 namespace {
+
+std::set<std::string> symmetricDifference(
+    const std::set<std::string>& a,
+    const std::set<std::string>& b) {
+  std::set<std::string> diff;
+  std::set_symmetric_difference(
+      a.begin(), a.end(), b.begin(), b.end(), std::inserter(diff, diff.end()));
+  return diff;
+}
+
+std::set<std::string> policyDefaultNhgs(
+    const NextHopIDManager& nhIdManager,
+    const std::set<std::string>& names) {
+  std::set<std::string> defaults;
+  std::copy_if(
+      names.begin(),
+      names.end(),
+      std::inserter(defaults, defaults.end()),
+      [&](const std::string& name) {
+        return nhIdManager.isPolicyDefaultNhg(name);
+      });
+  return defaults;
+}
 
 // MySids and class-based policy next hop groups resolve only in the default
 // VRF, never through routes of other VRFs
@@ -3007,6 +3032,7 @@ void RibRouteTables::addOrUpdatePolicies(
     const std::vector<ClassBasedPolicy>& policies,
     const RibToSwitchStateFunction& ribToSwitchStateFunc,
     void* cookie) {
+  RouterIDAndClientToRoutes routesToReprogram;
   {
     auto lockedRouteTables = synchronizedRouteTables_.wlock();
     if (!lockedRouteTables->nextHopIDManager) {
@@ -3025,25 +3051,43 @@ void RibRouteTables::addOrUpdatePolicies(
             "'");
       }
     };
+    const auto& policyToNamedNhg = nhIdManager->getPbrPolicyToNamedNhg();
     std::set<std::string> names;
+    std::set<std::string> defaultNames;
     for (const auto& policy : policies) {
       requireNamedNhg(*policy.name(), *policy.defaultNexthopGroup());
       names.insert(*policy.defaultNexthopGroup());
+      defaultNames.insert(*policy.defaultNexthopGroup());
+      if (auto it = policyToNamedNhg.find(*policy.name());
+          it != policyToNamedNhg.end()) {
+        defaultNames.insert(it->second.defaultNexthopGroup);
+      }
       for (const auto& [_fc, nhgName] : *policy.class2NamedNextHopGroup()) {
         requireNamedNhg(*policy.name(), nhgName);
         names.insert(nhgName);
       }
     }
+    const auto oldDefaults = policyDefaultNhgs(*nhIdManager, defaultNames);
     for (const auto& policy : policies) {
       nhIdManager->addOrUpdatePolicy(policy);
     }
+    routesToReprogram = getRoutesForNamedNhgs(
+        lockedRouteTables->routerIDToRouteTable,
+        *nhIdManager,
+        symmetricDifference(
+            oldDefaults, policyDefaultNhgs(*nhIdManager, defaultNames)));
 
     auto routeTables =
         makeVrfRouteTables(lockedRouteTables->routerIDToRouteTable);
     resolveNamedNhgs(
         routeTables, nhIdManager, names, lockedRouteTables->ecmpWidth);
   }
-  reprogramRoutes(resolver, {}, "policy update", ribToSwitchStateFunc, cookie);
+  reprogramRoutes(
+      resolver,
+      routesToReprogram,
+      "policy update",
+      ribToSwitchStateFunc,
+      cookie);
 }
 
 void RibRouteTables::removePolicies(
