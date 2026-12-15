@@ -124,6 +124,199 @@ std::unique_ptr<folly::IOBuf> setVlanTag(
   return out;
 }
 
+bool maskedEq(uint64_t value, uint64_t data, uint64_t mask) {
+  return (value & mask) == (data & mask);
+}
+
+bool ipMatches(
+    const folly::IPAddress& ip,
+    const folly::IPAddress& data,
+    const folly::IPAddress& mask) {
+  if (ip.isV4() != data.isV4()) {
+    return false;
+  }
+  auto ipBytes = ip.bytes();
+  auto dataBytes = data.bytes();
+  auto maskBytes = mask.bytes();
+  for (size_t i = 0; i < ip.byteCount(); ++i) {
+    if ((ipBytes[i] & maskBytes[i]) != (dataBytes[i] & maskBytes[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+// Lookup-derived ACL qualifiers, computed only when an entry asks for them.
+class AclKeys {
+ public:
+  AclKeys(
+      const ForwardingDb& db,
+      const PacketMetadata& meta,
+      sai_object_id_t vr,
+      uint16_t vid)
+      : db_(db), meta_(meta), vr_(vr), vid_(vid) {}
+
+  uint32_t fdbDstMeta() {
+    if (!fdbDstMeta_) {
+      auto it = db_.fdb.find(FwdFdbKey{vid_, meta_.dstMac});
+      fdbDstMeta_ = it == db_.fdb.end() ? 0 : it->second.metadata;
+    }
+    return *fdbDstMeta_;
+  }
+
+  uint32_t routeDstMeta() {
+    resolveRoute();
+    return route_ ? route_->metadata : 0;
+  }
+
+  uint32_t neighborDstMeta() {
+    resolveRoute();
+    if (!route_ || route_->neighborRif == SAI_NULL_OBJECT_ID) {
+      return 0;
+    }
+    auto it =
+        db_.neighbors.find(FwdNeighborKey{route_->neighborRif, meta_.dstIP});
+    return it == db_.neighbors.end() ? 0 : it->second.metadata;
+  }
+
+ private:
+  void resolveRoute() {
+    if (!routeResolved_) {
+      routeResolved_ = true;
+      if (meta_.isIPv4 || meta_.isIPv6) {
+        route_ = routeLookup(db_, vr_, meta_.dstIP);
+      }
+    }
+  }
+
+  const ForwardingDb& db_;
+  const PacketMetadata& meta_;
+  sai_object_id_t vr_;
+  uint16_t vid_;
+  std::optional<uint32_t> fdbDstMeta_;
+  bool routeResolved_{false};
+  const FwdRoute* route_{nullptr};
+};
+
+bool aclEntryMatches(
+    const FakeAclEntry& e,
+    const PacketMetadata& meta,
+    const ForwardingDb& db,
+    AclKeys& keys,
+    sai_object_id_t inPort,
+    sai_object_id_t outPort,
+    uint16_t vid,
+    uint8_t tc,
+    uint32_t portUserMeta) {
+  // Qualifiers FBOSS never programs on a forwarding path are not modeled; an
+  // entry that uses one cannot match.
+  if (e.fieldMplsLabel0TtlEnable || e.fieldBthOpcodeEnable ||
+      e.fieldRouteDestinationEnable || e.userDefinedFieldGroupMinEnable ||
+      e.userDefinedFieldGroupMin1Enable || e.userDefinedFieldGroupMin2Enable ||
+      e.userDefinedFieldGroupMin3Enable || e.userDefinedFieldGroupMin4Enable) {
+    return false;
+  }
+  if (e.fieldSrcIpV4Enable &&
+      !(meta.isIPv4 &&
+        ipMatches(meta.srcIP, e.fieldSrcIpV4Data, e.fieldSrcIpV4Mask))) {
+    return false;
+  }
+  if (e.fieldDstIpV4Enable &&
+      !(meta.isIPv4 &&
+        ipMatches(meta.dstIP, e.fieldDstIpV4Data, e.fieldDstIpV4Mask))) {
+    return false;
+  }
+  if (e.fieldSrcIpV6Enable &&
+      !(meta.isIPv6 &&
+        ipMatches(meta.srcIP, e.fieldSrcIpV6Data, e.fieldSrcIpV6Mask))) {
+    return false;
+  }
+  if (e.fieldDstIpV6Enable &&
+      !(meta.isIPv6 &&
+        ipMatches(meta.dstIP, e.fieldDstIpV6Data, e.fieldDstIpV6Mask))) {
+    return false;
+  }
+  if (e.fieldDstIpV6Word3Enable &&
+      !(meta.isIPv6 &&
+        ipMatches(
+            meta.dstIP, e.fieldDstIpV6Word3Data, e.fieldDstIpV6Word3Mask))) {
+    return false;
+  }
+  if (e.fieldDstIpV6Word2Enable &&
+      !(meta.isIPv6 &&
+        ipMatches(
+            meta.dstIP, e.fieldDstIpV6Word2Data, e.fieldDstIpV6Word2Mask))) {
+    return false;
+  }
+  if (e.fieldDstIpV6Word1Enable &&
+      !(meta.isIPv6 &&
+        ipMatches(
+            meta.dstIP, e.fieldDstIpV6Word1Data, e.fieldDstIpV6Word1Mask))) {
+    return false;
+  }
+  if (e.fieldDstIpV6Word0Enable &&
+      !(meta.isIPv6 &&
+        ipMatches(
+            meta.dstIP, e.fieldDstIpV6Word0Data, e.fieldDstIpV6Word0Mask))) {
+    return false;
+  }
+  if (e.fieldSrcPortEnable && e.fieldSrcPortData != inPort) {
+    return false;
+  }
+  if (e.fieldOutPortEnable && e.fieldOutPortData != outPort) {
+    return false;
+  }
+  if (e.fieldL4SrcPortEnable &&
+      !maskedEq(meta.l4SrcPort, e.fieldL4SrcPortData, e.fieldL4SrcPortMask)) {
+    return false;
+  }
+  if (e.fieldL4DstPortEnable &&
+      !maskedEq(meta.l4DstPort, e.fieldL4DstPortData, e.fieldL4DstPortMask)) {
+    return false;
+  }
+  if (e.fieldIpProtocolEnable &&
+      !(meta.isIPv4 &&
+        maskedEq(meta.ipProto, e.fieldIpProtocolData, e.fieldIpProtocolMask))) {
+    return false;
+  }
+  if (e.fieldIpv6NextHeaderEnable &&
+      !(meta.isIPv6 &&
+        maskedEq(
+            meta.ipProto,
+            e.fieldIpv6NextHeaderData,
+            e.fieldIpv6NextHeaderMask))) {
+    return false;
+  }
+  if (e.fieldDscpEnable &&
+      !((meta.isIPv4 || meta.isIPv6) &&
+        maskedEq(meta.dscp, e.fieldDscpData, e.fieldDscpMask))) {
+    return false;
+  }
+  if (e.fieldTcEnable && !maskedEq(tc, e.fieldTcData, e.fieldTcMask)) {
+    return false;
+  }
+  if (e.fieldDstMacEnable &&
+      !maskedEq(
+          meta.dstMac.u64HBO(),
+          e.fieldDstMacData.u64HBO(),
+          e.fieldDstMacMask.u64HBO())) {
+    return false;
+  }
+  if (e.fieldTtlEnable &&
+      !((meta.isIPv4 || meta.isIPv6) &&
+        maskedEq(meta.ttl, e.fieldTtlData, e.fieldTtlMask))) {
+    return false;
+  }
+  if (e.fieldEtherTypeEnable &&
+      !maskedEq(meta.etherType, e.fieldEtherTypeData, e.fieldEtherTypeMask)) {
+    return false;
+  }
+  if (e.fieldOuterVlanIdEnable &&
+      !maskedEq(vid, e.fieldOuterVlanIdData, e.fieldOuterVlanIdMask)) {
+    return false;
+  }
+  return true;
+}
+
 bool isBgp(const PacketMetadata& meta) {
   constexpr uint16_t kBgpPort = 179;
   return meta.ipProto == kIpProtoTcp &&
@@ -462,10 +655,101 @@ void FakeSaiPipeline::ingress(Context& ctx, std::unique_ptr<folly::IOBuf> pkt) {
 
 // --- Ingress ACL ---
 
+FakeSaiPipeline::AclDecision FakeSaiPipeline::evaluateAcls(
+    Context& ctx,
+    const std::vector<sai_object_id_t>& tables,
+    const PacketMetadata& meta,
+    sai_object_id_t outPort) {
+  AclDecision decision;
+  if (tables.empty()) {
+    return decision;
+  }
+  const auto& db = ctx.db;
+  AclKeys keys(db, meta, ctx.vr(), ctx.vid);
+  auto portIt = db.ports.find(ctx.ingressPort);
+  uint32_t portUserMeta =
+      portIt == db.ports.end() ? 0 : portIt->second.userMeta;
+  // Tables in a group are looked up in parallel: first match in each table.
+  for (auto tableId : tables) {
+    auto tableIt = db.aclTables.find(tableId);
+    if (tableIt == db.aclTables.end()) {
+      continue;
+    }
+    for (const auto& entry : tableIt->second.entries) {
+      if (!aclEntryMatches(
+              entry,
+              meta,
+              db,
+              keys,
+              ctx.ingressPort,
+              outPort,
+              ctx.vid,
+              ctx.tc,
+              portUserMeta)) {
+        continue;
+      }
+      if (entry.actionCounterEnable) {
+        auto& counters = fs_->aclCounterManager.map();
+        auto counterIt = counters.find(entry.actionCounterData);
+        if (counterIt != counters.end()) {
+          counterIt->second.counterPackets++;
+          counterIt->second.counterBytes += meta.pktLen;
+        }
+      }
+      if (entry.actionPacketActionEnable) {
+        switch (entry.actionPacketActionData) {
+          case SAI_PACKET_ACTION_DROP:
+          case SAI_PACKET_ACTION_DENY:
+            decision.drop = true;
+            break;
+          case SAI_PACKET_ACTION_TRAP:
+            decision.trap = true;
+            break;
+          case SAI_PACKET_ACTION_COPY:
+          case SAI_PACKET_ACTION_LOG:
+            decision.copy = true;
+            break;
+          case SAI_PACKET_ACTION_COPY_CANCEL:
+            decision.copy = false;
+            break;
+          default:
+            break;
+        }
+      }
+      if (entry.actionSetUserTrapEnable) {
+        decision.userTrap = entry.actionSetUserTrapData;
+      }
+      break;
+    }
+  }
+  return decision;
+}
+
 bool FakeSaiPipeline::applyIngressAcls(
-    Context& /* ctx */,
-    folly::IOBuf& /* pkt */,
-    PacketMetadata& /* meta */) {
+    Context& ctx,
+    folly::IOBuf& pkt,
+    PacketMetadata& meta) {
+  const auto& db = ctx.db;
+  std::vector<sai_object_id_t> tables = db.switchIngressAclTables;
+  auto portIt = db.ports.find(ctx.ingressPort);
+  if (portIt != db.ports.end()) {
+    tables.insert(
+        tables.end(),
+        portIt->second.ingressAclTables.begin(),
+        portIt->second.ingressAclTables.end());
+  }
+  auto decision = evaluateAcls(ctx, tables, meta, SAI_NULL_OBJECT_ID);
+  if (decision.drop) {
+    drop(ctx, "ingress ACL drop");
+    return false;
+  }
+  if (decision.trap) {
+    punt(ctx, decision.userTrap, pkt);
+    return false;
+  }
+  if (decision.copy) {
+    punt(ctx, decision.userTrap, pkt);
+  }
   return true;
 }
 
