@@ -1205,10 +1205,16 @@ void FakeSaiPipeline::routeToNeighbor(
     disableTtlDecrement = true;
   }
 
-  // ERIF check table
+  // ERIF check table. A FORWARD action on the TTL error trap is FBOSS's
+  // TTL_0 rx reason (SAI_TTL0_PACKET_FORWARD_ENABLE): forward, TTL floors at 0.
   if (!disableTtlDecrement && meta.ttl <= 1) {
-    applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
-    return;
+    auto ttlTrapIt = db.traps.find(SAI_HOSTIF_TRAP_TYPE_TTL_ERROR);
+    if (ttlTrapIt == db.traps.end() ||
+        ttlTrapIt->second.action != SAI_PACKET_ACTION_FORWARD) {
+      applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, *pkt, "TTL expired");
+      return;
+    }
+    disableTtlDecrement = meta.ttl == 0;
   }
   if (rif.mtu != 0 && meta.l3Len() > rif.mtu) {
     applyTrap(ctx, SAI_HOSTIF_TRAP_TYPE_L3_MTU_ERROR, *pkt, "MTU exceeded");

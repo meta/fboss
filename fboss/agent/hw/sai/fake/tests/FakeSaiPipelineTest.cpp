@@ -1987,6 +1987,20 @@ TEST_F(FakeSaiPipelineTest, AclPuntQueueFromSetTcOrUserTrap) {
   EXPECT_EQ(result.punts[0].queue, 3);
 }
 
+TEST_F(FakeSaiPipelineTest, TtlErrorForwardActionForwardsTtlZero) {
+  setupRouted();
+  addTrap(SAI_HOSTIF_TRAP_TYPE_TTL_ERROR, SAI_PACKET_ACTION_FORWARD);
+  Pkt p;
+  p.ttl = 1;
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ttl, 0);
+  p.ttl = 0;
+  result = rx(in_, p);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ttl, 0);
+}
+
 namespace {
 // Guarded by gCapture->mutex
 // NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)
