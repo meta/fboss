@@ -227,7 +227,7 @@ RetType CmdShowSystemPort::createModel(
       systemPortDetails.numVoqs() =
           folly::copy(systemPortInfo.numVoqs().value());
       systemPortDetails.qosPolicy() =
-          (apache::thrift::get_pointer(systemPortInfo.qosPolicy())
+          (systemPortInfo.qosPolicy().has_value()
                ? *apache::thrift::get_pointer(systemPortInfo.qosPolicy())
                : " -- ");
       systemPortDetails.coreIndex() =
