@@ -23,11 +23,9 @@
 #include "fboss/agent/ThriftHandler.h"
 #include "fboss/agent/if/gen-cpp2/common_types.h"
 #include "fboss/agent/if/gen-cpp2/ctrl_types.h"
-#include "fboss/agent/rib/ClassBasedPolicyUpdater.h"
 #include "fboss/agent/rib/FibUpdateHelpers.h"
 #include "fboss/agent/rib/NextHopIDManager.h"
 #include "fboss/agent/rib/RoutingInformationBase.h"
-#include "fboss/agent/rib/SwitchStateNextHopIdUpdater.h"
 #include "fboss/agent/state/FibInfo.h"
 #include "fboss/agent/state/FibInfoMap.h"
 #include "fboss/agent/state/RouteNextHop.h"
@@ -1053,15 +1051,6 @@ class NormalizedNamedNhgIdTest : public ::testing::Test {
     return RouteNextHopSet(nhops.begin(), nhops.end());
   }
 
-  std::function<void(const NextHopIDManager*)> nextHopIdStateUpdate() {
-    return [this](const NextHopIDManager* nextHopIDManager) {
-      SwitchStateNextHopIdUpdater nhopUpdater(nextHopIDManager);
-      ClassBasedPolicyUpdater policyUpdater(nextHopIDManager);
-      switchState_ = policyUpdater(nhopUpdater(switchState_));
-      switchState_->publish();
-    };
-  }
-
   void addOrUpdateGroups(
       const std::vector<std::pair<std::string, RouteNextHopSet>>& groups) {
     rib_.addOrUpdateNamedNextHopGroups(
@@ -1078,11 +1067,19 @@ class NormalizedNamedNhgIdTest : public ::testing::Test {
     ClassBasedPolicy policy;
     policy.name() = policyName;
     policy.defaultNexthopGroup() = nhgName;
-    rib_.addOrUpdatePolicies({policy}, nextHopIdStateUpdate());
+    rib_.addOrUpdatePolicies(
+        normalizedIdScopeResolver(),
+        {policy},
+        ribToSwitchStateUpdate,
+        &switchState_);
   }
 
   void removePolicy(const std::string& policyName) {
-    rib_.removePolicies({policyName}, nextHopIdStateUpdate());
+    rib_.removePolicies(
+        normalizedIdScopeResolver(),
+        {policyName},
+        ribToSwitchStateUpdate,
+        &switchState_);
   }
 
   void addRoute(

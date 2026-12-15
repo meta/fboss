@@ -282,8 +282,10 @@ void programPbrPolicies(
     const std::vector<ClassBasedPolicy>& policies) {
   addOrUpdateNamedNhgs(ensemble, groups);
   ensemble.getSw()->getRib()->addOrUpdatePolicies(
+      ensemble.getSw()->getScopeResolver(),
       policies,
-      createNextHopIdStateUpdate(ensemble.getSw(), "addOrUpdatePolicies"));
+      createRibToSwitchStateFunction(),
+      ensemble.getSw());
   bindRoutesToPolicies(ensemble, static_cast<int>(policies.size()));
 }
 

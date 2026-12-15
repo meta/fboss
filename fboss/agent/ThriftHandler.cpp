@@ -4695,7 +4695,10 @@ void ThriftHandler::addPolicies(std::unique_ptr<std::vector<Policy>> policies) {
   validateClassBasedPolicies(sw_, classBasedPolicies);
 
   rib->addOrUpdatePolicies(
-      classBasedPolicies, createNextHopIdStateUpdate(sw_, "addPolicies"));
+      sw_->getScopeResolver(),
+      classBasedPolicies,
+      createRibToSwitchStateFunction(),
+      sw_);
 }
 
 void ThriftHandler::deletePolicies(
@@ -4709,7 +4712,10 @@ void ThriftHandler::deletePolicies(
   }
 
   rib->removePolicies(
-      *policyNames, createNextHopIdStateUpdate(sw_, "deletePolicies"));
+      sw_->getScopeResolver(),
+      *policyNames,
+      createRibToSwitchStateFunction(),
+      sw_);
 }
 
 void ThriftHandler::getAllPolicies(std::vector<Policy>& result) {

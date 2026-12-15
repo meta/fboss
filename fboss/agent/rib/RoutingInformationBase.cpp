@@ -2971,12 +2971,7 @@ void RibRouteTables::reprogramRoutes(
   }
 
   if (routesToReprogram.empty()) {
-    auto lockedRouteTables = synchronizedRouteTables_.rlock();
-    if (!lockedRouteTables->routerIDToRouteTable.empty()) {
-      auto vrf = lockedRouteTables->routerIDToRouteTable.begin()->first;
-      lockedRouteTables.unlock();
-      updateFib(resolver, vrf, ribToSwitchStateFunc, cookie);
-    }
+    updateFib(resolver, std::vector<RouterID>{}, ribToSwitchStateFunc, cookie);
   }
 }
 
@@ -2994,8 +2989,10 @@ void RibRouteTables::deleteNamedNextHopGroups(
 }
 
 void RibRouteTables::addOrUpdatePolicies(
+    const SwitchIdScopeResolver* resolver,
     const std::vector<ClassBasedPolicy>& policies,
-    const std::function<void(const NextHopIDManager*)>& stateUpdateFn) {
+    const RibToSwitchStateFunction& ribToSwitchStateFunc,
+    void* cookie) {
   {
     auto lockedRouteTables = synchronizedRouteTables_.wlock();
     if (!lockedRouteTables->nextHopIDManager) {
@@ -3032,18 +3029,20 @@ void RibRouteTables::addOrUpdatePolicies(
     resolveNamedNhgs(
         routeTables, nhIdManager, names, lockedRouteTables->ecmpWidth);
   }
-  updateFibNamedNextHopGroups(stateUpdateFn);
+  reprogramRoutes(resolver, {}, "policy update", ribToSwitchStateFunc, cookie);
 }
 
 void RibRouteTables::removePolicies(
+    const SwitchIdScopeResolver* resolver,
     const std::vector<std::string>& policyNames,
-    const std::function<void(const NextHopIDManager*)>& stateUpdateFn) {
+    const RibToSwitchStateFunction& ribToSwitchStateFunc,
+    void* cookie) {
   updateRibNamedNextHopGroups([&](NextHopIDManager* nextHopIDManager) {
     for (const auto& name : policyNames) {
       nextHopIDManager->removePolicy(name);
     }
   });
-  updateFibNamedNextHopGroups(stateUpdateFn);
+  reprogramRoutes(resolver, {}, "policy delete", ribToSwitchStateFunc, cookie);
 }
 
 void RoutingInformationBase::addOrUpdateNamedNextHopGroups(
@@ -3097,8 +3096,10 @@ void RoutingInformationBase::deleteNamedNextHopGroups(
 }
 
 void RoutingInformationBase::addOrUpdatePolicies(
+    const SwitchIdScopeResolver* resolver,
     const std::vector<ClassBasedPolicy>& policies,
-    const std::function<void(const NextHopIDManager*)>& stateUpdateFn) {
+    const RibToSwitchStateFunction& ribToSwitchStateFunc,
+    void* cookie) {
   // Pre-validate before entering the RIB thread so no state is mutated on a bad
   // request.
   for (const auto& policy : policies) {
@@ -3121,13 +3122,17 @@ void RoutingInformationBase::addOrUpdatePolicies(
       }
     }
   }
-  updateStateInRibThread(
-      [&]() { ribTables_.addOrUpdatePolicies(policies, stateUpdateFn); });
+  updateStateInRibThread([&]() {
+    ribTables_.addOrUpdatePolicies(
+        resolver, policies, ribToSwitchStateFunc, cookie);
+  });
 }
 
 void RoutingInformationBase::removePolicies(
+    const SwitchIdScopeResolver* resolver,
     const std::vector<std::string>& policyNames,
-    const std::function<void(const NextHopIDManager*)>& stateUpdateFn) {
+    const RibToSwitchStateFunction& ribToSwitchStateFunc,
+    void* cookie) {
   if (policyNames.empty()) {
     return;
   }
@@ -3138,8 +3143,10 @@ void RoutingInformationBase::removePolicies(
       throw FbossError("Class-based policy name cannot be empty");
     }
   }
-  updateStateInRibThread(
-      [&]() { ribTables_.removePolicies(policyNames, stateUpdateFn); });
+  updateStateInRibThread([&]() {
+    ribTables_.removePolicies(
+        resolver, policyNames, ribToSwitchStateFunc, cookie);
+  });
 }
 
 std::map<int32_t, state::RouteTableFields> RibRouteTables::toThrift() const {

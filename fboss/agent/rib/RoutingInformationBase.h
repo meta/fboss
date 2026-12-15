@@ -154,12 +154,16 @@ class RibRouteTables {
       const std::function<void(const NextHopIDManager*)>& stateUpdateFn);
 
   void addOrUpdatePolicies(
+      const SwitchIdScopeResolver* resolver,
       const std::vector<ClassBasedPolicy>& policies,
-      const std::function<void(const NextHopIDManager*)>& stateUpdateFn);
+      const RibToSwitchStateFunction& ribToSwitchStateFunc,
+      void* cookie);
 
   void removePolicies(
+      const SwitchIdScopeResolver* resolver,
       const std::vector<std::string>& policyNames,
-      const std::function<void(const NextHopIDManager*)>& stateUpdateFn);
+      const RibToSwitchStateFunction& ribToSwitchStateFunc,
+      void* cookie);
 
   template <typename RouteType, typename RouteIdType>
   void update(
@@ -835,12 +839,16 @@ class RoutingInformationBase {
       const std::function<void(const NextHopIDManager*)>& stateUpdateFn);
 
   void addOrUpdatePolicies(
+      const SwitchIdScopeResolver* resolver,
       const std::vector<ClassBasedPolicy>& policies,
-      const std::function<void(const NextHopIDManager*)>& stateUpdateFn);
+      const RibToSwitchStateFunction& ribToSwitchStateFunc,
+      void* cookie);
 
   void removePolicies(
+      const SwitchIdScopeResolver* resolver,
       const std::vector<std::string>& policyNames,
-      const std::function<void(const NextHopIDManager*)>& stateUpdateFn);
+      const RibToSwitchStateFunction& ribToSwitchStateFunc,
+      void* cookie);
 
  private:
   void ensureRunning() const;

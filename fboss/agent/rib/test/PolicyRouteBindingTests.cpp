@@ -14,11 +14,9 @@
 #include "fboss/agent/AddressUtil.h"
 #include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/SwitchIdScopeResolver.h"
-#include "fboss/agent/rib/ClassBasedPolicyUpdater.h"
 #include "fboss/agent/rib/FibUpdateHelpers.h"
 #include "fboss/agent/rib/NextHopIDManager.h"
 #include "fboss/agent/rib/RoutingInformationBase.h"
-#include "fboss/agent/rib/SwitchStateNextHopIdUpdater.h"
 #include "fboss/agent/state/FibInfo.h"
 #include "fboss/agent/state/FibInfoMap.h"
 #include "fboss/agent/state/Interface.h"
@@ -36,16 +34,6 @@ const std::string kMatcher{"id=0"};
 const std::string kSharedName{"shared"};
 const std::string kPolicyDefaultNhg{"policyDefaultNhg"};
 const std::string kRedirectNhg{"redirectNhg"};
-
-std::function<void(const NextHopIDManager*)> nextHopIdStateUpdate(
-    std::shared_ptr<SwitchState>* switchState) {
-  return [switchState](const NextHopIDManager* nextHopIDManager) {
-    SwitchStateNextHopIdUpdater nhopUpdater(nextHopIDManager);
-    ClassBasedPolicyUpdater policyUpdater(nextHopIDManager);
-    *switchState = policyUpdater(nhopUpdater(*switchState));
-    (*switchState)->publish();
-  };
-}
 
 std::map<int64_t, cfg::SwitchInfo> getTestSwitchInfo() {
   std::map<int64_t, cfg::SwitchInfo> map;
@@ -82,7 +70,8 @@ class PolicyRouteBindingTest : public ::testing::Test {
     ClassBasedPolicy policy;
     policy.name() = kSharedName;
     policy.defaultNexthopGroup() = kPolicyDefaultNhg;
-    rib_.addOrUpdatePolicies({policy}, nextHopIdStateUpdate(&switchState_));
+    rib_.addOrUpdatePolicies(
+        scopeResolver(), {policy}, ribToSwitchStateUpdate, &switchState_);
   }
 
   std::shared_ptr<SwitchState> makeSwitchState() const {
@@ -232,7 +221,8 @@ TEST(PolicyRouteBindingNoIdManagerTest, addPolicyWithoutIdManagerThrows) {
   policy.name() = kSharedName;
   policy.defaultNexthopGroup() = kPolicyDefaultNhg;
   EXPECT_THROW(
-      rib.addOrUpdatePolicies({policy}, nextHopIdStateUpdate(&switchState)),
+      rib.addOrUpdatePolicies(
+          scopeResolver(), {policy}, ribToSwitchStateUpdate, &switchState),
       FbossError);
 }
 
@@ -243,7 +233,8 @@ TEST_F(PolicyRouteBindingTest, redirectNhgMemberChangeRepublishesPolicy) {
   policy.name() = kSharedName;
   policy.defaultNexthopGroup() = kPolicyDefaultNhg;
   policy.class2NamedNextHopGroup()[ForwardingClass::CLASS_1] = kRedirectNhg;
-  rib_.addOrUpdatePolicies({policy}, nextHopIdStateUpdate(&switchState_));
+  rib_.addOrUpdatePolicies(
+      scopeResolver(), {policy}, ribToSwitchStateUpdate, &switchState_);
 
   const auto idBefore = publishedRedirectId(ForwardingClass::CLASS_1);
   EXPECT_EQ(idBefore, normalizedId(kRedirectNhg));
@@ -260,12 +251,14 @@ TEST_F(PolicyRouteBindingTest, redirectNhgMemberChangeRepublishesPolicy) {
 
 TEST_F(PolicyRouteBindingTest, removePoliciesValidatesNames) {
   EXPECT_THROW(
-      rib_.removePolicies({""}, nextHopIdStateUpdate(&switchState_)),
+      rib_.removePolicies(
+          scopeResolver(), {""}, ribToSwitchStateUpdate, &switchState_),
       FbossError);
   EXPECT_NE(rib_.getNextHopIDManagerCopy()->getPolicy(kSharedName), nullptr);
 
   auto stateBefore = switchState_;
-  rib_.removePolicies({}, nextHopIdStateUpdate(&switchState_));
+  rib_.removePolicies(
+      scopeResolver(), {}, ribToSwitchStateUpdate, &switchState_);
   EXPECT_EQ(switchState_, stateBefore);
   EXPECT_NE(rib_.getNextHopIDManagerCopy()->getPolicy(kSharedName), nullptr);
 }
@@ -284,7 +277,7 @@ TEST_F(PolicyRouteBindingTest, addPoliciesRejectsBatchBeforeStoringAny) {
 
   EXPECT_THROW(
       rib_.addOrUpdatePolicies(
-          {good, bad}, nextHopIdStateUpdate(&switchState_)),
+          scopeResolver(), {good, bad}, ribToSwitchStateUpdate, &switchState_),
       FbossError);
 
   auto manager = rib_.getNextHopIDManagerCopy();
@@ -300,7 +293,8 @@ TEST_F(PolicyRouteBindingTest, addPoliciesRejectsNonExistentRedirectNhg) {
 
   auto stateBefore = switchState_;
   EXPECT_THROW(
-      rib_.addOrUpdatePolicies({policy}, nextHopIdStateUpdate(&switchState_)),
+      rib_.addOrUpdatePolicies(
+          scopeResolver(), {policy}, ribToSwitchStateUpdate, &switchState_),
       FbossError);
   EXPECT_EQ(rib_.getNextHopIDManagerCopy()->getPolicy("newPolicy"), nullptr);
   EXPECT_EQ(switchState_, stateBefore);
@@ -313,7 +307,8 @@ TEST_F(PolicyRouteBindingTest, addPoliciesRejectsNonExistentDefaultNhg) {
 
   auto stateBefore = switchState_;
   EXPECT_THROW(
-      rib_.addOrUpdatePolicies({policy}, nextHopIdStateUpdate(&switchState_)),
+      rib_.addOrUpdatePolicies(
+          scopeResolver(), {policy}, ribToSwitchStateUpdate, &switchState_),
       FbossError);
   EXPECT_EQ(rib_.getNextHopIDManagerCopy()->getPolicy("newPolicy"), nullptr);
   EXPECT_EQ(switchState_, stateBefore);
