@@ -238,6 +238,56 @@ struct FwdHash {
 
 using FwdRouteTable = facebook::network::RadixTree<folly::IPAddress, FwdRoute>;
 
+// SRv6 (SAI >= 1.12). SID list type and endpoint behavior/flavor hold the
+// sai_srv6_sidlist_type_t / sai_my_sid_entry_endpoint_behavior[_flavor]_t
+// values.
+
+// set_srv6_path table
+struct FwdSrv6SidList {
+  sai_int32_t type{0};
+  // segments[0] is the first segment visited (the outer DA)
+  std::vector<folly::IPAddressV6> segments;
+  sai_object_id_t underlayNextHop{SAI_NULL_OBJECT_ID};
+};
+
+// Tunnel table: encap params, and decap modes for decap tunnels
+struct FwdSrv6Tunnel {
+  sai_object_id_t underlayRif{SAI_NULL_OBJECT_ID};
+  folly::IPAddressV6 encapSrcIp;
+  sai_int32_t encapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
+  sai_int32_t encapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  sai_int32_t decapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
+  sai_int32_t decapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  sai_int32_t decapEcnMode{SAI_TUNNEL_DECAP_ECN_MODE_STANDARD};
+  sai_object_id_t decapDscpToTcMap{SAI_NULL_OBJECT_ID};
+};
+
+// Next hop table entries of type SRV6_SIDLIST
+struct FwdSrv6NextHop {
+  sai_object_id_t tunnel{SAI_NULL_OBJECT_ID};
+  sai_object_id_t sidList{SAI_NULL_OBJECT_ID};
+};
+
+// My SID table entry, matched on the locator block + node + function bits.
+struct FwdMySid {
+  uint8_t blockLen{0};
+  uint8_t nodeLen{0};
+  uint8_t functionLen{0};
+  uint8_t argsLen{0};
+  sai_int32_t behavior{0};
+  sai_int32_t flavor{0};
+  sai_object_id_t nextHop{SAI_NULL_OBJECT_ID};
+  sai_object_id_t vrf{SAI_NULL_OBJECT_ID};
+  sai_int32_t packetAction{SAI_PACKET_ACTION_FORWARD};
+  sai_object_id_t tunnel{SAI_NULL_OBJECT_ID};
+
+  unsigned prefixLen() const {
+    return blockLen + nodeLen + functionLen;
+  }
+};
+
+using FwdMySidTable = facebook::network::RadixTree<folly::IPAddress, FwdMySid>;
+
 struct ForwardingDb {
   sai_object_id_t switchId{SAI_NULL_OBJECT_ID};
   sai_object_id_t cpuPort{SAI_NULL_OBJECT_ID};
@@ -294,6 +344,11 @@ struct ForwardingDb {
   // Most specific first: P2P, MP2P, P2MP, MP2MP, then longer masks
   std::vector<FwdTunnelTerm> tunnelTerms;
 
+  folly::F14FastMap<sai_object_id_t, FwdSrv6SidList> srv6SidLists;
+  folly::F14FastMap<sai_object_id_t, FwdSrv6Tunnel> srv6Tunnels;
+  folly::F14FastMap<sai_object_id_t, FwdSrv6NextHop> srv6NextHops;
+  folly::F14NodeMap<sai_object_id_t, FwdMySidTable> mySidTables; // by VR
+
   FwdHash ecmpHashV4;
   FwdHash ecmpHashV6;
   FwdHash lagHashV4;
@@ -328,5 +383,9 @@ void compileMpls(ForwardingDb& db, const FakeSai& fs);
 // IP-in-IP tunnels, terms and encap next hops, in FakeSaiPipelineTunnel.cpp;
 // runs after the routing tables are compiled.
 void compileIpInIpTunnels(ForwardingDb& db, const FakeSai& fs);
+
+// SID lists, SRv6 tunnels and next hops, my SID entries. In
+// FakeSaiForwardingDbSrv6.cpp; runs after the routing tables are compiled.
+void compileSrv6(ForwardingDb& db, const FakeSai& fs);
 
 } // namespace facebook::fboss

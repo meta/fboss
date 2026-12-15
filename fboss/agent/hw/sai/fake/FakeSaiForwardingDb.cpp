@@ -331,6 +331,7 @@ std::unique_ptr<ForwardingDb> ForwardingDbManager::build(const FakeSai& fs) {
   compileMirrors(*db, fs);
   compileMpls(*db, fs);
   compileIpInIpTunnels(*db, fs);
+  compileSrv6(*db, fs);
   return db;
 }
 

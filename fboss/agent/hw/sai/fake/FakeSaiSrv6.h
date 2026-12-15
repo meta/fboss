@@ -27,7 +27,10 @@ class FakeSaiSrv6SidList {
   sai_object_id_t nextHopId{SAI_NULL_OBJECT_ID};
 };
 
-using FakeSrv6SidListManager = FakeManager<sai_object_id_t, FakeSaiSrv6SidList>;
+using FakeSrv6SidListManager = FakeManager<
+    sai_object_id_t,
+    FakeSaiSrv6SidList,
+    fakeOidBase(SAI_OBJECT_TYPE_SRV6_SIDLIST)>;
 
 struct FakeMySidEntryAttributes {
   sai_int32_t endpointBehavior{0};

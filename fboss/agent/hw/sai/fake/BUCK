@@ -22,6 +22,7 @@ cpp_library(
         "FakeSaiDebugCounter.cpp",
         "FakeSaiFdb.cpp",
         "FakeSaiForwardingDb.cpp",
+        "FakeSaiForwardingDbSrv6.cpp",
         "FakeSaiHash.cpp",
         "FakeSaiHostif.cpp",
         "FakeSaiInSegEntry.cpp",

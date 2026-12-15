@@ -16,6 +16,7 @@ sai_status_t create_srv6_sidlist_fn(
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   sai_int32_t type{};
   std::vector<std::array<uint8_t, 16>> segmentList;
   sai_object_id_t nextHopId{SAI_NULL_OBJECT_ID};
@@ -47,6 +48,7 @@ sai_status_t create_srv6_sidlist_fn(
 
 sai_status_t remove_srv6_sidlist_fn(sai_object_id_t srv6_sidlist_id) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   fs->srv6SidListManager.remove(srv6_sidlist_id);
   return SAI_STATUS_SUCCESS;
 }
@@ -93,6 +95,7 @@ sai_status_t set_srv6_sidlist_attribute_fn(
     sai_object_id_t srv6_sidlist_id,
     const sai_attribute_t* attr) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   auto& sidList = fs->srv6SidListManager.get(srv6_sidlist_id);
   switch (attr->id) {
     case SAI_SRV6_SIDLIST_ATTR_TYPE:
@@ -147,6 +150,7 @@ sai_status_t set_my_sid_entry_attribute_fn(
     const sai_my_sid_entry_t* my_sid_entry,
     const sai_attribute_t* attr) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   auto& entry = fs->mySidEntryManager.get(
       facebook::fboss::FakeSaiMySidEntry(*my_sid_entry));
   switch (attr->id) {
@@ -213,6 +217,7 @@ sai_status_t create_my_sid_entry_fn(
     uint32_t attr_count,
     const sai_attribute_t* attr_list) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   fs->mySidEntryManager.create(
       facebook::fboss::FakeSaiMySidEntry(*my_sid_entry));
   for (uint32_t i = 0; i < attr_count; i++) {
@@ -227,6 +232,7 @@ sai_status_t create_my_sid_entry_fn(
 
 sai_status_t remove_my_sid_entry_fn(const sai_my_sid_entry_t* my_sid_entry) {
   auto fs = FakeSai::getInstance();
+  fs->markForwardingDbDirty();
   if (fs->mySidEntryManager.remove(
           facebook::fboss::FakeSaiMySidEntry(*my_sid_entry)) == 0) {
     return SAI_STATUS_FAILURE;
