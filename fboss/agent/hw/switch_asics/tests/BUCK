@@ -9,6 +9,7 @@ cpp_unittest(
         "AcceptedValuesTests.cpp",
         "Jericho3AsicTests.cpp",
         "MonitoredObjectFeatureTests.cpp",
+        "Qumran4DAsicTests.cpp",
         "SaiSdkVersionTests.cpp",
     ],
     network_access = network_access_utils.none(),
