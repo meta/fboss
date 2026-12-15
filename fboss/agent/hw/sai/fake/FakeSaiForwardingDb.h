@@ -65,6 +65,8 @@ struct FwdPort {
   uint16_t pvid{0};
   // SAI_PORT_ATTR_LOOPBACK_MODE (PHY/MAC) or the older INTERNAL_LOOPBACK_MODE
   bool loopback{false};
+  // SAI_PORT_ATTR_MTU: maximum frame size including FCS
+  sai_uint32_t mtu{0};
   bool disableTtlDecrement{false};
   sai_uint32_t userMeta{0};
   // Ingress LAG table

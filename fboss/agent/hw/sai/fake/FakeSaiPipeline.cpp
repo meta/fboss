@@ -1371,6 +1371,12 @@ void FakeSaiPipeline::portEgress(
   }
 
   const auto& egressPort = portIt->second;
+  constexpr size_t kFcsLen = 4;
+  if (egressPort.mtu != 0 && meta.pktLen + kFcsLen > egressPort.mtu) {
+    counters.outDiscards++;
+    drop(ctx, "port MTU exceeded", false);
+    return;
+  }
   auto queueMapId = egressPort.tcToQueueMap;
   if (queueMapId == SAI_NULL_OBJECT_ID) {
     queueMapId = egressPort.systemPortTcToQueueMap != SAI_NULL_OBJECT_ID

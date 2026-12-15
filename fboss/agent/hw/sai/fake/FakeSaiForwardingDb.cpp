@@ -76,6 +76,7 @@ void compilePortsAndLags(ForwardingDb& db, const FakeSai& fs) {
         port.loopbackMode == SAI_PORT_LOOPBACK_MODE_PHY ||
         port.loopbackMode == SAI_PORT_LOOPBACK_MODE_MAC;
 #endif
+    fwd.mtu = port.mtu;
     fwd.disableTtlDecrement = port.disableTtlDecrement;
     fwd.userMeta = port.metadata;
     fwd.dscpToTcMap = port.qosDscpToTcMap;

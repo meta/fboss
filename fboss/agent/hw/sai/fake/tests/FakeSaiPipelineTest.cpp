@@ -2087,6 +2087,19 @@ TEST_F(FakeSaiPipelineTest, SystemPortTcToQueueMapApplies) {
   EXPECT_EQ(pipeline().queueCounters(out_, 4).packets, 1);
 }
 
+TEST_F(FakeSaiPipelineTest, PortMtuDropsOversizedFrames) {
+  setupRouted();
+  fs_->portManager.get(out_).mtu = 100;
+  fs_->markForwardingDbDirty();
+  Pkt p;
+  p.payload = 200;
+  auto result = rx(in_, p);
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "port MTU exceeded");
+  EXPECT_EQ(pipeline().portCounters(out_).outDiscards, 1);
+}
+
 namespace {
 // Guarded by gCapture->mutex
 // NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)
