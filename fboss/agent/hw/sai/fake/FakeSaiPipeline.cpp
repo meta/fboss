@@ -160,6 +160,52 @@ bool ipMatches(
   }
   return true;
 }
+
+bool ipTypeMatches(uint8_t ipType, const PacketMetadata& meta) {
+  bool isIp = meta.isIPv4 || meta.isIPv6;
+  switch (ipType) {
+    case SAI_ACL_IP_TYPE_ANY:
+      return true;
+    case SAI_ACL_IP_TYPE_IP:
+      return isIp;
+    case SAI_ACL_IP_TYPE_NON_IP:
+      return !isIp;
+    case SAI_ACL_IP_TYPE_IPV4ANY:
+      return meta.isIPv4;
+    case SAI_ACL_IP_TYPE_NON_IPV4:
+      return !meta.isIPv4;
+    case SAI_ACL_IP_TYPE_IPV6ANY:
+      return meta.isIPv6;
+    case SAI_ACL_IP_TYPE_NON_IPV6:
+      return !meta.isIPv6;
+    case SAI_ACL_IP_TYPE_ARP:
+      return meta.etherType == kEtherTypeArp;
+    case SAI_ACL_IP_TYPE_ARP_REQUEST:
+      return meta.etherType == kEtherTypeArp && meta.arpOp == 1;
+    case SAI_ACL_IP_TYPE_ARP_REPLY:
+      return meta.etherType == kEtherTypeArp && meta.arpOp == 2;
+    default:
+      return false;
+  }
+}
+
+bool ipFragMatches(uint8_t frag, const PacketMetadata& meta) {
+  switch (frag) {
+    case SAI_ACL_IP_FRAG_ANY:
+      return true;
+    case SAI_ACL_IP_FRAG_NON_FRAG:
+      return !meta.isFragment;
+    case SAI_ACL_IP_FRAG_NON_FRAG_OR_HEAD:
+      return meta.isFirstFragment;
+    case SAI_ACL_IP_FRAG_HEAD:
+      return meta.isFragment && meta.isFirstFragment;
+    case SAI_ACL_IP_FRAG_NON_HEAD:
+      return meta.isFragment && !meta.isFirstFragment;
+    default:
+      return false;
+  }
+}
+
 // Lookup-derived ACL qualifiers, computed only when an entry asks for them.
 class AclKeys {
  public:
@@ -306,6 +352,11 @@ bool aclEntryMatches(
         maskedEq(meta.tcpFlags, e.fieldTcpFlagsData, e.fieldTcpFlagsMask))) {
     return false;
   }
+  if (e.fieldIpFragEnable &&
+      !((meta.isIPv4 || meta.isIPv6) &&
+        ipFragMatches(e.fieldIpFragData, meta))) {
+    return false;
+  }
   if (e.fieldIcmpV4TypeEnable &&
       !(meta.isIPv4 && meta.ipProto == kIpProtoIcmp &&
         maskedEq(
@@ -343,6 +394,9 @@ bool aclEntryMatches(
           meta.dstMac.u64HBO(),
           e.fieldDstMacData.u64HBO(),
           e.fieldDstMacMask.u64HBO())) {
+    return false;
+  }
+  if (e.fieldIpTypeEnable && !ipTypeMatches(e.fieldIpTypeData, meta)) {
     return false;
   }
   if (e.fieldTtlEnable &&
