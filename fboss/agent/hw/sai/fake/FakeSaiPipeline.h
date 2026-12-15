@@ -81,7 +81,6 @@ class FakeSaiPipeline {
       sai_object_id_t portOrLag,
       std::unique_ptr<folly::IOBuf> packet);
 
-  PipelineQueueCounters& queueCounters(sai_object_id_t port, uint8_t queue);
   // Packets and bytes of a SAI counter object bound to a route
   PipelineQueueCounters& counterStats(sai_object_id_t counter);
 
@@ -195,6 +194,12 @@ class FakeSaiPipeline {
   // so long loops do not grow the stack
   void drainLoopback(PipelineResult& result);
   void countIngress(sai_object_id_t port, const PacketMetadata& meta);
+  // Counts a packet on the egress queue with this index of the port
+  void countQueue(
+      const ForwardingDb& db,
+      sai_object_id_t port,
+      uint8_t queue,
+      uint64_t bytes);
   uint32_t hashPacket(
       const FwdHash& v4,
       const FwdHash& v6,
@@ -325,8 +330,6 @@ class FakeSaiPipeline {
   folly::F14FastMap<FwdFdbKey, sai_object_id_t, FwdFdbKeyHash> learnedFdb_;
 
   std::deque<LoopedPacket> loopbackQueue_;
-  folly::F14FastMap<sai_object_id_t, std::array<PipelineQueueCounters, 16>>
-      queueCounters_;
   folly::F14FastMap<sai_object_id_t, PipelineQueueCounters> counterStats_;
 
   // Packets seen by the deterministic 1:N samplers: per port for

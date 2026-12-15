@@ -77,6 +77,15 @@ void compilePortsAndLags(ForwardingDb& db, const FakeSai& fs) {
     fwd.tcToQueueMap = port.qosTcToQueueMap;
     fwd.ingressAclTables = resolveAclBinding(fs, port.ingressAcl);
   }
+  for (const auto& [queueId, queue] : fs.queueManager.map()) {
+    auto portIt = db.ports.find(queue.port);
+    bool egressQueue = queue.type == SAI_QUEUE_TYPE_UNICAST ||
+        queue.type == SAI_QUEUE_TYPE_MULTICAST;
+    if (egressQueue && portIt != db.ports.end() &&
+        queue.index < portIt->second.queues.size()) {
+      portIt->second.queues[queue.index] = queueId;
+    }
+  }
   for (const auto& [lagId, lag] : fs.lagManager.map()) {
     auto& fwdLag = db.lags[lagId];
     std::vector<sai_object_id_t> members;

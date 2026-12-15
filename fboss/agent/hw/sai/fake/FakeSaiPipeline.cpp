@@ -503,10 +503,21 @@ const ForwardingDb& FakeSaiPipeline::forwardingDb() {
   return fwdDbMgr_.get(*fs_);
 }
 
-PipelineQueueCounters& FakeSaiPipeline::queueCounters(
+void FakeSaiPipeline::countQueue(
+    const ForwardingDb& db,
     sai_object_id_t port,
-    uint8_t queue) {
-  return queueCounters_[port][queue & 0x0F];
+    uint8_t queue,
+    uint64_t bytes) {
+  auto portIt = db.ports.find(port);
+  if (portIt == db.ports.end()) {
+    return;
+  }
+  auto queueId = portIt->second.queues[queue & 0x0F];
+  if (queueId == SAI_NULL_OBJECT_ID) {
+    return;
+  }
+  fs_->stats.add(queueId, SAI_QUEUE_STAT_PACKETS);
+  fs_->stats.add(queueId, SAI_QUEUE_STAT_BYTES, bytes);
 }
 
 PipelineQueueCounters& FakeSaiPipeline::counterStats(sai_object_id_t counter) {
@@ -592,9 +603,7 @@ uint8_t FakeSaiPipeline::countCpuQueue(
     auto it = ctx.db.trapQueues.find(trapId);
     queue = it == ctx.db.trapQueues.end() ? 0 : it->second;
   }
-  auto& stats = queueCounters(ctx.db.cpuPort, *queue);
-  stats.packets++;
-  stats.bytes += pkt.computeChainDataLength();
+  countQueue(ctx.db, ctx.db.cpuPort, *queue, pkt.computeChainDataLength());
   return *queue;
 }
 
@@ -1424,10 +1433,10 @@ void FakeSaiPipeline::portEgress(
   }
   auto queueMapIt = db.tcToQueue.find(queueMapId);
   uint8_t queue =
-      queueMapIt == db.tcToQueue.end() ? ctx.tc : queueMapIt->second[ctx.tc];
-  auto& queueStats = queueCounters(port, queue);
-  queueStats.packets++;
-  queueStats.bytes += meta.pktLen;
+      queueMapIt == db.tcToQueue.end() || ctx.tc >= queueMapIt->second.size()
+      ? ctx.tc
+      : queueMapIt->second[ctx.tc];
+  countQueue(db, port, queue, meta.pktLen);
 
   fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_OCTETS, meta.pktLen + kFcsBytes);
   if (meta.dstMac.isBroadcast()) {
@@ -1438,8 +1447,6 @@ void FakeSaiPipeline::portEgress(
     fs_->stats.add(port, SAI_PORT_STAT_IF_OUT_UCAST_PKTS);
   }
 
-  // Sends copies through portEgress, which can rehash the counter maps, so
-  // runs after the last use of counters
   if (!ctx.mirrorCopy) {
     egressMirrorAndSample(
         ctx, *pkt, port, portIt->second, egressAcl.egressMirrors);

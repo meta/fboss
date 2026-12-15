@@ -67,6 +67,8 @@ struct FwdPort {
   bool loopback{false};
   // SAI_PORT_ATTR_MTU: maximum frame size including FCS
   sai_uint32_t mtu{0};
+  // Egress queue (unicast, or multicast on the CPU port) OIDs by index
+  std::array<sai_object_id_t, 16> queues{};
   bool disableTtlDecrement{false};
   sai_uint32_t userMeta{0};
   // Ingress LAG table

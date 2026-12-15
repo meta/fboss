@@ -157,6 +157,18 @@ class FakeSaiPipelineTest : public ::testing::Test {
     return fs_->stats.get(oid, id);
   }
 
+  // A stat of the port's egress queue with this index
+  uint64_t queueStat(sai_object_id_t port, uint8_t index, sai_stat_id_t id) {
+    for (const auto& [queueId, queue] : fs_->queueManager.map()) {
+      bool egressQueue = queue.type == SAI_QUEUE_TYPE_UNICAST ||
+          queue.type == SAI_QUEUE_TYPE_MULTICAST;
+      if (egressQueue && queue.port == port && queue.index == index) {
+        return stat(queueId, id);
+      }
+    }
+    return 0;
+  }
+
   PipelineResult rx(sai_object_id_t port, const Pkt& pkt) {
     return pipeline().processPacket(port, pkt.build());
   }
@@ -165,6 +177,9 @@ class FakeSaiPipelineTest : public ::testing::Test {
     auto port = fs_->portManager.create(
         std::vector<uint32_t>{nextLane_++}, uint32_t{100000});
     fs_->portManager.get(port).adminState = true;
+    for (uint8_t index = 0; index < 8; ++index) {
+      fs_->queueManager.create(SAI_QUEUE_TYPE_UNICAST, port, index, port);
+    }
     fs_->markForwardingDbDirty();
     return port;
   }
@@ -890,7 +905,7 @@ TEST_F(FakeSaiPipelineTest, AclSetDscpAndTcSelectQueue) {
   auto meta = parsePacket(*result.egress[0].packet);
   EXPECT_EQ(meta.dscp, 46);
   EXPECT_TRUE(ipv4ChecksumValid(*result.egress[0].packet, meta.l3Offset));
-  EXPECT_EQ(pipeline().queueCounters(out_, 7).packets, 1);
+  EXPECT_EQ(queueStat(out_, 7, SAI_QUEUE_STAT_PACKETS), 1);
 }
 
 TEST_F(FakeSaiPipelineTest, AclTableGroupAndRouteUserMeta) {
@@ -1797,7 +1812,7 @@ TEST_F(FakeSaiMplsTest, ExpMapsSelectTcAndRemark) {
   EXPECT_EQ(
       labelsOf(*result.egress[0].packet),
       (std::vector<WireLabel>{{11, 2, 63, true}}));
-  EXPECT_EQ(pipeline().queueCounters(out_, 5).packets, 1);
+  EXPECT_EQ(queueStat(out_, 5, SAI_QUEUE_STAT_PACKETS), 1);
 }
 
 TEST_F(FakeSaiMplsTest, PhpExposesIpWithUniformTtl) {
@@ -2038,7 +2053,7 @@ TEST_F(FakeSaiPipelineTest, PuntUsesTrapGroupQueue) {
   ASSERT_EQ(result.punts.size(), 1);
   EXPECT_EQ(result.punts[0].trapId, ip2me);
   EXPECT_EQ(result.punts[0].queue, 7);
-  EXPECT_EQ(pipeline().queueCounters(fs_->getCpuPort(), 7).packets, 1);
+  EXPECT_EQ(queueStat(fs_->getCpuPort(), 7, SAI_QUEUE_STAT_PACKETS), 1);
 }
 
 TEST_F(FakeSaiPipelineTest, AclPuntQueueFromSetTcOrUserTrap) {
@@ -2150,7 +2165,7 @@ TEST_F(FakeSaiPipelineTest, SwitchQosMapsApplyWithoutPortMaps) {
   Pkt p;
   p.dscp = 46;
   ASSERT_EQ(rx(in_, p).egress.size(), 1);
-  EXPECT_EQ(pipeline().queueCounters(out_, 6).packets, 1);
+  EXPECT_EQ(queueStat(out_, 6, SAI_QUEUE_STAT_PACKETS), 1);
 }
 
 TEST_F(FakeSaiPipelineTest, SystemPortTcToQueueMapApplies) {
@@ -2168,7 +2183,7 @@ TEST_F(FakeSaiPipelineTest, SystemPortTcToQueueMapApplies) {
   fs_->markForwardingDbDirty();
 
   ASSERT_EQ(rx(in_, Pkt{}).egress.size(), 1);
-  EXPECT_EQ(pipeline().queueCounters(out_, 4).packets, 1);
+  EXPECT_EQ(queueStat(out_, 4, SAI_QUEUE_STAT_PACKETS), 1);
 }
 
 TEST_F(FakeSaiPipelineTest, PortMtuDropsOversizedFrames) {
