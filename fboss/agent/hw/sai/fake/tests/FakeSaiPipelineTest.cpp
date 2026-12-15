@@ -2401,3 +2401,108 @@ TEST_F(FakeSaiTunnelTest, DecapEcnCopyFromOuter) {
   auto meta = parsePacket(*result.egress[0].packet);
   EXPECT_EQ(ecnOf(*result.egress[0].packet, meta), 0x01);
 }
+
+TEST_F(FakeSaiTunnelTest, TermMissIsRoutedAsOuterPacket) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL, SAI_TUNNEL_DSCP_MODE_PIPE_MODEL);
+  auto outerDst = folly::IPAddress("2001:db8:1::6");
+  auto outer = ipInIp(innerV6(), kOuterSrc, outerDst);
+  auto outerLen = outer->computeChainDataLength();
+  auto result = pipeline().processPacket(in_, std::move(outer));
+  ASSERT_EQ(result.egress.size(), 1);
+  auto meta = parsePacket(*result.egress[0].packet);
+  EXPECT_EQ(meta.dstIP, outerDst);
+  EXPECT_EQ(meta.ipProto, 41);
+  EXPECT_EQ(meta.ttl, 63);
+  EXPECT_EQ(result.egress[0].packet->computeChainDataLength(), outerLen);
+}
+
+TEST_F(FakeSaiTunnelTest, NoTunnelConfiguredRoutesOuterPacket) {
+  auto result = pipeline().processPacket(
+      in_, ipInIp(innerV6(), kOuterSrc, folly::IPAddress("2001:db8:1::6")));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ipProto, 41);
+}
+
+TEST_F(FakeSaiTunnelTest, TermEntryIsPerVirtualRouter) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL, SAI_TUNNEL_DSCP_MODE_PIPE_MODEL);
+  auto vr2 = fs_->virtualRouteManager.create();
+  auto port2 = addPort();
+  addPortRif(port2, vr2);
+  auto result =
+      pipeline().processPacket(port2, ipInIp(innerV6(), kOuterSrc, kTermDst));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "no route");
+}
+
+TEST_F(FakeSaiTunnelTest, P2PTermMatchesSource) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL,
+      SAI_TUNNEL_DSCP_MODE_PIPE_MODEL,
+      SAI_TUNNEL_DECAP_ECN_MODE_COPY_FROM_OUTER,
+      SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2P,
+      kOuterSrc);
+  auto result =
+      pipeline().processPacket(in_, ipInIp(innerV6(), kOuterSrc, kTermDst));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ipProto, 17);
+
+  // Other sources fall through to the route lookup, which has no route
+  result = pipeline().processPacket(
+      in_, ipInIp(innerV6(), folly::IPAddress("1000::2"), kTermDst));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.drops.size(), 1);
+  EXPECT_EQ(result.drops[0], "no route");
+}
+
+TEST_F(FakeSaiTunnelTest, DecapThenTtlExpiryUsesInnerTtl) {
+  addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL, SAI_TUNNEL_DSCP_MODE_PIPE_MODEL);
+  auto ttlTrap = addTrap(SAI_HOSTIF_TRAP_TYPE_TTL_ERROR);
+  auto inner = innerV6();
+  inner.ttl = 1;
+  auto result =
+      pipeline().processPacket(in_, ipInIp(inner, kOuterSrc, kTermDst, 64));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ttlTrap);
+  EXPECT_EQ(parsePacket(*result.punts[0].packet).ipProto, 17);
+}
+
+TEST_F(FakeSaiTunnelTest, TermEntryViaSaiApi) {
+  auto tunnel = addDecapTunnel(
+      SAI_TUNNEL_TTL_MODE_PIPE_MODEL, SAI_TUNNEL_DSCP_MODE_PIPE_MODEL);
+  sai_tunnel_api_t* tunnelApi = nullptr;
+  sai_api_query(SAI_API_TUNNEL, reinterpret_cast<void**>(&tunnelApi));
+  std::array<sai_attribute_t, 6> attrs{};
+  attrs[0].id = SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_TYPE;
+  attrs[0].value.s32 = SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2P;
+  attrs[1].id = SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_VR_ID;
+  attrs[1].value.oid = kVr;
+  attrs[2].id = SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_DST_IP;
+  attrs[2].value.ipaddr = saiIpV6(folly::IPAddress("2000::2"));
+  attrs[3].id = SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_SRC_IP;
+  attrs[3].value.ipaddr = saiIpV6(kOuterSrc);
+  attrs[4].id = SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_TUNNEL_TYPE;
+  attrs[4].value.s32 = SAI_TUNNEL_TYPE_IPINIP;
+  attrs[5].id = SAI_TUNNEL_TERM_TABLE_ENTRY_ATTR_ACTION_TUNNEL_ID;
+  attrs[5].value.oid = tunnel;
+  sai_object_id_t term{};
+  ASSERT_EQ(
+      tunnelApi->create_tunnel_term_table_entry(
+          &term, kSwitchId, attrs.size(), attrs.data()),
+      SAI_STATUS_SUCCESS);
+  auto result = pipeline().processPacket(
+      in_, ipInIp(innerV6(), kOuterSrc, folly::IPAddress("2000::2")));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ipProto, 17);
+
+  tunnelApi->remove_tunnel_term_table_entry(term);
+  EXPECT_TRUE(
+      pipeline()
+          .processPacket(
+              in_, ipInIp(innerV6(), kOuterSrc, folly::IPAddress("2000::2")))
+          .egress.empty());
+}
