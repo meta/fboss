@@ -12,6 +12,7 @@
 #include <boost/functional/hash.hpp>
 #include <thrift/lib/cpp/util/EnumUtils.h>
 
+#include <algorithm>
 #include <limits>
 
 namespace std {
@@ -1229,6 +1230,14 @@ const PolicySet& NextHopIDManager::getPoliciesForNamedNhg(
 
 bool NextHopIDManager::hasPoliciesForNamedNhg(const std::string& name) const {
   return namedNhgToPbrPolicies_.count(name) != 0;
+}
+
+bool NextHopIDManager::isPolicyDefaultNhg(const std::string& name) const {
+  const auto& policies = getPoliciesForNamedNhg(name);
+  return std::any_of(
+      policies.begin(), policies.end(), [&](const auto& policyName) {
+        return pbrPolicyToNamedNhg_.at(policyName).defaultNexthopGroup == name;
+      });
 }
 
 } // namespace facebook::fboss

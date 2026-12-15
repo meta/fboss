@@ -311,6 +311,8 @@ class NextHopIDManager {
   // redirect target.
   bool hasPoliciesForNamedNhg(const std::string& name) const;
 
+  bool isPolicyDefaultNhg(const std::string& name) const;
+
   const std::unordered_map<std::string, ClassBasedPolicyNhgs>&
   getPbrPolicyToNamedNhg() const {
     return pbrPolicyToNamedNhg_;

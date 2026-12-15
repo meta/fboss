@@ -231,6 +231,7 @@ class RibRouteUpdater {
       const std::optional<folly::MacAddress>& overlayDstMac,
       const std::optional<int32_t>& tunnelVni,
       std::optional<RouteCounterID>* inheritedCounterID,
+      bool* inheritsPolicyDefaultNhg,
       RouteNextHopSet& fwd);
 
   template <typename AddressT>
@@ -282,6 +283,7 @@ class RibRouteUpdater {
   struct ResolvedForwardInfo {
     RouteNextHopSet nextHops;
     std::optional<RouteCounterID> counterID;
+    bool resolvesToPolicyDefaultNhg{false};
   };
   // Keyed by route level too, since next hops resolve differently per level
   std::map<std::pair<int32_t, RouteNextHopSet>, ResolvedForwardInfo>

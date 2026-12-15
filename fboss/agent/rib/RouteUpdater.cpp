@@ -941,6 +941,7 @@ void RibRouteUpdater::getFwdInfoFromNhop(
     const std::optional<folly::MacAddress>& overlayDstMac,
     const std::optional<int32_t>& tunnelVni,
     std::optional<RouteCounterID>* inheritedCounterID,
+    bool* inheritsPolicyDefaultNhg,
     RouteNextHopSet& fwd) {
   auto route = it->value();
   CHECK(route);
@@ -962,6 +963,9 @@ void RibRouteUpdater::getFwdInfoFromNhop(
     if (const auto childCounterID = fwdInfo.getCounterID();
         childCounterID && !*inheritedCounterID) {
       *inheritedCounterID = childCounterID;
+    }
+    if (fwdInfo.getResolvesToPolicyDefaultNhg()) {
+      *inheritsPolicyDefaultNhg = true;
     }
     if (fwdInfo.isDrop()) {
       *hasDrop = true;
@@ -1122,6 +1126,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
 
   bool hasToCpu{false};
   bool hasDrop{false};
+  bool resolvesToPolicyDefaultNhg{false};
   RouteNextHopSet* fwd{nullptr};
 
   auto bestPair = route->getBestEntry();
@@ -1142,6 +1147,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
     const RouteNextHopSet bestEntryNhops =
         getClientNextHopsFromRib(nextHopIDManager_, *bestEntry);
     std::optional<RouteCounterID> inheritedCounterID;
+    bool inheritsPolicyDefaultNhg{false};
     const std::pair<int32_t, RouteNextHopSet> cacheKey{
         resolutionLevel(*bestEntry), bestEntryNhops};
     auto fwItr = unresolvedToResolvedNhops_.find(cacheKey);
@@ -1231,6 +1237,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
               nh.overlayDstMac(),
               nh.tunnelVni(),
               &inheritedCounterID,
+              &inheritsPolicyDefaultNhg,
               nhFwd);
         } else {
           CHECK(addr.isV6());
@@ -1261,6 +1268,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
               nh.overlayDstMac(),
               nh.tunnelVni(),
               &inheritedCounterID,
+              &inheritsPolicyDefaultNhg,
               nhFwd);
         }
       }
@@ -1279,12 +1287,14 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
         nhSet = weightNormalizer_.getNormalizedNexthops(nhSet);
       }
 
-      fwItr =
-          unresolvedToResolvedNhops_
-              .insert(
-                  {cacheKey,
-                   ResolvedForwardInfo{std::move(nhSet), inheritedCounterID}})
-              .first;
+      fwItr = unresolvedToResolvedNhops_
+                  .insert(
+                      {cacheKey,
+                       ResolvedForwardInfo{
+                           std::move(nhSet),
+                           inheritedCounterID,
+                           inheritsPolicyDefaultNhg}})
+                  .first;
     } else {
       // This is done so that we dont miss updating label pop and lookup on
       // cache hits.
@@ -1305,6 +1315,10 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
     if (!counterID) {
       counterID = fwItr->second.counterID;
     }
+    const auto nhgName = bestEntry->getNamedNextHopGroup();
+    resolvesToPolicyDefaultNhg = fwItr->second.resolvesToPolicyDefaultNhg ||
+        (nhgName && nextHopIDManager_ &&
+         nextHopIDManager_->isPolicyDefaultNhg(*nhgName));
   }
 
   std::shared_ptr<Route<AddressT>> updatedRoute;
@@ -1406,7 +1420,9 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
             nextHopIDManager_, route->getForwardInfo()) != *fwd ||
         route->getForwardInfo().getCounterID() != counterID ||
         route->getForwardInfo().getClassID() != classID ||
-        route->getForwardInfo().getLevel() != bestEntry->getLevel()) {
+        route->getForwardInfo().getLevel() != bestEntry->getLevel() ||
+        route->getForwardInfo().getResolvesToPolicyDefaultNhg() !=
+            resolvesToPolicyDefaultNhg) {
       // Typed empty optionals: bare std::nullopt would make the
       // inherited variadic NodeBaseT constructor win overload
       // resolution over this constructor.
@@ -1422,6 +1438,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
           std::optional<NextHopSetID>{},
           std::optional<NextHopSetID>{},
           bestEntry->getLevel());
+      resolvedEntry.setResolvesToPolicyDefaultNhg(resolvesToPolicyDefaultNhg);
       updateRoute(
           ritr,
           std::make_optional<RouteNextHopEntry>(std::move(resolvedEntry)));
