@@ -13,9 +13,7 @@ TEST(ParserTest, GetTransceiverConfigRowFromCsvLine) {
   auto transceiverConfigRow =
       facebook::fboss::Parser::getTransceiverConfigRowFromCsvLine(line);
   EXPECT_EQ(transceiverConfigRow.tcvrId().value(), 1);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.tcvrLaneIdList()) !=
-      nullptr);
+  EXPECT_TRUE(transceiverConfigRow.tcvrLaneIdList().has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(transceiverConfigRow.tcvrLaneIdList().value()),
       std::vector<int>({1, 2, 3, 4}));
@@ -40,18 +38,13 @@ TEST(ParserTest, GetTransceiverConfigRowFromCsvLine) {
       facebook::fboss::TransceiverIOType::I2C);
   EXPECT_EQ(
       transceiverConfigRow.ioPath().value(), "/run/devmap/xcvrs/xcvr_io_1");
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.ledId()) != nullptr);
+  EXPECT_TRUE(transceiverConfigRow.ledId().has_value());
   EXPECT_EQ(apache::thrift::can_throw(transceiverConfigRow.ledId().value()), 1);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.ledBluePath()) !=
-      nullptr);
+  EXPECT_TRUE(transceiverConfigRow.ledBluePath().has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(transceiverConfigRow.ledBluePath().value()),
       "/sys/class/leds/port1_led1:blue:status");
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.ledYellowPath()) !=
-      nullptr);
+  EXPECT_TRUE(transceiverConfigRow.ledYellowPath().has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(transceiverConfigRow.ledYellowPath().value()),
       "/sys/class/leds/port1_led1:yellow:status");
@@ -64,9 +57,7 @@ TEST(ParserTest, GetTransceiverConfigRowFromCsvLineNullCorrect) {
   auto transceiverConfigRow =
       facebook::fboss::Parser::getTransceiverConfigRowFromCsvLine(line);
   EXPECT_EQ(transceiverConfigRow.tcvrId().value(), 1);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.tcvrLaneIdList()) ==
-      nullptr);
+  EXPECT_TRUE(!transceiverConfigRow.tcvrLaneIdList().has_value());
   EXPECT_EQ(transceiverConfigRow.pimId().value(), 1);
   EXPECT_EQ(transceiverConfigRow.accessCtrlId().value(), "accessController-1");
   EXPECT_EQ(
@@ -87,14 +78,9 @@ TEST(ParserTest, GetTransceiverConfigRowFromCsvLineNullCorrect) {
       transceiverConfigRow.ioCtrlType().value(),
       facebook::fboss::TransceiverIOType::I2C);
   EXPECT_EQ(transceiverConfigRow.ioPath().value(), "/dev/i2c-21");
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.ledId()) == nullptr);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.ledBluePath()) ==
-      nullptr);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(transceiverConfigRow.ledYellowPath()) ==
-      nullptr);
+  EXPECT_TRUE(!transceiverConfigRow.ledId().has_value());
+  EXPECT_TRUE(!transceiverConfigRow.ledBluePath().has_value());
+  EXPECT_TRUE(!transceiverConfigRow.ledYellowPath().has_value());
 }
 
 TEST(ParserTest, GetTransceiverConfigRowFromCsvLineThrowsOnMalformedLine) {
@@ -135,13 +121,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
       tcvrMapping.at(1).accessControl().value().type().value(),
       facebook::fboss::ResetAndPresenceAccessType::CPLD);
 
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(tcvrMapping.at(1)
-                                      .accessControl()
-                                      .value()
-                                      .reset()
-                                      .value()
-                                      .sysfsPath()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .reset()
+                  .value()
+                  .sysfsPath()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -151,10 +137,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .sysfsPath()
                                     .value()),
       "/run/devmap/xcvrs/xcvr_ctrl_1/xcvr_reset_1");
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(
-          tcvrMapping.at(1).accessControl().value().reset().value().mask()) !=
-      nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .reset()
+                  .value()
+                  .mask()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -164,13 +153,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .mask()
                                     .value()),
       1);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(tcvrMapping.at(1)
-                                      .accessControl()
-                                      .value()
-                                      .reset()
-                                      .value()
-                                      .gpioOffset()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .reset()
+                  .value()
+                  .gpioOffset()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -180,13 +169,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .gpioOffset()
                                     .value()),
       0);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(tcvrMapping.at(1)
-                                      .accessControl()
-                                      .value()
-                                      .reset()
-                                      .value()
-                                      .resetHoldHi()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .reset()
+                  .value()
+                  .resetHoldHi()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -197,13 +186,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .value()),
       1);
 
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(tcvrMapping.at(1)
-                                      .accessControl()
-                                      .value()
-                                      .presence()
-                                      .value()
-                                      .sysfsPath()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .presence()
+                  .value()
+                  .sysfsPath()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -213,13 +202,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .sysfsPath()
                                     .value()),
       "/run/devmap/cplds/JANGA_SMB_CPLD/xcvr_present_1");
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(tcvrMapping.at(1)
-                                      .accessControl()
-                                      .value()
-                                      .presence()
-                                      .value()
-                                      .mask()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .presence()
+                  .value()
+                  .mask()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -229,13 +218,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .mask()
                                     .value()),
       1);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(tcvrMapping.at(1)
-                                      .accessControl()
-                                      .value()
-                                      .presence()
-                                      .value()
-                                      .gpioOffset()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .presence()
+                  .value()
+                  .gpioOffset()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -245,13 +234,13 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .gpioOffset()
                                     .value()),
       0);
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(tcvrMapping.at(1)
-                                      .accessControl()
-                                      .value()
-                                      .presence()
-                                      .value()
-                                      .presentHoldHi()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1)
+                  .accessControl()
+                  .value()
+                  .presence()
+                  .value()
+                  .presentHoldHi()
+                  .has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(tcvrMapping.at(1)
                                     .accessControl()
@@ -262,9 +251,7 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
                                     .value()),
       1);
 
-  EXPECT_TRUE(
-      apache::thrift::get_pointer(
-          tcvrMapping.at(1).accessControl().value().gpioChip()) != nullptr);
+  EXPECT_TRUE(tcvrMapping.at(1).accessControl().value().gpioChip().has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(
           tcvrMapping.at(1).accessControl().value().gpioChip().value()),
@@ -302,11 +289,11 @@ TEST(ParserTest, GetBspPlatformMappingFromCsvTest) {
       bspPlatformMapping.pimMapping().value().at(1).ledMapping().value().at(1);
 
   EXPECT_EQ(ledMapping.id().value(), 1);
-  EXPECT_TRUE(apache::thrift::get_pointer(ledMapping.bluePath()) != nullptr);
+  EXPECT_TRUE(ledMapping.bluePath().has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(ledMapping.bluePath().value()),
       "/sys/class/leds/port1_led1:blue:status");
-  EXPECT_TRUE(apache::thrift::get_pointer(ledMapping.yellowPath()) != nullptr);
+  EXPECT_TRUE(ledMapping.yellowPath().has_value());
   EXPECT_EQ(
       apache::thrift::can_throw(ledMapping.yellowPath().value()),
       "/sys/class/leds/port1_led1:yellow:status");
