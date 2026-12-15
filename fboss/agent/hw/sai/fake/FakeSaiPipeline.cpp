@@ -683,7 +683,10 @@ uint8_t FakeSaiPipeline::trafficClass(
   if (portIt == db.ports.end()) {
     return 0;
   }
-  auto mapIt = db.dscpToTc.find(portIt->second.dscpToTcMap);
+  auto mapId = portIt->second.dscpToTcMap != SAI_NULL_OBJECT_ID
+      ? portIt->second.dscpToTcMap
+      : db.switchDscpToTcMap;
+  auto mapIt = db.dscpToTc.find(mapId);
   return mapIt == db.dscpToTc.end() ? 0 : mapIt->second[meta.dscp & 0x3F];
 }
 
@@ -1367,7 +1370,14 @@ void FakeSaiPipeline::portEgress(
     }
   }
 
-  auto queueMapIt = db.tcToQueue.find(portIt->second.tcToQueueMap);
+  const auto& egressPort = portIt->second;
+  auto queueMapId = egressPort.tcToQueueMap;
+  if (queueMapId == SAI_NULL_OBJECT_ID) {
+    queueMapId = egressPort.systemPortTcToQueueMap != SAI_NULL_OBJECT_ID
+        ? egressPort.systemPortTcToQueueMap
+        : db.switchTcToQueueMap;
+  }
+  auto queueMapIt = db.tcToQueue.find(queueMapId);
   uint8_t queue =
       queueMapIt == db.tcToQueue.end() ? ctx.tc : queueMapIt->second[ctx.tc];
   auto& queueStats = queueCounters(port, queue);
@@ -1390,7 +1400,7 @@ void FakeSaiPipeline::portEgress(
         ctx, *pkt, port, portIt->second, egressAcl.egressMirrors);
   }
 
-  if (portIt->second.loopback) {
+  if (egressPort.loopback) {
     auto looped = processPacketImpl(port, std::move(pkt), ctx.depth + 1);
     auto append = [](auto& to, auto& from) {
       to.insert(

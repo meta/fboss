@@ -2045,6 +2045,48 @@ TEST_F(FakeSaiPipelineTest, AclRouteDestinationMatchesRouteNextHop) {
   EXPECT_EQ(rx(in_, p).egress.size(), 1);
 }
 
+TEST_F(FakeSaiPipelineTest, SwitchQosMapsApplyWithoutPortMaps) {
+  setupRouted();
+  auto dscpToTc = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_DSCP_TO_TC, std::vector<sai_qos_map_t>{});
+  sai_qos_map_t d{};
+  d.key.dscp = 46;
+  d.value.tc = 5;
+  fs_->qosMapManager.get(dscpToTc).mapToValueList.push_back(d);
+  auto tcToQueue = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_TC_TO_QUEUE, std::vector<sai_qos_map_t>{});
+  sai_qos_map_t q{};
+  q.key.tc = 5;
+  q.value.queue_index = 6;
+  fs_->qosMapManager.get(tcToQueue).mapToValueList.push_back(q);
+  fs_->switchManager.get(kSwitchId).setDscpToTc(dscpToTc);
+  fs_->switchManager.get(kSwitchId).setTcToQueue(tcToQueue);
+  fs_->markForwardingDbDirty();
+
+  Pkt p;
+  p.dscp = 46;
+  ASSERT_EQ(rx(in_, p).egress.size(), 1);
+  EXPECT_EQ(pipeline().queueCounters(out_, 6).packets, 1);
+}
+
+TEST_F(FakeSaiPipelineTest, SystemPortTcToQueueMapApplies) {
+  setupRouted();
+  auto tcToQueue = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_TC_TO_QUEUE, std::vector<sai_qos_map_t>{});
+  sai_qos_map_t q{};
+  q.key.tc = 0;
+  q.value.queue_index = 4;
+  fs_->qosMapManager.get(tcToQueue).mapToValueList.push_back(q);
+  sai_system_port_config_t config{};
+  config.port_id = 42;
+  fs_->systemPortManager.create(config, kSwitchId, true, tcToQueue);
+  fs_->portManager.get(out_).systemPortId = 42;
+  fs_->markForwardingDbDirty();
+
+  ASSERT_EQ(rx(in_, Pkt{}).egress.size(), 1);
+  EXPECT_EQ(pipeline().queueCounters(out_, 4).packets, 1);
+}
+
 namespace {
 // Guarded by gCapture->mutex
 // NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)

@@ -109,6 +109,7 @@ void compilePortsAndLags(ForwardingDb& db, const FakeSai& fs) {
       if (port.systemPortId != 0 &&
           port.systemPortId == sysPort.config.port_id) {
         db.systemPortToPort[sysPortId] = portId;
+        db.ports[portId].systemPortTcToQueueMap = sysPort.qosToTcMapId;
         break;
       }
     }
@@ -313,6 +314,8 @@ std::unique_ptr<ForwardingDb> ForwardingDbManager::build(const FakeSai& fs) {
     db->ecmpHashV6 = compileHash(fs, sw.ecmpHashV6Id(), sw.ecmpSeed());
     db->lagHashV4 = compileHash(fs, sw.lagHashV4Id(), sw.lagSeed());
     db->lagHashV6 = compileHash(fs, sw.lagHashV6Id(), sw.lagSeed());
+    db->switchDscpToTcMap = sw.dscpToTc();
+    db->switchTcToQueueMap = sw.tcToQueue();
   }
   compilePortsAndLags(*db, fs);
   compileBridge(*db, fs);

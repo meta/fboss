@@ -26,7 +26,10 @@ struct FakeQosMap {
   sai_object_id_t id;
 };
 
-using FakeQosMapManager = FakeManager<sai_object_id_t, FakeQosMap>;
+using FakeQosMapManager = FakeManager<
+    sai_object_id_t,
+    FakeQosMap,
+    fakeOidBase(SAI_OBJECT_TYPE_QOS_MAP)>;
 
 void populate_qos_map_api(sai_qos_map_api_t** qos_map_api);
 

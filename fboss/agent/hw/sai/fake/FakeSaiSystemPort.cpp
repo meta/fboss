@@ -24,7 +24,7 @@ sai_status_t create_system_port_fn(
   auto fs = FakeSai::getInstance();
   sai_system_port_config_t config;
   bool adminState{false};
-  sai_object_id_t qosToTcMapId;
+  sai_object_id_t qosToTcMapId{SAI_NULL_OBJECT_ID};
   for (int i = 0; i < attr_count; ++i) {
     switch (attr_list[i].id) {
       case SAI_SYSTEM_PORT_ATTR_CONFIG_INFO:

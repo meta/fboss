@@ -71,6 +71,8 @@ struct FwdPort {
   sai_object_id_t lag{SAI_NULL_OBJECT_ID};
   sai_object_id_t dscpToTcMap{SAI_NULL_OBJECT_ID};
   sai_object_id_t tcToQueueMap{SAI_NULL_OBJECT_ID};
+  // VOQ switches program TC to queue on the system port
+  sai_object_id_t systemPortTcToQueueMap{SAI_NULL_OBJECT_ID};
   std::vector<sai_object_id_t> ingressAclTables;
   FwdPortMirror ingressMirror;
   FwdPortMirror egressMirror;
@@ -246,6 +248,9 @@ struct ForwardingDb {
 
   folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 64>> dscpToTc;
   folly::F14FastMap<sai_object_id_t, std::array<uint8_t, 16>> tcToQueue;
+  // Switch wide maps, used by ports without their own (QOS_MAP_GLOBAL)
+  sai_object_id_t switchDscpToTcMap{SAI_NULL_OBJECT_ID};
+  sai_object_id_t switchTcToQueueMap{SAI_NULL_OBJECT_ID};
 
   folly::F14FastMap<sai_uint32_t, FwdInSegEntry> inSegEntries;
   // MPLS_ROUTER router interfaces (pop and lookup) and their VR
