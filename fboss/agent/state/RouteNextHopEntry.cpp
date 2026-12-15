@@ -330,7 +330,8 @@ bool operator==(const RouteNextHopEntry& a, const RouteNextHopEntry& b) {
       a.getResolvedNextHopSetID() == b.getResolvedNextHopSetID() &&
       a.getClientNextHopSetID() == b.getClientNextHopSetID() &&
       a.getOverrideNextHopSetID() == b.getOverrideNextHopSetID() &&
-      a.getResolvesToPolicyDefaultNhg() == b.getResolvesToPolicyDefaultNhg();
+      a.getResolvesToPolicyDefaultNhg() == b.getResolvesToPolicyDefaultNhg() &&
+      a.getResolvedNamedNextHopGroups() == b.getResolvedNamedNextHopGroups();
 }
 
 bool operator<(const RouteNextHopEntry& a, const RouteNextHopEntry& b) {
@@ -1023,6 +1024,22 @@ void RouteNextHopEntry::setOverrideNextHops(
     set<switch_state_tags::overrideNextHops>(util::fromRouteNextHopSet(*nhops));
   } else {
     ref<switch_state_tags::overrideNextHops>().reset();
+  }
+}
+
+std::set<std::string> RouteNextHopEntry::getResolvedNamedNextHopGroups() const {
+  if (auto names = safe_cref<switch_state_tags::resolvedNamedNextHopGroups>()) {
+    return names->toThrift();
+  }
+  return {};
+}
+
+void RouteNextHopEntry::setResolvedNamedNextHopGroups(
+    const std::set<std::string>& names) {
+  if (names.empty()) {
+    ref<switch_state_tags::resolvedNamedNextHopGroups>().reset();
+  } else {
+    set<switch_state_tags::resolvedNamedNextHopGroups>(names);
   }
 }
 } // namespace facebook::fboss

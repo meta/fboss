@@ -240,6 +240,15 @@ void FibInfo::setNameToNextHopSetId(
   set<switch_state_tags::nameToNextHopSetId>(nameToSetId);
 }
 
+std::map<std::string, std::string> FibInfo::getNamedNhgToCounterName() const {
+  return cref<switch_state_tags::namedNhgToCounterName>()->toThrift();
+}
+
+void FibInfo::setNamedNhgToCounterName(
+    const std::map<std::string, std::string>& namedNhgToCounterName) {
+  set<switch_state_tags::namedNhgToCounterName>(namedNhgToCounterName);
+}
+
 template struct ThriftStructNode<FibInfo, state::FibInfoFields>;
 
 } // namespace facebook::fboss

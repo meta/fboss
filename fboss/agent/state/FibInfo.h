@@ -156,6 +156,11 @@ class FibInfo : public ThriftStructNode<FibInfo, state::FibInfoFields> {
   void setNameToNextHopSetId(
       const std::map<std::string, NextHopSetId>& nameToSetId);
 
+  std::map<std::string, std::string> getNamedNhgToCounterName() const;
+
+  void setNamedNhgToCounterName(
+      const std::map<std::string, std::string>& namedNhgToCounterName);
+
  private:
   // Inherit constructors required for clone()
   using Base::Base;
