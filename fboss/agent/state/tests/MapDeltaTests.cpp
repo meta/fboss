@@ -70,6 +70,29 @@ TEST_F(MapDeltaTest, addOnly) {
   EXPECT_EQ(changed.size(), 0);
 }
 
+TEST_F(MapDeltaTest, stopsOnBreakFromConstCallback) {
+  const std::map<int, std::string> oldMap;
+  const std::map<int, std::string> newMap{{1, "one"}, {2, "two"}};
+  const MapDelta delta(&oldMap, &newMap);
+  using NodeWrapper = decltype(delta)::NodeWrapper;
+
+  struct StopAfterFirstAdd {
+    LoopAction operator()(
+        std::vector<std::string>* visited,
+        const NodeWrapper& node) const& {
+      visited->push_back(*node);
+      return LoopAction::BREAK;
+    }
+
+    void operator()(std::vector<std::string>*, const NodeWrapper&) && {}
+  };
+
+  EXPECT_EQ(
+      DeltaFunctions::forEachAdded(delta, StopAfterFirstAdd{}, &added),
+      LoopAction::BREAK);
+  EXPECT_EQ(added, std::vector<std::string>{"one"});
+}
+
 TEST_F(MapDeltaTest, removeOnly) {
   std::map<int, std::string> oldMap{{1, "one"}};
   std::map<int, std::string> newMap;

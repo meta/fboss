@@ -23,8 +23,11 @@ namespace DeltaFunctions {
 namespace detail {
 
 template <typename Fn, typename... Args>
-concept DeltaCallback = std::same_as<std::invoke_result_t<Fn, Args...>, void> ||
-    std::same_as<std::invoke_result_t<Fn, Args...>, LoopAction>;
+using CallbackResult = std::invoke_result_t<const Fn&, const Args&...>;
+
+template <typename Fn, typename... Args>
+concept DeltaCallback = std::same_as<CallbackResult<Fn, Args...>, void> ||
+    std::same_as<CallbackResult<Fn, Args...>, LoopAction>;
 
 template <typename Fn, typename Delta, typename... Args>
 concept ChangedCallback = DeltaCallback<
@@ -47,7 +50,7 @@ concept AddedOrRemovedCallback =
 template <typename Fn, typename... Args>
   requires DeltaCallback<Fn, Args...>
 LoopAction invokeFn(const Fn& fn, const Args&... args) {
-  if constexpr (std::is_void_v<std::invoke_result_t<Fn, Args...>>) {
+  if constexpr (std::is_void_v<CallbackResult<Fn, Args...>>) {
     std::invoke(fn, args...);
     return LoopAction::CONTINUE;
   } else {
