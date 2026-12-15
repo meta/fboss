@@ -29,6 +29,7 @@
 #include "fboss/agent/test/utils/UdfTestUtils.h"
 #include "fboss/lib/CommonUtils.h"
 
+#include <algorithm>
 #include <optional>
 
 DECLARE_bool(flowletSwitchingEnable);
@@ -614,6 +615,28 @@ class AgentAclCounterTest : public AgentHwTest {
       case AclType::BTH_OPCODE:
         acl->etherType() = cfg::EtherType::IPv6;
         acl->roceOpcode() = utility::kUdfRoceOpcodeAck;
+        if (utility::getIpv6AclTableName(*asic) == utility::kIpv6AclTable()) {
+          // IPv6 packets only look up the IPv6 table, whose default
+          // qualifier list has no BTH_OPCODE.
+          auto* group =
+              utility::getAclTableGroup(*config, cfg::AclStage::INGRESS);
+          auto& table = group->aclTables()[utility::getAclTableIndex(
+              group, utility::kIpv6AclTable())];
+          auto& qualifiers = *table.qualifiers();
+          if (std::find(
+                  qualifiers.begin(),
+                  qualifiers.end(),
+                  cfg::AclTableQualifier::BTH_OPCODE) == qualifiers.end()) {
+            qualifiers.push_back(cfg::AclTableQualifier::BTH_OPCODE);
+          }
+          utility::addAclEntry(config, aclEntry, utility::kIpv6AclTable());
+          utility::addAclStat(
+              config,
+              aclName,
+              counterName,
+              {cfg::CounterType::PACKETS, cfg::CounterType::BYTES});
+          return;
+        }
         break;
       case AclType::FLOWLET:
       case AclType::UDF_FLOWLET:
