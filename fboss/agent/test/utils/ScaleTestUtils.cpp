@@ -28,6 +28,7 @@ uint32_t getMaxEcmpGroups(const std::vector<const HwAsic*>& asics) {
 // TH3/TH4 reserve part of the ECMP member table for SDK defrag (CS00012426319),
 // so scale tests target a percentage of the reported max to stay programmable.
 constexpr uint32_t kEcmpMemberScaleTestPct = 85;
+constexpr uint32_t kQumran4DEcmpMemberScaleTarget = 16384;
 
 uint32_t getMaxEcmpMembers(const std::vector<const HwAsic*>& asics) {
   auto asic = checkSameAndGetAsic(asics, FLAGS_switch_id_for_testing);
@@ -37,6 +38,11 @@ uint32_t getMaxEcmpMembers(const std::vector<const HwAsic*>& asics) {
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK3:
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK4:
       return maxEcmpMembers.value() * kEcmpMemberScaleTestPct / 100;
+    case cfg::AsicType::ASIC_TYPE_QUMRAN4D:
+      // At the tests' ecmp_width of 512 the group cap is 320. The member scale
+      // test builds groups no wider than the port count, so 16384 members take
+      // 264 groups with 64 ports.
+      return kQumran4DEcmpMemberScaleTarget;
     default:
       return maxEcmpMembers.value();
   }
