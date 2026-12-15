@@ -1056,3 +1056,186 @@ TEST_F(FakeSaiPipelineTest, RebuildsOnlyAfterChanges) {
   addRoute("10.0.9.0/24", nh_);
   EXPECT_EQ(rx(in_, p).egress.size(), 1);
 }
+
+// --- SAI API integration ---
+
+namespace {
+struct RxCapture {
+  std::mutex mutex;
+  std::condition_variable cv;
+  std::vector<std::pair<sai_object_id_t, sai_object_id_t>> punts;
+  std::vector<std::pair<folly::MacAddress, sai_object_id_t>> learned;
+};
+// NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)
+RxCapture* gCapture = nullptr;
+
+void onPacketRx(
+    sai_object_id_t /* switch_id */,
+    sai_size_t /* buffer_size */,
+    const void* /* buffer */,
+    uint32_t attr_count,
+    const sai_attribute_t* attr_list) {
+  sai_object_id_t trap = SAI_NULL_OBJECT_ID;
+  sai_object_id_t port = SAI_NULL_OBJECT_ID;
+  for (uint32_t i = 0; i < attr_count; ++i) {
+    if (attr_list[i].id == SAI_HOSTIF_PACKET_ATTR_HOSTIF_TRAP_ID) {
+      trap = attr_list[i].value.oid;
+    } else if (attr_list[i].id == SAI_HOSTIF_PACKET_ATTR_INGRESS_PORT) {
+      port = attr_list[i].value.oid;
+    }
+  }
+  std::lock_guard<std::mutex> g(gCapture->mutex);
+  gCapture->punts.emplace_back(trap, port);
+  gCapture->cv.notify_all();
+}
+
+void onFdbEvent(uint32_t count, const sai_fdb_event_notification_data_t* data) {
+  std::lock_guard<std::mutex> g(gCapture->mutex);
+  for (uint32_t i = 0; i < count; ++i) {
+    sai_object_id_t bp = SAI_NULL_OBJECT_ID;
+    for (uint32_t a = 0; a < data[i].attr_count; ++a) {
+      if (data[i].attr[a].id == SAI_FDB_ENTRY_ATTR_BRIDGE_PORT_ID) {
+        bp = data[i].attr[a].value.oid;
+      }
+    }
+    gCapture->learned.emplace_back(
+        folly::MacAddress::fromBinary(
+            folly::ByteRange(data[i].fdb_entry.mac_address, 6)),
+        bp);
+  }
+  gCapture->cv.notify_all();
+}
+
+template <typename Pred>
+bool waitFor(RxCapture& capture, Pred pred) {
+  std::unique_lock<std::mutex> lock(capture.mutex);
+  return capture.cv.wait_for(lock, std::chrono::seconds(5), pred);
+}
+} // namespace
+
+class FakeSaiApiIntegrationTest : public FakeSaiPipelineTest {
+ protected:
+  void SetUp() override {
+    FakeSaiPipelineTest::SetUp();
+    gCapture = &capture_;
+    sai_api_query(SAI_API_SWITCH, reinterpret_cast<void**>(&switchApi_));
+    sai_attribute_t attr;
+    attr.id = SAI_SWITCH_ATTR_PACKET_EVENT_NOTIFY;
+    attr.value.ptr = reinterpret_cast<void*>(&onPacketRx);
+    switchApi_->set_switch_attribute(kSwitchId, &attr);
+    attr.id = SAI_SWITCH_ATTR_FDB_EVENT_NOTIFY;
+    attr.value.ptr = reinterpret_cast<void*>(&onFdbEvent);
+    switchApi_->set_switch_attribute(kSwitchId, &attr);
+  }
+
+  void TearDown() override {
+    FakeSaiPipelineTest::TearDown();
+    gCapture = nullptr;
+  }
+
+  sai_switch_api_t* switchApi_{nullptr};
+  RxCapture capture_;
+};
+
+TEST_F(FakeSaiApiIntegrationTest, RouteProgrammedViaSaiIsForwarded) {
+  setupRouted();
+  sai_route_api_t* routeApi = nullptr;
+  sai_api_query(SAI_API_ROUTE, reinterpret_cast<void**>(&routeApi));
+  sai_route_entry_t entry{};
+  entry.switch_id = kSwitchId;
+  entry.vr_id = kVr;
+  entry.destination.addr_family = SAI_IP_ADDR_FAMILY_IPV4;
+  entry.destination.addr.ip4 = folly::IPAddressV4("10.0.9.0").toLong();
+  entry.destination.mask.ip4 = folly::IPAddressV4("255.255.255.0").toLong();
+  std::array<sai_attribute_t, 2> attrs{};
+  attrs[0].id = SAI_ROUTE_ENTRY_ATTR_PACKET_ACTION;
+  attrs[0].value.s32 = SAI_PACKET_ACTION_FORWARD;
+  attrs[1].id = SAI_ROUTE_ENTRY_ATTR_NEXT_HOP_ID;
+  attrs[1].value.oid = nh_;
+  ASSERT_EQ(
+      routeApi->create_route_entry(&entry, attrs.size(), attrs.data()),
+      SAI_STATUS_SUCCESS);
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.9.1");
+  EXPECT_EQ(rx(in_, p).egress.size(), 1);
+}
+
+TEST_F(FakeSaiApiIntegrationTest, HostifTxPuntsViaCallback) {
+  setupRouted();
+  auto ip2me = addTrap(SAI_HOSTIF_TRAP_TYPE_IP2ME);
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+  fs_->portManager.get(out_).internalLoopbackMode =
+      SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
+  fs_->markForwardingDbDirty();
+
+  sai_hostif_api_t* hostifApi = nullptr;
+  sai_api_query(SAI_API_HOSTIF, reinterpret_cast<void**>(&hostifApi));
+  Pkt p;
+  p.dstMac = folly::MacAddress("02:00:00:00:00:02");
+  p.dstIp = folly::IPAddress("10.0.0.1");
+  auto buf = p.build();
+  std::array<sai_attribute_t, 2> attrs{};
+  attrs[0].id = SAI_HOSTIF_PACKET_ATTR_HOSTIF_TX_TYPE;
+  attrs[0].value.s32 = SAI_HOSTIF_TX_TYPE_PIPELINE_BYPASS;
+  attrs[1].id = SAI_HOSTIF_PACKET_ATTR_EGRESS_PORT_OR_LAG;
+  attrs[1].value.oid = out_;
+  ASSERT_EQ(
+      hostifApi->send_hostif_packet(
+          kSwitchId, buf->length(), buf->data(), attrs.size(), attrs.data()),
+      SAI_STATUS_SUCCESS);
+  ASSERT_TRUE(waitFor(capture_, [&] { return !capture_.punts.empty(); }));
+  EXPECT_EQ(capture_.punts[0].first, ip2me);
+  EXPECT_EQ(capture_.punts[0].second, out_);
+}
+
+TEST_F(FakeSaiApiIntegrationTest, PortStatsReadAndClear) {
+  setupRouted();
+  rx(in_, Pkt{});
+  sai_port_api_t* portApi = nullptr;
+  sai_api_query(SAI_API_PORT, reinterpret_cast<void**>(&portApi));
+  std::array<sai_stat_id_t, 2> ids{
+      SAI_PORT_STAT_IF_OUT_UCAST_PKTS, SAI_PORT_STAT_IF_OUT_OCTETS};
+  std::array<uint64_t, 2> values{};
+  portApi->get_port_stats_ext(
+      out_,
+      ids.size(),
+      ids.data(),
+      SAI_STATS_MODE_READ_AND_CLEAR,
+      values.data());
+  EXPECT_EQ(values[0], 1);
+  EXPECT_GT(values[1], 0);
+  portApi->get_port_stats(out_, ids.size(), ids.data(), values.data());
+  EXPECT_EQ(values[0], 0);
+}
+
+TEST_F(FakeSaiApiIntegrationTest, FdbLearnDeliveredViaCallback) {
+  auto vlan = addVlan(10);
+  auto port = addPort();
+  setPvid(port, 10);
+  auto bp = addBridgePort(port, SAI_BRIDGE_PORT_FDB_LEARNING_MODE_HW);
+  addVlanMember(vlan, bp, false);
+  auto peer = addPort();
+  setPvid(peer, 10);
+  addVlanMember(vlan, addBridgePort(peer), false);
+
+  fs_->portManager.get(port).internalLoopbackMode =
+      SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
+  fs_->markForwardingDbDirty();
+  sai_hostif_api_t* hostifApi = nullptr;
+  sai_api_query(SAI_API_HOSTIF, reinterpret_cast<void**>(&hostifApi));
+  Pkt p;
+  p.dstMac = folly::MacAddress::BROADCAST;
+  auto buf = p.build();
+  std::array<sai_attribute_t, 2> attrs{};
+  attrs[0].id = SAI_HOSTIF_PACKET_ATTR_HOSTIF_TX_TYPE;
+  attrs[0].value.s32 = SAI_HOSTIF_TX_TYPE_PIPELINE_BYPASS;
+  attrs[1].id = SAI_HOSTIF_PACKET_ATTR_EGRESS_PORT_OR_LAG;
+  attrs[1].value.oid = port;
+  ASSERT_EQ(
+      hostifApi->send_hostif_packet(
+          kSwitchId, buf->length(), buf->data(), attrs.size(), attrs.data()),
+      SAI_STATUS_SUCCESS);
+  ASSERT_TRUE(waitFor(capture_, [&] { return !capture_.learned.empty(); }));
+  EXPECT_EQ(capture_.learned[0].first, kHostMac);
+  EXPECT_EQ(capture_.learned[0].second, bp);
+}
