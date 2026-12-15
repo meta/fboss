@@ -45,4 +45,12 @@ BENCHMARK_MULTI(RefreshTransceiver_LR4_2x400G_10KM) {
   return refreshTcvrs(MediaInterfaceCode::LR4_2x400G_10KM);
 }
 
+BENCHMARK_MULTI(RefreshTransceiver_DR4_2x800G) {
+  return refreshTcvrs(MediaInterfaceCode::DR4_2x800G);
+}
+
+BENCHMARK_MULTI(RefreshTransceiver_FR4_2x800G) {
+  return refreshTcvrs(MediaInterfaceCode::FR4_2x800G);
+}
+
 } // namespace facebook::fboss
