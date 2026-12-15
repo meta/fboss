@@ -1027,6 +1027,27 @@ TEST_F(FakeSaiPipelineTest, LoopbackDepthIsBounded) {
   EXPECT_EQ(result.drops.back(), "loopback depth exceeded");
 }
 
+TEST_F(FakeSaiPipelineTest, RoutedLoopRunsUntilTtlExpires) {
+  in_ = addPort();
+  out_ = addPort();
+  inRif_ = addPortRif(in_);
+  auto outRifMac = folly::MacAddress("02:00:00:00:00:02");
+  outRif_ = addPortRif(out_, kVr, outRifMac);
+  // The neighbor MAC is our own, so each looped copy is routed again
+  addNeighbor(outRif_, "10.0.2.2", outRifMac);
+  addRoute("10.0.2.0/24", addNextHop(outRif_, "10.0.2.2"));
+  fs_->portManager.get(out_).internalLoopbackMode =
+      SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
+  fs_->markForwardingDbDirty();
+
+  Pkt p;
+  p.ttl = 255;
+  auto result = rx(in_, p);
+  EXPECT_EQ(pipeline().portCounters(out_).outUcastPkts, 254);
+  ASSERT_FALSE(result.drops.empty());
+  EXPECT_EQ(result.drops.back(), "TTL expired");
+}
+
 TEST_F(FakeSaiPipelineTest, BypassToLagPicksMember) {
   auto lag = fs_->lagManager.create();
   auto m1 = addPort();

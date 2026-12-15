@@ -520,18 +520,28 @@ PipelineQueueCounters& FakeSaiPipeline::counterStats(sai_object_id_t counter) {
 PipelineResult FakeSaiPipeline::processPacket(
     sai_object_id_t ingressPort,
     std::unique_ptr<folly::IOBuf> packet) {
-  return processPacketImpl(ingressPort, std::move(packet), 0);
-}
-
-PipelineResult FakeSaiPipeline::processPacketImpl(
-    sai_object_id_t ingressPort,
-    std::unique_ptr<folly::IOBuf> packet,
-    int depth) {
   PipelineResult result;
-  Context ctx{forwardingDb(), result, depth};
+  Context ctx{forwardingDb(), result};
   ctx.ingressPort = ingressPort;
   ingress(ctx, std::move(packet));
+  drainLoopback(result);
   return result;
+}
+
+void FakeSaiPipeline::drainLoopback(PipelineResult& result) {
+  size_t budget = kMaxLoopbackPackets;
+  while (!loopbackQueue_.empty()) {
+    auto looped = std::move(loopbackQueue_.front());
+    loopbackQueue_.pop_front();
+    Context ctx{forwardingDb(), result, looped.depth};
+    ctx.ingressPort = looped.port;
+    if (budget-- == 0) {
+      drop(ctx, "loopback packet budget exceeded");
+      loopbackQueue_.clear();
+      return;
+    }
+    ingress(ctx, std::move(looped.packet));
+  }
 }
 
 PipelineResult FakeSaiPipeline::injectFromCpu(
@@ -539,6 +549,7 @@ PipelineResult FakeSaiPipeline::injectFromCpu(
   PipelineResult result;
   Context ctx{forwardingDb(), result};
   ingress(ctx, std::move(packet));
+  drainLoopback(result);
   return result;
 }
 
@@ -564,6 +575,7 @@ PipelineResult FakeSaiPipeline::sendBypass(
          members.size()];
   }
   portEgress(ctx, std::move(packet), meta, portOrLag, false);
+  drainLoopback(result);
   return result;
 }
 
@@ -1441,17 +1453,7 @@ void FakeSaiPipeline::portEgress(
   }
 
   if (egressPort.loopback) {
-    auto looped = processPacketImpl(port, std::move(pkt), ctx.depth + 1);
-    auto append = [](auto& to, auto& from) {
-      to.insert(
-          to.end(),
-          std::make_move_iterator(from.begin()),
-          std::make_move_iterator(from.end()));
-    };
-    append(ctx.result.egress, looped.egress);
-    append(ctx.result.punts, looped.punts);
-    append(ctx.result.learned, looped.learned);
-    append(ctx.result.drops, looped.drops);
+    loopbackQueue_.push_back({port, std::move(pkt), ctx.depth + 1});
     return;
   }
   ctx.result.egress.push_back({port, std::move(pkt)});

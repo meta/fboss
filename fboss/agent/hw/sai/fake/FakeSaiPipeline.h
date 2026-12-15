@@ -13,6 +13,7 @@
 #include "fboss/agent/hw/sai/fake/FakeSaiParser.h"
 
 #include <array>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -100,7 +101,11 @@ class FakeSaiPipeline {
 
   const ForwardingDb& forwardingDb();
 
-  static constexpr int kMaxLoopbackDepth = 4;
+  // A routed packet loops at most once per TTL value, but an L2 loop runs
+  // forever on hardware, so both the passes per packet and the looped copies
+  // per call are bounded.
+  static constexpr int kMaxLoopbackDepth = 300;
+  static constexpr size_t kMaxLoopbackPackets = 4096;
 
  private:
   struct Context;
@@ -193,10 +198,14 @@ class FakeSaiPipeline {
       sai_object_id_t port,
       bool applyEgressAcl);
 
-  PipelineResult processPacketImpl(
-      sai_object_id_t ingressPort,
-      std::unique_ptr<folly::IOBuf> packet,
-      int depth);
+  struct LoopedPacket {
+    sai_object_id_t port;
+    std::unique_ptr<folly::IOBuf> packet;
+    int depth;
+  };
+  // Runs packets sent out of loopback ports back through ingress iteratively,
+  // so long loops do not grow the stack
+  void drainLoopback(PipelineResult& result);
   void countIngress(sai_object_id_t port, const PacketMetadata& meta);
   uint32_t hashPacket(
       const FwdHash& v4,
@@ -328,6 +337,7 @@ class FakeSaiPipeline {
   folly::F14FastMap<FwdFdbKey, sai_object_id_t, FwdFdbKeyHash> learnedFdb_;
 
   folly::F14FastMap<sai_object_id_t, PipelinePortCounters> portCounters_;
+  std::deque<LoopedPacket> loopbackQueue_;
   folly::F14FastMap<sai_object_id_t, std::array<PipelineQueueCounters, 16>>
       queueCounters_;
   folly::F14FastMap<sai_object_id_t, PipelineQueueCounters> counterStats_;
