@@ -251,8 +251,16 @@ void compileAclsAndTraps(ForwardingDb& db, const FakeSai& fs) {
   for (const auto& [rangeId, range] : fs.aclRangeManager.map()) {
     db.aclRanges[rangeId] = {range.type, range.limit};
   }
+  auto groupQueue = [&](sai_object_id_t group) -> uint8_t {
+    auto it = fs.hostifTrapGroupManager.map().find(group);
+    return it == fs.hostifTrapGroupManager.map().end() ? 0 : it->second.queueId;
+  };
   for (const auto& [trapId, trap] : fs.hostIfTrapManager.map()) {
     db.traps[trap.trapType] = {trapId, trap.packetAction};
+    db.trapQueues[trapId] = groupQueue(trap.trapGroup);
+  }
+  for (const auto& [trapId, trap] : fs.hostIfUserDefinedTrapManager.map()) {
+    db.trapQueues[trapId] = groupQueue(trap.trapGroup);
   }
 }
 

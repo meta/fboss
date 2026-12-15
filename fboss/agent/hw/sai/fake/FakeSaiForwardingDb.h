@@ -237,6 +237,8 @@ struct ForwardingDb {
   folly::F14FastMap<sai_uint32_t, folly::MacAddress> neighborEncap;
 
   folly::F14FastMap<sai_int32_t, FwdTrap> traps;
+  // Hostif and user defined trap -> CPU queue of its trap group
+  folly::F14FastMap<sai_object_id_t, uint8_t> trapQueues;
   folly::F14FastMap<sai_object_id_t, FwdAclTable> aclTables;
   folly::F14FastMap<sai_object_id_t, FwdAclRange> aclRanges;
   std::vector<sai_object_id_t> switchIngressAclTables;

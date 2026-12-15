@@ -563,10 +563,26 @@ void FakeSaiPipeline::drop(Context& ctx, std::string reason, bool ingress) {
   ctx.result.drops.push_back(std::move(reason));
 }
 
+uint8_t FakeSaiPipeline::countCpuQueue(
+    Context& ctx,
+    sai_object_id_t trapId,
+    const folly::IOBuf& pkt,
+    std::optional<uint8_t> queue) {
+  if (!queue) {
+    auto it = ctx.db.trapQueues.find(trapId);
+    queue = it == ctx.db.trapQueues.end() ? 0 : it->second;
+  }
+  auto& stats = queueCounters(ctx.db.cpuPort, *queue);
+  stats.packets++;
+  stats.bytes += pkt.computeChainDataLength();
+  return *queue;
+}
+
 void FakeSaiPipeline::punt(
     Context& ctx,
     sai_object_id_t trapId,
-    const folly::IOBuf& pkt) {
+    const folly::IOBuf& pkt,
+    std::optional<uint8_t> queue) {
   if (ctx.punted) {
     return;
   }
@@ -575,7 +591,8 @@ void FakeSaiPipeline::punt(
       {trapId,
        ctx.ingressPort == SAI_NULL_OBJECT_ID ? ctx.db.cpuPort : ctx.ingressPort,
        ctx.ingressLag,
-       pkt.clone()});
+       pkt.clone(),
+       countCpuQueue(ctx, trapId, pkt, queue)});
 }
 
 bool FakeSaiPipeline::applyTrap(
@@ -908,12 +925,18 @@ bool FakeSaiPipeline::applyIngressAcls(
   if (decision.dscp) {
     writeDscp(pkt, meta, *decision.dscp);
   }
+  // FBOSS selects the CPU queue with SET_TC, or a user trap whose trap group
+  // carries the same queue (SaiAclTableManager::addAclEntry).
+  std::optional<uint8_t> cpuQueue;
+  if (decision.userTrap == SAI_NULL_OBJECT_ID) {
+    cpuQueue = decision.tc.value_or(0);
+  }
   if (decision.trap) {
-    punt(ctx, decision.userTrap, pkt);
+    punt(ctx, decision.userTrap, pkt, cpuQueue);
     return false;
   }
   if (decision.copy) {
-    punt(ctx, decision.userTrap, pkt);
+    punt(ctx, decision.userTrap, pkt, cpuQueue);
   }
   return true;
 }

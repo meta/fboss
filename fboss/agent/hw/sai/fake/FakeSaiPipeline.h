@@ -36,6 +36,7 @@ struct PuntPacket {
   sai_object_id_t ingressPort{SAI_NULL_OBJECT_ID};
   sai_object_id_t ingressLag{SAI_NULL_OBJECT_ID};
   std::unique_ptr<folly::IOBuf> packet;
+  uint8_t queue{0}; // CPU queue
 };
 
 struct FdbLearnEvent {
@@ -119,7 +120,18 @@ class FakeSaiPipeline {
       sai_object_id_t rif,
       const folly::IPAddress& neighborIp,
       bool disableTtlDecrement);
-  void punt(Context& ctx, sai_object_id_t trapId, const folly::IOBuf& pkt);
+  // queue overrides the CPU queue of the trap's trap group.
+  void punt(
+      Context& ctx,
+      sai_object_id_t trapId,
+      const folly::IOBuf& pkt,
+      std::optional<uint8_t> queue = std::nullopt);
+  // Resolves the CPU queue of a punt and counts the packet on it.
+  uint8_t countCpuQueue(
+      Context& ctx,
+      sai_object_id_t trapId,
+      const folly::IOBuf& pkt,
+      std::optional<uint8_t> queue);
   void
   puntToCpu(Context& ctx, const folly::IOBuf& pkt, const PacketMetadata& meta);
   // Returns false if the trap consumed the packet.

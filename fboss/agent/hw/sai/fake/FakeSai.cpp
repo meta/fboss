@@ -116,12 +116,15 @@ void FakeSai::deliverNotifications(
         if (rxCallback) {
           for (auto& punt : result.punts) {
             punt.packet->coalesce();
-            std::array<sai_attribute_t, 3> attrs{};
+            std::array<sai_attribute_t, 4> attrs{};
             uint32_t count = 0;
             attrs[count].id = SAI_HOSTIF_PACKET_ATTR_HOSTIF_TRAP_ID;
             attrs[count++].value.oid = punt.trapId;
             attrs[count].id = SAI_HOSTIF_PACKET_ATTR_INGRESS_PORT;
             attrs[count++].value.oid = punt.ingressPort;
+            // SaiSwitch reads the CPU queue of a received packet from here
+            attrs[count].id = SAI_HOSTIF_PACKET_ATTR_EGRESS_QUEUE_INDEX;
+            attrs[count++].value.u8 = punt.queue;
             if (punt.ingressLag != SAI_NULL_OBJECT_ID) {
               attrs[count].id = SAI_HOSTIF_PACKET_ATTR_INGRESS_LAG;
               attrs[count++].value.oid = punt.ingressLag;

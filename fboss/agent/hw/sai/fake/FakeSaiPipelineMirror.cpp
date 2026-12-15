@@ -275,7 +275,8 @@ void FakeSaiPipeline::puntSample(Context& ctx, const folly::IOBuf& pkt) {
       {it->second.oid,
        ctx.ingressPort == SAI_NULL_OBJECT_ID ? ctx.db.cpuPort : ctx.ingressPort,
        ctx.ingressLag,
-       pkt.clone()});
+       pkt.clone(),
+       countCpuQueue(ctx, it->second.oid, pkt, std::nullopt)});
 }
 
 } // namespace facebook::fboss

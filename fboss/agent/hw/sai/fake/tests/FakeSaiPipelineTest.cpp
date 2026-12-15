@@ -1940,3 +1940,104 @@ TEST_F(FakeSaiPipelineTest, PortLoopbackModeReinjects) {
   EXPECT_EQ(result.punts[0].ingressPort, out_);
 }
 #endif
+
+TEST_F(FakeSaiPipelineTest, PuntUsesTrapGroupQueue) {
+  setupRouted();
+  auto group = fs_->hostifTrapGroupManager.create(7u, sai_object_id_t{0});
+  auto ip2me = fs_->hostIfTrapManager.create(
+      SAI_HOSTIF_TRAP_TYPE_IP2ME, SAI_PACKET_ACTION_TRAP, 1u, group);
+  fs_->markForwardingDbDirty();
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.0.1");
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ip2me);
+  EXPECT_EQ(result.punts[0].queue, 7);
+  EXPECT_EQ(pipeline().queueCounters(fs_->getCpuPort(), 7).packets, 1);
+}
+
+TEST_F(FakeSaiPipelineTest, AclPuntQueueFromSetTcOrUserTrap) {
+  setupRouted();
+  auto table = addAclTable();
+  auto& toCpu = addAclEntry(table, 100);
+  toCpu.fieldIpProtocolEnable = true;
+  toCpu.fieldIpProtocolData = 6;
+  toCpu.fieldIpProtocolMask = 0xFF;
+  toCpu.actionPacketActionEnable = true;
+  toCpu.actionPacketActionData = SAI_PACKET_ACTION_TRAP;
+  toCpu.actionSetTCEnable = true;
+  toCpu.actionSetTCData = 5;
+  Pkt tcp;
+  tcp.proto = 6;
+  auto result = rx(in_, tcp);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].queue, 5);
+
+  auto group = fs_->hostifTrapGroupManager.create(3u, sai_object_id_t{0});
+  auto userTrap = fs_->hostIfUserDefinedTrapManager.create(
+      SAI_HOSTIF_USER_DEFINED_TRAP_TYPE_ACL, 1u, group);
+  toCpu.actionSetTCEnable = false;
+  toCpu.actionSetUserTrapEnable = true;
+  toCpu.actionSetUserTrapData = userTrap;
+  fs_->markForwardingDbDirty();
+  result = rx(in_, tcp);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, userTrap);
+  EXPECT_EQ(result.punts[0].queue, 3);
+}
+
+namespace {
+// Guarded by gCapture->mutex
+// NOLINTNEXTLINE(facebook-avoid-non-const-global-variables)
+std::optional<uint8_t> gPuntQueue;
+
+void onPacketRxQueue(
+    sai_object_id_t /* switch_id */,
+    sai_size_t /* buffer_size */,
+    const void* /* buffer */,
+    uint32_t attr_count,
+    const sai_attribute_t* attr_list) {
+  std::lock_guard<std::mutex> g(gCapture->mutex);
+  for (uint32_t i = 0; i < attr_count; ++i) {
+    if (attr_list[i].id == SAI_HOSTIF_PACKET_ATTR_EGRESS_QUEUE_INDEX) {
+      gPuntQueue = attr_list[i].value.u8;
+    }
+  }
+  gCapture->cv.notify_all();
+}
+} // namespace
+
+TEST_F(FakeSaiApiIntegrationTest, PuntCarriesCpuQueue) {
+  setupRouted();
+  gPuntQueue.reset();
+  sai_attribute_t notify;
+  notify.id = SAI_SWITCH_ATTR_PACKET_EVENT_NOTIFY;
+  notify.value.ptr = reinterpret_cast<void*>(&onPacketRxQueue);
+  switchApi_->set_switch_attribute(kSwitchId, &notify);
+  auto group = fs_->hostifTrapGroupManager.create(6u, sai_object_id_t{0});
+  fs_->hostIfTrapManager.create(
+      SAI_HOSTIF_TRAP_TYPE_IP2ME, SAI_PACKET_ACTION_TRAP, 1u, group);
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+  fs_->portManager.get(out_).internalLoopbackMode =
+      SAI_PORT_INTERNAL_LOOPBACK_MODE_MAC;
+  fs_->markForwardingDbDirty();
+
+  sai_hostif_api_t* hostifApi = nullptr;
+  sai_api_query(SAI_API_HOSTIF, reinterpret_cast<void**>(&hostifApi));
+  Pkt p;
+  p.dstMac = folly::MacAddress("02:00:00:00:00:02");
+  p.dstIp = folly::IPAddress("10.0.0.1");
+  auto buf = p.build();
+  std::array<sai_attribute_t, 2> attrs{};
+  attrs[0].id = SAI_HOSTIF_PACKET_ATTR_HOSTIF_TX_TYPE;
+  attrs[0].value.s32 = SAI_HOSTIF_TX_TYPE_PIPELINE_BYPASS;
+  attrs[1].id = SAI_HOSTIF_PACKET_ATTR_EGRESS_PORT_OR_LAG;
+  attrs[1].value.oid = out_;
+  ASSERT_EQ(
+      hostifApi->send_hostif_packet(
+          kSwitchId, buf->length(), buf->data(), attrs.size(), attrs.data()),
+      SAI_STATUS_SUCCESS);
+  ASSERT_TRUE(waitFor(capture_, [&] { return gPuntQueue.has_value(); }));
+  EXPECT_EQ(*gPuntQueue, 6);
+}
