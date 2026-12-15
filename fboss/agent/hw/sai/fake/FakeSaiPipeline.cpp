@@ -699,11 +699,10 @@ uint8_t FakeSaiPipeline::trafficClass(
   if (!(meta.isIPv4 || meta.isIPv6)) {
     return 0;
   }
+  // Ports without their own map, and the CPU port, use the switch-wide one
   auto portIt = db.ports.find(ingressPort);
-  if (portIt == db.ports.end()) {
-    return 0;
-  }
-  auto mapId = portIt->second.dscpToTcMap != SAI_NULL_OBJECT_ID
+  auto mapId = portIt != db.ports.end() &&
+          portIt->second.dscpToTcMap != SAI_NULL_OBJECT_ID
       ? portIt->second.dscpToTcMap
       : db.switchDscpToTcMap;
   auto mapIt = db.dscpToTc.find(mapId);
@@ -802,6 +801,7 @@ void FakeSaiPipeline::ingress(Context& ctx, std::unique_ptr<folly::IOBuf> pkt) {
       return;
     }
     ctx.vid = meta.vlanId;
+    ctx.tc = trafficClass(db, db.cpuPort, meta);
   }
 
   // Ingress l2 interface type table

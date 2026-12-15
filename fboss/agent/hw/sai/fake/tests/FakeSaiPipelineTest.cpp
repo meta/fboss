@@ -2168,6 +2168,30 @@ TEST_F(FakeSaiPipelineTest, SwitchQosMapsApplyWithoutPortMaps) {
   EXPECT_EQ(queueStat(out_, 6, SAI_QUEUE_STAT_PACKETS), 1);
 }
 
+TEST_F(FakeSaiPipelineTest, CpuInjectedPacketUsesSwitchQosMaps) {
+  setupRouted();
+  auto dscpToTc = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_DSCP_TO_TC, std::vector<sai_qos_map_t>{});
+  sai_qos_map_t d{};
+  d.key.dscp = 46;
+  d.value.tc = 5;
+  fs_->qosMapManager.get(dscpToTc).mapToValueList.push_back(d);
+  auto tcToQueue = fs_->qosMapManager.create(
+      SAI_QOS_MAP_TYPE_TC_TO_QUEUE, std::vector<sai_qos_map_t>{});
+  sai_qos_map_t q{};
+  q.key.tc = 5;
+  q.value.queue_index = 6;
+  fs_->qosMapManager.get(tcToQueue).mapToValueList.push_back(q);
+  fs_->switchManager.get(kSwitchId).setDscpToTc(dscpToTc);
+  fs_->switchManager.get(kSwitchId).setTcToQueue(tcToQueue);
+  fs_->markForwardingDbDirty();
+
+  Pkt p;
+  p.dscp = 46;
+  ASSERT_EQ(pipeline().injectFromCpu(p.build()).egress.size(), 1);
+  EXPECT_EQ(queueStat(out_, 6, SAI_QUEUE_STAT_PACKETS), 1);
+}
+
 TEST_F(FakeSaiPipelineTest, SystemPortTcToQueueMapApplies) {
   setupRouted();
   auto tcToQueue = fs_->qosMapManager.create(
