@@ -783,6 +783,14 @@ thrift_add_library(
     sensor_service_cpp2
 )
 thrift_add_library(
+  fb303_snapshot_cpp2
+  fboss/fsdb/if/fb303_snapshot.thrift
+  LANGUAGE cpp2
+  OPTIONS
+    json
+    reflection
+)
+thrift_add_library(
   te_srv6_agent_stats_cpp2
   fboss/fsdb/if/te_srv6_agent/te_srv6_agent_stats.thrift
   LANGUAGE cpp2

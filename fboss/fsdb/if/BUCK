@@ -33,6 +33,29 @@ thrift_library(
 )
 
 thrift_library(
+    name = "fb303_snapshot",
+    go_thrift_namespaces = {
+        "fb303_snapshot.thrift": "facebook.fboss.fb303_snapshot",
+    },
+    languages = [
+        "cpp2",
+        "go",
+        "py-deprecated",
+        "py3-deprecated",
+        "python",
+        "rust",
+    ],
+    py3_namespace = "neteng.fboss",
+    py_base_module = "neteng.fboss",
+    rust_gen_metadata = True,
+    thrift_cpp2_options = "reflection,json",
+    thrift_py_options = "json,sort_keys",
+    thrift_srcs = {
+        "fb303_snapshot.thrift": [],
+    },
+)
+
+thrift_library(
     name = "fsdb_oper",
     go_thrift_namespaces = {
         "fsdb_oper.thrift": "facebook.fboss.fsdb_oper",
