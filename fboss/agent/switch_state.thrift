@@ -640,6 +640,7 @@ struct RouteNextHopEntry {
   // Level of the route, from UnicastRoute.level
   13: optional i32 level;
   14: bool resolvesToPolicyDefaultNhg = false;
+  15: optional set<string> resolvedNamedNextHopGroups;
 }
 
 struct RouteNextHopsMulti {
@@ -689,6 +690,7 @@ struct FibInfoFields {
   4: map<string, NextHopSetIdType> nameToNextHopSetId;
   // ERM override set ids
   5: map<NextHopSetIdType, set<NextHopIdType>> overrideIdToNextHopIdSet;
+  6: map<string, string> namedNhgToCounterName;
 }
 
 struct TrafficClassToQosAttributeEntry {
