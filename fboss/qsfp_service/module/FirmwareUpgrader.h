@@ -3,6 +3,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "fboss/lib/firmware_storage/FbossFirmware.h"
@@ -44,7 +45,8 @@ class CmisFirmwareUpgrader {
   };
 
   // Modules complying with CMIS 5.0 and later don't need the MSA password to
-  // be written to unlock the privileged firmware download operation.
+  // be written to unlock the privileged firmware download operation, unless
+  // they reject a firmware download command with a password error.
   static constexpr uint8_t kMsaPasswordRequiredBelowCmisMajorRev = 5;
 
   // Minimum CMIS major revision for which we poll for module ready after
@@ -85,6 +87,7 @@ class CmisFirmwareUpgrader {
   std::array<uint8_t, 4> msaPassword_{};
   // CMIS major revision the module complies with
   uint8_t cmisMajorRevision_;
+  bool msaPasswordRequired_;
   // Default image header length
   uint32_t imageHeaderLen_;
   // Image type (App/Dsp)
@@ -108,6 +111,14 @@ class CmisFirmwareUpgrader {
   // password to unlock the privileged firmware download operation, or an
   // all-zero value to revert it. No-op on modules that don't need it
   void writeMsaPasswordIfNeeded(const std::array<uint8_t, 4>& password);
+
+  // Retries once with the MSA password if a module we skipped it for rejects
+  // the command with a password error
+  bool runFwDownloadCdbCommand(
+      CdbCommandBlock& commandBlock,
+      std::optional<uint64_t> timeoutUsec,
+      bool cdbCmdCompleteFlagSupported,
+      uint32_t delayAfterFwDownloadCompleteSec = 0);
 
   // Poll for module to reach ready state after firmware run command
   bool pollForModuleReady();

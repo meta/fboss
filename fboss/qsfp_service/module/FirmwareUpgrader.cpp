@@ -88,6 +88,8 @@ CmisFirmwareUpgrader::CmisFirmwareUpgrader(
       moduleId_(modId),
       fbossFirmware_(fbossFirmware),
       cmisMajorRevision_(cmisMajorRevision),
+      msaPasswordRequired_(
+          cmisMajorRevision < kMsaPasswordRequiredBelowCmisMajorRev),
       cdbWriteDelayUsec_(cdbWriteDelayUsec) {
   XLOG(INFO) << fmt::format(
       "Transceiver:{:d} CmisFirmwareUpgrader: Module complies with CMIS {:d}.x",
@@ -207,11 +209,12 @@ bool CmisFirmwareUpgrader::isTunableModule() const {
  * MSA password, to let the privileged operation of firmware download, or an
  * all-zero value to revert it. Modules complying with CMIS 5.0 and later allow
  * the firmware download without the password, so for them both the write and
- * the revert that undoes it are skipped.
+ * the revert that undoes it are skipped, unless runFwDownloadCdbCommand found
+ * that the module needs it after all.
  */
 void CmisFirmwareUpgrader::writeMsaPasswordIfNeeded(
     const std::array<uint8_t, 4>& password) {
-  if (cmisMajorRevision_ >= kMsaPasswordRequiredBelowCmisMajorRev) {
+  if (!msaPasswordRequired_) {
     XLOG(INFO) << fmt::format(
         "Transceiver:{:d} writeMsaPasswordIfNeeded: Skipping module password write for CMIS {:d}.x module",
         moduleId_,
@@ -227,6 +230,36 @@ void CmisFirmwareUpgrader::writeMsaPasswordIfNeeded(
       password.data(),
       POST_I2C_WRITE_NO_DELAY_US,
       kFwUpgrade);
+}
+
+bool CmisFirmwareUpgrader::runFwDownloadCdbCommand(
+    CdbCommandBlock& commandBlock,
+    std::optional<uint64_t> timeoutUsec,
+    bool cdbCmdCompleteFlagSupported,
+    uint32_t delayAfterFwDownloadCompleteSec) {
+  if (commandBlock.cmisRunCdbCommand(
+          bus_,
+          timeoutUsec,
+          cdbCmdCompleteFlagSupported,
+          delayAfterFwDownloadCompleteSec)) {
+    return true;
+  }
+  if (msaPasswordRequired_ ||
+      commandBlock.getLastCdbStatus() != kCdbCommandStatusPasswordError) {
+    return false;
+  }
+
+  XLOG(INFO) << fmt::format(
+      "Transceiver:{:d} runFwDownloadCdbCommand: CMIS {:d}.x module rejected the command with a password error, retrying with the module password",
+      moduleId_,
+      cmisMajorRevision_);
+  msaPasswordRequired_ = true;
+  writeMsaPasswordIfNeeded(msaPassword_);
+  return commandBlock.cmisRunCdbCommand(
+      bus_,
+      timeoutUsec,
+      cdbCmdCompleteFlagSupported,
+      delayAfterFwDownloadCompleteSec);
 }
 
 bool CmisFirmwareUpgrader::isCdbCmdCompleteFlagSupported() const {
@@ -331,8 +364,8 @@ bool CmisFirmwareUpgrader::cmisModuleFirmwareDownload(
   // Done by sending Firmware upgrade feature command to CDB
   commandBlock->createCdbCmdGetFwFeatureInfo();
   // Run the CDB command
-  status = commandBlock->cmisRunCdbCommand(
-      bus_, std::nullopt, cdbCmdCompleteFlagSupported);
+  status = runFwDownloadCdbCommand(
+      *commandBlock, std::nullopt, cdbCmdCompleteFlagSupported);
 
   // If the CDB command is successful then the Start Command Payload Size is
   // returned by CDB in LPL memory at offset 2
@@ -413,8 +446,8 @@ bool CmisFirmwareUpgrader::cmisModuleFirmwareDownload(
       startCommandPayloadSize, imageLen, imageOffset, imageBuf);
 
   // Run the CDB command
-  status = commandBlock->cmisRunCdbCommand(
-      bus_, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
+  status = runFwDownloadCdbCommand(
+      *commandBlock, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
   if (!status) {
     // DOWNLOAD_START command failed
     XLOG(INFO) << fmt::format(
@@ -453,8 +486,8 @@ bool CmisFirmwareUpgrader::cmisModuleFirmwareDownload(
     }
 
     // Run the CDB command
-    status = commandBlock->cmisRunCdbCommand(
-        bus_, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
+    status = runFwDownloadCdbCommand(
+        *commandBlock, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
     if (!status) {
       // DOWNLOAD_IMAGE command failed
       XLOG(INFO) << fmt::format(
@@ -481,8 +514,8 @@ bool CmisFirmwareUpgrader::cmisModuleFirmwareDownload(
       isTunable ? kDelayAfterFwDownloadCompleteSec : 0;
 
   // Run the CDB command
-  status = commandBlock->cmisRunCdbCommand(
-      bus_,
+  status = runFwDownloadCdbCommand(
+      *commandBlock,
       fwUpgradeCdbTimeoutUsec,
       cdbCmdCompleteFlagSupported,
       delayAfterFwDownloadCompleteSec);
@@ -512,8 +545,8 @@ bool CmisFirmwareUpgrader::cmisModuleFirmwareDownload(
   // Run the CDB command
   // No need to check status because RUN command issues soft reset to CDB
   // so we can't check status here
-  status = commandBlock->cmisRunCdbCommand(
-      bus_, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
+  status = runFwDownloadCdbCommand(
+      *commandBlock, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
 
   XLOG(INFO) << fmt::format(
       "cmisModuleFirmwareDownload: Mod{:d}: Step 4: Issued Firmware download Run command successfully",
@@ -540,8 +573,8 @@ bool CmisFirmwareUpgrader::cmisModuleFirmwareDownload(
   commandBlock->createCdbCmdFwCommit();
 
   // Run the CDB command
-  status = commandBlock->cmisRunCdbCommand(
-      bus_, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
+  status = runFwDownloadCdbCommand(
+      *commandBlock, fwUpgradeCdbTimeoutUsec, cdbCmdCompleteFlagSupported);
 
   if (!status) {
     XLOG(INFO) << fmt::format(

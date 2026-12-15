@@ -18,6 +18,8 @@ class TransceiverImpl;
 constexpr uint8_t kCdbCommandStatusSuccess = 0x01;
 constexpr uint8_t kCdbCommandStatusFailed =
     0x40; // 01 000000b: failed, no specific failure
+constexpr uint8_t kCdbCommandStatusPasswordError =
+    0x46; // 01 000110b: failed, password related error
 
 // Definitions for CDB Get Firmware Info (CMD 0x0100) reply data
 // FirmwareStatus byte offset and bitmasks
