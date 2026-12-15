@@ -32,11 +32,19 @@ inline constexpr size_t kIPv4TtlOffset = 8;
 inline constexpr size_t kIPv4ChecksumOffset = 10;
 inline constexpr size_t kIPv6HeaderLen = 40;
 inline constexpr size_t kIPv6HopLimitOffset = 7;
+inline constexpr size_t kIPv6PayloadLenOffset = 4;
+inline constexpr size_t kIPv6NextHeaderOffset = 6;
+inline constexpr size_t kIPv6SrcOffset = 8;
+inline constexpr size_t kIPv6DstOffset = 24;
+inline constexpr size_t kSrhFixedLen = 8;
+inline constexpr size_t kSrhSegmentsLeftOffset = 3;
+inline constexpr uint8_t kRoutingTypeSrh = 4;
 
 inline constexpr uint8_t kIpProtoTcp = 6;
 inline constexpr uint8_t kIpProtoUdp = 17;
 inline constexpr uint8_t kIpProtoIcmp = 1;
 inline constexpr uint8_t kIpProtoIcmpV6 = 58;
+inline constexpr uint8_t kIpProtoRouting = 43;
 } // namespace fake_pkt
 
 // Header fields extracted once at pipeline entry; later stages never re-parse.
@@ -56,6 +64,7 @@ struct PacketMetadata {
   uint8_t ipProto{0};
   uint8_t ttl{0};
   uint8_t dscp{0};
+  uint8_t ecn{0};
   bool isFragment{false};
   bool isFirstFragment{true};
   uint16_t l4SrcPort{0};
@@ -73,6 +82,15 @@ struct PacketMetadata {
   uint8_t mplsDepth{0}; // labels up to and including bottom of stack
   uint8_t mplsInnerIpVersion{0}; // 4, 6, or 0 for a non-IP payload
 
+  // Segment Routing Header (routing type 4) directly after the IPv6 header.
+  // ipProto stays kIpProtoRouting; l4Offset points past the SRH.
+  bool hasSrh{false};
+  uint8_t srhNextHeader{0};
+  uint8_t srhSegmentsLeft{0};
+  uint8_t srhLastEntry{0};
+  size_t srhOffset{0};
+  size_t srhLen{0};
+
   size_t l3Offset{0};
   size_t l4Offset{0};
   size_t pktLen{0};
@@ -84,9 +102,17 @@ struct PacketMetadata {
   size_t mplsPayloadOffset() const {
     return l3Offset + fake_pkt::kMplsLabelLen * mplsDepth;
   }
+  // Protocol of the header at l4Offset
+  uint8_t payloadProto() const {
+    return hasSrh ? srhNextHeader : ipProto;
+  }
 };
 
 PacketMetadata parsePacket(const folly::IOBuf& pkt);
+
+// SRH Segment List[index]; index must be <= meta.srhLastEntry.
+folly::IPAddressV6
+srhSegment(const folly::IOBuf& pkt, const PacketMetadata& meta, uint8_t index);
 
 // Recomputes the IPv4 header checksum at ipOffset in place.
 void recalcIPv4Checksum(folly::IOBuf& buf, size_t ipOffset);

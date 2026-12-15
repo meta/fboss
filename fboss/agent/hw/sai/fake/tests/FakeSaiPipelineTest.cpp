@@ -2592,3 +2592,90 @@ TEST_F(FakeSaiTunnelTest, AclRedirectToEncapNextHop) {
   EXPECT_EQ(parsePacket(*result.egress[0].packet).ipProto, 17);
 }
 #endif
+
+// --- SRv6 ---
+
+namespace {
+
+// Wraps the IP packet of inner in an outer IPv6 header and optional SRH.
+std::unique_ptr<folly::IOBuf> srv6Frame(
+    const Pkt& inner,
+    const folly::IPAddressV6& outerDst,
+    const std::vector<folly::IPAddressV6>& srhList = {},
+    uint8_t segmentsLeft = 0,
+    uint8_t hopLimit = 24,
+    uint8_t tclass = 0) {
+  auto in = inner.build();
+  in->coalesce();
+  std::vector<uint8_t> b(in->data(), in->data() + 12);
+  auto put16 = [&](uint16_t v) {
+    b.push_back(v >> 8);
+    b.push_back(v & 0xFF);
+  };
+  put16(0x86DD);
+  size_t srhLen = srhList.empty() ? 0 : 8 + 16 * srhList.size();
+  size_t innerLen = in->length() - 14;
+  uint8_t innerProto = inner.etherType == 0x0800 ? 4 : 41;
+  b.push_back(0x60 | (tclass >> 4));
+  b.push_back((tclass & 0x0F) << 4);
+  put16(1); // flow label
+  put16(srhLen + innerLen);
+  b.push_back(srhLen ? 43 : innerProto);
+  b.push_back(hopLimit);
+  folly::IPAddressV6 src("2001:db8::99");
+  b.insert(b.end(), src.bytes(), src.bytes() + 16);
+  b.insert(b.end(), outerDst.bytes(), outerDst.bytes() + 16);
+  if (srhLen) {
+    b.push_back(innerProto);
+    b.push_back(2 * srhList.size());
+    b.push_back(4); // routing type: SRH
+    b.push_back(segmentsLeft);
+    b.push_back(srhList.size() - 1);
+    b.push_back(0);
+    put16(0);
+    for (const auto& segment : srhList) {
+      b.insert(b.end(), segment.bytes(), segment.bytes() + 16);
+    }
+  }
+  b.insert(b.end(), in->data() + 14, in->data() + in->length());
+  return folly::IOBuf::copyBuffer(b.data(), b.size());
+}
+
+// The frame with its outer IPv6 header and SRH removed.
+std::unique_ptr<folly::IOBuf> innerFrame(const folly::IOBuf& pkt) {
+  auto outer = parsePacket(pkt);
+  auto copy = pkt.clone();
+  copy->coalesce();
+  std::vector<uint8_t> b(copy->data(), copy->data() + outer.l3Offset);
+  uint16_t etherType = outer.payloadProto() == 4 ? 0x0800 : 0x86DD;
+  b[outer.l3Offset - 2] = etherType >> 8;
+  b[outer.l3Offset - 1] = etherType & 0xFF;
+  b.insert(
+      b.end(), copy->data() + outer.l4Offset, copy->data() + copy->length());
+  return folly::IOBuf::copyBuffer(b.data(), b.size());
+}
+
+} // namespace
+
+TEST_F(FakeSaiPipelineTest, ParseSrh) {
+  Pkt inner;
+  inner.etherType = 0x86DD;
+  inner.srcIp = folly::IPAddress("2001:db8::10");
+  inner.dstIp = folly::IPAddress("2001:db8:2::1");
+  folly::IPAddressV6 first("3001:db8:1::");
+  folly::IPAddressV6 last("3001:db8:2::");
+  auto frame = srv6Frame(inner, first, {last, first}, 1);
+  auto meta = parsePacket(*frame);
+  EXPECT_TRUE(meta.isIPv6);
+  EXPECT_TRUE(meta.hasSrh);
+  EXPECT_EQ(meta.ipProto, 43);
+  EXPECT_EQ(meta.payloadProto(), 41);
+  EXPECT_EQ(meta.srhSegmentsLeft, 1);
+  EXPECT_EQ(meta.srhLastEntry, 1);
+  EXPECT_EQ(meta.srhOffset, 14 + 40);
+  EXPECT_EQ(meta.srhLen, 8 + 32);
+  EXPECT_EQ(meta.l4Offset, 14 + 40 + 8 + 32);
+  EXPECT_EQ(srhSegment(*frame, meta, 0), last);
+  EXPECT_EQ(srhSegment(*frame, meta, 1), first);
+  EXPECT_EQ(parsePacket(*innerFrame(*frame)).dstIP, inner.dstIp);
+}

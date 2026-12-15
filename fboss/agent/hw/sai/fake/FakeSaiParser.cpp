@@ -61,7 +61,9 @@ void parseIPv4(const folly::IOBuf& pkt, PacketMetadata& meta) {
     return;
   }
   meta.isIPv4 = true;
-  meta.dscp = cursor.read<uint8_t>() >> 2;
+  auto tos = cursor.read<uint8_t>();
+  meta.dscp = tos >> 2;
+  meta.ecn = tos & 0x03;
   cursor.skip(4); // total length, identification
   auto flagsFrag = cursor.readBE<uint16_t>();
   auto fragOffset = flagsFrag & 0x1FFF;
@@ -78,6 +80,30 @@ void parseIPv4(const folly::IOBuf& pkt, PacketMetadata& meta) {
   parseL4(pkt, meta);
 }
 
+void parseSrh(const folly::IOBuf& pkt, PacketMetadata& meta) {
+  if (meta.pktLen < meta.l4Offset + kSrhFixedLen) {
+    return;
+  }
+  folly::io::Cursor cursor(&pkt);
+  cursor.skip(meta.l4Offset);
+  auto nextHeader = cursor.read<uint8_t>();
+  size_t len = kSrhFixedLen + cursor.read<uint8_t>() * 8;
+  auto routingType = cursor.read<uint8_t>();
+  auto segmentsLeft = cursor.read<uint8_t>();
+  auto lastEntry = cursor.read<uint8_t>();
+  if (routingType != kRoutingTypeSrh || meta.pktLen < meta.l4Offset + len ||
+      kSrhFixedLen + 16 * (size_t(lastEntry) + 1) > len) {
+    return;
+  }
+  meta.hasSrh = true;
+  meta.srhNextHeader = nextHeader;
+  meta.srhSegmentsLeft = segmentsLeft;
+  meta.srhLastEntry = lastEntry;
+  meta.srhOffset = meta.l4Offset;
+  meta.srhLen = len;
+  meta.l4Offset += len;
+}
+
 void parseIPv6(const folly::IOBuf& pkt, PacketMetadata& meta) {
   if (meta.l3Len() < kIPv6HeaderLen) {
     return;
@@ -87,6 +113,7 @@ void parseIPv6(const folly::IOBuf& pkt, PacketMetadata& meta) {
   meta.isIPv6 = true;
   auto versionTcFlow = cursor.readBE<uint32_t>();
   meta.dscp = (versionTcFlow >> 22) & 0x3F;
+  meta.ecn = (versionTcFlow >> 20) & 0x03;
   cursor.skip(2); // payload length
   meta.ipProto = cursor.read<uint8_t>();
   meta.ttl = cursor.read<uint8_t>();
@@ -94,6 +121,9 @@ void parseIPv6(const folly::IOBuf& pkt, PacketMetadata& meta) {
   meta.srcIP = folly::IPAddress::fromBinary(pullBytes(cursor, addr));
   meta.dstIP = folly::IPAddress::fromBinary(pullBytes(cursor, addr));
   meta.l4Offset = meta.l3Offset + kIPv6HeaderLen;
+  if (meta.ipProto == kIpProtoRouting) {
+    parseSrh(pkt, meta);
+  }
   parseL4(pkt, meta);
 }
 
@@ -175,6 +205,14 @@ PacketMetadata parsePacket(const folly::IOBuf& pkt) {
     meta.arpOp = cursor.readBE<uint16_t>();
   }
   return meta;
+}
+
+folly::IPAddressV6
+srhSegment(const folly::IOBuf& pkt, const PacketMetadata& meta, uint8_t index) {
+  folly::io::Cursor cursor(&pkt);
+  cursor.skip(meta.srhOffset + kSrhFixedLen + 16 * size_t(index));
+  std::array<uint8_t, 16> addr{};
+  return folly::IPAddressV6::fromBinary(pullBytes(cursor, addr));
 }
 
 void recalcIPv4Checksum(folly::IOBuf& buf, size_t ipOffset) {
