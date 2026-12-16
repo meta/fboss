@@ -562,6 +562,57 @@ TEST_F(FakeSaiBridgeTest, HardwareLearningNotifiesOnce) {
   EXPECT_EQ(result.egress[0].port, ports_[0]);
 }
 
+TEST_F(FakeSaiBridgeTest, MacMoveAgesOldPortThenLearnsNewPort) {
+  for (auto bp : {bps_[0], bps_[1]}) {
+    fs_->bridgeManager.getMember(bp).learningMode =
+        SAI_BRIDGE_PORT_FDB_LEARNING_MODE_HW;
+  }
+  fs_->markForwardingDbDirty();
+  Pkt p;
+  p.dstMac = folly::MacAddress::BROADCAST;
+  ASSERT_EQ(rx(ports_[0], p).learned.size(), 1);
+
+  auto result = rx(ports_[1], p);
+  ASSERT_EQ(result.learned.size(), 2);
+  EXPECT_EQ(result.learned[0].event, SAI_FDB_EVENT_AGED);
+  EXPECT_EQ(result.learned[0].bridgePort, bps_[0]);
+  EXPECT_EQ(result.learned[1].event, SAI_FDB_EVENT_LEARNED);
+  EXPECT_EQ(result.learned[1].bridgePort, bps_[1]);
+}
+
+TEST_F(FakeSaiBridgeTest, SecondMoveAgesLastNotifiedPort) {
+  for (auto bp : bps_) {
+    fs_->bridgeManager.getMember(bp).learningMode =
+        SAI_BRIDGE_PORT_FDB_LEARNING_MODE_HW;
+  }
+  fs_->fdbManager.create(
+      FakeFdbEntry{kSwitchId, vlan_, kHostMac},
+      bps_[0],
+      SAI_FDB_ENTRY_TYPE_DYNAMIC,
+      0u);
+  fs_->markForwardingDbDirty();
+  Pkt p;
+  p.srcMac = kHostMac;
+  p.dstMac = folly::MacAddress::BROADCAST;
+  ASSERT_EQ(rx(ports_[1], p).learned.size(), 2);
+
+  // FBOSS has not reprogrammed the entry yet, so it last heard about port 1
+  auto result = rx(ports_[2], p);
+  ASSERT_EQ(result.learned.size(), 2);
+  EXPECT_EQ(result.learned[0].event, SAI_FDB_EVENT_AGED);
+  EXPECT_EQ(result.learned[0].bridgePort, bps_[1]);
+  EXPECT_EQ(result.learned[1].bridgePort, bps_[2]);
+}
+
+TEST_F(FakeSaiBridgeTest, StaticEntryDoesNotMove) {
+  fs_->bridgeManager.getMember(bps_[1]).learningMode =
+      SAI_BRIDGE_PORT_FDB_LEARNING_MODE_HW;
+  addFdb(vlan_, kHostMac, bps_[0]);
+  Pkt p;
+  p.dstMac = folly::MacAddress::BROADCAST;
+  EXPECT_TRUE(rx(ports_[1], p).learned.empty());
+}
+
 TEST_F(FakeSaiBridgeTest, LearningDisabledDoesNotNotify) {
   Pkt p;
   p.dstMac = folly::MacAddress::BROADCAST;

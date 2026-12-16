@@ -153,7 +153,8 @@ void compileBridge(ForwardingDb& db, const FakeSai& fs) {
     if (vidIt == db.vlanOidToVid.end()) {
       continue;
     }
-    db.fdb[FwdFdbKey{vidIt->second, mac}] = {fdb.bridgePortId, fdb.metadata};
+    db.fdb[FwdFdbKey{vidIt->second, mac}] = {
+        fdb.bridgePortId, fdb.metadata, fdb.type == SAI_FDB_ENTRY_TYPE_STATIC};
   }
 }
 

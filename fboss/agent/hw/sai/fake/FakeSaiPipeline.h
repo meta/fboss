@@ -40,10 +40,12 @@ struct PuntPacket {
   uint8_t queue{0}; // CPU queue
 };
 
+// A MAC move reports AGED on the old bridge port, then LEARNED on the new one.
 struct FdbLearnEvent {
   sai_object_id_t vlan{SAI_NULL_OBJECT_ID};
   folly::MacAddress mac;
   sai_object_id_t bridgePort{SAI_NULL_OBJECT_ID};
+  sai_fdb_event_t event{SAI_FDB_EVENT_LEARNED};
 };
 
 // Everything one packet produced. A packet can fan out (flood, CPU copy,

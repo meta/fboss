@@ -166,7 +166,7 @@ void FakeSai::deliverNotifications(
           for (size_t i = 0; i < events.size(); ++i) {
             const auto& learned = result.learned[i];
             auto& event = events[i];
-            event.event_type = SAI_FDB_EVENT_LEARNED;
+            event.event_type = learned.event;
             event.fdb_entry.switch_id = switchId;
             event.fdb_entry.bv_id = learned.vlan;
             std::memcpy(

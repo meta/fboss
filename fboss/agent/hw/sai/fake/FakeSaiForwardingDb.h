@@ -144,6 +144,7 @@ struct FwdFdbKeyHash {
 struct FwdFdbEntry {
   sai_object_id_t bridgePort{SAI_NULL_OBJECT_ID};
   sai_uint32_t metadata{0};
+  bool isStatic{true};
 };
 
 struct FwdRoute {

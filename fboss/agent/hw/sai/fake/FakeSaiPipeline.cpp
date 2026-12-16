@@ -1087,13 +1087,23 @@ void FakeSaiPipeline::learn(
   }
   FwdFdbKey key{vid, meta.srcMac};
   auto programmed = fdbLookup(ctx.db, vid, meta.srcMac);
-  if (programmed && programmed->bridgePort == ctx.ingressBridgePort) {
+  if (programmed &&
+      (programmed->bridgePort == ctx.ingressBridgePort ||
+       programmed->isStatic)) {
     return;
   }
   auto learnedIt = learnedFdb_.find(key);
-  if (learnedIt != learnedFdb_.end() &&
-      learnedIt->second == ctx.ingressBridgePort) {
+  bool notified = learnedIt != learnedFdb_.end();
+  if (notified && learnedIt->second == ctx.ingressBridgePort) {
     return;
+  }
+  auto oldBridgePort = notified
+      ? learnedIt->second
+      : (programmed ? programmed->bridgePort
+                    : sai_object_id_t{SAI_NULL_OBJECT_ID});
+  if (oldBridgePort != SAI_NULL_OBJECT_ID) {
+    ctx.result.learned.push_back(
+        {vlan.oid, meta.srcMac, oldBridgePort, SAI_FDB_EVENT_AGED});
   }
   learnedFdb_[key] = ctx.ingressBridgePort;
   ctx.result.learned.push_back({vlan.oid, meta.srcMac, ctx.ingressBridgePort});
