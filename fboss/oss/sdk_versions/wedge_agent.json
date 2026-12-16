@@ -3,7 +3,7 @@
         "(c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.",
         "This file is generated. Do not modify it manually!",
         "@codegen-source : configerator\/raw_configs\/neteng\/fboss\/coop\/inputs\/platform_to_agent_sdk_version",
-        "@generated SignedSource<<85cebdc4c4759e78fe0a703f171c26ed>>"
+        "@generated SignedSource<<9cabd11530ecd4bc93e73c8d6024feac>>"
     ],
     "WEDGE400": [
         {
@@ -11,6 +11,12 @@
             "asicSdk": "6.5.29",
             "saiSdk": "10.2.0.0_odp",
             "saiVersion": "1.13.2"
+        },
+        {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
         },
         {
             "rolloutType": "PRODUCTION",
@@ -39,6 +45,12 @@
             "asicSdk": "6.5.29",
             "saiSdk": "10.2.0.0_odp",
             "saiVersion": "1.13.2"
+        },
+        {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
         }
     ],
     "MONTBLANC": [
@@ -203,6 +215,12 @@
             "saiVersion": "1.13.2"
         },
         {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
+        },
+        {
             "rolloutType": "PRODUCTION",
             "asicSdk": "6.5.26"
         }
@@ -351,6 +369,12 @@
             "saiVersion": "1.13.2"
         },
         {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
+        },
+        {
             "rolloutType": "PRODUCTION",
             "asicSdk": "6.5.26"
         }
@@ -361,6 +385,12 @@
             "asicSdk": "6.5.29",
             "saiSdk": "10.2.0.0_odp",
             "saiVersion": "1.13.2"
+        },
+        {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
         },
         {
             "rolloutType": "PRODUCTION",
@@ -375,6 +405,12 @@
             "saiVersion": "1.13.2"
         },
         {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
+        },
+        {
             "rolloutType": "PRODUCTION",
             "asicSdk": "6.5.26"
         }
@@ -387,6 +423,12 @@
             "saiVersion": "1.13.2"
         },
         {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
+        },
+        {
             "rolloutType": "PRODUCTION",
             "asicSdk": "6.5.26"
         }
@@ -397,6 +439,12 @@
             "asicSdk": "6.5.29",
             "saiSdk": "10.2.0.0_odp",
             "saiVersion": "1.13.2"
+        },
+        {
+            "rolloutType": "RELEASE_CANDIDATE",
+            "asicSdk": "6.5.35",
+            "saiSdk": "15.4.0.0_odp",
+            "saiVersion": "1.18.1"
         },
         {
             "rolloutType": "PRODUCTION",
