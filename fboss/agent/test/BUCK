@@ -957,9 +957,11 @@ cpp_library(
     name = "agent_ensemble",
     srcs = [
         "AgentEnsemble.cpp",
+        "AgentEnsembleConfigApplier.cpp",
     ],
     headers = [
         "AgentEnsemble.h",
+        "AgentEnsembleConfigApplier.h",
     ],
     # Need symbols from bcm, sai layers.
     undefined_symbols = True,

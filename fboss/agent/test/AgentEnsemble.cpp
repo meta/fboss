@@ -138,7 +138,7 @@ void AgentEnsemble::setupEnsemble(
     }
     // some platform config may need cold boots. so overwrite the config before
     // creating a switch
-    writeConfig(inputAgentConfig, configFile_);
+    configApplier_->writeConfig(inputAgentConfig, configFile_);
   }
 
   auto agentConf = AgentConfig::fromFile(configFile_);
@@ -356,17 +356,13 @@ void AgentEnsemble::writeConfig(const cfg::SwitchConfig& config) {
 }
 
 void AgentEnsemble::writeConfig(const cfg::AgentConfig& agentConfig) {
-  writeConfig(agentConfig, configFile_);
+  configApplier_->writeConfig(agentConfig, configFile_);
 }
 
 void AgentEnsemble::writeConfig(
     const cfg::AgentConfig& agentConfig,
     const std::string& fileName) {
-  auto newAgentConfig = AgentConfig(
-      agentConfig,
-      apache::thrift::SimpleJSONSerializer::serialize<std::string>(
-          agentConfig));
-  newAgentConfig.dumpConfig(fileName);
+  dumpAgentConfig(agentConfig, fileName);
 }
 
 void AgentEnsemble::overrideConfigFlag(const std::string& fileName) {
@@ -384,7 +380,7 @@ void AgentEnsemble::applyNewConfig(
     bool activate) {
   writeConfig(config);
   if (activate) {
-    getSw()->applyConfig("applying new config", config);
+    configApplier_->activateConfig(*getSw(), config);
   }
 }
 

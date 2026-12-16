@@ -18,6 +18,7 @@
 #include "fboss/agent/SwAgentInitializer.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwSwitchWarmBootHelper.h"
+#include "fboss/agent/test/AgentEnsembleConfigApplier.h"
 #include "fboss/agent/test/LinkStateToggler.h"
 #include "fboss/agent/test/RouteDistributionGenerator.h"
 #include "fboss/agent/test/TestEnsembleIf.h"
@@ -451,6 +452,8 @@ class AgentEnsemble : public TestEnsembleIf {
   std::optional<size_t> maxRequiredInterfacePorts_;
   std::optional<size_t> maxRequiredFabricPorts_;
   std::string configFile_{};
+  std::unique_ptr<AgentEnsembleConfigApplier> configApplier_{
+      std::make_unique<NativeConfigApplier>()};
   std::unique_ptr<LinkStateToggler> linkToggler_;
   cfg::PortLoopbackMode mode_{cfg::PortLoopbackMode::MAC};
   BootType bootType_{BootType::COLD_BOOT};

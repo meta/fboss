@@ -251,6 +251,7 @@ target_link_libraries(test_ensemble_if
 
 add_library(agent_ensemble
   fboss/agent/test/AgentEnsemble.cpp
+  fboss/agent/test/AgentEnsembleConfigApplier.cpp
 )
 
 target_link_libraries(agent_ensemble
