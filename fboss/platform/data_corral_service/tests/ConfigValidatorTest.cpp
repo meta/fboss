@@ -16,6 +16,7 @@ constexpr auto kMeru800bfa = "meru800bfa";
 constexpr auto kMorgan800cc = "morgan800cc";
 constexpr auto kJanga800bic = "janga800bic";
 constexpr auto kTahan800bc = "tahan800bc";
+constexpr auto kM4340nhp = "m4340nhp";
 } // namespace
 
 namespace facebook::fboss::platform::data_corral_service {
@@ -146,6 +147,7 @@ TEST(ConfigValidatorTest, RealConfigsValid) {
   for (const auto& platform :
        {kDarwin,
         kJanga800bic,
+        kM4340nhp,
         kMeru800bfa,
         kMeru800bia,
         kMontblanc,
