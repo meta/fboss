@@ -22,6 +22,14 @@ bool isConnected(FsdbStreamClient::State state) {
 constexpr auto kPublisherId = "fsdb_test_publisher";
 const std::vector<std::string> kPublishRoot{"agent"};
 const uint32_t kGrHoldTimeInSec = 2;
+
+int64_t getGRHoldExpiredCount() {
+  fb303::ThreadCachedServiceData::get()->publishStats();
+  return fb303::ServiceData::get()
+      ->getCounterIfExists(
+          "fsdbPathStateSubscriber_agent.disconnectGRHoldExpired.sum")
+      .value_or(0);
+}
 } // namespace
 template <typename TestParam>
 class FsdbPubSubManagerTest : public ::testing::Test {
@@ -816,6 +824,7 @@ TYPED_TEST(FsdbPubSubManagerGRHoldTest, verifyGRHoldTimeExpiry) {
   // Publish
   this->publish(makeAgentConfig({{"foo", "bar"}}));
   this->assertQueue(statePaths, 1);
+  auto grHoldExpiredBefore = getGRHoldExpiredCount();
   // verify GR hold time expiry
   this->pubSubManager_->removeStateDeltaPublisher(true);
   WITH_RETRIES({
@@ -823,6 +832,7 @@ TYPED_TEST(FsdbPubSubManagerGRHoldTest, verifyGRHoldTimeExpiry) {
         this->getSubscriptionState(),
         SubscriptionState::DISCONNECTED_GR_HOLD_EXPIRED);
   });
+  EXPECT_EQ(getGRHoldExpiredCount(), grHoldExpiredBefore + 1);
 
   // Reset pubsub manager while local vector objects are in scope,
   // since we reference them in state change callbacks
@@ -859,6 +869,7 @@ TYPED_TEST(FsdbPubSubManagerGRHoldTest, verifyResyncWithinGRHoldTime) {
 
 TYPED_TEST(FsdbPubSubManagerGRHoldTest, verifyRHoldTimeExpiryOnInitialConnect) {
   folly::Synchronized<std::vector<OperState>> statePaths;
+  auto grHoldExpiredBefore = getGRHoldExpiredCount();
   // create subscription that will not receive initial sync
   this->addStatePathSubscriptionWithGrHoldTime(
       this->makeOperStateCb(statePaths),
@@ -870,6 +881,7 @@ TYPED_TEST(FsdbPubSubManagerGRHoldTest, verifyRHoldTimeExpiryOnInitialConnect) {
         this->getSubscriptionState(),
         SubscriptionState::DISCONNECTED_GR_HOLD_EXPIRED);
   });
+  EXPECT_EQ(getGRHoldExpiredCount(), grHoldExpiredBefore + 1);
 
   // Reset pubsub manager while local vector objects are in scope,
   // since we reference them in state change callbacks

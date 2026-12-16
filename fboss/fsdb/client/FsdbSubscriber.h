@@ -15,6 +15,7 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
 
 namespace facebook::fboss::fsdb {
 
@@ -212,9 +213,11 @@ class FsdbSubscriber : public FsdbSubscriberBase {
         heartbeatCb_(heartbeatCb),
         staleStateTimer_(
             folly::AsyncTimeout::make(*streamEvb, [this]() noexcept {
-              staleStateTimeoutExpired();
+              grHoldTimerExpired();
             })) {
     if (subscriptionOptions_.grHoldTimeSec_ > 0) {
+      grHoldExpiredEvents_.emplace(
+          getCounterPrefix() + ".disconnectGRHoldExpired", fb303::SUM);
       scheduleStaleStateTimeout();
     }
   }
@@ -387,6 +390,18 @@ class FsdbSubscriber : public FsdbSubscriberBase {
     updateSubscriptionState(SubscriptionState::DISCONNECTED_GR_HOLD_EXPIRED);
   }
 
+  void grHoldTimerExpired() noexcept {
+    if (getSubscriptionState() == SubscriptionState::DISCONNECTED_GR_HOLD) {
+      if (grHoldExpiredEvents_) {
+        grHoldExpiredEvents_->add(1);
+      }
+      STREAM_XLOG(WARNING) << getCounterPrefix() << ": GR hold of "
+                           << subscriptionOptions_.grHoldTimeSec_
+                           << "s expired, subscription disconnected";
+    }
+    staleStateTimeoutExpired();
+  }
+
   const Paths& subscribePaths() const {
     return subscribePaths_;
   }
@@ -432,6 +447,8 @@ class FsdbSubscriber : public FsdbSubscriberBase {
       getCounterPrefix() + ".disconnectGRHold",
       fb303::SUM,
       fb303::RATE};
+  // Registered only for subscriptions with a GR hold time.
+  std::optional<fb303::TimeseriesWrapper> grHoldExpiredEvents_;
   // Set by reconnect(noGR=true) and consumed by handleConnectionState
   // on the next CONNECTED -> DISCONNECTED transition (atomic exchange) to
   // route through DISCONNECTED_GR_HOLD_EXPIRED instead of DISCONNECTED_GR_HOLD.

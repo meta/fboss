@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 DEFINE_int32(
     fsdb_reconnect_ms,
@@ -34,6 +35,14 @@ DEFINE_int32(
     "Chunk timeout in seconds for FSDB Stat streams");
 
 namespace facebook::fboss::fsdb {
+namespace {
+constexpr auto kConnectErrorLogInterval = std::chrono::seconds(60);
+
+std::string_view streamPhase(bool streamEstablished) {
+  return streamEstablished ? "established" : "connect";
+}
+} // namespace
+
 FsdbStreamClient::FsdbStreamClient(
     const std::string& clientId,
     folly::EventBase* streamEvb,
@@ -91,9 +100,13 @@ folly::coro::Task<void> FsdbStreamClient::serviceLoopWrapper() {
     STREAM_XLOG(INFO) << "Service loop done";
     serviceLoopRunning_.store(false);
   };
+  const auto generation = serviceLoopGeneration_;
+  bool streamEstablished = false;
   try {
     auto stream = co_await setupStream();
     setState(State::CONNECTED);
+    streamEstablished = true;
+    consecutiveConnectErrors_ = 0;
     co_await serveStream(std::move(stream));
   } catch (const folly::OperationCancelled&) {
     STREAM_XLOG(DBG2) << "Service loop cancelled";
@@ -103,33 +116,73 @@ folly::coro::Task<void> FsdbStreamClient::serviceLoopWrapper() {
       STREAM_XLOG(INFO)
           << "Service loop exited with FsdbClientGRDisconnectException";
     } else {
-      STREAM_XLOG(ERR)
-          << "Service loop exited with unknown exception, mark DISCONNECTED: "
-          << ex.getMessage();
+      STREAM_XLOG(ERR) << "Disconnected: reason=DISCONNECTED, phase="
+                       << streamPhase(streamEstablished)
+                       << ", SinkThrew: " << ex.getMessage();
       setStateDisconnectedWithReason(FsdbErrorCode::DISCONNECTED);
     }
   } catch (const FsdbException& ef) {
-    STREAM_XLOG(ERR) << "FsdbException: "
+    STREAM_XLOG(ERR) << "Disconnected: reason="
                      << apache::thrift::util::enumNameSafe(
                             folly::copy(ef.errorCode().value()))
-                     << ": " << ef.message().value();
+                     << ", phase=" << streamPhase(streamEstablished)
+                     << ", FsdbException: " << ef.message().value();
     setStateDisconnectedWithReason(ef.errorCode().value());
   } catch (const apache::thrift::transport::TTransportException& et) {
-    FsdbErrorCode disconnectReason = FsdbErrorCode::CLIENT_TRANSPORT_EXCEPTION;
-    if (et.getType() ==
-        apache::thrift::transport::TTransportException::
-            TTransportExceptionType::TIMED_OUT) {
-      disconnectReason = FsdbErrorCode::CLIENT_CHUNK_TIMEOUT;
-    }
-    setStateDisconnectedWithReason(disconnectReason);
+    onTransportError(
+        et, streamEstablished, generation != serviceLoopGeneration_);
   } catch (const std::exception& ex) {
-    STREAM_XLOG(ERR) << "Unknown error: " << folly::exceptionStr(ex);
+    STREAM_XLOG(ERR) << "Disconnected: reason=DISCONNECTED, phase="
+                     << streamPhase(streamEstablished)
+                     << ", error: " << folly::exceptionStr(ex);
     setStateDisconnectedWithReason(FsdbErrorCode::DISCONNECTED);
   }
   notifyGracefulServiceLoopCompletion();
   co_return;
 }
 #endif
+
+void FsdbStreamClient::onTransportError(
+    const apache::thrift::transport::TTransportException& ex,
+    bool streamEstablished,
+    bool staleLoop) {
+  auto reason = ex.getType() ==
+          apache::thrift::transport::TTransportException::
+              TTransportExceptionType::TIMED_OUT
+      ? FsdbErrorCode::CLIENT_CHUNK_TIMEOUT
+      : FsdbErrorCode::CLIENT_TRANSPORT_EXCEPTION;
+  auto reasonStr = apache::thrift::util::enumNameSafe(reason);
+  if (staleLoop) {
+    // reconnect() already set the state and reason; a replacement loop may be
+    // running.
+    STREAM_XLOG(DBG2) << "Service loop replaced by reconnect exited, phase="
+                      << streamPhase(streamEstablished)
+                      << ", TTransportException: " << ex.what();
+    return;
+  }
+  if (streamEstablished) {
+    if (reason == FsdbErrorCode::CLIENT_TRANSPORT_EXCEPTION) {
+      disconnectReasonStreamTransportError_.add(1);
+    }
+    STREAM_XLOG(WARNING) << "Disconnected: reason=" << reasonStr
+                         << ", phase=" << streamPhase(streamEstablished)
+                         << ", TTransportException: " << ex.what();
+  } else {
+    disconnectReasonConnectError_.add(1);
+    // Retries run on every backoff tick while the server is unreachable.
+    auto now = std::chrono::steady_clock::now();
+    if (consecutiveConnectErrors_++ == 0 ||
+        now - lastConnectErrorLogTime_ >= kConnectErrorLogInterval) {
+      lastConnectErrorLogTime_ = now;
+      STREAM_XLOG(WARNING) << "Disconnected: reason=" << reasonStr
+                           << ", phase=" << streamPhase(streamEstablished)
+                           << ", consecutiveConnectErrors="
+                           << consecutiveConnectErrors_
+                           << ", TTransportException: " << ex.what();
+    }
+  }
+  setStateDisconnectedWithReason(reason);
+}
 
 void FsdbStreamClient::reconnect(bool noGR) {
   STREAM_XLOG(INFO) << "Forced reconnect requested (noGR="
@@ -141,6 +194,7 @@ void FsdbStreamClient::reconnect(bool noGR) {
     if (getState() != State::CONNECTED && getState() != State::CONNECTING) {
       return;
     }
+    ++serviceLoopGeneration_;
     setStateDisconnectedWithReason(FsdbErrorCode::USER_REQUESTED_RECONNECT);
     resetClient();
     // Trigger an immediate reconnect attempt instead of waiting for the

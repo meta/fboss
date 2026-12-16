@@ -20,6 +20,7 @@
 #include <thrift/lib/cpp2/async/Sink.h>
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -123,6 +124,10 @@ class FsdbStreamClient : public ReconnectingThriftClient {
   void resetClient() override;
   void connectToServer(const utils::ConnectionOptions& options) override;
   void timeoutExpired() noexcept;
+  void onTransportError(
+      const apache::thrift::transport::TTransportException& ex,
+      bool streamEstablished,
+      bool staleLoop);
 
 #if FOLLY_HAS_COROUTINES
   folly::coro::Task<void> serviceLoopWrapper() override;
@@ -189,6 +194,12 @@ class FsdbStreamClient : public ReconnectingThriftClient {
   std::atomic<bool> serviceLoopRunning_{false};
   const bool isStats_;
   apache::thrift::RpcOptions rpcOptions_;
+  // Accessed only on streamEvb_, to rate limit connect error logs.
+  uint64_t consecutiveConnectErrors_{0};
+  std::chrono::steady_clock::time_point lastConnectErrorLogTime_;
+  // Accessed only on streamEvb_. Bumped by reconnect() so the replaced
+  // service loop's exit is not reported as a stream error.
+  uint64_t serviceLoopGeneration_{0};
   // counters for various disconnect reasons
   fb303::TimeseriesWrapper disconnectReasonChunkTimeout_{
       getCounterPrefix() + ".disconnectReason.chunkTimeout",
@@ -202,6 +213,13 @@ class FsdbStreamClient : public ReconnectingThriftClient {
       getCounterPrefix() + ".disconnectReason.transportError",
       fb303::SUM,
       fb303::RATE};
+  // Split of transport errors by whether the stream was established
+  fb303::TimeseriesWrapper disconnectReasonConnectError_{
+      getCounterPrefix() + ".disconnectReason.connectError",
+      fb303::SUM};
+  fb303::TimeseriesWrapper disconnectReasonStreamTransportError_{
+      getCounterPrefix() + ".disconnectReason.streamTransportError",
+      fb303::SUM};
   fb303::TimeseriesWrapper disconnectReasonUserRequested_{
       getCounterPrefix() + ".disconnectReason.userRequested",
       fb303::SUM,

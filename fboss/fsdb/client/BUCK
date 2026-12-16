@@ -58,7 +58,6 @@ cpp_library(
         "FsdbSubscriber.h",
     ],
     deps = [
-        "fbsource//xplat/folly/coro:invoke",
         "fbsource//xplat/folly/coro:sleep",
         "fbsource//xplat/folly/coro:task",
         "//fboss/fsdb/if:fsdb-cpp2-services",
