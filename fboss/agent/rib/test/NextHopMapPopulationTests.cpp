@@ -2441,6 +2441,12 @@ TEST_F(NextHopMapPopulationTest, DropInlineNextHopsOffFwdAndClientEntries) {
   gflags::FlagSaver flagSaver;
   FLAGS_resolve_nexthops_from_id = true;
   FLAGS_drop_inline_nexthops_with_id = true;
+  // Recreate the switch so the interface routes are also resolved with the
+  // flag on.
+  handle_.reset();
+  auto config = initialConfig();
+  handle_ = createTestHandle(&config);
+  sw_ = handle_->getSw();
 
   auto updater = sw_->getRouteUpdater();
   addV4RouteForClient(
@@ -2492,6 +2498,50 @@ TEST_F(NextHopMapPopulationTest, InlineNextHopsRetainedWithoutDropFlag) {
   ASSERT_NE(route, nullptr);
   EXPECT_EQ(
       route->getForwardInfo().getNextHopSet(), resolvedNextHopsVia1And2());
+}
+
+// With inline nexthops dropped, the consistency checker passes on a FIB with
+// every route type and fails once an ID no longer resolves from the state.
+TEST_F(NextHopMapPopulationTest, ConsistencyCheckAfterInlineDropped) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_resolve_nexthops_from_id = true;
+  FLAGS_drop_inline_nexthops_with_id = true;
+  handle_.reset();
+  auto config = initialConfig();
+  // Narrow enough that the 50:51 route below gets a distinct normalized set.
+  config.switchSettings()->ecmpWidth() = 64;
+  handle_ = createTestHandle(&config);
+  sw_ = handle_->getSw();
+
+  // ECMP, single, overlapping, weighted, DROP and TO_CPU routes (v4 and v6),
+  // one prefix with two clients, and one route that needs normalizing.
+  const ClientID kClientB = ClientID(1002);
+  auto updater = sw_->getRouteUpdater();
+  addStandardTestRoutes(updater);
+  addV4RouteForClient(updater, kClientA, "10.7.0.0/24", {"1.1.1.10"});
+  addV4RouteForClient(updater, kClientB, "10.7.0.0/24", {"2.2.2.10"});
+  addV4Route(updater, "10.8.0.0/24", {"1.1.1.10", "2.2.2.10"}, {50, 51});
+  updater.program();
+
+  auto weighted =
+      getFibInfo()->getFibContainerIf(kRid0)->getFibV4()->exactMatch(
+          makePrefixV4("10.8.0.0/24"));
+  ASSERT_NE(weighted, nullptr);
+  auto normalizedId =
+      weighted->getForwardInfo().getNormalizedResolvedNextHopSetID();
+  ASSERT_TRUE(normalizedId.has_value());
+  ASSERT_NE(normalizedId, weighted->getForwardInfo().getResolvedNextHopSetID());
+
+  auto manager = sw_->getRib()->getNextHopIDManagerCopy();
+  SwitchStateNextHopIdUpdater checker(manager.get());
+  auto state = sw_->getState();
+  EXPECT_TRUE(checker.verifyNextHopIdConsistency(state));
+
+  auto fibInfo = getFibInfo()->modify(&state);
+  auto setMap = fibInfo->getIdToNextHopIdSetMap()->clone();
+  setMap->removeNextHopIdSet(static_cast<NextHopSetId>(*normalizedId));
+  fibInfo->setIdToNextHopIdSetMap(setMap);
+  EXPECT_FALSE(checker.verifyNextHopIdConsistency(state));
 }
 
 } // namespace facebook::fboss
