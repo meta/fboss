@@ -81,6 +81,7 @@ cpp_library(
     ],
     exported_deps = [
         "fbsource//third-party/re2:re2",
+        "fbsource//xplat/folly:function",
         "fbsource//xplat/folly:synchronized",
         "fbsource//xplat/folly/container:f14_hash",
         "fbsource//xplat/folly/io/async:scoped_event_base_thread",

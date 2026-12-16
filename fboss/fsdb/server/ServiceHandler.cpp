@@ -1229,25 +1229,34 @@ int64_t ServiceHandler::computeExpectedSubscription(
 
 ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
     OperSubscriberInfo info,
-    bool forceSubscribe) {
-  if (info.subscriberId()->empty()) {
-    XLOG(WARN) << "FSDB rejected subscriber: EMPTY_SUBSCRIBER_ID isStats="
-               << *info.isStats();
-    throw Utils::createFsdbException(
-        FsdbErrorCode::EMPTY_SUBSCRIBER_ID, "Subscriber Id must not be empty");
+    bool forceSubscribe,
+    folly::FunctionRef<void()> validateRequest) {
+  try {
+    validateRequest();
+    if (info.subscriberId()->empty()) {
+      XLOG(WARN) << "FSDB rejected subscriber: EMPTY_SUBSCRIBER_ID isStats="
+                 << *info.isStats();
+      throw Utils::createFsdbException(
+          FsdbErrorCode::EMPTY_SUBSCRIBER_ID,
+          "Subscriber Id must not be empty");
+    }
+    XLOG(INFO) << "Registering subscription " << *info.subscriberId()
+               << " uid=" << info.subscriptionUid().value_or(-1)
+               << " peer=" << info.peerAddress().value_or("");
+    bool hasRawPath = info.path() && !info.path()->raw()->empty();
+    bool hasExtendedPath =
+        info.extendedPaths() && !info.extendedPaths()->empty();
+    bool hasMultiPaths = info.paths() && !info.paths()->empty();
+    validateSubscriptionPermissions(
+        *info.subscriberId(),
+        *info.type(),
+        *info.isStats(),
+        hasRawPath || hasMultiPaths,
+        hasExtendedPath);
+  } catch (const std::exception& ex) {
+    recordRejectedSubscription(info, ex, std::nullopt);
+    throw;
   }
-  XLOG(INFO) << "Registering subscription " << *info.subscriberId()
-             << " uid=" << info.subscriptionUid().value_or(-1)
-             << " peer=" << info.peerAddress().value_or("");
-  bool hasRawPath = info.path() && !info.path()->raw()->empty();
-  bool hasExtendedPath = info.extendedPaths() && !info.extendedPaths()->empty();
-  bool hasMultiPaths = info.paths() && !info.paths()->empty();
-  validateSubscriptionPermissions(
-      *info.subscriberId(),
-      *info.type(),
-      *info.isStats(),
-      hasRawPath || hasMultiPaths,
-      hasExtendedPath);
   auto key = ClientKey(
       *info.subscriberId(),
       buildPathUnion(info),
@@ -1271,13 +1280,14 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
   int numSubsForClient{0};
   int64_t registeredAt{0};
   SubscribeSteadyTimes steadyTimes{.requestRead = requestReadSteady()};
-  activeSubscriptions_.withWLock([this,
-                                  &key,
+  std::optional<OperSubscriberInfo> conflicting;
+  activeSubscriptions_.withWLock([&key,
                                   &info,
                                   &storedInfo,
                                   &numSubsForClient,
                                   &registeredAt,
                                   &steadyTimes,
+                                  &conflicting,
                                   forceRegisterNewSubscription](
                                      auto& activeSubscriptions) {
     registeredAt = getCurrentTimeMs();
@@ -1301,15 +1311,8 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
       subs.emplace_back(std::move(storedInfo));
       auto resp = activeSubscriptions.insert({std::move(key), std::move(subs)});
       if (!resp.second) {
-        XLOG(WARN)
-            << "FSDB rejected subscriber: ID_ALREADY_EXISTS subscriberId="
-            << *info.subscriberId() << " isStats=" << *info.isStats()
-            << " peer=" << info.peerAddress().value_or("");
-        num_subscriber_dup_id_rejects_.addValue(1);
-        throw Utils::createFsdbException(
-            FsdbErrorCode::ID_ALREADY_EXISTS,
-            "Dup subscriber id: ",
-            *info.subscriberId());
+        conflicting = resp.first->second.front();
+        return;
       }
     }
     // check for existing subs by same SubscriberId
@@ -1321,9 +1324,134 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
       }
     }
   });
+  if (conflicting) {
+    XLOG(WARN) << "FSDB rejected subscriber: ID_ALREADY_EXISTS subscriberId="
+               << *info.subscriberId() << " isStats=" << *info.isStats()
+               << " peer=" << info.peerAddress().value_or("")
+               << " existingUid=" << conflicting->subscriptionUid().value_or(-1)
+               << " existingPeer=" << conflicting->peerAddress().value_or("")
+               << " existingRegisteredAt="
+               << conflicting->registeredAt().value_or(0);
+    num_subscriber_dup_id_rejects_.addValue(1);
+    auto ex = Utils::createFsdbException(
+        FsdbErrorCode::ID_ALREADY_EXISTS,
+        "Dup subscriber id: ",
+        *info.subscriberId());
+    recordRejectedSubscription(info, ex, std::move(conflicting));
+    throw ex;
+  }
   info.registeredAt() = registeredAt;
   updateSubscriptionCounters(info, true, (numSubsForClient == 1));
   return SubscriptionCleanup(this, std::move(info), steadyTimes);
+}
+
+namespace {
+
+// Path bytes kept per rejected request, and per conflicting holder, in history.
+constexpr size_t kMaxRejectedPathBytes = 2048;
+// Charged per path and per path element, so many empty paths count too.
+constexpr size_t kPathEntryOverheadBytes = 16;
+constexpr size_t kMaxRejectedMessageBytes = 512;
+constexpr size_t kMaxRejectedIdBytes = 256;
+
+size_t pathBytes(const std::vector<std::string>& path) {
+  size_t bytes = kPathEntryOverheadBytes;
+  for (const auto& elem : path) {
+    bytes += kPathEntryOverheadBytes + elem.size();
+  }
+  return bytes;
+}
+
+size_t pathBytes(const ExtendedOperPath& path) {
+  size_t bytes = kPathEntryOverheadBytes;
+  for (const auto& elem : *path.path()) {
+    bytes += kPathEntryOverheadBytes;
+    if (auto raw = elem.raw()) {
+      bytes += raw->size();
+    } else if (auto regex = elem.regex()) {
+      bytes += regex->size();
+    }
+  }
+  return bytes;
+}
+
+// A new string of at most maxBytes from the start of msg, not splitting a
+// UTF-8 character.
+std::string truncateUtf8(std::string_view msg, size_t maxBytes) {
+  if (msg.size() <= maxBytes) {
+    return std::string(msg);
+  }
+  size_t cut = maxBytes;
+  while (cut > 0 && (static_cast<unsigned char>(msg[cut]) & 0xC0) == 0x80) {
+    --cut;
+  }
+  return std::string(msg.substr(0, cut));
+}
+
+// Drops all of info's paths if they exceed kMaxRejectedPathBytes; returns how
+// many were dropped.
+int32_t dropLargePaths(OperSubscriberInfo& info) {
+  size_t bytes = 0;
+  int32_t count = 0;
+  if (info.path()) {
+    bytes += pathBytes(*info.path()->raw());
+    ++count;
+  }
+  if (info.paths()) {
+    for (const auto& [_, path] : *info.paths()) {
+      bytes += pathBytes(*path.path());
+      ++count;
+    }
+  }
+  if (info.extendedPaths()) {
+    for (const auto& path : *info.extendedPaths()) {
+      bytes += pathBytes(path);
+      ++count;
+    }
+  }
+  if (bytes <= kMaxRejectedPathBytes) {
+    return 0;
+  }
+  info.path().reset();
+  info.paths().reset();
+  info.extendedPaths().reset();
+  return count;
+}
+
+} // namespace
+
+void ServiceHandler::recordRejectedSubscription(
+    const OperSubscriberInfo& info,
+    const std::exception& ex,
+    std::optional<OperSubscriberInfo> conflicting) {
+  subscriptionEndCounters_[static_cast<size_t>(SubscriptionEndReason::REJECTED)]
+      ->addValue(1);
+  OperSubscriptionEndInfo endInfo;
+  endInfo.info() = info;
+  endInfo.info()->subscriberId() =
+      truncateUtf8(*info.subscriberId(), kMaxRejectedIdBytes);
+  endInfo.endedAt() = getCurrentTimeMs();
+  endInfo.endReason() = SubscriptionEndReason::REJECTED;
+  if (const auto* fsdbEx = dynamic_cast<const FsdbException*>(&ex)) {
+    endInfo.errorCode() =
+        apache::thrift::util::enumNameSafe(*fsdbEx->errorCode());
+    endInfo.errorMessage() =
+        truncateUtf8(*fsdbEx->message(), kMaxRejectedMessageBytes);
+  } else {
+    endInfo.errorMessage() = truncateUtf8(ex.what(), kMaxRejectedMessageBytes);
+  }
+  auto omittedPaths = dropLargePaths(*endInfo.info());
+  if (conflicting) {
+    conflicting->configKey().reset();
+    conflicting->subscriberId() =
+        truncateUtf8(*conflicting->subscriberId(), kMaxRejectedIdBytes);
+    omittedPaths += dropLargePaths(*conflicting);
+    endInfo.conflictingSubscription() = std::move(*conflicting);
+  }
+  if (omittedPaths > 0) {
+    endInfo.omittedPathCount() = omittedPaths;
+  }
+  addToSubscriptionHistory(std::move(endInfo));
 }
 
 void ServiceHandler::recordSubscriptionEnd(
@@ -1502,7 +1630,6 @@ ServiceHandler::co_subscribeOperStatePath(
     std::unique_ptr<OperSubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
-  PathValidator::validateStatePath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
       *request,
@@ -1512,7 +1639,9 @@ ServiceHandler::co_subscribeOperStatePath(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateStatePath(*request->path()->raw());
+      });
 
   co_return {
       {},
@@ -1545,7 +1674,6 @@ ServiceHandler::co_subscribeOperStatsPath(
     std::unique_ptr<OperSubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
-  PathValidator::validateStatsPath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
       *request,
@@ -1555,7 +1683,9 @@ ServiceHandler::co_subscribeOperStatsPath(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateStatsPath(*request->path()->raw());
+      });
 
   co_return {
       {},
@@ -1632,7 +1762,6 @@ ServiceHandler::co_subscribeOperStateDelta(
     std::unique_ptr<OperSubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
-  PathValidator::validateStatePath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
       *request,
@@ -1642,7 +1771,9 @@ ServiceHandler::co_subscribeOperStateDelta(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateStatePath(*request->path()->raw());
+      });
   auto endState = cleanupSubscriber.endState();
   auto registeredInfo = cleanupSubscriber.info();
   auto steadyTimes = cleanupSubscriber.steadyTimes();
@@ -1681,8 +1812,6 @@ ServiceHandler::co_subscribeOperStatePathExtended(
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  PathValidator::validateExtendedStatePaths(*request->paths());
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::PATH,
@@ -1691,7 +1820,9 @@ ServiceHandler::co_subscribeOperStatePathExtended(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateExtendedStatePaths(*request->paths());
+      });
 
   co_return {
       {},
@@ -1732,8 +1863,6 @@ ServiceHandler::co_subscribeOperStateDeltaExtended(
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  PathValidator::validateExtendedStatePaths(*request->paths());
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::DELTA,
@@ -1742,7 +1871,9 @@ ServiceHandler::co_subscribeOperStateDeltaExtended(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateExtendedStatePaths(*request->paths());
+      });
   auto endState = cleanupSubscriber.endState();
   auto registeredInfo = cleanupSubscriber.info();
   auto steadyTimes = cleanupSubscriber.steadyTimes();
@@ -1786,7 +1917,6 @@ ServiceHandler::co_subscribeOperStatsDelta(
     std::unique_ptr<OperSubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
-  PathValidator::validateStatsPath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
       *request,
@@ -1796,7 +1926,9 @@ ServiceHandler::co_subscribeOperStatsDelta(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateStatsPath(*request->path()->raw());
+      });
   auto endState = cleanupSubscriber.endState();
   auto registeredInfo = cleanupSubscriber.info();
   auto steadyTimes = cleanupSubscriber.steadyTimes();
@@ -1835,8 +1967,6 @@ ServiceHandler::co_subscribeOperStatsPathExtended(
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  PathValidator::validateExtendedStatsPaths(*request->paths());
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::PATH,
@@ -1845,7 +1975,9 @@ ServiceHandler::co_subscribeOperStatsPathExtended(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateExtendedStatsPaths(*request->paths());
+      });
 
   co_return {
       {},
@@ -1886,8 +2018,6 @@ ServiceHandler::co_subscribeOperStatsDeltaExtended(
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  PathValidator::validateExtendedStatsPaths(*request->paths());
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::DELTA,
@@ -1896,7 +2026,9 @@ ServiceHandler::co_subscribeOperStatsDeltaExtended(
       receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        PathValidator::validateExtendedStatsPaths(*request->paths());
+      });
   auto endState = cleanupSubscriber.endState();
   auto registeredInfo = cleanupSubscriber.info();
   auto steadyTimes = cleanupSubscriber.steadyTimes();
@@ -1941,26 +2073,6 @@ ServiceHandler::co_subscribeState(std::unique_ptr<SubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  if (!request->extPaths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeState: INVALID_REQUEST (ExtendedPaths) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "Invalid Subscription request with ExtendedPaths from: ",
-        clientIdToString(*request->clientId()));
-  } else if (request->paths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeState: INVALID_REQUEST (empty Paths) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "Request without Paths from: ",
-        clientIdToString(*request->clientId()));
-  } else {
-    validatePaths(*request->paths(), false);
-  }
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::PATCH,
@@ -1970,7 +2082,27 @@ ServiceHandler::co_subscribeState(std::unique_ptr<SubRequest> request) {
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        if (!request->extPaths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeState: INVALID_REQUEST (ExtendedPaths) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "Invalid Subscription request with ExtendedPaths from: ",
+              clientIdToString(*request->clientId()));
+        } else if (request->paths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeState: INVALID_REQUEST (empty Paths) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "Request without Paths from: ",
+              clientIdToString(*request->clientId()));
+        } else {
+          validatePaths(*request->paths(), false);
+        }
+      });
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(
         std::move(request), false, std::move(subId));
@@ -1987,26 +2119,6 @@ ServiceHandler::co_subscribeStats(std::unique_ptr<SubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  if (!request->extPaths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeStats: INVALID_REQUEST (ExtendedPaths) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "Invalid Subscription request with ExtendedPaths from: ",
-        clientIdToString(*request->clientId()));
-  } else if (request->paths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeStats: INVALID_REQUEST (empty Paths) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "Request without Paths from: ",
-        clientIdToString(*request->clientId()));
-  } else {
-    validatePaths(*request->paths(), true);
-  }
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::PATCH,
@@ -2016,7 +2128,27 @@ ServiceHandler::co_subscribeStats(std::unique_ptr<SubRequest> request) {
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        if (!request->extPaths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeStats: INVALID_REQUEST (ExtendedPaths) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "Invalid Subscription request with ExtendedPaths from: ",
+              clientIdToString(*request->clientId()));
+        } else if (request->paths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeStats: INVALID_REQUEST (empty Paths) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "Request without Paths from: ",
+              clientIdToString(*request->clientId()));
+        } else {
+          validatePaths(*request->paths(), true);
+        }
+      });
 
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(std::move(request), true, std::move(subId));
@@ -2033,28 +2165,6 @@ ServiceHandler::co_subscribeStateExtended(std::unique_ptr<SubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  if (request->extPaths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeStateExtended: INVALID_REQUEST (no ExtendedPaths) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "subscribeStateExtended request without ExtendedPaths from: ",
-        clientIdToString(*request->clientId()));
-  } else if (!request->paths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeStateExtended: INVALID_REQUEST (Paths present) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "subscribeStateExtended request with Paths from: ",
-        clientIdToString(*request->clientId()));
-  }
-
-  for (const auto& kv : *request->extPaths()) {
-    PathValidator::validateExtendedStatePath(kv.second);
-  }
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::PATCH,
@@ -2064,7 +2174,29 @@ ServiceHandler::co_subscribeStateExtended(std::unique_ptr<SubRequest> request) {
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        if (request->extPaths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeStateExtended: INVALID_REQUEST (no ExtendedPaths) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "subscribeStateExtended request without ExtendedPaths from: ",
+              clientIdToString(*request->clientId()));
+        } else if (!request->paths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeStateExtended: INVALID_REQUEST (Paths present) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "subscribeStateExtended request with Paths from: ",
+              clientIdToString(*request->clientId()));
+        }
+
+        for (const auto& kv : *request->extPaths()) {
+          PathValidator::validateExtendedStatePath(kv.second);
+        }
+      });
 
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(
@@ -2082,28 +2214,6 @@ ServiceHandler::co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) {
   const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
-  if (request->extPaths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeStatsExtended: INVALID_REQUEST (no ExtendedPaths) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "subscribeStatsExtended request without ExtendedPaths from: ",
-        clientIdToString(*request->clientId()));
-  } else if (!request->paths()->empty()) {
-    XLOG(WARN)
-        << "FSDB rejected subscribeStatsExtended: INVALID_REQUEST (Paths present) clientId="
-        << clientIdToString(*request->clientId());
-    throw Utils::createFsdbException(
-        FsdbErrorCode::INVALID_REQUEST,
-        "subscribeStatsExtended request with Paths from: ",
-        clientIdToString(*request->clientId()));
-  }
-
-  for (const auto& kv : *request->extPaths()) {
-    PathValidator::validateExtendedStatsPath(kv.second);
-  }
-
   auto subscriberInfo = makeSubscriberInfo(
       *request,
       PubSubType::PATCH,
@@ -2113,7 +2223,29 @@ ServiceHandler::co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) {
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
-      std::move(subscriberInfo), *request->forceSubscribe());
+      std::move(subscriberInfo), *request->forceSubscribe(), [&] {
+        if (request->extPaths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeStatsExtended: INVALID_REQUEST (no ExtendedPaths) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "subscribeStatsExtended request without ExtendedPaths from: ",
+              clientIdToString(*request->clientId()));
+        } else if (!request->paths()->empty()) {
+          XLOG(WARN)
+              << "FSDB rejected subscribeStatsExtended: INVALID_REQUEST (Paths present) clientId="
+              << clientIdToString(*request->clientId());
+          throw Utils::createFsdbException(
+              FsdbErrorCode::INVALID_REQUEST,
+              "subscribeStatsExtended request with Paths from: ",
+              clientIdToString(*request->clientId()));
+        }
+
+        for (const auto& kv : *request->extPaths()) {
+          PathValidator::validateExtendedStatsPath(kv.second);
+        }
+      });
 
   auto streamReader = folly::makeTryWith([&] {
     return makePatchStreamGenerator(std::move(request), true, std::move(subId));

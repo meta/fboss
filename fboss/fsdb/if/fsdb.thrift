@@ -93,6 +93,8 @@ enum SubscriptionEndReason {
   PUBLISHERS_GONE = 4,
   // Any other error.
   ERROR = 5,
+  // Subscribe request rejected before the subscription was registered.
+  REJECTED = 6,
 }
 
 // A subscription that has ended, as kept in the server's recent-ends history.
@@ -106,6 +108,11 @@ struct OperSubscriptionEndInfo {
   4: optional string errorCode;
   // Exception message, when the stream ended with an exception
   5: optional string errorMessage;
+  // For an ID_ALREADY_EXISTS rejection, the subscription holding the ID
+  6: optional OperSubscriberInfo conflictingSubscription;
+  // Paths dropped from a REJECTED row's info and conflictingSubscription to
+  // bound the history's memory
+  7: optional i32 omittedPathCount;
 }
 
 @cpp.Type{template = "folly::F14FastMap"}

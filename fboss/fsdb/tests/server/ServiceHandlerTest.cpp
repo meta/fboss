@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <latch>
 #include <optional>
+#include <string_view>
 #include <thread>
 
 #include "fboss/fsdb/common/Utils.h"
@@ -131,6 +132,29 @@ folly::coro::Task<void> publishTwoStateDeltas(
           publishSecond, done, std::move(first), std::move(second)));
 }
 
+// Whether s is well-formed UTF-8 (lead and continuation bytes only).
+bool isValidUtf8(std::string_view s) {
+  size_t i = 0;
+  while (i < s.size()) {
+    auto c = static_cast<unsigned char>(s[i]);
+    size_t len = c < 0x80  ? 1
+        : (c >> 5) == 0x6  ? 2
+        : (c >> 4) == 0xE  ? 3
+        : (c >> 3) == 0x1E ? 4
+                           : 0;
+    if (len == 0 || i + len > s.size()) {
+      return false;
+    }
+    for (size_t j = 1; j < len; ++j) {
+      if ((static_cast<unsigned char>(s[i + j]) & 0xC0) != 0x80) {
+        return false;
+      }
+    }
+    i += len;
+  }
+  return true;
+}
+
 class ServiceHandlerTest : public ::testing::Test {
  public:
   void SetUp() override {
@@ -193,6 +217,17 @@ class ServiceHandlerTest : public ::testing::Test {
             fsdb_common_constants::kFsdbServiceHandlerNativeStatsPrefix(),
             name,
             ".sum"));
+  }
+
+  // Current value of an fsdb.handler counter, 0 before it is first set.
+  int64_t getHandlerCounter(const std::string& name) const {
+    fb303::ThreadCachedServiceData::get()->publishStats();
+    return fb303::ServiceData::get()
+        ->getCounterIfExists(
+            folly::to<std::string>(
+                fsdb_common_constants::kFsdbServiceHandlerNativeStatsPrefix(),
+                name))
+        .value_or(0);
   }
 
   std::map<SubscriptionEndReason, int64_t> getSubscriptionEndSums() const {
@@ -389,8 +424,9 @@ TEST_F(ServiceHandlerTest, subscriberDupIdRejectCounted) {
       client->sync_subscribeState(createPatchRequest("dup-sub")),
       fsdb::FsdbException);
   EXPECT_EQ(getHandlerSum("subscriber_dup_id_rejects"), before + 1);
-  // A rejected subscribe never registers, so it does not count as an end.
-  EXPECT_EQ(getSubscriptionEndSums(), endsBefore);
+  auto expectedEnds = endsBefore;
+  expectedEnds[SubscriptionEndReason::REJECTED] += 1;
+  EXPECT_EQ(getSubscriptionEndSums(), expectedEnds);
 }
 
 TEST_F(ServiceHandlerTest, clientCancelEndsSubscriptionClientCancelled) {
@@ -589,6 +625,218 @@ TEST_F(ServiceHandlerTest, subscribeTimelineRecordedAndLoggedOnce) {
   EXPECT_GT(info.initialSyncCompletedAt().value_or(0), 0);
 }
 
+TEST_F(ServiceHandlerTest, dupIdRejectKeptInHistoryWithHolder) {
+  ScopedLogCapture logs;
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto sub = client->sync_subscribeState(createPatchRequest("dup-holder"));
+  auto active = fsdb_->serviceHandler().getActiveSubscriptions();
+  ASSERT_EQ(active.size(), 1);
+  const auto holder = active.begin()->second.at(0);
+  auto numSubscriptions = getHandlerCounter("num_subscriptions");
+
+  EXPECT_THROW(
+      client->sync_subscribeState(createPatchRequest("dup-holder")),
+      fsdb::FsdbException);
+
+  EXPECT_EQ(getHandlerCounter("num_subscriptions"), numSubscriptions);
+  auto warns = logs.find(
+      "FSDB rejected subscriber: ID_ALREADY_EXISTS subscriberId=dup-holder ");
+  ASSERT_EQ(warns.size(), 1);
+  EXPECT_NE(
+      warns[0].find(fmt::format(" existingUid={} ", *holder.subscriptionUid())),
+      std::string::npos)
+      << warns[0];
+  EXPECT_NE(
+      warns[0].find(fmt::format(" existingPeer={} ", *holder.peerAddress())),
+      std::string::npos)
+      << warns[0];
+  EXPECT_TRUE(
+      warns[0].ends_with(
+          fmt::format(" existingRegisteredAt={}", *holder.registeredAt())))
+      << warns[0];
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 1);
+  const auto& end = ends[0];
+  EXPECT_EQ(*end.endReason(), SubscriptionEndReason::REJECTED);
+  EXPECT_EQ(end.errorCode().value_or(""), "ID_ALREADY_EXISTS");
+  const auto& info = *end.info();
+  EXPECT_EQ(*info.subscriberId(), "dup-holder");
+  EXPECT_NE(info.subscriptionUid(), holder.subscriptionUid());
+  EXPECT_TRUE(info.peerAddress().value_or("").starts_with("[::1]:"));
+  EXPECT_TRUE(info.requestReceivedAt().has_value());
+  EXPECT_FALSE(info.registeredAt().has_value());
+  EXPECT_EQ(info.paths(), holder.paths());
+  EXPECT_FALSE(end.omittedPathCount().has_value());
+  ASSERT_TRUE(end.conflictingSubscription().has_value());
+  const auto& conflicting = *end.conflictingSubscription();
+  EXPECT_EQ(conflicting.subscriptionUid(), holder.subscriptionUid());
+  EXPECT_EQ(conflicting.peerAddress(), holder.peerAddress());
+  EXPECT_EQ(conflicting.registeredAt(), holder.registeredAt());
+  EXPECT_FALSE(conflicting.configKey().has_value());
+}
+
+TEST_F(ServiceHandlerTest, invalidSubscribeRequestsKeptInHistory) {
+  auto numSubscriptions = getHandlerCounter("num_subscriptions");
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto noPaths = createPatchRequest("no-paths");
+  noPaths.paths()->clear();
+  EXPECT_THROW(client->sync_subscribeState(noPaths), fsdb::FsdbException);
+  auto emptyPath = createRequest("empty-path");
+  emptyPath.path()->raw()->clear();
+  EXPECT_THROW(
+      client->sync_subscribeOperStatsDelta(emptyPath), fsdb::FsdbException);
+  EXPECT_THROW(
+      client->sync_subscribeState(createPatchRequest("")), fsdb::FsdbException);
+
+  EXPECT_EQ(getHandlerCounter("num_subscriptions"), numSubscriptions);
+  auto ends = getSubscriptionHistory();
+  std::vector<std::tuple<std::string, SubscriptionEndReason, std::string>> rows;
+  for (const auto& end : ends) {
+    EXPECT_TRUE(end.info()->peerAddress().value_or("").starts_with("[::1]:"));
+    EXPECT_TRUE(end.info()->requestReceivedAt().has_value());
+    EXPECT_FALSE(end.info()->registeredAt().has_value());
+    EXPECT_FALSE(end.conflictingSubscription().has_value());
+    rows.emplace_back(
+        *end.info()->subscriberId(),
+        *end.endReason(),
+        end.errorCode().value_or(""));
+  }
+  const std::vector<std::tuple<std::string, SubscriptionEndReason, std::string>>
+      expected{
+          {"no-paths", SubscriptionEndReason::REJECTED, "INVALID_REQUEST"},
+          {"empty-path", SubscriptionEndReason::REJECTED, "INVALID_PATH"},
+          {"", SubscriptionEndReason::REJECTED, "EMPTY_SUBSCRIBER_ID"}};
+  EXPECT_EQ(rows, expected);
+}
+
+TEST_F(ServiceHandlerTest, oversizedRejectedRequestDropsPaths) {
+  auto req = createPatchRequest("oversized");
+  req.paths()->clear();
+  for (int i = 0; i < 64; ++i) {
+    RawOperPath p;
+    p.path() = {"agent", std::string(100, 'x')};
+    (*req.paths())[i] = p;
+  }
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  EXPECT_THROW(client->sync_subscribeState(req), fsdb::FsdbException);
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 1);
+  const auto& end = ends[0];
+  EXPECT_EQ(*end.endReason(), SubscriptionEndReason::REJECTED);
+  EXPECT_EQ(end.errorCode().value_or(""), "INVALID_PATH");
+  EXPECT_TRUE(end.errorMessage().has_value());
+  EXPECT_FALSE(end.info()->paths().has_value());
+  EXPECT_EQ(end.omittedPathCount().value_or(0), 64);
+  EXPECT_TRUE(end.info()->peerAddress().value_or("").starts_with("[::1]:"));
+  EXPECT_TRUE(end.info()->requestReceivedAt().has_value());
+}
+
+TEST_F(ServiceHandlerTest, rejectedRequestMessageBounded) {
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  // Two-byte characters at both offsets, so one message is cut mid-character.
+  std::string wide;
+  for (int i = 0; i < (1 << 19); ++i) {
+    wide += "\xC3\xA9";
+  }
+  for (const auto& elem : {wide, "x" + wide}) {
+    auto req = createPatchRequest("long-path");
+    RawOperPath p;
+    p.path() = {"agent", elem};
+    req.paths() = {{0, p}};
+    try {
+      client->sync_subscribeState(req);
+      ADD_FAILURE() << "subscribe was not rejected";
+    } catch (const fsdb::FsdbException& ex) {
+      EXPECT_GT(ex.message()->size(), 512);
+    }
+  }
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 2);
+  for (const auto& end : ends) {
+    EXPECT_EQ(end.errorCode().value_or(""), "INVALID_PATH");
+    const auto& msg = end.errorMessage().value_or("");
+    EXPECT_FALSE(msg.empty());
+    EXPECT_LE(msg.size(), 512);
+    EXPECT_TRUE(isValidUtf8(msg)) << msg;
+    EXPECT_FALSE(end.info()->paths().has_value());
+  }
+}
+
+TEST_F(ServiceHandlerTest, rejectedRequestLongSubscriberIdBounded) {
+  const std::string longId(1 << 20, 's');
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto holder = client->sync_subscribeState(createPatchRequest(longId));
+  EXPECT_THROW(
+      client->sync_subscribeState(createPatchRequest(longId)),
+      fsdb::FsdbException);
+  auto noPaths = createPatchRequest(longId + "x");
+  noPaths.paths()->clear();
+  EXPECT_THROW(client->sync_subscribeState(noPaths), fsdb::FsdbException);
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 2);
+  EXPECT_EQ(ends[0].errorCode().value_or(""), "ID_ALREADY_EXISTS");
+  EXPECT_EQ(ends[1].errorCode().value_or(""), "INVALID_REQUEST");
+  for (const auto& end : ends) {
+    EXPECT_EQ(*end.info()->subscriberId(), longId.substr(0, 256));
+    EXPECT_LE(end.errorMessage().value_or("").size(), 512);
+  }
+  ASSERT_TRUE(ends[0].conflictingSubscription().has_value());
+  EXPECT_EQ(
+      *ends[0].conflictingSubscription()->subscriberId(),
+      longId.substr(0, 256));
+  auto active = fsdb_->serviceHandler().getActiveSubscriptions();
+  ASSERT_EQ(active.size(), 1);
+  EXPECT_EQ(*active.begin()->second.at(0).subscriberId(), longId);
+}
+
+TEST_F(ServiceHandlerTest, rejectedRequestManyEmptyPathsDropped) {
+  auto req = createPatchRequest("many-empty");
+  req.paths()->clear();
+  for (int i = 0; i < 1000; ++i) {
+    (*req.paths())[i] = RawOperPath();
+  }
+  RawOperPath invalid;
+  invalid.path() = {"agent", "bogus"};
+  (*req.paths())[1000] = invalid;
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  EXPECT_THROW(client->sync_subscribeState(req), fsdb::FsdbException);
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 1);
+  EXPECT_EQ(*ends[0].endReason(), SubscriptionEndReason::REJECTED);
+  EXPECT_EQ(ends[0].errorCode().value_or(""), "INVALID_PATH");
+  EXPECT_FALSE(ends[0].info()->paths().has_value());
+  EXPECT_EQ(ends[0].omittedPathCount().value_or(0), 1001);
+}
+
+TEST_F(ServiceHandlerTest, forcedDuplicateSubscribeNotRejected) {
+  auto dupRejects = getHandlerSum("subscriber_dup_id_rejects");
+  auto endsBefore = getSubscriptionEndSums();
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto sub1 =
+      client->sync_subscribeState(createPatchRequest("forced-dup", true));
+  auto sub2 =
+      client->sync_subscribeState(createPatchRequest("forced-dup", true));
+
+  auto active = fsdb_->serviceHandler().getActiveSubscriptions();
+  ASSERT_EQ(active.size(), 1);
+  EXPECT_EQ(active.begin()->second.size(), 2);
+  EXPECT_EQ(getHandlerSum("subscriber_dup_id_rejects"), dupRejects);
+  EXPECT_EQ(getSubscriptionEndSums(), endsBefore);
+  EXPECT_TRUE(getSubscriptionHistory().empty());
+}
+
 TEST_F(ServiceHandlerTest, subscriptionHistoryOldestFirst) {
   OperPubRequest pubReq;
   pubReq.path()->raw() = {"agent"};
@@ -775,6 +1023,23 @@ TEST_F(ExpectedSubscriptionsTest, stateMode) {
   auto stateSub = stateClient->sync_subscribeState(makeRequest("agent"));
   waitForActiveSubscriptions(2);
   WITH_RETRIES(EXPECT_EVENTUALLY_EQ(getCounter(FsdbClient::AGENT), 1));
+}
+
+TEST_F(ExpectedSubscriptionsTest, rejectedSubscribesLeaveCounter) {
+  setupServer({{"agent", ExpectedSubscriptionType::STATE}});
+  folly::EventBase evb;
+  auto client = createClient(&evb);
+  auto noPaths = makeRequest("agent");
+  noPaths.paths()->clear();
+  EXPECT_THROW(client->sync_subscribeState(noPaths), fsdb::FsdbException);
+  EXPECT_EQ(getCounter(FsdbClient::AGENT), 0);
+
+  auto sub = client->sync_subscribeState(makeRequest("agent"));
+  WITH_RETRIES(EXPECT_EVENTUALLY_EQ(getCounter(FsdbClient::AGENT), 1));
+  EXPECT_THROW(
+      client->sync_subscribeState(makeRequest("agent")), fsdb::FsdbException);
+  EXPECT_EQ(getCounter(FsdbClient::AGENT), 1);
+  EXPECT_EQ(fsdb_->getActiveSubscriptions().size(), 1);
 }
 
 TEST_F(ExpectedSubscriptionsTest, statsMode) {

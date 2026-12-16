@@ -6,6 +6,7 @@
 
 #include <fb303/DynamicCounters.h>
 #include <fb303/ThreadCachedServiceData.h>
+#include <folly/Function.h>
 #include <folly/Synchronized.h>
 #include <folly/container/F14Map.h>
 #include <folly/io/async/ScopedEventBaseThread.h>
@@ -339,9 +340,16 @@ class ServiceHandler : public FsdbServiceSvIf,
 
   SubscriptionIdentifier makeSubscriptionIdentifier(
       const OperSubscriberInfo& info);
+  // Runs validateRequest, then registers the subscription. A rejected request
+  // is kept in the subscription history.
   [[nodiscard]] SubscriptionCleanup registerSubscription(
       OperSubscriberInfo info,
-      bool forceSubscribe = false);
+      bool forceSubscribe,
+      folly::FunctionRef<void()> validateRequest);
+  void recordRejectedSubscription(
+      const OperSubscriberInfo& info,
+      const std::exception& ex,
+      std::optional<OperSubscriberInfo> conflicting);
   void unregisterSubscription(
       const OperSubscriberInfo& info,
       const SubscriptionEndState& endState);
