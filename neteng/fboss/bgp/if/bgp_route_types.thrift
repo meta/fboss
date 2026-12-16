@@ -321,10 +321,11 @@ union TCapacity {
 
 /**
  * A single prefix in partial-drain state. A prefix enters partial drain
- * when drain_on_min_nexthop_violation is configured on its path-selector
- * statement and the matched capacity threshold (min-nexthop or aggregate
- * LBW) is violated. The prefix is advertised with drain community 65446:10
- * instead of being withdrawn.
+ * when drain_on_min_capacity_threshold_violation (or deprecated
+ * drain_on_min_nexthop_violation) is enabled on its path-selector statement
+ * and the matched capacity threshold (min-nexthop or aggregate LBW) is
+ * violated. The prefix is advertised with drain community 65446:10 instead of
+ * being withdrawn.
  */
 struct TPartiallyDrainedPrefix {
   /** CIDR prefix currently in partial-drain state */
@@ -347,7 +348,7 @@ struct TPartiallyDrainedPrefix {
 struct TPartialDrainStatus {
   /** True if one or more prefixes are in partial-drain state */
   1: bool is_partially_drained;
-  /** Number of prefixes currently violating MNH with relax=true */
+  /** Number of prefixes currently in partial-drain state */
   2: i32 num_affected_prefixes;
   /** Monotonic counter incremented each time the device enters or exits
    *  partial-drain state (is_partially_drained flips) in the current
