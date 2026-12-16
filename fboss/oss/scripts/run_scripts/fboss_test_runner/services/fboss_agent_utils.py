@@ -32,6 +32,11 @@ def agent_can_warm_boot_file_path(switch_index: int | None = None) -> str:
     return f"{FBOSS_AGENT_WB_FLAG_FILE}_{switch_index}"
 
 
+# SELinux lets systemd load units from here, not from /tmp.
+def _unit_file_path(service_name: str) -> str:
+    return f"/run/systemd/system/{service_name}.service"
+
+
 def cleanup_hw_agent_service(
     switch_indexes: list[int],
     hw_agent_service_name: str = _HW_AGENT_SERVICE_OSS,
@@ -201,7 +206,7 @@ def _setup_hw_agent_service(
             extra_args += " " + " ".join(additional_args)
 
         hw_agent_service_cmd = f"{hw_agent_service_bin_path} --config {fboss_agent_config_path} --switchIndex {switch_index} {extra_args}"
-        unit_file_path = f"/tmp/{service_full_name}.service"
+        unit_file_path = _unit_file_path(service_full_name)
         service_utils.write_unit_file(
             unit_file_path,
             service_utils.build_unit_file_content(
@@ -217,7 +222,7 @@ def _setup_hw_agent_service(
 
     subprocess.run("systemctl restart rsyslog; sleep 5", shell=True)
     for switch_index in switch_indexes:
-        unit_file = f"/tmp/{hw_agent_service_name}{switch_index}.service"
+        unit_file = _unit_file_path(f"{hw_agent_service_name}{switch_index}")
         subprocess.run(f"systemctl enable {unit_file}", shell=True)
     service_utils.systemctl_daemon_reload()
 
@@ -356,7 +361,7 @@ def _setup_sw_agent_service(
         f"{sw_agent_service_bin_path} --config {fboss_agent_config_path}"
         " --multi_switch --fsdb_client_ssl_preferred=false"
     )
-    unit_file_path = f"/tmp/{sw_agent_service_name}.service"
+    unit_file_path = _unit_file_path(sw_agent_service_name)
 
     service_utils.setup_service(
         service_name=sw_agent_service_name,

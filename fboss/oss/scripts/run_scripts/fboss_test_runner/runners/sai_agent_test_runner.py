@@ -38,6 +38,11 @@ from npu_sdk_utils import (
     NPU_SDK_METADATA_FILENAME,
 )
 
+try:
+    from fboss_test_runner.services.facebook import horizon_service_utils as horizon
+except ImportError:  # Horizon mode is not in the OSS runner.
+    horizon = None
+
 OPT_ARG_LIST_TESTS_FOR_FEATURE = "--list-tests-for-features"
 OPT_ARG_TEST_CONFIG_OPTIONS = "--test-config-options"
 ASIC_PRODUCTION_FEATURES = (
@@ -118,6 +123,10 @@ class _ListTestsForFeaturesAction(Action):
 
 
 class SaiAgentTestRunner(TestRunner):
+    def __init__(self) -> None:
+        super().__init__()
+        self._horizon = None
+
     def add_subcommand_arguments(self, sub_parser: ArgumentParser) -> None:
         super().add_subcommand_arguments(sub_parser)
         self._add_sai_arguments(sub_parser)
@@ -174,6 +183,8 @@ class SaiAgentTestRunner(TestRunner):
             type=int,
             help="Specify number of npus to run in multi switch mode. Default is 1.",
         )
+        if horizon is not None:
+            horizon.add_arguments(sub_parser)
 
     def _get_config_path(self) -> str:
         # TOOO Not available in OSS
@@ -260,6 +271,8 @@ class SaiAgentTestRunner(TestRunner):
             "--num_npus_for_testing",
             str(args.num_npus),
         ]
+        if horizon is not None and self._horizon is not None:
+            args_list.extend(horizon.horizon_test_args())
         # Multi switch mode is using hw agent as a service, so the override platform mapping needs
         # to be specified in the systemd unit file instead of the test binary flags
         if (
@@ -275,12 +288,15 @@ class SaiAgentTestRunner(TestRunner):
         return args_list
 
     def _setup_run(self, conf_file: str) -> None:
-        pass
+        if horizon is not None:
+            self._horizon = horizon.setup_from_args(self.args)
 
     def _setup_coldboot_test(self, sai_replayer_log_path: str | None = None) -> None:
         args = self.args
         if args.setup_for_coldboot:
             run_script(args.setup_for_coldboot)
+        if horizon is not None and self._horizon is not None:
+            horizon.remove_unused_warmboot_state()
         if args.agent_run_mode == SUB_ARG_AGENT_RUN_MODE_MULTI:
             setup_and_start_hw_agent_service(
                 switch_indexes=list(range(args.num_npus)),
@@ -313,6 +329,8 @@ class SaiAgentTestRunner(TestRunner):
         args = self.args
         if args.agent_run_mode == SUB_ARG_AGENT_RUN_MODE_MULTI:
             cleanup_hw_agent_service(list(range(args.num_npus)))
+        if horizon is not None and self._horizon is not None:
+            horizon.stop_horizon_services()
 
     def _get_sdk_gated_production_features(
         self, asic: str, asic_production_features: dict

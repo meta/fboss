@@ -13,7 +13,7 @@ oncall("fboss_oss")
 # sys.path so those imports resolve here exactly as they do on-device.
 python_pytest(
     name = "fboss_test_runner_tests",
-    srcs = glob(["*.py"]),
+    srcs = glob(["*.py", "facebook/*.py"]),
     # Pure unit tests: all subprocess/IO is mocked, no network needed.
     network_access = network_access_utils.none(),
     deps = [
