@@ -16,6 +16,7 @@
 #include "fboss/lib/platforms/PlatformDescriptor.h"
 
 #include <folly/logging/xlog.h>
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -182,7 +183,8 @@ std::string SaiBcmPlatform::getHwConfig() {
     if (!FLAGS_enable_balanced_input_mode) {
       overrides.insert({"fabric_load_balancing_mode", "NORMAL_LOAD_BALANCE"});
     }
-    auto hwConfig = getHwAsicConfig(overrides);
+    auto hwConfig =
+        getHwAsicConfig(overrides, kSocPropertiesRemovedBeforeSdk15_4);
     // getHwAsicConfig only substitutes values for keys already present in the
     // base asic config and never inserts new ones. The SOC log-file properties
     // are debug knobs that are never part of the asic config, so append them
@@ -201,6 +203,10 @@ std::string SaiBcmPlatform::getHwConfig() {
     auto& cfg = *config()->thrift.platform()->chip()->bcm()->config();
     std::vector<std::string> nameValStrs;
     for (const auto& entry : cfg) {
+      if (std::ranges::find(kSocPropertiesRemovedBeforeSdk15_4, entry.first) !=
+          kSocPropertiesRemovedBeforeSdk15_4.end()) {
+        continue;
+      }
       // Skip keys we override below so the emitted string and hwConfig_ carry
       // no duplicates even if the base cfg already contained them.
       if (!socProperties.empty() &&

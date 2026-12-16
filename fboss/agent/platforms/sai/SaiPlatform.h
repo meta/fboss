@@ -22,6 +22,8 @@
 #include "fboss/agent/hw/sai/api/Types.h"
 
 #include <memory>
+#include <span>
+#include <string_view>
 #include <vector>
 
 extern "C" {
@@ -138,7 +140,8 @@ class SaiPlatform : public Platform, public StateObserver {
       const;
 
   std::string getHwAsicConfig(
-      const std::unordered_map<std::string, std::string>& overrides = {});
+      const std::unordered_map<std::string, std::string>& overrides = {},
+      std::span<const std::string_view> removedProperties = {});
 
   void stateChanged(const StateDelta& delta) override;
 

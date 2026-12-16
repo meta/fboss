@@ -11,6 +11,7 @@
 #include "fboss/agent/platforms/sai/SaiPlatform.h"
 
 #include <folly/String.h>
+#include <algorithm>
 
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/DsfNodeUtils.h"
@@ -214,7 +215,8 @@ void SaiPlatform::generateHwConfigFile() {
 }
 
 std::string SaiPlatform::getHwAsicConfig(
-    const std::unordered_map<std::string, std::string>& overrides) {
+    const std::unordered_map<std::string, std::string>& overrides,
+    std::span<const std::string_view> removedProperties) {
   /*
    * This function is used to dump the HW config into a file based
    * on new asic config format. Newer platforms will begin using
@@ -253,7 +255,11 @@ std::string SaiPlatform::getHwAsicConfig(
   auto asicConfig = config()->thrift.platform()->chip()->asicConfig().value();
   auto& commonConfigs = asicConfig.common()->config().as_const().value();
   std::vector<std::string> nameValStrs;
-  auto addNameValue = [&nameValStrs, &overrides](const auto& keyAndVal) {
+  auto addNameValue = [&](const auto& keyAndVal) {
+    if (std::ranges::find(removedProperties, keyAndVal.first) !=
+        removedProperties.end()) {
+      return;
+    }
     auto oitr = overrides.find(keyAndVal.first);
     nameValStrs.emplace_back(
         folly::to<std::string>(
