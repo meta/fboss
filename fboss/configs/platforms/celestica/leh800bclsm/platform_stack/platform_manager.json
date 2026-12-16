@@ -328,7 +328,8 @@
                   "csrOffsetCalc": "0x40490",
                   "numPorts": 1,
                   "ledPerPort": 1,
-                  "startPort": 1
+                  "startPort": 1,
+                  "lanesPerPort": 4
                 },
                 {
                   "pmUnitScopedNamePrefix": "SMB_L_LED",
@@ -336,7 +337,8 @@
                   "csrOffsetCalc": "0x48490",
                   "numPorts": 1,
                   "ledPerPort": 1,
-                  "startPort": 2
+                  "startPort": 2,
+                  "lanesPerPort": 4
                 }
               ],
               "infoRomConfigs": [
@@ -361,15 +363,13 @@
                   "pmUnitScopedNamePrefix": "RTM_L_MDIO_BUS",
                   "deviceName": "mdio_controller",
                   "csrOffsetCalc": "0x48200 + {busIndex}*0x20",
-                  "numBuses": 14,
-                  "iobufOffsetCalc": "0x480c0 + {busIndex}*0x4"
+                  "numBuses": 14
                 },
                 {
                   "pmUnitScopedNamePrefix": "RTM_R_MDIO_BUS",
                   "deviceName": "mdio_controller",
                   "csrOffsetCalc": "0x40200 + {busIndex}*0x20",
-                  "numBuses": 14,
-                  "iobufOffsetCalc": "0x400c0 + {busIndex}*0x4"
+                  "numBuses": 14
                 }
               ],
               "rtmCtrlBlockConfigs": [
@@ -784,7 +784,8 @@
               "csrOffsetCalc": "0x40490",
               "numPorts": 1,
               "ledPerPort": 1,
-              "startPort": 1
+              "startPort": 1,
+              "lanesPerPort": 4
             },
             {
               "pmUnitScopedNamePrefix": "SMB_L_LED",
@@ -792,7 +793,8 @@
               "csrOffsetCalc": "0x48490",
               "numPorts": 1,
               "ledPerPort": 1,
-              "startPort": 2
+              "startPort": 2,
+              "lanesPerPort": 4
             }
           ],
           "infoRomConfigs": [
@@ -817,15 +819,13 @@
               "pmUnitScopedNamePrefix": "RTM_L_MDIO_BUS",
               "deviceName": "mdio_controller",
               "csrOffsetCalc": "0x48200 + {busIndex}*0x20",
-              "numBuses": 14,
-              "iobufOffsetCalc": "0x480c0 + {busIndex}*0x4"
+              "numBuses": 14
             },
             {
               "pmUnitScopedNamePrefix": "RTM_R_MDIO_BUS",
               "deviceName": "mdio_controller",
               "csrOffsetCalc": "0x40200 + {busIndex}*0x20",
-              "numBuses": 14,
-              "iobufOffsetCalc": "0x400c0 + {busIndex}*0x4"
+              "numBuses": 14
             }
           ],
           "rtmCtrlBlockConfigs": [

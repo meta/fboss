@@ -300,7 +300,8 @@
               "csrOffsetCalc": "0x40490",
               "numPorts": 1,
               "ledPerPort": 1,
-              "startPort": 1
+              "startPort": 1,
+              "lanesPerPort": 4
             },
             {
               "pmUnitScopedNamePrefix": "SMB_L_LED",
@@ -308,7 +309,8 @@
               "csrOffsetCalc": "0x48490",
               "numPorts": 1,
               "ledPerPort": 1,
-              "startPort": 2
+              "startPort": 2,
+              "lanesPerPort": 4
             }
           ],
           "infoRomConfigs": [
