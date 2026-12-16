@@ -271,6 +271,18 @@ class FakeSaiPipeline {
       PacketMetadata& meta,
       const FwdNextHop& nextHop);
 
+  // VXLAN (FakeSaiPipelineVxlan.cpp)
+  // The tunnel whose local VTEP terminates this UDP packet, if any
+  const FwdVxlanTunnel* FOLLY_NULLABLE
+  matchVxlanTerm(const Context& ctx, const PacketMetadata& meta) const;
+  // Strips the outer headers and selects the VR mapped from the VNI. Returns
+  // null if the packet was dropped.
+  std::unique_ptr<folly::IOBuf> decapVxlan(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdVxlanTunnel& tunnel);
+
   uint32_t hashMpls(
       const FwdHash& v4,
       const FwdHash& v6,

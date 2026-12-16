@@ -10,8 +10,23 @@
 #include "fboss/agent/hw/sai/api/AddressUtil.h"
 #include "fboss/agent/hw/sai/fake/FakeSai.h"
 #include "fboss/agent/hw/sai/fake/FakeSaiForwardingDb.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiPipeline.h"
+#include "fboss/agent/hw/sai/fake/FakeSaiPipelineContext.h"
+
+#include <algorithm>
 
 namespace facebook::fboss {
+
+using namespace fake_pkt;
+
+namespace {
+
+constexpr size_t kUdpHeaderLen = 8;
+constexpr size_t kVxlanHeaderLen = 8;
+// RFC 7348: the I flag marks a valid VNI
+constexpr uint8_t kVxlanFlagI = 0x08;
+
+} // namespace
 
 void compileVxlan(ForwardingDb& db, const FakeSai& fs) {
   if (!fs.switchManager.map().empty()) {
@@ -76,6 +91,89 @@ void compileVxlan(ForwardingDb& db, const FakeSai& fs) {
     it->second.tunnelVni = nh.tunnelVni;
   }
 #endif
+}
+
+// --- VXLAN termination ---
+
+const FwdVxlanTunnel* FOLLY_NULLABLE FakeSaiPipeline::matchVxlanTerm(
+    const Context& ctx,
+    const PacketMetadata& meta) const {
+  if (ctx.db.vxlanTunnels.empty() || meta.isFragment ||
+      meta.ipProto != kIpProtoUdp || meta.l4DstPort != ctx.db.vxlanUdpPort) {
+    return nullptr;
+  }
+  // The P2MP entry is in the default VR, but hardware (TH5) terminates the
+  // packet in whichever VR it enters.
+  for (const auto& [_, tunnel] : ctx.db.vxlanTunnels) {
+    if (tunnel.termDstIp == meta.dstIP) {
+      return &tunnel;
+    }
+  }
+  return nullptr;
+}
+
+std::unique_ptr<folly::IOBuf> FakeSaiPipeline::decapVxlan(
+    Context& ctx,
+    std::unique_ptr<folly::IOBuf> pkt,
+    PacketMetadata& meta,
+    const FwdVxlanTunnel& tunnel) {
+  if (meta.pktLen - meta.l4Offset <
+      kUdpHeaderLen + kVxlanHeaderLen + kEthHeaderLen) {
+    drop(ctx, "malformed VXLAN packet");
+    return nullptr;
+  }
+  pkt->coalesce();
+  const uint8_t* data = pkt->data();
+  const uint8_t* udp = data + meta.l4Offset;
+  size_t innerOffset = meta.l4Offset + kUdpHeaderLen + kVxlanHeaderLen;
+  size_t udpLen =
+      std::min<size_t>((udp[4] << 8) | udp[5], meta.pktLen - meta.l4Offset);
+  if (udpLen < kUdpHeaderLen + kVxlanHeaderLen + kEthHeaderLen) {
+    drop(ctx, "malformed VXLAN packet");
+    return nullptr;
+  }
+  const uint8_t* vxlan = udp + kUdpHeaderLen;
+  if (!(vxlan[0] & kVxlanFlagI)) {
+    drop(ctx, "VXLAN I flag not set");
+    return nullptr;
+  }
+  sai_uint32_t vni = (vxlan[4] << 16) | (vxlan[5] << 8) | vxlan[6];
+  auto vrIt = tunnel.vniToVr.find(vni);
+  if (vrIt == tunnel.vniToVr.end()) {
+    drop(ctx, "VXLAN VNI not mapped");
+    return nullptr;
+  }
+  uint8_t outerTos = readTos(data + meta.l3Offset, meta.isIPv4);
+  uint8_t outerTtl = meta.ttl;
+
+  auto out = folly::IOBuf::copyBuffer(
+      data + innerOffset, udpLen - kUdpHeaderLen - kVxlanHeaderLen);
+  meta = parsePacket(*out);
+  if (!(meta.isIPv4 || meta.isIPv6)) {
+    drop(ctx, "VXLAN inner packet is not IP");
+    return nullptr;
+  }
+  if (!ctx.db.isRouterMac(meta.dstMac, SAI_NULL_OBJECT_ID, 0) &&
+      meta.dstMac != ctx.db.vxlanRouterMac) {
+    drop(ctx, "VXLAN inner DMAC is not a router MAC");
+    return nullptr;
+  }
+  uint8_t* inner = out->writableData() + meta.l3Offset;
+  if (tunnel.decapDscpMode == SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL) {
+    writeTos(
+        inner,
+        meta.isIPv4,
+        static_cast<uint8_t>((outerTos & 0xFC) | (meta.ecn & 0x03)));
+  }
+  if (tunnel.decapTtlMode == SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL) {
+    writeTtl(inner, meta.isIPv4, outerTtl);
+  }
+  if (meta.isIPv4) {
+    recalcIPv4Checksum(*out, meta.l3Offset);
+  }
+  meta = parsePacket(*out);
+  ctx.vrOverride = vrIt->second;
+  return out;
 }
 
 } // namespace facebook::fboss

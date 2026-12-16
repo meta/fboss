@@ -1193,7 +1193,12 @@ void FakeSaiPipeline::routerFlow(
     forwardToNextHop(ctx, std::move(pkt), meta, ctx.redirect);
     return;
   }
-  if (const auto* term = matchTunnelTerm(ctx, meta)) {
+  if (const auto* vxlan = matchVxlanTerm(ctx, meta)) {
+    pkt = decapVxlan(ctx, std::move(pkt), meta, *vxlan);
+    if (!pkt) {
+      return;
+    }
+  } else if (const auto* term = matchTunnelTerm(ctx, meta)) {
     pkt = decapIpInIp(ctx, std::move(pkt), meta, *term);
     if (!pkt) {
       return;

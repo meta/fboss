@@ -2857,6 +2857,166 @@ TEST_F(FakeSaiTunnelTest, AclRedirectToEncapNextHop) {
 }
 #endif
 
+// --- VXLAN ---
+
+namespace {
+
+constexpr sai_object_id_t kOverlayVr = 0x3000000000007;
+constexpr sai_uint32_t kVni = 5000;
+const folly::IPAddress kLocalVtep{"2000::1"};
+const folly::IPAddress kRemoteVtep{"2000::2"};
+
+// Outer Ethernet | IPv6 | UDP | VXLAN | the whole inner frame
+std::unique_ptr<folly::IOBuf> vxlanFrame(
+    const Pkt& inner,
+    sai_uint32_t vni,
+    const folly::IPAddress& outerDst = kLocalVtep,
+    uint16_t udpDstPort = 4789) {
+  auto innerBuf = inner.build();
+  innerBuf->coalesce();
+  std::vector<uint8_t> innerFrame(
+      innerBuf->data(), innerBuf->data() + innerBuf->length());
+  size_t udpLen = 8 + 8 + innerFrame.size();
+  std::vector<uint8_t> b;
+  auto put16 = [&](uint16_t v) {
+    b.push_back(v >> 8);
+    b.push_back(v & 0xFF);
+  };
+  b.insert(b.end(), kRouterMac.bytes(), kRouterMac.bytes() + 6);
+  b.insert(b.end(), kNbrMac.bytes(), kNbrMac.bytes() + 6);
+  put16(0x86DD);
+  b.insert(b.end(), {0x60, 0, 0, 0});
+  put16(udpLen);
+  b.push_back(17);
+  b.push_back(64);
+  b.insert(b.end(), kRemoteVtep.bytes(), kRemoteVtep.bytes() + 16);
+  b.insert(b.end(), outerDst.bytes(), outerDst.bytes() + 16);
+  put16(49152);
+  put16(udpDstPort);
+  put16(udpLen);
+  put16(0);
+  b.insert(b.end(), {0x08, 0, 0, 0});
+  b.push_back((vni >> 16) & 0xFF);
+  b.push_back((vni >> 8) & 0xFF);
+  b.push_back(vni & 0xFF);
+  b.push_back(0);
+  b.insert(b.end(), innerFrame.begin(), innerFrame.end());
+  return folly::IOBuf::copyBuffer(b.data(), b.size());
+}
+
+} // namespace
+
+// FBOSS VXLAN tunnel (SaiVxlanTunnelManager): VR <-> VNI maps and a P2MP term
+// on the local VTEP in the default VR. The overlay route lives only in
+// kOverlayVr.
+class FakeSaiVxlanTest : public FakeSaiPipelineTest {
+ protected:
+  void SetUp() override {
+    FakeSaiPipelineTest::SetUp();
+    setupRouted();
+    sai_mac_t mac{};
+    std::memcpy(mac, kRouterMac.bytes(), sizeof(mac));
+    fs_->switchManager.get(kSwitchId).setSrcMac(mac);
+    addNeighbor(outRif_, "2001:db8::2");
+    addRoute(
+        "2001:db8:1::/64",
+        addNextHop(outRif_, "2001:db8::2"),
+        SAI_PACKET_ACTION_FORWARD,
+        kOverlayVr);
+    addVxlanTunnel();
+  }
+
+  sai_object_id_t addVxlanTunnel() {
+    auto tunnel = fs_->tunnelManager.create(
+        SAI_TUNNEL_TYPE_VXLAN,
+        inRif_,
+        sai_object_id_t{SAI_NULL_OBJECT_ID},
+        std::optional<sai_tunnel_ttl_mode_t>(SAI_TUNNEL_TTL_MODE_PIPE_MODEL),
+        std::optional<sai_tunnel_dscp_mode_t>(SAI_TUNNEL_DSCP_MODE_PIPE_MODEL),
+        std::optional<sai_tunnel_decap_ecn_mode_t>());
+    auto encapMap = fs_->tunnelMapManager.create(
+        SAI_TUNNEL_MAP_TYPE_VIRTUAL_ROUTER_ID_TO_VNI);
+    auto decapMap = fs_->tunnelMapManager.create(
+        SAI_TUNNEL_MAP_TYPE_VNI_TO_VIRTUAL_ROUTER_ID);
+    fs_->tunnelMapEntryManager.create(
+        SAI_TUNNEL_MAP_TYPE_VIRTUAL_ROUTER_ID_TO_VNI,
+        encapMap,
+        sai_uint32_t{0},
+        kVni,
+        kOverlayVr,
+        sai_object_id_t{0});
+    fs_->tunnelMapEntryManager.create(
+        SAI_TUNNEL_MAP_TYPE_VNI_TO_VIRTUAL_ROUTER_ID,
+        decapMap,
+        kVni,
+        sai_uint32_t{0},
+        sai_object_id_t{0},
+        kOverlayVr);
+    auto& t = fs_->tunnelManager.get(tunnel);
+    t.encapSrcIp = saiIpV6(kLocalVtep);
+    t.encapMappers = {encapMap};
+    t.decapMappers = {decapMap};
+    fs_->tunnelTermManager.create(
+        SAI_TUNNEL_TERM_TABLE_ENTRY_TYPE_P2MP,
+        kVr,
+        saiIpV6(kLocalVtep),
+        SAI_TUNNEL_TYPE_VXLAN,
+        tunnel,
+        std::optional<sai_ip_address_t>(),
+        std::optional<sai_ip_address_t>(),
+        std::optional<sai_ip_address_t>());
+    fs_->markForwardingDbDirty();
+    return tunnel;
+  }
+
+  Pkt overlayV6() const {
+    Pkt inner;
+    inner.etherType = 0x86DD;
+    inner.srcIp = folly::IPAddress("4004::23");
+    inner.dstIp = folly::IPAddress("2001:db8:1::3");
+    inner.ttl = 50;
+    return inner;
+  }
+};
+
+TEST_F(FakeSaiVxlanTest, DecapRoutesInnerPacketInVniVr) {
+  auto outer = vxlanFrame(overlayV6(), kVni);
+  auto outerLen = outer->computeChainDataLength();
+  auto result = pipeline().processPacket(in_, std::move(outer));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  EXPECT_EQ(pkt.computeChainDataLength(), outerLen - 70);
+  auto meta = parsePacket(pkt);
+  EXPECT_EQ(meta.dstIP, folly::IPAddress("2001:db8:1::3"));
+  EXPECT_EQ(meta.dstMac, kNbrMac);
+  // Pipe mode keeps the inner TTL, then the overlay route decrements it
+  EXPECT_EQ(meta.ttl, 49);
+}
+
+TEST_F(FakeSaiVxlanTest, DecapDropsUnmappedVni) {
+  EXPECT_TRUE(
+      pipeline()
+          .processPacket(in_, vxlanFrame(overlayV6(), kVni + 1))
+          .egress.empty());
+  EXPECT_EQ(stat(in_, SAI_PORT_STAT_IF_IN_DISCARDS), 1);
+}
+
+TEST_F(FakeSaiVxlanTest, DecapDropsInnerDmacNotRouterMac) {
+  auto inner = overlayV6();
+  inner.dstMac = folly::MacAddress("02:00:00:00:00:99");
+  EXPECT_TRUE(
+      pipeline().processPacket(in_, vxlanFrame(inner, kVni)).egress.empty());
+}
+
+TEST_F(FakeSaiVxlanTest, OtherUdpPortIsNotTerminated) {
+  // Not VXLAN: routed as plain UDP in the default VR, which has no route
+  EXPECT_TRUE(
+      pipeline()
+          .processPacket(in_, vxlanFrame(overlayV6(), kVni, kLocalVtep, 4790))
+          .egress.empty());
+}
+
 // --- SRv6 ---
 
 namespace {
