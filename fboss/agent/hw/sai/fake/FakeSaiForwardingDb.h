@@ -248,6 +248,7 @@ struct FwdVxlanTunnel {
   folly::IPAddress encapSrcIp;
   sai_int32_t encapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
   sai_int32_t encapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  sai_int32_t encapEcnMode{SAI_TUNNEL_ENCAP_ECN_MODE_STANDARD};
   sai_int32_t decapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
   sai_int32_t decapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
   folly::F14FastMap<sai_object_id_t, sai_uint32_t> vrToVni;

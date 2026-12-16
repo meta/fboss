@@ -59,6 +59,8 @@ void compileVxlan(ForwardingDb& db, const FakeSai& fs) {
         tunnel.encapTtlMode.value_or(SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL);
     fwd.encapDscpMode =
         tunnel.encapDscpMode.value_or(SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL);
+    fwd.encapEcnMode =
+        tunnel.encapEcnMode.value_or(SAI_TUNNEL_ENCAP_ECN_MODE_STANDARD);
     fwd.decapTtlMode =
         tunnel.ttlMode.value_or(SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL);
     fwd.decapDscpMode =
@@ -267,7 +269,10 @@ void FakeSaiPipeline::encapVxlan(
   uint8_t dscp = tunnel.encapDscpMode == SAI_TUNNEL_DSCP_MODE_PIPE_MODEL
       ? kEncapPipeDscp
       : meta.dscp;
-  writeTos(outer, outerV4, static_cast<uint8_t>(dscp << 2));
+  // Standard (RFC 6040 normal mode) copies the inner ECN to the outer header
+  uint8_t ecn =
+      tunnel.encapEcnMode == SAI_TUNNEL_ENCAP_ECN_MODE_STANDARD ? meta.ecn : 0;
+  writeTos(outer, outerV4, static_cast<uint8_t>((dscp << 2) | ecn));
   writeTtl(
       outer,
       outerV4,

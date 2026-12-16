@@ -3085,6 +3085,21 @@ TEST_F(FakeSaiVxlanEncapTest, EncapUsesNextHopVniAndMac) {
       vxlanFields(pkt, meta), std::make_pair(sai_uint32_t{7000}, kInnerMac));
 }
 
+TEST_F(FakeSaiVxlanEncapTest, EncapCopiesInnerDscpAndEcnToOuter) {
+  addOverlayRoute(7000, std::nullopt);
+  auto in = toOverlay();
+  in.dscp = 46;
+  auto frame = in.build();
+  frame->coalesce();
+  frame->writableData()[14 + 1] |= 2 << 4; // inner ECN ECT(0)
+  auto result = pipeline().processPacket(overlayPort_, std::move(frame));
+  ASSERT_EQ(result.egress.size(), 1);
+  const auto& pkt = *result.egress[0].packet;
+  auto meta = parsePacket(pkt);
+  EXPECT_EQ(meta.dscp, 46);
+  EXPECT_EQ(meta.ecn, 2);
+}
+
 TEST_F(FakeSaiVxlanEncapTest, EncapTakesVniFromVrMap) {
   addOverlayRoute(0, std::nullopt);
   auto result = rx(overlayPort_, toOverlay());
