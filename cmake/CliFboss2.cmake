@@ -1248,7 +1248,6 @@ add_executable(fboss2
   fboss/cli/fboss2/Main.cpp
   fboss/cli/fboss2/oss/CmdListImpl.cpp
   fboss/cli/fboss2/utils/CmdInitUtils.cpp
-  fboss/cli/fboss2/utils/oss/CmdInitUtils.cpp
 )
 
 target_link_libraries(fboss2
@@ -1262,7 +1261,6 @@ add_executable(fboss2-readonly
   fboss/cli/fboss2/Main.cpp
   fboss/cli/fboss2/readonly/CmdListImpl.cpp
   fboss/cli/fboss2/utils/CmdInitUtils.cpp
-  fboss/cli/fboss2/utils/oss/CmdInitUtils.cpp
 )
 
 target_compile_definitions(fboss2-readonly PRIVATE FBOSS2_READ_ONLY)
@@ -1653,7 +1651,6 @@ add_executable(fboss2-dev
   fboss/cli/fboss2/Main.cpp
   fboss/cli/fboss2/oss/config/CmdListImpl.cpp
   fboss/cli/fboss2/utils/CmdInitUtils.cpp
-  fboss/cli/fboss2/utils/oss/CmdInitUtils.cpp
 )
 
 target_link_libraries(fboss2-dev

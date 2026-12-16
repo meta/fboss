@@ -4,7 +4,6 @@ load("@fbcode_macros//build_defs:export_files.bzl", "export_file")
 load("@fbcode_macros//build_defs:thrift_library.bzl", "thrift_library")
 load("@fbsource//tools/target_determinator/macros:ci.bzl", "ci")
 load("@fbsource//tools/target_determinator/macros:ci_sandcastle.bzl", "ci_sandcastle")
-load("//fastcli:defs.bzl", "auto_tab_complete")
 
 oncall("fboss_agent_push")
 
@@ -116,7 +115,6 @@ cpp_library(
     name = "cmd-init-utils",
     srcs = [
         "utils/CmdInitUtils.cpp",
-        "utils/facebook/CmdInitUtils.cpp",
     ],
     headers = [
         "utils/CmdInitUtils.h",
@@ -135,7 +133,6 @@ cpp_library(
         ":cmd-subcommands",
         ":fboss2-lib",
         ":fboss2-lib-core",
-        "//fastcli:utils-cpp",
     ],
     exported_external_deps = [
         "CLI11",
@@ -1302,9 +1299,9 @@ cpp_binary(
     ],
 )
 
-auto_tab_complete(
+export_file(
     name = "fboss2-tab-complete",
-    src = ":fboss2",
+    src = "facebook/fboss2_tab_complete.sh",
 )
 
 cpp_binary(
