@@ -4,6 +4,7 @@
 
 #include <common/fb303/cpp/FacebookBase2.h>
 
+#include <fb303/DynamicCounters.h>
 #include <fb303/ThreadCachedServiceData.h>
 #include <folly/Synchronized.h>
 #include <folly/container/F14Map.h>
@@ -330,9 +331,9 @@ class ServiceHandler : public FsdbServiceSvIf,
       const OperSubscriberInfo& info,
       bool isConnected,
       bool uniqueSubForClient);
-  void updateExpectedSubscriptionCounter(
+  int64_t computeExpectedSubscription(
       const SubscriberId& configKey,
-      ExpectedSubscriptionType expectedType);
+      ExpectedSubscriptionType expectedType) const;
   void registerPublisher(
       const OperPublisherInfo& info,
       std::shared_ptr<folly::Synchronized<PublisherStreamState>> streamState);
@@ -415,7 +416,7 @@ class ServiceHandler : public FsdbServiceSvIf,
   std::map<PublisherKey, TLCounter> disconnectedPublishers_;
   // Per-FsdbClient gauge: 1 = configured expected subscription(s) currently
   // active, 0 = not. Populated only for subscriber configs that set
-  // expectedSubscriptionType; values written via tcData().setCounter().
+  // expectedSubscriptionType; computed on read by an fb303 dynamic counter.
   std::map<FsdbClient, std::string> expectedSubscriptionsCounters_;
   TLTimeseries num_subscriptions_rejected_;
   TLTimeseries num_publisher_unknown_requests_rejected_;
@@ -450,6 +451,22 @@ class ServiceHandler : public FsdbServiceSvIf,
   std::atomic<long> watchdogThreadHeartbeatMissedCount_{0};
 
   folly::Synchronized<ActiveSubscriptions> activeSubscriptions_;
+  // Owns the expected_subscriptions callbacks, which read activeSubscriptions_.
+  // Declared after it so they are cleared first, also when the constructor
+  // throws.
+  struct ExpectedSubscriptionCallbacks {
+    ExpectedSubscriptionCallbacks() = default;
+    ExpectedSubscriptionCallbacks(const ExpectedSubscriptionCallbacks&) =
+        delete;
+    ExpectedSubscriptionCallbacks& operator=(
+        const ExpectedSubscriptionCallbacks&) = delete;
+    ExpectedSubscriptionCallbacks(ExpectedSubscriptionCallbacks&&) = delete;
+    ExpectedSubscriptionCallbacks& operator=(ExpectedSubscriptionCallbacks&&) =
+        delete;
+    ~ExpectedSubscriptionCallbacks();
+    std::vector<std::shared_ptr<fb303::DynamicCounters::CallbackEntry>> entries;
+  };
+  ExpectedSubscriptionCallbacks expectedSubscriptionCallbacks_;
   folly::Synchronized<ActivePublishers> activePublishers_;
   std::shared_ptr<apache::thrift::ThriftServer> server_;
   std::atomic<uint64_t> lastSubscriptionUid_{1};

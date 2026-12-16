@@ -3,6 +3,7 @@
 #include "fboss/fsdb/server/ServiceHandler.h"
 #include "fboss/fsdb/if/gen-cpp2/fsdb_common_types.h"
 
+#include <fb303/ServiceData.h>
 #include <fboss/lib/LogThriftCall.h>
 #include <folly/Try.h>
 #include <folly/coro/BlockingWait.h>
@@ -435,6 +436,17 @@ ServiceHandler::ServiceHandler(
   heartbeatWatchdog_->startMonitoringHeartbeat(
       operStatsStorage_.getThreadHeartbeat());
   heartbeatWatchdog_->start();
+}
+
+ServiceHandler::ExpectedSubscriptionCallbacks::
+    ~ExpectedSubscriptionCallbacks() {
+  for (const auto& entry : entries) {
+    fb303::ServiceData::get()
+        ->getDynamicCounters()
+        ->unregisterCallbackIfMatches(entry);
+    // Also covers an entry fb303 already dropped; waits for a running callback.
+    entry->clear();
+  }
 }
 
 ServiceHandler::~ServiceHandler() {
@@ -1037,30 +1049,11 @@ void ServiceHandler::updateSubscriptionCounters(
       }
     }
   }
-
-  if (config.has_value()) {
-    const auto& subCfg = config.value().second.get();
-    if (subCfg.expectedSubscriptionType().has_value()) {
-      // Pass the matched config key (not the runtime subscriberId) so that
-      // wildcard configs whose subscribers carry non-canonical ids (e.g.
-      // ":agent" matching "node:agent") still resolve to the right
-      // FsdbClient counter.
-      updateExpectedSubscriptionCounter(
-          config.value().first, *subCfg.expectedSubscriptionType());
-    }
-  }
 }
 
-void ServiceHandler::updateExpectedSubscriptionCounter(
+int64_t ServiceHandler::computeExpectedSubscription(
     const SubscriberId& configKey,
-    ExpectedSubscriptionType expectedType) {
-  auto client = *subscriberId2ClientId(stripWildcardColons(configKey)).client();
-  auto it = expectedSubscriptionsCounters_.find(client);
-  if (it == expectedSubscriptionsCounters_.end()) {
-    return;
-  }
-  const auto& counterName = it->second;
-
+    ExpectedSubscriptionType expectedType) const {
   int64_t value = 0;
   activeSubscriptions_.withRLock([&](const auto& activeSubscriptions) {
     // Each active OperSubscriberInfo has its matched configKey cached
@@ -1109,7 +1102,7 @@ void ServiceHandler::updateExpectedSubscriptionCounter(
       }
     }
   });
-  tcData().setCounter(counterName, value);
+  return value;
 }
 
 ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
@@ -1139,7 +1132,7 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
       *info.type(),
       *info.isStats());
   // Cache the matched subscriber config key on the stored copy so
-  // updateExpectedSubscriptionCounter() can do an O(1) field compare per
+  // computeExpectedSubscription() can do an O(1) field compare per
   // active sub instead of re-running the wildcard scan over all configs.
   // Skip the lookup entirely when no expected_subscriptions counters are
   // configured -- the cached field is only consulted by that code path.
@@ -2320,6 +2313,9 @@ void ServiceHandler::initPerStreamCounters(void) {
     }
   }
 
+  // Reserve first so recording a registered callback cannot throw.
+  expectedSubscriptionCallbacks_.entries.reserve(
+      fsdbConfig_->getThrift().subscribers()->size());
   for (const auto& [key, value] : *fsdbConfig_->getThrift().subscribers()) {
     if (!value.expectedSubscriptionType().has_value()) {
       continue;
@@ -2347,7 +2343,24 @@ void ServiceHandler::initPerStreamCounters(void) {
                 << "expectedSubscriptionType; disambiguate the configs.";
       continue;
     }
-    tcData().setCounter(name, 0);
+    // Computed on read, so subscribe and unsubscribe do no gauge work.
+    auto entry =
+        fb303::ServiceData::get()
+            ->getDynamicCounters()
+            ->registerCallbackIfAbsent(
+                name,
+                [this,
+                 configKey = key,
+                 expectedType = *value.expectedSubscriptionType()]() {
+                  return computeExpectedSubscription(configKey, expectedType);
+                });
+    if (!entry) {
+      XLOG(ERR) << "expected_subscriptions counter " << name
+                << " is owned by another ServiceHandler in this process; "
+                << "not exporting it from this one";
+      continue;
+    }
+    expectedSubscriptionCallbacks_.entries.push_back(std::move(entry));
   }
 }
 
