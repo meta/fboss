@@ -3,6 +3,8 @@
 #include <folly/Benchmark.h>
 #include <gflags/gflags.h>
 
+#include <atomic>
+
 #include <folly/logging/xlog.h>
 #include <folly/synchronization/Baton.h>
 #include "fboss/fsdb/benchmarks/FsdbBenchmarkTestHelper.h"
@@ -80,18 +82,29 @@ BENCHMARK(FsdbSubscribeVoqStats) {
                 << "publisher to connect";
   }
 
-  // setup subscription and signal when updates are received
+  // setup subscription and signal when the expected publish is received
   folly::Baton<> updateReceived;
+  // Stamp the current round waits for; consumed (set to -1) on first receipt.
+  std::atomic<int64_t> expectedStamp{-1};
 
   fsdb::FsdbStateSubscriber::FsdbOperStateUpdateCb subscriptionCb =
-      [&](fsdb::OperState&& /*operState*/) { updateReceived.post(); };
+      [&](fsdb::OperState&& operState) {
+        if (!operState.metadata().has_value()) {
+          return;
+        }
+        int64_t stamp = operState.metadata()->lastConfirmedAt().value_or(-1);
+        if (stamp >= 0 && expectedStamp.compare_exchange_strong(stamp, -1)) {
+          updateReceived.post();
+        }
+      };
   helper.addSubscription(subscriptionCb);
 
   // complete initial sync of full stats before starting benchmark loop
   StateGenerator::fillVoqStats(
       stats.get(), FLAGS_n_sysports, FLAGS_n_voqs_per_sysport);
   uint64_t lastPublishedStamp = 0;
-  helper.publishPath(*stats, ++lastPublishedStamp);
+  expectedStamp = ++lastPublishedStamp;
+  helper.publishPath(*stats, lastPublishedStamp);
 
   if (!updateReceived.try_wait_for(kBenchWaitTimeout)) {
     XLOG(FATAL) << "FsdbSubscribeVoqStats: timed out waiting for the "
@@ -104,7 +117,8 @@ BENCHMARK(FsdbSubscribeVoqStats) {
 
   for (int round = 0; round < n_iterations; round++) {
     StateGenerator::updateVoqStats(stats.get());
-    helper.publishPath(*stats, ++lastPublishedStamp);
+    expectedStamp = ++lastPublishedStamp;
+    helper.publishPath(*stats, lastPublishedStamp);
     if (!updateReceived.try_wait_for(kBenchWaitTimeout)) {
       XLOG(FATAL) << "FsdbSubscribeVoqStats: timed out waiting for the "
                   << "update in round " << round;
