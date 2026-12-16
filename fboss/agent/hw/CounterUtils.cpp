@@ -61,8 +61,8 @@ int64_t subtractIncrements(
 
 void deleteCounter(const folly::StringPiece oldCounterName) {
   // Once deleted, the counter will no longer be reported (by fb303)
-  fb303::fbData->getStatMap()->unExportStatAll(oldCounterName);
-  fb303::fbData->clearCounter(oldCounterName);
+  fb303::fbData.ref().getStatMap()->unExportStatAll(oldCounterName);
+  fb303::fbData.ref().clearCounter(oldCounterName);
 }
 
 std::string counterTypeToString(cfg::CounterType type) {
@@ -89,7 +89,7 @@ std::string statNameFromCounterType(
 ExportedCounter::ExportedCounter(
     const folly::StringPiece name,
     const folly::Range<const fb303::ExportType*>& exportTypes)
-    : stat_(fb303::fbData->getStatMap()->getLockableStatNoExport(name)),
+    : stat_(fb303::fbData.ref().getStatMap()->getLockableStatNoExport(name)),
       name_(name),
       exportTypes_(exportTypes) {
   exportStat(name);
@@ -118,7 +118,7 @@ void ExportedCounter::exportStat(const folly::StringPiece name) {
   }
 
   for (auto exportType : exportTypes_) {
-    fb303::fbData->getStatMap()->exportStat(name, exportType);
+    fb303::fbData.ref().getStatMap()->exportStat(name, exportType);
   }
 }
 
@@ -145,7 +145,7 @@ void ExportedCounter::setName(const folly::StringPiece name) {
   // So the counter is now unexported.
   auto newStat = stat_;
   if (!name.empty()) {
-    newStat = fb303::fbData->getStatMap()->getLockableStatNoExport(name);
+    newStat = fb303::fbData.ref().getStatMap()->getLockableStatNoExport(name);
   }
   stat_.swap(newStat);
   exportStat(name);
