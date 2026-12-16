@@ -111,8 +111,8 @@ class PortList : public BaseObjectArgType<std::string> {
 /**
  * Whether input port name conforms to the required pattern
  * 'switchName:moduleNum/port/subport' For example,
- * rdsw001.n001.z004.snc1:eth1/5/3 will be parsed to five parts:
- * rdsw001.n001.z004.snc1 (switch name), eth(module name),
+ * rdsw001.pod01.zone01.dc1:eth1/5/3 will be parsed to five parts:
+ * rdsw001.pod01.zone01.dc1 (switch name), eth(module name),
  * 1(module number), 5(port number), 3(subport number). Error will be
  * thrown if the port name is not valid.
  */
