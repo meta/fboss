@@ -92,6 +92,12 @@ void AgentEnsemble::setupEnsemble(
     uint32_t hwFeaturesDesired,
     const TestEnsembleInitInfo& initInfo) {
   FLAGS_enable_bulk_create_ecmp_members = true;
+#ifdef FBOSS_HORIZON
+  // Before a cold boot writes config or a warm boot loads it.
+  if (auto* horizon = horizonApplier()) {
+    horizon->checkBoot(bootType_);
+  }
+#endif
 
   if (bootType_ == BootType::COLD_BOOT || FLAGS_prod_invariant_config_test) {
     auto inputAgentConfig =
@@ -386,10 +392,14 @@ AgentEnsemble::~AgentEnsemble() {
 }
 
 #ifdef FBOSS_HORIZON
+HorizonConfigApplier* AgentEnsemble::horizonApplier() const {
+  return dynamic_cast<HorizonConfigApplier*>(configApplier_.get());
+}
+
 void AgentEnsemble::applyHorizonEdits(
     const std::vector<utility::HorizonEdit>& updates,
     const cfg::SwitchConfig& expected) {
-  auto* horizon = dynamic_cast<HorizonConfigApplier*>(configApplier_.get());
+  auto* horizon = horizonApplier();
   if (horizon == nullptr) {
     throw FbossError("applyHorizonEdits needs --horizon_managed_config");
   }
@@ -475,6 +485,18 @@ void AgentEnsemble::stopStatsThread() {
 
 void AgentEnsemble::gracefulExit() {
   auto* initializer = agentInitializer();
+#ifdef FBOSS_HORIZON
+  auto* horizon = horizonApplier();
+  // stopAgent exits the process.
+  if (horizon != nullptr && !::testing::Test::HasFailure()) {
+    try {
+      horizon->saveForWarmboot();
+    } catch (const std::exception& ex) {
+      ADD_FAILURE() << "Horizon mode: cannot save state for warm boot: "
+                    << ex.what();
+    }
+  }
+#endif
   // exit for warm boot
   bool gracefulExit = !::testing::Test::HasFailure();
   initializer->stopAgent(

@@ -35,6 +35,7 @@ namespace facebook::fboss {
 class StateObserver;
 class AgentEnsemble;
 class HwSwitch;
+class HorizonConfigApplier;
 
 using AgentEnsembleSwitchConfigFn =
     std::function<cfg::SwitchConfig(const AgentEnsemble&)>;
@@ -72,6 +73,7 @@ class AgentEnsemble : public TestEnsembleIf {
   void applyHorizonEdits(
       const std::vector<utility::HorizonEdit>& updates,
       const cfg::SwitchConfig& expected);
+  HorizonConfigApplier* horizonApplier() const;
 #endif
 
   void setupLinkStateToggler();
