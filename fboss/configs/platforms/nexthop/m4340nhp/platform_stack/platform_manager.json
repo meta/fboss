@@ -760,6 +760,7 @@
   "nonBspKmodsToLoad": [
     "i2c_i801",
     "i2c_piix4",
+    "i2c_designware_platform",
     "spd5118",
     "i2c_mux",
     "tmp464",
