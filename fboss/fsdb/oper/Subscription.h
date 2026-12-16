@@ -164,7 +164,7 @@ class BaseSubscription {
   }
 
   int64_t getInitialSyncCompletedAt() const {
-    return initialSyncCompletedAt_.load(std::memory_order_relaxed);
+    return streamInfo_->initialSyncCompletedAt.load(std::memory_order_relaxed);
   }
 
   int64_t getLastUpdateEnqueuedAt() const {
@@ -186,8 +186,11 @@ class BaseSubscription {
   void stop();
 
   void recordInitialSyncCompleted() {
-    initialSyncCompletedAt_.store(
+    streamInfo_->initialSyncCompletedAt.store(
         getCurrentTimeMs(), std::memory_order_relaxed);
+    streamInfo_->initialSyncCompletedSteady.store(
+        std::chrono::steady_clock::now().time_since_epoch().count(),
+        std::memory_order_relaxed);
   }
 
  protected:
@@ -310,7 +313,6 @@ class BaseSubscription {
   std::optional<FsdbErrorCode> pruneReason_{std::nullopt};
   std::optional<OperMetadata> lastServedMetadata_;
   std::shared_ptr<SubscriptionStreamInfo> streamInfo_;
-  std::atomic<int64_t> initialSyncCompletedAt_{0};
   std::atomic<int64_t> lastUpdateEnqueuedAt_{0};
   std::atomic<int64_t> lastHeartbeatSentAt_{0};
   std::atomic<int64_t> lastEnqueuedUpdatePublishedAt_{0};

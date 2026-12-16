@@ -24,7 +24,9 @@
 #include "re2/re2.h"
 
 #include <array>
+#include <chrono>
 #include <deque>
+#include <optional>
 #include <utility>
 
 DECLARE_int32(statsSubscriptionServeQueueSize);
@@ -45,6 +47,13 @@ namespace facebook::fboss::fsdb {
 // Per-publisher-stream runtime state, protected by folly::Synchronized
 // for consistent snapshots. Only the sink consumer coroutine writes;
 // management API reads are infrequent, so contention is negligible.
+// Steady-clock points of a subscribe, for logged latencies.
+struct SubscribeSteadyTimes {
+  // When thrift finished reading the request, if known.
+  std::optional<std::chrono::steady_clock::time_point> requestRead;
+  std::chrono::steady_clock::time_point registered;
+};
+
 struct PublisherStreamState {
   int64_t connectedAt{0}; // epoch seconds
   int64_t initialSyncCompletedAt{0}; // epoch ms
@@ -290,11 +299,17 @@ class ServiceHandler : public FsdbServiceSvIf,
   // Unregisters its subscription when destroyed.
   class SubscriptionCleanup {
    public:
-    SubscriptionCleanup(ServiceHandler* handler, OperSubscriberInfo info)
-        : handler_(handler), info_(std::move(info)) {}
+    SubscriptionCleanup(
+        ServiceHandler* handler,
+        OperSubscriberInfo info,
+        SubscribeSteadyTimes steadyTimes)
+        : handler_(handler),
+          info_(std::move(info)),
+          steadyTimes_(steadyTimes) {}
     SubscriptionCleanup(SubscriptionCleanup&& other) noexcept
         : handler_(std::exchange(other.handler_, nullptr)),
           info_(std::move(other.info_)),
+          steadyTimes_(other.steadyTimes_),
           endState_(std::move(other.endState_)) {}
     SubscriptionCleanup& operator=(SubscriptionCleanup&&) = delete;
     ~SubscriptionCleanup() {
@@ -307,10 +322,17 @@ class ServiceHandler : public FsdbServiceSvIf,
     const std::shared_ptr<SubscriptionEndState>& endState() const {
       return endState_;
     }
+    const OperSubscriberInfo& info() const {
+      return info_;
+    }
+    const SubscribeSteadyTimes& steadyTimes() const {
+      return steadyTimes_;
+    }
 
    private:
     ServiceHandler* handler_;
     OperSubscriberInfo info_;
+    SubscribeSteadyTimes steadyTimes_;
     std::shared_ptr<SubscriptionEndState> endState_{
         std::make_shared<SubscriptionEndState>()};
   };

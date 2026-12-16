@@ -10,6 +10,7 @@ cpp_unittest(
     ],
     network_access = network_access_utils.all(),
     deps = [
+        "fbsource//xplat/folly:scope_guard",
         "fbsource//xplat/folly:synchronized",
         "fbsource//xplat/folly/coro:async_generator",
         "fbsource//xplat/folly/coro:baton",

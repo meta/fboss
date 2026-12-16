@@ -2,6 +2,7 @@
 
 #include <fb303/ServiceData.h>
 #include <fb303/ThreadCachedServiceData.h>
+#include <folly/ScopeGuard.h>
 #include <folly/Synchronized.h>
 #include <folly/coro/AsyncGenerator.h>
 #include <folly/coro/Baton.h>
@@ -102,6 +103,32 @@ folly::coro::Task<void> publishStateDeltaUntil(
   auto pub = co_await client->co_publishOperStateDelta(request);
   [[maybe_unused]] auto finalResponse =
       co_await pub.sink.sink(idlePublisherStream(done, std::move(firstDelta)));
+}
+
+// Publishes first, then second once publishSecond is posted, then holds the
+// stream open until done is posted.
+folly::coro::AsyncGenerator<OperDelta&&> twoDeltaPublisherStream(
+    folly::coro::Baton& publishSecond,
+    folly::coro::Baton& done,
+    OperDelta first,
+    OperDelta second) {
+  co_yield std::move(first);
+  co_await publishSecond;
+  co_yield std::move(second);
+  co_await done;
+}
+
+folly::coro::Task<void> publishTwoStateDeltas(
+    std::shared_ptr<apache::thrift::Client<FsdbService>> client,
+    OperPubRequest request,
+    folly::coro::Baton& publishSecond,
+    folly::coro::Baton& done,
+    OperDelta first,
+    OperDelta second) {
+  auto pub = co_await client->co_publishOperStateDelta(request);
+  [[maybe_unused]] auto finalResponse =
+      co_await pub.sink.sink(twoDeltaPublisherStream(
+          publishSecond, done, std::move(first), std::move(second)));
 }
 
 class ServiceHandlerTest : public ::testing::Test {
@@ -482,6 +509,84 @@ TEST_F(ServiceHandlerTest, subscriptionHistoryHaveReasonPeerAndStats) {
   EXPECT_GT(info.lastUpdateWrittenAt().value_or(0), 0);
   EXPECT_GE(*end.endedAt(), info.lastUpdateWrittenAt().value_or(0));
   EXPECT_GE(*end.endedAt(), info.subscribedSince().value_or(0) * 1000);
+}
+
+TEST_F(ServiceHandlerTest, subscribeTimelineRecordedAndLoggedOnce) {
+  ScopedLogCapture logs;
+  OperPubRequest pubReq;
+  pubReq.path()->raw() = {"agent"};
+  pubReq.publisherId() = "test-publisher";
+  folly::coro::Baton publishSecond;
+  folly::coro::Baton stopPublishing;
+  std::thread publisher([&]() {
+    folly::coro::blockingWait(publishTwoStateDeltas(
+        fsdb_->getClient(),
+        pubReq,
+        publishSecond,
+        stopPublishing,
+        test::makeDelta(test::makeAgentConfig({{"foo", "bar"}})),
+        test::makeDelta(test::makeAgentConfig({{"foo", "baz"}}))));
+  });
+  auto stopPublisher = [&]() {
+    if (publisher.joinable()) {
+      publishSecond.post();
+      stopPublishing.post();
+      publisher.join();
+    }
+  };
+  SCOPE_EXIT {
+    stopPublisher();
+  };
+  {
+    folly::EventBase evb;
+    auto client = createClient(&evb);
+    auto sub =
+        client->sync_subscribeState(createPatchRequest("timeline-patch"));
+    auto getInfo = [&]() {
+      SubscriberIdToOperSubscriberInfos subInfos;
+      client->sync_getAllOperSubscriberInfos(subInfos);
+      return subInfos.count("timeline-patch")
+          ? subInfos.at("timeline-patch").at(0)
+          : OperSubscriberInfo();
+    };
+    WITH_RETRIES(
+        EXPECT_EVENTUALLY_GE(getInfo().numUpdatesServed().value_or(0), 1));
+    // A second write must not log again.
+    publishSecond.post();
+    OperSubscriberInfo info;
+    WITH_RETRIES({
+      info = getInfo();
+      EXPECT_EVENTUALLY_GE(info.numUpdatesServed().value_or(0), 2);
+    });
+    ASSERT_TRUE(info.requestReceivedAt().has_value());
+    ASSERT_TRUE(info.registeredAt().has_value());
+    ASSERT_TRUE(info.firstUpdateWrittenAt().has_value());
+    EXPECT_GT(*info.requestReceivedAt(), 0);
+    EXPECT_LE(*info.requestReceivedAt(), *info.registeredAt());
+    EXPECT_LE(*info.registeredAt(), *info.firstUpdateWrittenAt());
+    EXPECT_LE(*info.firstUpdateWrittenAt(), *info.lastUpdateWrittenAt());
+  }
+  waitForNoActiveSubscriptions();
+  stopPublisher();
+
+  auto firstWrites =
+      logs.find("Subscription first write subscriberId=timeline-patch ");
+  ASSERT_EQ(firstWrites.size(), 1);
+  EXPECT_NE(
+      firstWrites[0].find(" received_to_registered_ms="), std::string::npos)
+      << firstWrites[0];
+  EXPECT_NE(firstWrites[0].find(" total_ms="), std::string::npos)
+      << firstWrites[0];
+
+  auto ends = getSubscriptionHistory();
+  ASSERT_EQ(ends.size(), 1);
+  const auto& info = *ends[0].info();
+  ASSERT_TRUE(info.requestReceivedAt().has_value());
+  ASSERT_TRUE(info.registeredAt().has_value());
+  ASSERT_TRUE(info.firstUpdateWrittenAt().has_value());
+  EXPECT_LE(*info.requestReceivedAt(), *info.registeredAt());
+  EXPECT_LE(*info.registeredAt(), *info.firstUpdateWrittenAt());
+  EXPECT_GT(info.initialSyncCompletedAt().value_or(0), 0);
 }
 
 TEST_F(ServiceHandlerTest, subscriptionHistoryOldestFirst) {

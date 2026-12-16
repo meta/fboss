@@ -157,6 +157,10 @@ std::vector<OperSubscriberInfo> SubscriptionManagerBase::getSubscriptions()
             streamInfo->lastUpdateWrittenAt.load(std::memory_order_relaxed);
         info.numUpdatesServed() =
             streamInfo->numUpdatesServed.load(std::memory_order_relaxed);
+        if (auto firstWrittenAt = streamInfo->firstUpdateWrittenAt.load(
+                std::memory_order_relaxed)) {
+          info.firstUpdateWrittenAt() = firstWrittenAt;
+        }
       }
       toRet.push_back(std::move(info));
     }
@@ -195,6 +199,10 @@ std::vector<OperSubscriberInfo> SubscriptionManagerBase::getSubscriptions()
             extStreamInfo->lastUpdateWrittenAt.load(std::memory_order_relaxed);
         info.numUpdatesServed() =
             extStreamInfo->numUpdatesServed.load(std::memory_order_relaxed);
+        if (auto firstWrittenAt = extStreamInfo->firstUpdateWrittenAt.load(
+                std::memory_order_relaxed)) {
+          info.firstUpdateWrittenAt() = firstWrittenAt;
+        }
       }
       toRet.push_back(std::move(info));
     }

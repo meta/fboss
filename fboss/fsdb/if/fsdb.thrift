@@ -72,6 +72,10 @@ struct OperSubscriberInfo {
   20: optional i32 serveIntervalSec;
   // Client address and port, as seen by the server
   21: optional string peerAddress;
+  22: optional i64 requestReceivedAt; // epoch ms, when the server read the subscribe request
+  23: optional i64 registeredAt; // epoch ms, when the subscription was registered
+  // epoch ms, when the first item (update or heartbeat) was yielded to stream
+  24: optional i64 firstUpdateWrittenAt;
 }
 
 // Why a subscription stream ended, as recorded by the server.

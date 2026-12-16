@@ -866,6 +866,62 @@ ServiceHandler::co_publishStats(std::unique_ptr<PubRequest> request) {
 
 namespace {
 
+// Epoch ms when thrift finished reading the current request, else now. Call
+// at handler entry: the request context is valid only before the handler's
+// first suspension point.
+constexpr auto kMaxClockSampleWidth = std::chrono::milliseconds(1);
+
+struct ClockSample {
+  std::chrono::steady_clock::time_point steady;
+  int64_t systemMs{0};
+  std::chrono::steady_clock::duration width{
+      std::chrono::steady_clock::duration::max()};
+};
+
+// A wall-clock sample bracketed by steady-clock samples, resampled a few times
+// when preemption widens the bracket.
+ClockSample sampleClocks() {
+  constexpr int kMaxAttempts = 4;
+  ClockSample best;
+  for (int i = 0; i < kMaxAttempts && best.width > kMaxClockSampleWidth; ++i) {
+    const auto before = std::chrono::steady_clock::now();
+    const auto systemMs = getCurrentTimeMs();
+    const auto after = std::chrono::steady_clock::now();
+    if (after - before < best.width) {
+      best = {before + (after - before) / 2, systemMs, after - before};
+    }
+  }
+  return best;
+}
+
+int64_t requestReceivedAtMs() {
+  const auto now = sampleClocks();
+  const auto* reqCtx = apache::thrift::ServerInterface::getRequestContext();
+  if (!reqCtx || now.width > kMaxClockSampleWidth) {
+    return now.systemMs;
+  }
+  const auto readEnd = reqCtx->getTimestamps().readEnd;
+  if (readEnd == std::chrono::steady_clock::time_point()) {
+    return now.systemMs;
+  }
+  return now.systemMs -
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          now.steady - readEnd)
+          .count();
+}
+
+// When thrift finished reading the current request, if known. Valid only
+// before the handler's first suspension point.
+std::optional<std::chrono::steady_clock::time_point> requestReadSteady() {
+  const auto* reqCtx = apache::thrift::ServerInterface::getRequestContext();
+  if (!reqCtx ||
+      reqCtx->getTimestamps().readEnd ==
+          std::chrono::steady_clock::time_point()) {
+    return std::nullopt;
+  }
+  return reqCtx->getTimestamps().readEnd;
+}
+
 // Request context is valid only before the handler's first suspension point.
 void setPeerAddress(OperSubscriberInfo& info) {
   const auto* reqCtx = apache::thrift::ServerInterface::getRequestContext();
@@ -882,7 +938,8 @@ OperSubscriberInfo makeSubscriberInfo(
     const OperSubRequest& req,
     PubSubType type,
     bool isStats,
-    uint64_t uid) {
+    uint64_t uid,
+    int64_t requestReceivedAt) {
   OperSubscriberInfo info;
   info.subscriberId() = *req.subscriberId();
   info.type() = type;
@@ -890,6 +947,7 @@ OperSubscriberInfo makeSubscriberInfo(
   info.isStats() = isStats;
   info.subscribedSince() = static_cast<int64_t>(std::time(nullptr));
   info.subscriptionUid() = uid;
+  info.requestReceivedAt() = requestReceivedAt;
   setPeerAddress(info);
   return info;
 }
@@ -898,7 +956,8 @@ OperSubscriberInfo makeSubscriberInfo(
     const OperSubRequestExtended& req,
     PubSubType type,
     bool isStats,
-    uint64_t uid) {
+    uint64_t uid,
+    int64_t requestReceivedAt) {
   OperSubscriberInfo info;
   info.subscriberId() = *req.subscriberId();
   info.type() = type;
@@ -906,6 +965,7 @@ OperSubscriberInfo makeSubscriberInfo(
   info.isStats() = isStats;
   info.subscribedSince() = static_cast<int64_t>(std::time(nullptr));
   info.subscriptionUid() = uid;
+  info.requestReceivedAt() = requestReceivedAt;
   setPeerAddress(info);
   return info;
 }
@@ -914,7 +974,8 @@ OperSubscriberInfo makeSubscriberInfo(
     const SubRequest& req,
     PubSubType type,
     bool isStats,
-    uint64_t uid) {
+    uint64_t uid,
+    int64_t requestReceivedAt) {
   OperSubscriberInfo info;
   info.subscriberId() = *req.clientId()->instanceId();
   info.type() = type;
@@ -929,6 +990,7 @@ OperSubscriberInfo makeSubscriberInfo(
   info.isStats() = isStats;
   info.subscribedSince() = static_cast<int64_t>(std::time(nullptr));
   info.subscriptionUid() = uid;
+  info.requestReceivedAt() = requestReceivedAt;
   setPeerAddress(info);
   return info;
 }
@@ -943,6 +1005,64 @@ void validatePaths(
   }
 }
 
+// " name=<to - from in ms>", or empty when from is unknown.
+std::string elapsedMsField(
+    std::string_view name,
+    std::optional<std::chrono::steady_clock::time_point> from,
+    std::chrono::steady_clock::time_point to) {
+  if (!from) {
+    return "";
+  }
+  return fmt::format(
+      " {}={}",
+      name,
+      std::chrono::duration_cast<std::chrono::milliseconds>(to - *from)
+          .count());
+}
+
+void logFirstUpdateWritten(
+    const OperSubscriberInfo& info,
+    const SubscribeSteadyTimes& steadyTimes,
+    const SubscriptionStreamInfo& streamInfo,
+    std::chrono::steady_clock::time_point writtenAt) {
+  std::optional<std::chrono::steady_clock::time_point> syncAt;
+  if (auto syncTicks = streamInfo.initialSyncCompletedSteady.load(
+          std::memory_order_relaxed)) {
+    syncAt = std::chrono::steady_clock::time_point(
+        std::chrono::steady_clock::duration(syncTicks));
+  }
+  std::string initialSync;
+  if (syncAt && *syncAt >= steadyTimes.registered) {
+    initialSync = elapsedMsField(
+        "registered_to_initial_sync_ms", steadyTimes.registered, *syncAt);
+  }
+  XLOG(INFO) << "Subscription first write subscriberId=" << *info.subscriberId()
+             << " uid=" << info.subscriptionUid().value_or(-1)
+             << " peer=" << info.peerAddress().value_or("")
+             << elapsedMsField(
+                    "received_to_registered_ms",
+                    steadyTimes.requestRead,
+                    steadyTimes.registered)
+             << initialSync
+             << elapsedMsField(
+                    "registered_to_first_write_ms",
+                    steadyTimes.registered,
+                    writtenAt)
+             << elapsedMsField("total_ms", steadyTimes.requestRead, writtenAt);
+}
+
+// Records an item written to a subscription stream; logs the subscribe
+// timeline on the stream's first write.
+void recordUpdateWritten(
+    SubscriptionStreamInfo& streamInfo,
+    const OperSubscriberInfo& info,
+    const SubscribeSteadyTimes& steadyTimes) {
+  if (streamInfo.recordUpdateWritten(getCurrentTimeMs())) {
+    logFirstUpdateWritten(
+        info, steadyTimes, streamInfo, std::chrono::steady_clock::now());
+  }
+}
+
 // Serves a subscription stream, recording per-stream serve stats. Patch
 // subscribe handlers create the subscription before returning its uid, so a
 // live add-paths right after the init response finds it; a creation error is
@@ -951,7 +1071,7 @@ template <typename T, typename Guard>
 folly::coro::AsyncGenerator<T&&> forwardStreamReader(
     folly::Try<SubscriptionStreamReader<SubscriptionServeQueueElement<T>>>
         streamReader,
-    [[maybe_unused]] Guard cleanupSubscriber) {
+    Guard cleanupSubscriber) {
   if (streamReader.hasException()) {
     co_yield folly::coro::co_error(streamReader.exception());
   }
@@ -960,8 +1080,10 @@ folly::coro::AsyncGenerator<T&&> forwardStreamReader(
         (*item).allocatedBytes, std::memory_order_relaxed);
     streamReader->streamInfo_->numUpdatesServed.fetch_add(
         1, std::memory_order_relaxed);
-    streamReader->streamInfo_->lastUpdateWrittenAt.store(
-        getCurrentTimeMs(), std::memory_order_relaxed);
+    recordUpdateWritten(
+        *streamReader->streamInfo_,
+        cleanupSubscriber.info(),
+        cleanupSubscriber.steadyTimes());
     co_yield std::move((*item).val);
   }
 }
@@ -1147,13 +1269,20 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
   bool forceRegisterNewSubscription =
       FLAGS_forceRegisterSubscriptions || forceSubscribe;
   int numSubsForClient{0};
+  int64_t registeredAt{0};
+  SubscribeSteadyTimes steadyTimes{.requestRead = requestReadSteady()};
   activeSubscriptions_.withWLock([this,
                                   &key,
                                   &info,
                                   &storedInfo,
                                   &numSubsForClient,
+                                  &registeredAt,
+                                  &steadyTimes,
                                   forceRegisterNewSubscription](
                                      auto& activeSubscriptions) {
+    registeredAt = getCurrentTimeMs();
+    steadyTimes.registered = std::chrono::steady_clock::now();
+    storedInfo.registeredAt() = registeredAt;
     if (forceRegisterNewSubscription) {
       // also track new subscription for same ClientKey
       auto it = activeSubscriptions.find(key);
@@ -1192,8 +1321,9 @@ ServiceHandler::SubscriptionCleanup ServiceHandler::registerSubscription(
       }
     }
   });
+  info.registeredAt() = registeredAt;
   updateSubscriptionCounters(info, true, (numSubsForClient == 1));
-  return SubscriptionCleanup(this, std::move(info));
+  return SubscriptionCleanup(this, std::move(info), steadyTimes);
 }
 
 void ServiceHandler::recordSubscriptionEnd(
@@ -1227,6 +1357,12 @@ void ServiceHandler::recordSubscriptionEnd(
         static_cast<int64_t>(streamInfo.servedDataSize.load());
     if (auto lastWrittenAt = streamInfo.lastUpdateWrittenAt.load()) {
       endInfo.info()->lastUpdateWrittenAt() = lastWrittenAt;
+    }
+    if (auto firstWrittenAt = streamInfo.firstUpdateWrittenAt.load()) {
+      endInfo.info()->firstUpdateWrittenAt() = firstWrittenAt;
+    }
+    if (auto syncAt = streamInfo.initialSyncCompletedAt.load()) {
+      endInfo.info()->initialSyncCompletedAt() = syncAt;
     }
   }
   if (endState.errorCode) {
@@ -1364,11 +1500,16 @@ folly::coro::Task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperState>>
 ServiceHandler::co_subscribeOperStatePath(
     std::unique_ptr<OperSubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
   PathValidator::validateStatePath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATH, false, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATH,
+      false,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
@@ -1402,11 +1543,16 @@ folly::coro::Task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperState>>
 ServiceHandler::co_subscribeOperStatsPath(
     std::unique_ptr<OperSubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
   PathValidator::validateStatsPath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATH, true, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATH,
+      true,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
@@ -1484,15 +1630,22 @@ folly::coro::Task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperDelta>>
 ServiceHandler::co_subscribeOperStateDelta(
     std::unique_ptr<OperSubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
   PathValidator::validateStatePath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::DELTA, false, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::DELTA,
+      false,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
   auto endState = cleanupSubscriber.endState();
+  auto registeredInfo = cleanupSubscriber.info();
+  auto steadyTimes = cleanupSubscriber.steadyTimes();
 
   co_return {
       {},
@@ -1501,7 +1654,9 @@ ServiceHandler::co_subscribeOperStateDelta(
           [this,
            request = std::move(request),
            subId = std::move(subId),
-           endState]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
+           endState,
+           registeredInfo = std::move(registeredInfo),
+           steadyTimes]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
             auto streamReader = makeDeltaStreamGenerator(
                 std::move(request), false, std::move(subId));
             endState->streamInfo = streamReader.streamInfo_;
@@ -1511,8 +1666,8 @@ ServiceHandler::co_subscribeOperStateDelta(
                   (*item).allocatedBytes, std::memory_order_relaxed);
               streamReader.streamInfo_->numUpdatesServed.fetch_add(
                   1, std::memory_order_relaxed);
-              streamReader.streamInfo_->lastUpdateWrittenAt.store(
-                  getCurrentTimeMs(), std::memory_order_relaxed);
+              recordUpdateWritten(
+                  *streamReader.streamInfo_, registeredInfo, steadyTimes);
               co_yield std::move((*item).val);
             }
           })};
@@ -1523,12 +1678,17 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubPathUnit>>
 ServiceHandler::co_subscribeOperStatePathExtended(
     std::unique_ptr<OperSubRequestExtended> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   PathValidator::validateExtendedStatePaths(*request->paths());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATH, false, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATH,
+      false,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
@@ -1569,16 +1729,23 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubDeltaUnit>>
 ServiceHandler::co_subscribeOperStateDeltaExtended(
     std::unique_ptr<OperSubRequestExtended> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   PathValidator::validateExtendedStatePaths(*request->paths());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::DELTA, false, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::DELTA,
+      false,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
   auto endState = cleanupSubscriber.endState();
+  auto registeredInfo = cleanupSubscriber.info();
+  auto steadyTimes = cleanupSubscriber.steadyTimes();
 
   co_return {
       {},
@@ -1587,26 +1754,27 @@ ServiceHandler::co_subscribeOperStateDeltaExtended(
           [this,
            request = std::move(request),
            subId = std::move(subId),
-           endState]() mutable
+           endState,
+           registeredInfo = std::move(registeredInfo),
+           steadyTimes]() mutable
               -> folly::coro::AsyncGenerator<OperSubDeltaUnit&&> {
             auto streamReader = makeExtendedDeltaStreamGenerator(
                 std::move(request), false, std::move(subId));
             endState->streamInfo = streamReader.streamInfo_;
             while (auto item = co_await streamReader.generator_.next()) {
-              // Update served data size and then yield
-              streamReader.streamInfo_->servedDataSize.fetch_add(
-                  item->allocatedBytes, std::memory_order_relaxed);
-              streamReader.streamInfo_->numUpdatesServed.fetch_add(
-                  1, std::memory_order_relaxed);
-              streamReader.streamInfo_->lastUpdateWrittenAt.store(
-                  getCurrentTimeMs(), std::memory_order_relaxed);
-
               auto&& delta = std::move(item->val);
 
               OperSubDeltaUnit unit;
 
               unit.changes() = delta;
 
+              // Update served data size and then yield
+              streamReader.streamInfo_->servedDataSize.fetch_add(
+                  item->allocatedBytes, std::memory_order_relaxed);
+              streamReader.streamInfo_->numUpdatesServed.fetch_add(
+                  1, std::memory_order_relaxed);
+              recordUpdateWritten(
+                  *streamReader.streamInfo_, registeredInfo, steadyTimes);
               co_yield std::move(unit);
             }
           })};
@@ -1616,15 +1784,22 @@ folly::coro::Task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperDelta>>
 ServiceHandler::co_subscribeOperStatsDelta(
     std::unique_ptr<OperSubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
   PathValidator::validateStatsPath(*request->path()->raw());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::DELTA, true, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::DELTA,
+      true,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
   auto endState = cleanupSubscriber.endState();
+  auto registeredInfo = cleanupSubscriber.info();
+  auto steadyTimes = cleanupSubscriber.steadyTimes();
 
   co_return {
       {},
@@ -1633,7 +1808,9 @@ ServiceHandler::co_subscribeOperStatsDelta(
           [this,
            request = std::move(request),
            subId = std::move(subId),
-           endState]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
+           endState,
+           registeredInfo = std::move(registeredInfo),
+           steadyTimes]() mutable -> folly::coro::AsyncGenerator<OperDelta&&> {
             auto streamReader = makeDeltaStreamGenerator(
                 std::move(request), true, std::move(subId));
             endState->streamInfo = streamReader.streamInfo_;
@@ -1643,8 +1820,8 @@ ServiceHandler::co_subscribeOperStatsDelta(
                   (*item).allocatedBytes, std::memory_order_relaxed);
               streamReader.streamInfo_->numUpdatesServed.fetch_add(
                   1, std::memory_order_relaxed);
-              streamReader.streamInfo_->lastUpdateWrittenAt.store(
-                  getCurrentTimeMs(), std::memory_order_relaxed);
+              recordUpdateWritten(
+                  *streamReader.streamInfo_, registeredInfo, steadyTimes);
               co_yield std::move((*item).val);
             }
           })};
@@ -1655,12 +1832,17 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubPathUnit>>
 ServiceHandler::co_subscribeOperStatsPathExtended(
     std::unique_ptr<OperSubRequestExtended> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   PathValidator::validateExtendedStatsPaths(*request->paths());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATH, true, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATH,
+      true,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
@@ -1701,16 +1883,23 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubDeltaUnit>>
 ServiceHandler::co_subscribeOperStatsDeltaExtended(
     std::unique_ptr<OperSubRequestExtended> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   PathValidator::validateExtendedStatsPaths(*request->paths());
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::DELTA, true, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::DELTA,
+      true,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto cleanupSubscriber = registerSubscription(
       std::move(subscriberInfo), *request->forceSubscribe());
   auto endState = cleanupSubscriber.endState();
+  auto registeredInfo = cleanupSubscriber.info();
+  auto steadyTimes = cleanupSubscriber.steadyTimes();
 
   co_return {
       {},
@@ -1719,25 +1908,27 @@ ServiceHandler::co_subscribeOperStatsDeltaExtended(
           [this,
            request = std::move(request),
            subId = std::move(subId),
-           endState]() mutable
+           endState,
+           registeredInfo = std::move(registeredInfo),
+           steadyTimes]() mutable
               -> folly::coro::AsyncGenerator<OperSubDeltaUnit&&> {
             auto streamReader = makeExtendedDeltaStreamGenerator(
                 std::move(request), true, std::move(subId));
             endState->streamInfo = streamReader.streamInfo_;
             while (auto item = co_await streamReader.generator_.next()) {
-              // Update served data size and then yield
-              streamReader.streamInfo_->servedDataSize.fetch_add(
-                  item->allocatedBytes, std::memory_order_relaxed);
-              streamReader.streamInfo_->numUpdatesServed.fetch_add(
-                  1, std::memory_order_relaxed);
-              streamReader.streamInfo_->lastUpdateWrittenAt.store(
-                  getCurrentTimeMs(), std::memory_order_relaxed);
               auto&& delta = std::move(item->val);
 
               OperSubDeltaUnit unit;
 
               unit.changes() = delta;
 
+              // Update served data size and then yield
+              streamReader.streamInfo_->servedDataSize.fetch_add(
+                  item->allocatedBytes, std::memory_order_relaxed);
+              streamReader.streamInfo_->numUpdatesServed.fetch_add(
+                  1, std::memory_order_relaxed);
+              recordUpdateWritten(
+                  *streamReader.streamInfo_, registeredInfo, steadyTimes);
               co_yield std::move(unit);
             }
           })};
@@ -1747,6 +1938,7 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeState(std::unique_ptr<SubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   if (!request->extPaths()->empty()) {
@@ -1770,7 +1962,11 @@ ServiceHandler::co_subscribeState(std::unique_ptr<SubRequest> request) {
   }
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATCH, false, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATCH,
+      false,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
@@ -1788,6 +1984,7 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeStats(std::unique_ptr<SubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   if (!request->extPaths()->empty()) {
@@ -1811,7 +2008,11 @@ ServiceHandler::co_subscribeStats(std::unique_ptr<SubRequest> request) {
   }
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATCH, true, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATCH,
+      true,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
@@ -1829,6 +2030,7 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeStateExtended(std::unique_ptr<SubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   if (request->extPaths()->empty()) {
@@ -1854,7 +2056,11 @@ ServiceHandler::co_subscribeStateExtended(std::unique_ptr<SubRequest> request) {
   }
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATCH, false, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATCH,
+      false,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
@@ -1873,6 +2079,7 @@ folly::coro::Task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) {
+  const auto receivedAt = requestReceivedAtMs();
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
 
   if (request->extPaths()->empty()) {
@@ -1898,7 +2105,11 @@ ServiceHandler::co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) {
   }
 
   auto subscriberInfo = makeSubscriberInfo(
-      *request, PubSubType::PATCH, true, lastSubscriptionUid_.fetch_add(1));
+      *request,
+      PubSubType::PATCH,
+      true,
+      lastSubscriptionUid_.fetch_add(1),
+      receivedAt);
   auto subId = makeSubscriptionIdentifier(subscriberInfo);
   auto subscriptionUid = subId.uid();
   auto cleanupSubscriber = registerSubscription(
@@ -2191,6 +2402,9 @@ void mergeOperSubscriberInfo(
           }
           if (subInfo.lastUpdateWrittenAt().has_value()) {
             sub.lastUpdateWrittenAt() = *subInfo.lastUpdateWrittenAt();
+          }
+          if (subInfo.firstUpdateWrittenAt().has_value()) {
+            sub.firstUpdateWrittenAt() = *subInfo.firstUpdateWrittenAt();
           }
           if (subInfo.numUpdatesServed().has_value()) {
             sub.numUpdatesServed() = *subInfo.numUpdatesServed();
