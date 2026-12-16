@@ -11,6 +11,9 @@
 
 #include <fmt/format.h>
 #include <folly/Benchmark.h>
+#include <folly/coro/BlockingWait.h>
+#include <folly/coro/Task.h>
+#include <folly/coro/Timeout.h>
 #include <folly/init/Init.h>
 #include <folly/logging/LogLevel.h>
 #include <folly/logging/LoggerDB.h>
@@ -241,6 +244,14 @@ class ServeProbeStorage : public StorageT {
     int64_t staleGetSlot{0};
   };
 
+  // Publishes and serves one bucket without sampling, which also completes the
+  // initial sync of its pending subscribers.
+  void publishAndServe(size_t bucket) {
+    auto [oldRoot, newRoot, metadataServer] = this->publishCurrentState(bucket);
+    this->subscriptions_.serveSubscriptions(
+        oldRoot, newRoot, metadataServer, bucket);
+  }
+
   // Serves every occupied bucket back to back, which is what the loop does on
   // a tick where their cadences coincide.
   Peak serveBucketsSampled(const std::vector<size_t>& buckets) {
@@ -279,6 +290,18 @@ class ServeProbeStorage : public StorageT {
   }
 };
 
+folly::coro::Task<void> nextChunk(PatchReader& reader) {
+  CHECK(co_await reader.generator_.next());
+}
+
+// Initial sync queues one full-root chunk per subscriber.
+void drainInitialSync(std::vector<PatchReader>& readers) {
+  for (auto& reader : readers) {
+    folly::coro::blockingWait(
+        folly::coro::timeout(nextChunk(reader), std::chrono::seconds(5)));
+  }
+}
+
 std::optional<ServeProbeStorage::Peak> measureServePeak(const Scenario& sc) {
   if (thrift_cow::test::getJemallocAllocatedBytes() == 0) {
     return std::nullopt;
@@ -296,14 +319,16 @@ std::optional<ServeProbeStorage::Peak> measureServePeak(const Scenario& sc) {
   storage.setConvertToIDPaths(true);
   auto readers = addSubscribers(storage, sc, buckets);
 
-  // Reach steady state first: every occupied bucket holds a baseline and the
-  // GET slot has caught up, so the sampled serve measures only the delta.
+  // Reach steady state first: every subscriber has its initial sync, every
+  // occupied bucket holds a baseline and the GET slot has caught up, so the
+  // sampled serve measures only the delta.
   StorageT::ConcretePath rootPath;
   int update = 1;
   for (auto bucket : buckets) {
     CHECK(!storage.set(rootPath, makeRoot(update++)).has_value());
-    storage.publishCurrentState(bucket);
+    storage.publishAndServe(bucket);
   }
+  drainInitialSync(readers);
   storage.refreshPublishedStateForReads();
   CHECK(!storage.set(rootPath, makeRoot(update)).has_value());
 
