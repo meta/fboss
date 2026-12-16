@@ -2871,11 +2871,14 @@ std::unique_ptr<folly::IOBuf> vxlanFrame(
     const Pkt& inner,
     sai_uint32_t vni,
     const folly::IPAddress& outerDst = kLocalVtep,
-    uint16_t udpDstPort = 4789) {
+    uint16_t udpDstPort = 4789,
+    uint8_t outerTos = 0,
+    uint8_t innerEcn = 0) {
   auto innerBuf = inner.build();
   innerBuf->coalesce();
   std::vector<uint8_t> innerFrame(
       innerBuf->data(), innerBuf->data() + innerBuf->length());
+  innerFrame[14 + 1] |= innerEcn << 4;
   size_t udpLen = 8 + 8 + innerFrame.size();
   std::vector<uint8_t> b;
   auto put16 = [&](uint16_t v) {
@@ -2885,7 +2888,9 @@ std::unique_ptr<folly::IOBuf> vxlanFrame(
   b.insert(b.end(), kRouterMac.bytes(), kRouterMac.bytes() + 6);
   b.insert(b.end(), kNbrMac.bytes(), kNbrMac.bytes() + 6);
   put16(0x86DD);
-  b.insert(b.end(), {0x60, 0, 0, 0});
+  b.push_back(0x60 | (outerTos >> 4));
+  b.push_back((outerTos & 0x0F) << 4);
+  b.insert(b.end(), {0, 0});
   put16(udpLen);
   b.push_back(17);
   b.push_back(64);
@@ -2992,6 +2997,20 @@ TEST_F(FakeSaiVxlanTest, DecapRoutesInnerPacketInVniVr) {
   EXPECT_EQ(meta.dstMac, kNbrMac);
   // Pipe mode keeps the inner TTL, then the overlay route decrements it
   EXPECT_EQ(meta.ttl, 49);
+}
+
+TEST_F(FakeSaiVxlanTest, DecapMergesOuterCeIntoInnerEcn) {
+  auto result = pipeline().processPacket(
+      in_,
+      vxlanFrame(
+          overlayV6(),
+          kVni,
+          kLocalVtep,
+          4789,
+          /*outerTos=*/0x03,
+          fake_pkt::kEcnEct0));
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(parsePacket(*result.egress[0].packet).ecn, fake_pkt::kEcnCe);
 }
 
 TEST_F(FakeSaiVxlanTest, DecapDropsUnmappedVni) {

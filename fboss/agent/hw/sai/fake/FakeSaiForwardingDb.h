@@ -251,6 +251,7 @@ struct FwdVxlanTunnel {
   sai_int32_t encapEcnMode{SAI_TUNNEL_ENCAP_ECN_MODE_STANDARD};
   sai_int32_t decapTtlMode{SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
   sai_int32_t decapDscpMode{SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+  sai_int32_t decapEcnMode{SAI_TUNNEL_DECAP_ECN_MODE_STANDARD};
   folly::F14FastMap<sai_object_id_t, sai_uint32_t> vrToVni;
   folly::F14FastMap<sai_uint32_t, sai_object_id_t> vniToVr;
   std::optional<folly::IPAddress> termDstIp;

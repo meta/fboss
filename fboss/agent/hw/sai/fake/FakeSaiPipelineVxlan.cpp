@@ -65,6 +65,8 @@ void compileVxlan(ForwardingDb& db, const FakeSai& fs) {
         tunnel.ttlMode.value_or(SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL);
     fwd.decapDscpMode =
         tunnel.dscpMode.value_or(SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL);
+    fwd.decapEcnMode =
+        tunnel.ecnMode.value_or(SAI_TUNNEL_DECAP_ECN_MODE_STANDARD);
     for (auto map : tunnel.encapMappers) {
       mapToTunnel[map] = tunnelId;
     }
@@ -172,12 +174,21 @@ std::unique_ptr<folly::IOBuf> FakeSaiPipeline::decapVxlan(
     return nullptr;
   }
   uint8_t* inner = out->writableData() + meta.l3Offset;
-  if (tunnel.decapDscpMode == SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL) {
-    writeTos(
-        inner,
-        meta.isIPv4,
-        static_cast<uint8_t>((outerTos & 0xFC) | (meta.ecn & 0x03)));
+  uint8_t dscp = tunnel.decapDscpMode == SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL
+      ? outerTos >> 2
+      : meta.dscp;
+  uint8_t ecn = meta.ecn;
+  if (tunnel.decapEcnMode == SAI_TUNNEL_DECAP_ECN_MODE_STANDARD) {
+    auto merged = decapEcn(outerTos & 0x03, ecn);
+    if (!merged) {
+      drop(ctx, "VXLAN decap: CE outer over not-ECT inner");
+      return nullptr;
+    }
+    ecn = *merged;
+  } else if (tunnel.decapEcnMode == SAI_TUNNEL_DECAP_ECN_MODE_COPY_FROM_OUTER) {
+    ecn = outerTos & 0x03;
   }
+  writeTos(inner, meta.isIPv4, static_cast<uint8_t>((dscp << 2) | ecn));
   if (tunnel.decapTtlMode == SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL) {
     writeTtl(inner, meta.isIPv4, outerTtl);
   }
