@@ -440,13 +440,6 @@ SaiObject<SaiVirtualRouterTraits>::follyDynamicToAdapterHostKey(
 #if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
 template <>
 folly::dynamic SaiObject<SaiSrv6SidListTraits>::adapterHostKeyToFollyDynamic() {
-  // Assert that NextHopId is set on the SID list
-  auto nextHopIdOpt =
-      std::get<std::optional<SaiSrv6SidListTraits::Attributes::NextHopId>>(
-          attributes_);
-  CHECK(nextHopIdOpt.has_value())
-      << "SRv6 SID list must have NextHopId set for adapterHostKeyToFollyDynamic";
-
   folly::dynamic json = folly::dynamic::object;
   json["type"] =
       std::get<SaiSrv6SidListTraits::Attributes::Type>(adapterHostKey_).value();

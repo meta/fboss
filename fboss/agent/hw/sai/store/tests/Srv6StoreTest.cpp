@@ -74,6 +74,16 @@ TEST_F(Srv6StoreTest, serDeserSrv6SidList) {
   EXPECT_EQ(gotKeys[0], sidListId);
 }
 
+TEST_F(Srv6StoreTest, serDeserAdapterHostKeyWithoutNextHop) {
+  auto key = makeAdapterHostKey();
+  auto& store = saiStore->get<SaiSrv6SidListTraits>();
+  auto obj = store.setObject(key, createSrv6SidListAttrs());
+  EXPECT_EQ(
+      SaiObject<SaiSrv6SidListTraits>::follyDynamicToAdapterHostKey(
+          obj->adapterHostKeyToFollyDynamic()),
+      key);
+}
+
 TEST_F(Srv6StoreTest, toStrSrv6SidList) {
   auto key = makeAdapterHostKey();
   auto attrs = createSrv6SidListAttrs();
