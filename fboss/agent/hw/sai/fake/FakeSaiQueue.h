@@ -49,7 +49,8 @@ class FakeQueue {
   bool enablePfcDldr;
 };
 
-using FakeQueueManager = FakeManager<sai_object_id_t, FakeQueue>;
+using FakeQueueManager =
+    FakeManager<sai_object_id_t, FakeQueue, fakeOidBase(SAI_OBJECT_TYPE_QUEUE)>;
 
 void populate_queue_api(sai_queue_api_t** queue_api);
 

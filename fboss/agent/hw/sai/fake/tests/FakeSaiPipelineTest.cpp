@@ -2164,6 +2164,23 @@ TEST_F(FakeSaiPipelineTest, PuntUsesTrapGroupQueue) {
   EXPECT_EQ(queueStat(fs_->getCpuPort(), 7, SAI_QUEUE_STAT_PACKETS), 1);
 }
 
+TEST_F(FakeSaiPipelineTest, PuntCountsCpuQueueZero) {
+  setupRouted();
+  auto ip2me = fs_->hostIfTrapManager.create(
+      SAI_HOSTIF_TRAP_TYPE_IP2ME,
+      SAI_PACKET_ACTION_TRAP,
+      1u,
+      sai_object_id_t{0});
+  fs_->markForwardingDbDirty();
+  addRoute("10.0.0.1/32", fs_->getCpuPort());
+  Pkt p;
+  p.dstIp = folly::IPAddress("10.0.0.1");
+  auto result = rx(in_, p);
+  ASSERT_EQ(result.punts.size(), 1);
+  EXPECT_EQ(result.punts[0].trapId, ip2me);
+  EXPECT_EQ(queueStat(fs_->getCpuPort(), 0, SAI_QUEUE_STAT_PACKETS), 1);
+}
+
 TEST_F(FakeSaiPipelineTest, AclPuntQueueFromSetTcOrUserTrap) {
   setupRouted();
   auto table = addAclTable();
