@@ -226,6 +226,10 @@ class MockFbossQsfpService
       getXphyRxLaneStatus,
       ((std::map<phy::Side, phy::RxSideStatus>&),
        std::unique_ptr<std::string>));
+  MOCK_METHOD(
+      void,
+      readTransceiverRegister,
+      ((std::map<int32_t, ReadResponse>&), std::unique_ptr<ReadRequest>));
 };
 
 #ifdef IS_OSS

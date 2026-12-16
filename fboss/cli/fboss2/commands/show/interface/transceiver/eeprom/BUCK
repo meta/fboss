@@ -33,8 +33,11 @@ cpp_library(
     deps = [
         "fbsource//third-party/fmt:fmt",
         "fbsource//xplat/folly:map_util",
+        "fbsource//xplat/folly/io:iobuf",
+        "//fboss/agent:fboss-error",
         "//fboss/agent/if:ctrl-cpp2-services",
         "//fboss/agent/if:ctrl-cpp2-types",
+        "//fboss/cli/fboss2:cmd-local-options",
         "//fboss/qsfp_service/if:qsfp-cpp2-services",
         "//fboss/qsfp_service/if:transceiver-cpp2-types",
     ],

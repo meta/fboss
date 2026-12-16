@@ -723,6 +723,8 @@ const CommandTree& kCommandTree() {
                       "Dump all diagnostic EEPROM pages",
                       commandHandler<CmdShowInterfaceTransceiverEepromDump>,
                       argTypeHandler<
+                          CmdShowInterfaceTransceiverEepromDumpTraits>,
+                      localOptionsHandler<
                           CmdShowInterfaceTransceiverEepromDumpTraits>},
                  }},
                 {"performance-monitoring",

@@ -12,6 +12,10 @@
 
 namespace facebook::fboss {
 
+inline const std::string kEepromDumpAllFlag = "--all";
+inline const std::string kEepromDumpCommandName =
+    "show_interface_transceiver_eeprom_dump";
+
 struct CmdShowInterfaceTransceiverEepromDumpTraits : public ReadCommandTraits,
                                                      public CliDocsExempt {
   using Tags = CliTags<CliTag::Phy>;
@@ -20,6 +24,14 @@ struct CmdShowInterfaceTransceiverEepromDumpTraits : public ReadCommandTraits,
       utils::ObjectArgTypeId::OBJECT_ARG_TYPE_ID_NONE;
   using ObjectArgType = std::monostate;
   using RetType = std::string;
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kEepromDumpAllFlag,
+       "Dump every page from 0x00 to 0xFF except those the module reports "
+       "as unsupported, instead of the default diagnostic set. Reads bank 0 "
+       "only.",
+       std::nullopt,
+       /*isFlag=*/true},
+  };
 };
 
 class CmdShowInterfaceTransceiverEepromDump
@@ -38,7 +50,6 @@ class CmdShowInterfaceTransceiverEepromDump
 
   void printOutput(const RetType& output, std::ostream& out = std::cout);
 
- private:
   struct PageReadConfig {
     std::string name;
     int page; // -1 means don't set page
@@ -46,6 +57,22 @@ class CmdShowInterfaceTransceiverEepromDump
     int length;
   };
 
+  struct CmisPageSupport {
+    bool flatMem{false};
+    uint8_t supportedPages{0}; // 01h:142
+    uint8_t moduleCharacteristics{0}; // 01h:145
+    uint8_t supportedControls{0}; // 01h:155
+    uint8_t cdbSupport{0}; // 01h:163
+    uint8_t vdmSupport{0}; // 2Fh:128
+  };
+
+  static std::vector<PageReadConfig> getAllCmisPages(
+      const CmisPageSupport& support);
+  static std::vector<PageReadConfig> getAllSff8636Pages(
+      bool flatMem,
+      uint8_t options);
+
+ private:
   static std::vector<PageReadConfig> getCmisPages();
   static std::vector<PageReadConfig> getSff8636Pages();
   static std::string
