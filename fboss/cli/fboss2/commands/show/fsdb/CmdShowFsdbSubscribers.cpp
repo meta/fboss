@@ -178,7 +178,7 @@ CmdShowFsdbSubscribers::RetType CmdShowFsdbSubscribers::sampleModel() {
   result["fan_service"] = {sub2};
 
   fsdb::OperSubscriberInfo sub3;
-  sub3.subscriberId() = "netstate";
+  sub3.subscriberId() = "telemetry_collector";
   sub3.type() = fsdb::PubSubType::PATH;
   fsdb::OperPath path3;
   path3.raw() = {"agent", "hwPortStats"};
@@ -187,7 +187,7 @@ CmdShowFsdbSubscribers::RetType CmdShowFsdbSubscribers::sampleModel() {
   sub3.subscribedSince() = 1700000000;
   sub3.subscriptionQueueWatermark() = 0;
   sub3.serveIntervalSec() = 2;
-  result["netstate"] = {sub3};
+  result["telemetry_collector"] = {sub3};
 
   return result;
 }

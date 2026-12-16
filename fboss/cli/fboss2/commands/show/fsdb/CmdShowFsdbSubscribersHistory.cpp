@@ -74,11 +74,11 @@ CmdShowFsdbSubscribersHistory::sampleModel() {
   cancelled.endReason() = fsdb::SubscriptionEndReason::CLIENT_CANCELLED;
 
   auto& publishersGone = ends[1];
-  publishersGone.info()->subscriberId() = "netstate";
+  publishersGone.info()->subscriberId() = "telemetry_collector";
   publishersGone.info()->type() = fsdb::PubSubType::PATCH;
   publishersGone.info()->isStats() = true;
   publishersGone.info()->subscriptionUid() = 7;
-  publishersGone.info()->peerAddress() = "[2401:db00::1]:41234";
+  publishersGone.info()->peerAddress() = "[2001:db8::1]:41234";
   publishersGone.info()->subscribedSince() = 1700000000;
   publishersGone.endedAt() = 1700000060000;
   publishersGone.endReason() = fsdb::SubscriptionEndReason::PUBLISHERS_GONE;
