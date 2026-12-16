@@ -117,6 +117,27 @@ BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
     });
   }
 
+  // The empty stamp-1 state yields no initial-sync chunk, so wait for the
+  // server to register every subscriber instead.
+  auto numRegistered = [&helper]() {
+    size_t count = 0;
+    for (const auto& [key, subs] :
+         helper.testServer().getActiveSubscriptions()) {
+      count += subs.size();
+    }
+    return count;
+  };
+  const auto deadline = std::chrono::steady_clock::now() + kBenchWaitTimeout;
+  while (numRegistered() < static_cast<size_t>(numPeerDevices)) {
+    if (std::chrono::steady_clock::now() > deadline) {
+      XLOG(FATAL) << "FsdbSubscribeSysPortsAndRIFs: timed out waiting for "
+                  << "the server to register every subscriber";
+    }
+    // The test server has no registration callback to wait on.
+    // NOLINTNEXTLINE(facebook-hte-BadCall-sleep_for)
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+
   // benchmark test: publish state and wait for N subscribers to receive it
   suspender.dismiss();
 
