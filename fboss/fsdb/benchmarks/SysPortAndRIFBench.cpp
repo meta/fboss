@@ -166,6 +166,8 @@ void subscriberUpdateHelper(
       FLAGS_n_cluster_size - 1; // publish to cluster size - 1 devices
   folly::Latch subscriptionComplete(numPeerDevices);
   folly::Latch updateReceived(numPeerDevices);
+  std::vector<std::atomic_bool> syncCounted(numPeerDevices);
+  std::vector<std::atomic_bool> updateCounted(numPeerDevices);
 
   folly::BenchmarkSuspender suspender;
 
@@ -188,15 +190,18 @@ void subscriberUpdateHelper(
   for (int i = 0; i < numPeerDevices; i++) {
     threads.emplace_back([&, i] {
       fsdb::FsdbPatchSubscriber::FsdbOperPatchUpdateCb subscriptionCb =
-          [&](SubscriberChunk&& patch) {
+          [&, i](SubscriberChunk&& patch) {
             for (const auto& [key, patches] : *patch.patchGroups()) {
               auto timestampVal =
                   patches[0].metadata()->lastConfirmedAt().value();
               if (timestampVal == 3) {
-                updateReceived.count_down(); // Decrement update latch counter
+                if (!updateCounted[i].exchange(true)) {
+                  updateReceived.count_down();
+                }
               } else if (timestampVal == 2) {
-                subscriptionComplete.count_down(); // Decrement subscription
-                                                   // latch counter
+                if (!syncCounted[i].exchange(true)) {
+                  subscriptionComplete.count_down();
+                }
               }
             }
           };
