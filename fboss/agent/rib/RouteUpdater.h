@@ -285,8 +285,8 @@ class RibRouteUpdater {
     std::optional<RouteCounterID> counterID;
     bool resolvesToPolicyDefaultNhg{false};
   };
-  // Keyed by route level too, since next hops resolve differently per level
-  std::map<std::pair<int32_t, RouteNextHopSet>, ResolvedForwardInfo>
+  // Per level; a pair key would compare the next hop sets twice.
+  std::map<int32_t, std::map<RouteNextHopSet, ResolvedForwardInfo>>
       unresolvedToResolvedNhops_;
   RibRouteWeightNormalizer weightNormalizer_;
 };

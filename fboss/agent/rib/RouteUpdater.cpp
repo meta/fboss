@@ -1136,6 +1136,8 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
   const auto action = bestEntry->getAction();
   auto counterID = bestEntry->getCounterID();
   const auto classID = bestEntry->getClassID();
+  const auto bestEntryLevel = bestEntry->getLevel();
+  const int32_t bestResolutionLevel = bestEntryLevel.value_or(0);
   bool labelPopandLookup = false;
   if (action == RouteForwardAction::DROP) {
     hasDrop = true;
@@ -1148,10 +1150,9 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
         getClientNextHopsFromRib(nextHopIDManager_, *bestEntry);
     std::optional<RouteCounterID> inheritedCounterID;
     bool inheritsPolicyDefaultNhg{false};
-    const std::pair<int32_t, RouteNextHopSet> cacheKey{
-        resolutionLevel(*bestEntry), bestEntryNhops};
-    auto fwItr = unresolvedToResolvedNhops_.find(cacheKey);
-    if (fwItr == unresolvedToResolvedNhops_.end()) {
+    auto& levelCache = unresolvedToResolvedNhops_[bestResolutionLevel];
+    auto fwItr = levelCache.find(bestEntryNhops);
+    if (fwItr == levelCache.end()) {
       NextHopForwardInfos nhToFwds;
       // loop through all nexthops to find out the forward info
       for (const auto& nh : bestEntryNhops) {
@@ -1217,7 +1218,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
           }
           // Resolve recursively through routes of the same level only
           if (resolutionLevel(*it->value()->getBestEntry().second) !=
-              resolutionLevel(*bestEntry)) {
+              bestResolutionLevel) {
             resolveInNextLevel<folly::IPAddressV4>(it, nh, nhFwd);
             continue;
           }
@@ -1248,7 +1249,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
           }
           // Resolve recursively through routes of the same level only
           if (resolutionLevel(*it->value()->getBestEntry().second) !=
-              resolutionLevel(*bestEntry)) {
+              bestResolutionLevel) {
             resolveInNextLevel<folly::IPAddressV6>(it, nh, nhFwd);
             continue;
           }
@@ -1287,9 +1288,9 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
         nhSet = weightNormalizer_.getNormalizedNexthops(nhSet);
       }
 
-      fwItr = unresolvedToResolvedNhops_
+      fwItr = levelCache
                   .insert(
-                      {cacheKey,
+                      {bestEntryNhops,
                        ResolvedForwardInfo{
                            std::move(nhSet),
                            inheritedCounterID,
@@ -1420,7 +1421,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
             nextHopIDManager_, route->getForwardInfo()) != *fwd ||
         route->getForwardInfo().getCounterID() != counterID ||
         route->getForwardInfo().getClassID() != classID ||
-        route->getForwardInfo().getLevel() != bestEntry->getLevel() ||
+        route->getForwardInfo().getLevel() != bestEntryLevel ||
         route->getForwardInfo().getResolvesToPolicyDefaultNhg() !=
             resolvesToPolicyDefaultNhg) {
       // Typed empty optionals: bare std::nullopt would make the
@@ -1437,7 +1438,7 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
           std::optional<NextHopSetID>{},
           std::optional<NextHopSetID>{},
           std::optional<NextHopSetID>{},
-          bestEntry->getLevel());
+          bestEntryLevel);
       resolvedEntry.setResolvesToPolicyDefaultNhg(resolvesToPolicyDefaultNhg);
       updateRoute(
           ritr,
