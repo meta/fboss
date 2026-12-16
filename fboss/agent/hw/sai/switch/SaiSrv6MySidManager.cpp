@@ -130,6 +130,16 @@ bool shouldProgramSrv6DecapTunnel(const MySid& mySid, const HwAsic& asic) {
   }
   return false;
 }
+
+bool isBackupChangeWithResolvedPrimary(
+    const MySid& oldMySid,
+    const MySid& newMySid) {
+  const auto primaryId = newMySid.getResolvedNextHopsId();
+  const auto oldBackupId = oldMySid.getBackupResolvedNextHopsId();
+  const auto newBackupId = newMySid.getBackupResolvedNextHopsId();
+  return primaryId && primaryId == oldMySid.getResolvedNextHopsId() &&
+      oldBackupId && newBackupId && oldBackupId != newBackupId;
+}
 } // namespace
 
 SaiMySidEntryTraits::AdapterHostKey getMySidAdapterHostKey(
@@ -363,7 +373,16 @@ void SaiSrv6MySidManager::changeMySidEntry(
   if (itr == handles_.end()) {
     throw FbossError("MySid entry does not exist for ", newMySid->getID());
   }
-  // Repoint before releasing the old next hop (make-before-break).
+  if (isBackupChangeWithResolvedPrimary(*oldMySid, *newMySid)) {
+    auto primaryOnlyMySid = newMySid->clone();
+    primaryOnlyMySid->setBackupResolvedNextHopsId(std::nullopt);
+    auto primaryNextHop =
+        getNextHopHandle(adapterHostKey, *primaryOnlyMySid, state);
+    if (getNextHopAdapterKey(primaryNextHop) != SAI_NULL_OBJECT_ID) {
+      updateMySidNextHop(
+          adapterHostKey, *primaryOnlyMySid, *itr->second, primaryNextHop);
+    }
+  }
   updateMySidNextHop(
       adapterHostKey,
       *newMySid,
