@@ -951,10 +951,13 @@ FakeSaiPipeline::AclDecision FakeSaiPipeline::evaluateAcls(
         continue;
       }
       if (entry.actionCounterEnable) {
-        // ACL counters keep their counts under the counter attribute ids
+        // ACL counters keep their counts under the counter attribute ids;
+        // like port octets, the bytes include the FCS
         fs_->stats.add(entry.actionCounterData, SAI_ACL_COUNTER_ATTR_PACKETS);
         fs_->stats.add(
-            entry.actionCounterData, SAI_ACL_COUNTER_ATTR_BYTES, meta.pktLen);
+            entry.actionCounterData,
+            SAI_ACL_COUNTER_ATTR_BYTES,
+            meta.pktLen + kFcsBytes);
       }
       if (entry.actionPacketActionEnable) {
         switch (entry.actionPacketActionData) {

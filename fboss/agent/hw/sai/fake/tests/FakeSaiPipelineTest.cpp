@@ -877,8 +877,10 @@ TEST_F(FakeSaiPipelineTest, IngressAclDropCountsAndPriority) {
   deny.actionCounterEnable = true;
   deny.actionCounterData = counter;
 
+  auto frameLen = Pkt{}.build()->computeChainDataLength();
   EXPECT_TRUE(rx(in_, Pkt{}).egress.empty());
   EXPECT_EQ(stat(counter, SAI_ACL_COUNTER_ATTR_PACKETS), 1);
+  EXPECT_EQ(stat(counter, SAI_ACL_COUNTER_ATTR_BYTES), frameLen + 4);
   Pkt https;
   https.dstPort = 443;
   EXPECT_EQ(rx(in_, https).egress.size(), 1);
