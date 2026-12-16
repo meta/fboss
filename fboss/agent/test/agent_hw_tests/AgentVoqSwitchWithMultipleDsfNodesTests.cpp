@@ -1208,6 +1208,12 @@ TEST_F(AgentVoqSwitchWithMultipleDsfNodesTest, resolveRouteToRemoteNeighbor) {
         utility::getRemoteSysPortId(getSw(), getProgrammedState(), 0);
     const auto remoteHyperSysPortId =
         utility::getRemoteSysPortId(getSw(), getProgrammedState(), 1);
+    auto hasWatchdogDeletePkts =
+        [](const std::optional<HwSysPortStats>& stats) {
+          return stats.has_value() &&
+              stats->queueCreditWatchdogDeletedPackets_()->contains(
+                  utility::getDefaultQueue());
+        };
     std::optional<HwSysPortStats> beforeStats;
     std::optional<HwSysPortStats> beforeHyperStats;
     WITH_RETRIES({
@@ -1221,8 +1227,8 @@ TEST_F(AgentVoqSwitchWithMultipleDsfNodesTest, resolveRouteToRemoteNeighbor) {
           getProgrammedState(),
           getCurrentSwitchIndexForTesting(),
           remoteHyperSysPortId);
-      ASSERT_EVENTUALLY_TRUE(beforeStats.has_value());
-      ASSERT_EVENTUALLY_TRUE(beforeHyperStats.has_value());
+      ASSERT_EVENTUALLY_TRUE(hasWatchdogDeletePkts(beforeStats));
+      ASSERT_EVENTUALLY_TRUE(hasWatchdogDeletePkts(beforeHyperStats));
     });
     sendPacket(ipAddr, std::nullopt /* frontPanelPort */);
     sendPacket(hyperIpAddr, std::nullopt /* frontPanelPort */);
@@ -1241,8 +1247,8 @@ TEST_F(AgentVoqSwitchWithMultipleDsfNodesTest, resolveRouteToRemoteNeighbor) {
           getProgrammedState(),
           getCurrentSwitchIndexForTesting(),
           remoteHyperSysPortId);
-      ASSERT_EVENTUALLY_TRUE(afterStats.has_value());
-      ASSERT_EVENTUALLY_TRUE(afterHyperStats.has_value());
+      ASSERT_EVENTUALLY_TRUE(hasWatchdogDeletePkts(afterStats));
+      ASSERT_EVENTUALLY_TRUE(hasWatchdogDeletePkts(afterHyperStats));
       XLOG(DBG2) << "Regular port - Before: "
                  << getWatchdogDeletePkts(*beforeStats)
                  << " After: " << getWatchdogDeletePkts(*afterStats);
