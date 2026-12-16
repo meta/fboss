@@ -17,6 +17,10 @@ common_overrides: |
   CONFIG_BOOT_CONFIG_EMBED_FILE=""
   CONFIG_SYSTEM_TRUSTED_KEYS=""
 
+  # On 6.4 and 6.11 PLATFORM selects I2C_DESIGNWARE_CORE; on 6.16 and later CORE has no default.
+  CONFIG_I2C_DESIGNWARE_CORE=m
+  CONFIG_I2C_DESIGNWARE_PLATFORM=m
+
 # Kernel version overrides
 # Add kernel version as key, then add config lines in the value
 kernel_version_overrides:
