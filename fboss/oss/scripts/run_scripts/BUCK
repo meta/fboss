@@ -1,3 +1,4 @@
+load("@fbcode_macros//build_defs:native_rules.bzl", "buck_genrule")
 load("@fbcode_macros//build_defs:python_library.bzl", "python_library")
 
 oncall("fboss_oss")
@@ -33,4 +34,27 @@ python_library(
     # @lint-ignore BUCKLINT no_base_module_usage_python
     base_module = "",
     deps = ["//fboss/oss/scripts:npu_sdk_utils_lib"],
+)
+
+buck_genrule(
+    name = "horizon_hw_test_runner_tar",
+    srcs = {
+        path: path
+        for path in glob(
+            ["fboss_test_runner/**"],
+            exclude = [
+                "fboss_test_runner/**/__pycache__/**",
+                "fboss_test_runner/**/tests/**",
+                "fboss_test_runner/**/unittests/**",
+            ],
+        )
+    }
+    | {
+        "npu_sdk_utils.py": "//fboss/oss/scripts:npu_sdk_utils_source",
+        "run_test.py": "run_test.py",
+        "setup_fboss_env": "setup_fboss_env",
+    },
+    out = "horizon_hw_test_runner.tar",
+    cmd = 'tar --dereference --sort=name --mtime=@0 --owner=0 --group=0 -cf "$OUT" -C "$SRCDIR" .',
+    visibility = ["//fboss/facebook/oss_ci:package_horizon_hw_tests_lib"],
 )

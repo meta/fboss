@@ -1,3 +1,4 @@
+load("@fbcode_macros//build_defs:export_files.bzl", "export_file")
 load("@fbcode_macros//build_defs:python_binary.bzl", "python_binary")
 load("@fbcode_macros//build_defs:python_library.bzl", "python_library")
 
@@ -36,6 +37,12 @@ python_library(
     # @lint-ignore BUCKLINT no_base_module_usage_python
     base_module = "",
     labels = ["autodeps2_generated"],
+)
+
+export_file(
+    name = "npu_sdk_utils_source",
+    src = "npu_sdk_utils.py",
+    visibility = ["//fboss/oss/scripts/run_scripts:horizon_hw_test_runner_tar"],
 )
 
 python_binary(
