@@ -25,11 +25,6 @@ constexpr uint8_t kIpProtoIpv6InIp = 41;
 constexpr uint8_t kEncapPipeTtl = 255;
 constexpr uint8_t kEncapPipeDscp = 0;
 
-constexpr uint8_t kEcnNotEct = 0;
-constexpr uint8_t kEcnEct1 = 1;
-constexpr uint8_t kEcnEct0 = 2;
-constexpr uint8_t kEcnCe = 3;
-
 bool maskedMatch(
     const folly::IPAddress& ip,
     const folly::IPAddress& value,
@@ -67,20 +62,6 @@ std::unique_ptr<folly::IOBuf> withL2Header(
   dst[l2Len - 1] = etherType & 0xFF;
   out->append(l2Len + payloadLen);
   return out;
-}
-
-// RFC 6040 section 4.2; nullopt means drop.
-std::optional<uint8_t> decapEcn(uint8_t outer, uint8_t inner) {
-  if (outer == kEcnCe) {
-    if (inner == kEcnNotEct) {
-      return std::nullopt;
-    }
-    return kEcnCe;
-  }
-  if (outer == kEcnEct1 && inner == kEcnEct0) {
-    return kEcnEct1;
-  }
-  return inner;
 }
 
 folly::IPAddress hostMask(const folly::IPAddress& ip) {

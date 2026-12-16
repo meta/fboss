@@ -9,6 +9,7 @@
 #include <folly/io/IOBuf.h>
 
 #include <cstdint>
+#include <optional>
 
 namespace facebook::fboss {
 
@@ -62,6 +63,25 @@ inline void writeTos(uint8_t* ip, bool v4, uint8_t tos) {
 
 inline void writeTtl(uint8_t* ip, bool v4, uint8_t ttl) {
   ip[v4 ? kIPv4TtlOffset : kIPv6HopLimitOffset] = ttl;
+}
+
+inline constexpr uint8_t kEcnNotEct = 0;
+inline constexpr uint8_t kEcnEct1 = 1;
+inline constexpr uint8_t kEcnEct0 = 2;
+inline constexpr uint8_t kEcnCe = 3;
+
+// RFC 6040 section 4.2 tunnel egress ECN; nullopt means drop.
+inline std::optional<uint8_t> decapEcn(uint8_t outer, uint8_t inner) {
+  if (outer == kEcnCe) {
+    if (inner == kEcnNotEct) {
+      return std::nullopt;
+    }
+    return kEcnCe;
+  }
+  if (outer == kEcnEct1 && inner == kEcnEct0) {
+    return kEcnEct1;
+  }
+  return inner;
 }
 } // namespace fake_pkt
 
