@@ -958,11 +958,14 @@ cpp_library(
     srcs = [
         "AgentEnsemble.cpp",
         "AgentEnsembleConfigApplier.cpp",
+        "facebook/HorizonConfigApplier.cpp",
     ],
     headers = [
         "AgentEnsemble.h",
         "AgentEnsembleConfigApplier.h",
+        "facebook/HorizonConfigApplier.h",
     ],
+    propagated_pp_flags = ["-DFBOSS_HORIZON"],
     # Need symbols from bcm, sai layers.
     undefined_symbols = True,
     exported_deps = [
@@ -999,6 +1002,8 @@ cpp_library(
         "//fboss/agent/hw/test:hw_test_lifecycle_event",
         "//fboss/agent/if:agent_hw_test_ctrl-cpp2-services",
         "//fboss/agent/test/utils:config_utils",
+        "//fboss/agent/test/utils:horizon_config_test_utils",
+        "//fboss/agent/test/utils:horizon_test_client",
         "//fboss/agent/test/utils:pkt_test_utils",
         "//fboss/lib:common_file_utils",
         "//fboss/lib:common_utils",

@@ -178,6 +178,14 @@ std::shared_ptr<SwitchState> AgentHwTest::applyNewConfig(
   return agentEnsemble_->applyNewConfig(config);
 }
 
+#ifdef FBOSS_HORIZON
+void AgentHwTest::applyHorizonEdits(
+    const std::vector<utility::HorizonEdit>& updates,
+    const cfg::SwitchConfig& expected) {
+  agentEnsemble_->applyHorizonEdits(updates, expected);
+}
+#endif
+
 SwSwitch* AgentHwTest::getSw() const {
   return agentEnsemble_->getSw();
 }

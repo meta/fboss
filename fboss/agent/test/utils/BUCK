@@ -434,6 +434,35 @@ cpp_library(
     ],
 )
 
+cpp_library(
+    name = "horizon_config_test_utils",
+    srcs = [
+        "facebook/HorizonConfigTestUtils.cpp",
+    ],
+    headers = ["facebook/HorizonConfigTestUtils.h"],
+    deps = [
+        "//thrift/lib/cpp2/protocol:protocol",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/json:dynamic",
+        ":horizon_test_client",
+        "//fboss/agent:agent_config-cpp2-types",
+        "//fboss/agent:switch_config-cpp2-types",
+    ],
+)
+
+cpp_unittest(
+    name = "horizon_config_test_utils_test",
+    srcs = [
+        "facebook/HorizonConfigTestUtilsTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/googletest:gtest",
+        ":horizon_config_test_utils",
+    ],
+)
+
 cpp_unittest(
     name = "horizon_test_client_test",
     srcs = [

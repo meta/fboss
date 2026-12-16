@@ -99,6 +99,11 @@ class AgentHwTest : public ::testing::Test {
 
   void runForever() const;
   std::shared_ptr<SwitchState> applyNewConfig(const cfg::SwitchConfig& config);
+#ifdef FBOSS_HORIZON
+  void applyHorizonEdits(
+      const std::vector<utility::HorizonEdit>& updates,
+      const cfg::SwitchConfig& expected);
+#endif
   void applyNewState(StateUpdateFn fn, const std::string& name = "agent-test") {
     applyNewStateImpl(std::move(fn), name, false);
   }

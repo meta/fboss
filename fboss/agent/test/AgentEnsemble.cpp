@@ -10,6 +10,7 @@
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/CommonInit.h"
 #include "fboss/agent/EncapIndexAllocator.h"
+#include "fboss/agent/FbossError.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/ThriftHandler.h"
 #include "fboss/agent/TxPacket.h"
@@ -37,6 +38,9 @@
 #include <thrift/lib/cpp2/async/RocketClientChannel.h>
 #ifndef IS_OSS
 #include "common/thrift/thrift/gen-cpp2/MonitorAsyncClient.h"
+#endif
+#ifdef FBOSS_HORIZON
+#include "fboss/agent/test/facebook/HorizonConfigApplier.h"
 #endif
 #include <gtest/gtest.h>
 
@@ -362,6 +366,12 @@ void AgentEnsemble::writeConfig(const cfg::AgentConfig& agentConfig) {
 void AgentEnsemble::writeConfig(
     const cfg::AgentConfig& agentConfig,
     const std::string& fileName) {
+#ifdef FBOSS_HORIZON
+  if (FLAGS_horizon_managed_config &&
+      fileName == HorizonConfigApplier::publishedConfigFile()) {
+    throw FbossError("Horizon mode: only ConfigManager writes ", fileName);
+  }
+#endif
   dumpAgentConfig(agentConfig, fileName);
 }
 
@@ -374,6 +384,18 @@ void AgentEnsemble::overrideConfigFlag(const std::string& fileName) {
 AgentEnsemble::~AgentEnsemble() {
   joinAsyncInitThread();
 }
+
+#ifdef FBOSS_HORIZON
+void AgentEnsemble::applyHorizonEdits(
+    const std::vector<utility::HorizonEdit>& updates,
+    const cfg::SwitchConfig& expected) {
+  auto* horizon = dynamic_cast<HorizonConfigApplier*>(configApplier_.get());
+  if (horizon == nullptr) {
+    throw FbossError("applyHorizonEdits needs --horizon_managed_config");
+  }
+  horizon->applyEdits(*getSw(), updates, expected);
+}
+#endif
 
 void AgentEnsemble::applyNewConfig(
     const cfg::SwitchConfig& config,
@@ -506,8 +528,16 @@ void AgentEnsemble::setConfigFiles(const std::string& fileName) {
   if (kInputConfigFile.empty()) {
     kInputConfigFile = FLAGS_config;
   }
-  utilCreateDir(AgentDirectoryUtil().agentEnsembleConfigDir());
-  configFile_ = AgentDirectoryUtil().agentEnsembleConfigDir() + fileName;
+  const auto ensembleConfigDir = AgentDirectoryUtil().agentEnsembleConfigDir();
+  utilCreateDir(ensembleConfigDir);
+#ifdef FBOSS_HORIZON
+  if (FLAGS_horizon_managed_config) {
+    configFile_ = HorizonConfigApplier::publishedConfigFile();
+    configApplier_ = HorizonConfigApplier::fromFlags(ensembleConfigDir);
+    return;
+  }
+#endif
+  configFile_ = ensembleConfigDir + fileName;
 }
 
 void AgentEnsemble::setBootType() {
@@ -975,6 +1005,9 @@ void AgentEnsemble::createAndDumpOverriddenAgentConfig() {
   XLOG(DBG2) << "Dumped ensemble config to " << ensembleConfigPath;
 
   // Handle hardware agent config for multi-switch setups
+  // TODO(elangovan): in Horizon mode, have hw agents load the
+  // ConfigManager-published config (or the static image file) instead of this
+  // test-written copy.
   if (FLAGS_multi_switch ||
       folly::get_default(defaultCommandLineArgs, kMultiSwitch, "") == "true") {
     for (const auto& [_, switchInfo] :

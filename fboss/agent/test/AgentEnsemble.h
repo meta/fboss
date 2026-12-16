@@ -22,6 +22,9 @@
 #include "fboss/agent/test/LinkStateToggler.h"
 #include "fboss/agent/test/RouteDistributionGenerator.h"
 #include "fboss/agent/test/TestEnsembleIf.h"
+#ifdef FBOSS_HORIZON
+#include "fboss/agent/test/utils/facebook/HorizonTestClient.h"
+#endif
 
 #include "fboss/agent/if/gen-cpp2/AgentHwTestCtrl.h"
 
@@ -63,6 +66,13 @@ class AgentEnsemble : public TestEnsembleIf {
   void startAgent(bool failHwCallsOnWarmboot = false);
 
   void applyNewConfig(const cfg::SwitchConfig& config, bool activate);
+
+#ifdef FBOSS_HORIZON
+  // Horizon mode: one gNMI Set; ConfigManager must then publish `expected`.
+  void applyHorizonEdits(
+      const std::vector<utility::HorizonEdit>& updates,
+      const cfg::SwitchConfig& expected);
+#endif
 
   void setupLinkStateToggler();
 
