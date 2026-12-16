@@ -95,10 +95,16 @@ void RouteNextHopsMulti::delEntryForClient(ClientID clientId) {
   this->fromThrift(data);
 }
 
-// THRIFT_COPY
+// Returns the stored node: the RIB calls this for every route on every update
+// under its write lock, where a thrift round trip of all entries is costly.
 std::shared_ptr<const RouteNextHopEntry> RouteNextHopsMulti::getEntryForClient(
     ClientID clientId) const {
-  return RouteNextHopsMulti::getEntryForClient(clientId, toThrift());
+  const auto entries = map();
+  const auto it = entries->find(clientId);
+  if (it == entries->end()) {
+    return nullptr;
+  }
+  return it->second;
 }
 
 bool RouteNextHopsMulti::isSame(ClientID id, const RouteNextHopEntry& nhe)
@@ -107,10 +113,14 @@ bool RouteNextHopsMulti::isSame(ClientID id, const RouteNextHopEntry& nhe)
   return entry && (*entry == nhe);
 }
 
-// THRIFT_COPY
 std::pair<ClientID, std::shared_ptr<const RouteNextHopEntry>>
 RouteNextHopsMulti::getBestEntry() const {
-  return RouteNextHopsMulti::getBestEntry(toThrift());
+  const auto clientID = lowestAdminDistanceClientId();
+  auto entry = getEntryForClient(clientID);
+  if (!entry) {
+    throw FbossError("Unexpected empty RouteNextHopsMulti");
+  }
+  return std::make_pair(clientID, std::move(entry));
 }
 
 std::pair<ClientID, std::shared_ptr<const RouteNextHopEntry>>
