@@ -93,6 +93,11 @@ class SaiSrv6MySidManager {
       const SaiMySidEntryTraits::AdapterHostKey& adapterHostKey,
       const MySid& mySid,
       const std::shared_ptr<SwitchState>& state);
+  void updateMySidNextHop(
+      const SaiMySidEntryTraits::AdapterHostKey& adapterHostKey,
+      const MySid& mySid,
+      SaiMySidEntryHandle& handle,
+      const std::optional<SaiMySidEntryHandle::NextHopHandle>& nexthopHandle);
 #endif
 
   SaiStore* saiStore_;

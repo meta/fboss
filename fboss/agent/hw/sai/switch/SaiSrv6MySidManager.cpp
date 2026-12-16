@@ -33,6 +33,28 @@ SaiSrv6MySidManager::SaiSrv6MySidManager(
 #if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
 
 namespace {
+sai_object_id_t getNextHopAdapterKey(
+    const std::optional<SaiMySidEntryHandle::NextHopHandle>& nexthopHandle) {
+  if (!nexthopHandle) {
+    return SAI_NULL_OBJECT_ID;
+  }
+  if (auto* nhgHandle = std::get_if<std::shared_ptr<SaiNextHopGroupHandle>>(
+          &nexthopHandle.value())) {
+    return (*nhgHandle)->nextHopGroup->adapterKey();
+  }
+  if (auto* managedIpNh =
+          std::get_if<std::shared_ptr<ManagedMySidNextHop<SaiIpNextHopTraits>>>(
+              &nexthopHandle.value())) {
+    return (*managedIpNh)->adapterKey();
+  }
+  if (auto* managedSrv6Nh = std::get_if<
+          std::shared_ptr<ManagedMySidNextHop<SaiSrv6SidlistNextHopTraits>>>(
+          &nexthopHandle.value())) {
+    return (*managedSrv6Nh)->adapterKey();
+  }
+  return SAI_NULL_OBJECT_ID;
+}
+
 SaiMySidEntryTraits::CreateAttributes getMySidCreateAttributes(
     const MySid& mySid,
     const std::optional<SaiMySidEntryHandle::NextHopHandle>& nexthopHandle,
@@ -76,23 +98,7 @@ SaiMySidEntryTraits::CreateAttributes getMySidCreateAttributes(
       break;
   }
 
-  sai_object_id_t nextHopId = SAI_NULL_OBJECT_ID;
-  if (nexthopHandle) {
-    if (auto* nhgHandle = std::get_if<std::shared_ptr<SaiNextHopGroupHandle>>(
-            &nexthopHandle.value())) {
-      nextHopId = (*nhgHandle)->nextHopGroup->adapterKey();
-    } else if (
-        auto* managedIpNh = std::get_if<
-            std::shared_ptr<ManagedMySidNextHop<SaiIpNextHopTraits>>>(
-            &nexthopHandle.value())) {
-      nextHopId = (*managedIpNh)->adapterKey();
-    } else if (
-        auto* managedSrv6Nh = std::get_if<
-            std::shared_ptr<ManagedMySidNextHop<SaiSrv6SidlistNextHopTraits>>>(
-            &nexthopHandle.value())) {
-      nextHopId = (*managedSrv6Nh)->adapterKey();
-    }
-  }
+  const auto nextHopId = getNextHopAdapterKey(nexthopHandle);
 
   sai_int32_t packetAction = SAI_PACKET_ACTION_FORWARD;
   // For uA / uN, drop traffic when the next hop isn't resolved.
@@ -357,23 +363,33 @@ void SaiSrv6MySidManager::changeMySidEntry(
   if (itr == handles_.end()) {
     throw FbossError("MySid entry does not exist for ", newMySid->getID());
   }
-  auto& handle = itr->second;
   // Repoint before releasing the old next hop (make-before-break).
-  auto nexthopHandle = getNextHopHandle(adapterHostKey, *newMySid, state);
+  updateMySidNextHop(
+      adapterHostKey,
+      *newMySid,
+      *itr->second,
+      getNextHopHandle(adapterHostKey, *newMySid, state));
+}
+
+void SaiSrv6MySidManager::updateMySidNextHop(
+    const SaiMySidEntryTraits::AdapterHostKey& adapterHostKey,
+    const MySid& mySid,
+    SaiMySidEntryHandle& handle,
+    const std::optional<SaiMySidEntryHandle::NextHopHandle>& nexthopHandle) {
   std::optional<SaiMySidEntryTraits::Attributes::TunnelId> tunnelIdAttr;
-  if (handle->decapTunnel) {
+  if (handle.decapTunnel) {
     tunnelIdAttr = SaiMySidEntryTraits::Attributes::TunnelId{
-        handle->decapTunnel->adapterKey()};
+        handle.decapTunnel->adapterKey()};
   }
   saiStore_->get<SaiMySidEntryTraits>().setObject(
       adapterHostKey,
       getMySidCreateAttributes(
-          *newMySid,
+          mySid,
           nexthopHandle,
           tunnelIdAttr,
           managerTable_,
           *platform_->getAsic()));
-  handle->nexthopHandle =
+  handle.nexthopHandle =
       nexthopHandle.value_or(SaiMySidEntryHandle::NextHopHandle{});
 }
 
