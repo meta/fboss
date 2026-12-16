@@ -2146,6 +2146,39 @@ TEST(FsdbSubscriberCounterPrefixTest, counterSuffixSanitized) {
   EXPECT_EQ(options.counterSuffix_, "dev_0_plane_1_a-B_2");
 }
 
+TEST(FsdbSubscriberCounterPrefixTest, exportPerSubscriptionMetrics) {
+  folly::ScopedEventBaseThread evbThread;
+  auto* evb = evbThread.getEventBase();
+  RawOperPath path;
+  path.path() = {"perSubMetricsTest"};
+  std::map<SubscriptionKey, RawOperPath> paths{{0, path}};
+  auto noopCb = [](SubscriberChunk&&) {};
+  const std::string prefix = "fsdbPatchStateSubscriber_perSubMetricsTest";
+
+  auto enabled = std::make_unique<FsdbPatchSubscriber>(
+      SubscriptionOptions("test_enabled")
+          .setCounterSuffix("on")
+          .setExportPerSubscriptionMetrics(true),
+      paths,
+      evb,
+      evb,
+      noopCb);
+  EXPECT_TRUE(counterExists(prefix + "_on.heartbeatsReceived.sum"));
+  EXPECT_TRUE(counterExists(prefix + "_on.chunksReceived.sum"));
+
+  auto disabled = std::make_unique<FsdbPatchSubscriber>(
+      SubscriptionOptions("test_disabled")
+          .setExportPerSubscriptionMetrics(true)
+          .setExportPerSubscriptionMetrics(false)
+          .setCounterSuffix("off"),
+      paths,
+      evb,
+      evb,
+      noopCb);
+  EXPECT_FALSE(counterExists(prefix + "_off.heartbeatsReceived.sum"));
+  EXPECT_FALSE(counterExists(prefix + "_off.chunksReceived.sum"));
+}
+
 template <typename SubscriberT>
 class FsdbSubManagerHbTest : public FsdbSubManagerTest<SubscriberT> {
  public:
@@ -2197,11 +2230,11 @@ TYPED_TEST(FsdbSubManagerHbTest, verifyHeartbeatCb) {
 
 TYPED_TEST(FsdbSubManagerHbTest, extPatchChunkCounters) {
   this->connectPublisherAndPublish(this->path1(), this->data1("foo"));
-  auto options = this->getSubscriptionOptions("test");
-  options.exportPerSubscriptionMetrics_ = true;
-  options.setCounterSuffix("ext_hb");
   auto subscriber = this->createExtendedSubscriber(
-      std::move(options), this->extSubscriptionPaths());
+      this->getSubscriptionOptions("test")
+          .setCounterSuffix("ext_hb")
+          .setExportPerSubscriptionMetrics(true),
+      this->extSubscriptionPaths());
   subscriber->subscribe([](const auto&) {});
 
   auto counter = [&](const std::string& name) -> int64_t {

@@ -134,6 +134,14 @@ struct SubscriptionOptions {
     return std::move(setCounterSuffix(std::move(counterSuffix)));
   }
 
+  SubscriptionOptions& setExportPerSubscriptionMetrics(bool enable) & {
+    exportPerSubscriptionMetrics_ = enable;
+    return *this;
+  }
+  SubscriptionOptions&& setExportPerSubscriptionMetrics(bool enable) && {
+    return std::move(setExportPerSubscriptionMetrics(enable));
+  }
+
   const std::string clientId_;
   bool subscribeStats_{false};
   uint32_t grHoldTimeSec_{0};
