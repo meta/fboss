@@ -62,9 +62,12 @@ cpp_unittest(
     ],
     network_access = network_access_utils.all(),
     deps = [
+        "fbsource//third-party/fmt:fmt",
         "fbsource//xplat/folly/io/async:scoped_event_base_thread",
         "fbsource//xplat/folly/logging:init",
         "fbsource//xplat/folly/logging:logging",
+        "//fb303:service_data",
+        "//fb303:thread_cached_service_data",
         "//fboss/fsdb/client:fsdb_cow_state_sub_manager",
         "//fboss/fsdb/client:fsdb_cow_stats_sub_manager",
         "//fboss/fsdb/client:fsdb_pub_sub",

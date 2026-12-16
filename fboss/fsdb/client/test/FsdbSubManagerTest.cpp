@@ -10,6 +10,9 @@
 #include "fboss/lib/CommonUtils.h"
 #include "fboss/lib/thrift_service_client/ConnectionOptions.h"
 
+#include <fb303/ServiceData.h>
+#include <fb303/ThreadCachedServiceData.h>
+#include <fmt/format.h>
 #include <folly/io/async/ScopedEventBaseThread.h>
 #include <folly/logging/Init.h>
 #include <folly/logging/LoggerDB.h>
@@ -479,6 +482,22 @@ TYPED_TEST(FsdbSubManagerTest, subUnsub) {
   WITH_RETRIES(EXPECT_EVENTUALLY_TRUE(this->isSubscribed("test")));
   subscriber.reset();
   WITH_RETRIES(EXPECT_EVENTUALLY_FALSE(this->isSubscribed("test")));
+}
+
+TYPED_TEST(FsdbSubManagerTest, counterSuffix) {
+  auto subscriber = this->createSubscriber(
+      this->getSubscriptionOptions("test").setCounterSuffix("dev_0_plane_1"),
+      this->root().agent());
+  auto boundData = subscriber->subscribeBound();
+  WITH_RETRIES(EXPECT_EVENTUALLY_TRUE(this->isSubscribed("test")));
+  const auto connectedRegex = fmt::format(
+      "^fsdbPatch{}Subscriber_.*_dev_0_plane_1\\.connected$",
+      this->IsStats ? "Stat" : "State");
+  WITH_RETRIES({
+    auto counters = fb303::ServiceData::get()->getRegexCounters(connectedRegex);
+    ASSERT_EVENTUALLY_EQ(counters.size(), 1);
+    EXPECT_EVENTUALLY_EQ(counters.begin()->second, 1);
+  });
 }
 
 TYPED_TEST(FsdbSubManagerTest, subUnsubNoFsdb) {
@@ -2075,6 +2094,56 @@ TYPED_TEST(FsdbSubManagerTest, verifyGR) {
     ASSERT_EVENTUALLY_EQ(lastStateSeen, SubscriptionState::CONNECTED);
     ASSERT_EVENTUALLY_EQ(numUpdates, 2);
   });
+}
+
+namespace {
+bool counterExists(const std::string& key) {
+  fb303::ThreadCachedServiceData::get()->publishStats();
+  return fb303::ServiceData::get()->getCounterIfExists(key).has_value();
+}
+} // namespace
+
+TEST(FsdbSubscriberCounterPrefixTest, counterSuffix) {
+  folly::ScopedEventBaseThread evbThread;
+  auto* evb = evbThread.getEventBase();
+  RawOperPath path;
+  path.path() = {"counterSuffixTest"};
+  std::map<SubscriptionKey, RawOperPath> paths{{0, path}};
+  auto noopCb = [](SubscriberChunk&&) {};
+  const std::string defaultPrefix =
+      "fsdbPatchStateSubscriber_counterSuffixTest";
+  const std::string suffixedPrefix = defaultPrefix + "_dev_0_plane_1";
+
+  auto suffixed = std::make_unique<FsdbPatchSubscriber>(
+      SubscriptionOptions("test_suffixed", false, 30 /* grHoldTimeSec */)
+          .setCounterSuffix("dev_0_plane_1"),
+      paths,
+      evb,
+      evb,
+      noopCb);
+  EXPECT_EQ(suffixed->getCounterPrefix(), suffixedPrefix);
+  // Stream client counters
+  EXPECT_TRUE(counterExists(suffixedPrefix + ".connected"));
+  EXPECT_TRUE(
+      counterExists(suffixedPrefix + ".disconnectReason.connectError.sum"));
+  // Subscriber counters
+  EXPECT_TRUE(counterExists(suffixedPrefix + ".disconnectGRHold.sum"));
+  EXPECT_TRUE(counterExists(suffixedPrefix + ".disconnectGRHoldExpired.sum"));
+  EXPECT_FALSE(counterExists(defaultPrefix + ".connected"));
+
+  auto unsuffixed = std::make_unique<FsdbPatchSubscriber>(
+      SubscriptionOptions("test"), paths, evb, evb, noopCb);
+  EXPECT_EQ(unsuffixed->getCounterPrefix(), defaultPrefix);
+  EXPECT_TRUE(counterExists(defaultPrefix + ".connected"));
+  EXPECT_TRUE(counterExists(defaultPrefix + ".disconnectGRHold.sum"));
+  // Registered only with a GR hold time
+  EXPECT_FALSE(counterExists(defaultPrefix + ".disconnectGRHoldExpired.sum"));
+}
+
+TEST(FsdbSubscriberCounterPrefixTest, counterSuffixSanitized) {
+  SubscriptionOptions options("test");
+  options.setCounterSuffix("dev 0.plane/1:a-B_2");
+  EXPECT_EQ(options.counterSuffix_, "dev_0_plane_1_a-B_2");
 }
 
 template <typename SubscriberT>

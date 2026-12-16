@@ -114,6 +114,24 @@ struct SubscriptionOptions {
     }
   }
 
+  // Appends "_<counterSuffix>" to the subscription's counter prefix, to tell
+  // apart subscriptions with identical paths. Characters outside
+  // [A-Za-z0-9_-] become '_'. Empty keeps the default prefix.
+  SubscriptionOptions& setCounterSuffix(std::string counterSuffix) & {
+    for (auto& c : counterSuffix) {
+      bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+          (c >= '0' && c <= '9') || c == '_' || c == '-';
+      if (!allowed) {
+        c = '_';
+      }
+    }
+    counterSuffix_ = std::move(counterSuffix);
+    return *this;
+  }
+  SubscriptionOptions&& setCounterSuffix(std::string counterSuffix) && {
+    return std::move(setCounterSuffix(std::move(counterSuffix)));
+  }
+
   const std::string clientId_;
   bool subscribeStats_{false};
   uint32_t grHoldTimeSec_{0};
@@ -122,6 +140,7 @@ struct SubscriptionOptions {
   bool exportPerSubscriptionMetrics_{false};
   std::optional<int32_t> heartbeatInterval_{std::nullopt};
   std::optional<uint32_t> serveIntervalSec_{std::nullopt};
+  std::string counterSuffix_;
 };
 
 struct SubscriptionInfo {
@@ -186,10 +205,12 @@ class FsdbSubscriber : public FsdbSubscriberBase {
             streamEvb,
             connRetryEvb,
             fmt::format(
-                "fsdb{}{}Subscriber_{}",
+                "fsdb{}{}Subscriber_{}{}",
                 typeStr(),
                 (options.subscribeStats_ ? "Stat" : "State"),
-                pathsStr(subscribePaths)),
+                pathsStr(subscribePaths),
+                options.counterSuffix_.empty() ? ""
+                                               : "_" + options.counterSuffix_),
             options.subscribeStats_,
             [this](State oldState, State newState) {
               handleConnectionState(oldState, newState);
