@@ -61,6 +61,9 @@ class FakeAsic : public HwAsic {
       // The fake switch has no CPU recycle port; like XGS NPUs, it sends CPU
       // packets straight from the CPU port.
       case HwAsic::Feature::CPU_TX_VIA_RECYCLE_PORT:
+      // Like XGS NPUs, ACL entries need no ether type to tell v4 from v6, so
+      // tests do not pair source port trap entries with IP_TYPE NON_IP.
+      case HwAsic::Feature::ACL_ENTRY_ETHER_TYPE:
         return false;
 
       default:
