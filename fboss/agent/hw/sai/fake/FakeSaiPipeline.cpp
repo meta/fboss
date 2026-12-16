@@ -1305,7 +1305,11 @@ void FakeSaiPipeline::forwardToNextHop(
     return;
   }
   if (nhIt->second.type == SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP) {
-    encapIpInIp(ctx, std::move(pkt), meta, nhIt->second);
+    if (db.vxlanTunnels.count(nhIt->second.tunnel)) {
+      encapVxlan(ctx, std::move(pkt), meta, nhIt->second);
+    } else {
+      encapIpInIp(ctx, std::move(pkt), meta, nhIt->second);
+    }
     return;
   }
 #if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)

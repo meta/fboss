@@ -282,6 +282,13 @@ class FakeSaiPipeline {
       std::unique_ptr<folly::IOBuf> pkt,
       PacketMetadata& meta,
       const FwdVxlanTunnel& tunnel);
+  // Wraps the routed inner packet in Ethernet | IP | UDP | VXLAN and routes
+  // the outer packet in the underlay VR
+  void encapVxlan(
+      Context& ctx,
+      std::unique_ptr<folly::IOBuf> pkt,
+      PacketMetadata& meta,
+      const FwdNextHop& nextHop);
 
   uint32_t hashMpls(
       const FwdHash& v4,

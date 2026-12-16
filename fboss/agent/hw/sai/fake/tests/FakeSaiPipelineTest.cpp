@@ -3017,6 +3017,84 @@ TEST_F(FakeSaiVxlanTest, OtherUdpPortIsNotTerminated) {
           .egress.empty());
 }
 
+#if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)
+class FakeSaiVxlanEncapTest : public FakeSaiVxlanTest {
+ protected:
+  void SetUp() override {
+    FakeSaiVxlanTest::SetUp();
+    overlayPort_ = addPort();
+    addPortRif(overlayPort_, kOverlayVr);
+    addRoute(kRemoteVtep.str() + "/128", addNextHop(outRif_, "2001:db8::2"));
+  }
+
+  void addOverlayRoute(sai_uint32_t vni, std::optional<folly::MacAddress> mac) {
+    auto nh = fs_->nextHopManager.create(
+        SAI_NEXT_HOP_TYPE_TUNNEL_ENCAP,
+        kRemoteVtep,
+        sai_object_id_t{SAI_NULL_OBJECT_ID},
+        std::vector<sai_uint32_t>{},
+        false);
+    auto& fake = fs_->nextHopManager.get(nh);
+    fake.tunnelId = fs_->tunnelManager.map().begin()->first;
+    fake.tunnelVni = vni;
+    fake.overlayDstMac = mac;
+    fs_->markForwardingDbDirty();
+    addRoute("3001::/64", nh, SAI_PACKET_ACTION_FORWARD, kOverlayVr);
+  }
+
+  Pkt toOverlay() const {
+    Pkt p;
+    p.etherType = 0x86DD;
+    p.srcIp = folly::IPAddress("4004::23");
+    p.dstIp = folly::IPAddress("3001::1");
+    return p;
+  }
+
+  // VNI and inner DMAC of an encapsulated packet
+  static std::pair<sai_uint32_t, folly::MacAddress> vxlanFields(
+      const folly::IOBuf& pkt,
+      const PacketMetadata& meta) {
+    auto copy = pkt.clone();
+    copy->coalesce();
+    const uint8_t* vxlan = copy->data() + meta.l4Offset + 8;
+    sai_uint32_t vni = (vxlan[4] << 16) | (vxlan[5] << 8) | vxlan[6];
+    return {vni, folly::MacAddress::fromBinary({vxlan + 8, 6})};
+  }
+
+  sai_object_id_t overlayPort_{};
+};
+
+TEST_F(FakeSaiVxlanEncapTest, EncapUsesNextHopVniAndMac) {
+  const folly::MacAddress kInnerMac{"02:00:00:00:00:77"};
+  addOverlayRoute(7000, kInnerMac);
+  auto in = toOverlay();
+  auto inLen = in.build()->computeChainDataLength();
+  auto result = rx(overlayPort_, in);
+  ASSERT_EQ(result.egress.size(), 1);
+  EXPECT_EQ(result.egress[0].port, out_);
+  const auto& pkt = *result.egress[0].packet;
+  EXPECT_EQ(pkt.computeChainDataLength(), inLen + 70);
+  auto meta = parsePacket(pkt);
+  EXPECT_TRUE(meta.isIPv6);
+  EXPECT_EQ(meta.srcIP, kLocalVtep);
+  EXPECT_EQ(meta.dstIP, kRemoteVtep);
+  EXPECT_EQ(meta.ipProto, 17);
+  EXPECT_EQ(meta.l4DstPort, 4789);
+  EXPECT_EQ(meta.dstMac, kNbrMac);
+  EXPECT_EQ(
+      vxlanFields(pkt, meta), std::make_pair(sai_uint32_t{7000}, kInnerMac));
+}
+
+TEST_F(FakeSaiVxlanEncapTest, EncapTakesVniFromVrMap) {
+  addOverlayRoute(0, std::nullopt);
+  auto result = rx(overlayPort_, toOverlay());
+  ASSERT_EQ(result.egress.size(), 1);
+  const auto& pkt = *result.egress[0].packet;
+  auto meta = parsePacket(pkt);
+  EXPECT_EQ(vxlanFields(pkt, meta), std::make_pair(kVni, kRouterMac));
+}
+#endif
+
 // --- SRv6 ---
 
 namespace {
