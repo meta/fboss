@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <chrono>
+
 #include <folly/executors/IOThreadPoolExecutor.h>
 #include <folly/synchronization/Baton.h>
 
@@ -11,6 +13,9 @@
 
 DECLARE_string(write_agent_config_marker_for_fsdb);
 namespace facebook::fboss::fsdb::test {
+
+// Upper bound for a benchmark wait; expiry fails the run.
+constexpr std::chrono::seconds kBenchWaitTimeout{300};
 
 class FsdbBenchmarkTestHelper {
  public:
@@ -29,6 +34,10 @@ class FsdbBenchmarkTestHelper {
   void stopPublisher(bool gr = false);
   void TearDown(bool stopFsdbTestServer = true);
   void waitForPublisherConnected();
+  // Returns false if the publisher does not connect within timeout.
+  bool tryWaitForPublisherConnected(std::chrono::milliseconds timeout) {
+    return publisherConnected_.try_wait_for(timeout);
+  }
   bool isPublisherConnected() {
     return readyForPublishing_.load();
   }

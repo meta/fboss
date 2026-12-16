@@ -3,6 +3,7 @@
 #include <folly/Benchmark.h>
 #include <gflags/gflags.h>
 
+#include <folly/logging/xlog.h>
 #include <folly/synchronization/Baton.h>
 #include "fboss/fsdb/benchmarks/FsdbBenchmarkTestHelper.h"
 #include "fboss/fsdb/benchmarks/StateGenerator.h"
@@ -74,7 +75,10 @@ BENCHMARK(FsdbSubscribeVoqStats) {
 
   auto stats = std::make_shared<AgentStats>();
   helper.publishPath(*stats, 0);
-  helper.waitForPublisherConnected();
+  if (!helper.tryWaitForPublisherConnected(kBenchWaitTimeout)) {
+    XLOG(FATAL) << "FsdbSubscribeVoqStats: timed out waiting for the "
+                << "publisher to connect";
+  }
 
   // setup subscription and signal when updates are received
   folly::Baton<> updateReceived;
@@ -89,7 +93,10 @@ BENCHMARK(FsdbSubscribeVoqStats) {
   uint64_t lastPublishedStamp = 0;
   helper.publishPath(*stats, ++lastPublishedStamp);
 
-  updateReceived.wait();
+  if (!updateReceived.try_wait_for(kBenchWaitTimeout)) {
+    XLOG(FATAL) << "FsdbSubscribeVoqStats: timed out waiting for the "
+                << "initial sync";
+  }
   updateReceived.reset();
 
   // start benchmark for incremental publish and subscription serve
@@ -98,7 +105,10 @@ BENCHMARK(FsdbSubscribeVoqStats) {
   for (int round = 0; round < n_iterations; round++) {
     StateGenerator::updateVoqStats(stats.get());
     helper.publishPath(*stats, ++lastPublishedStamp);
-    updateReceived.wait();
+    if (!updateReceived.try_wait_for(kBenchWaitTimeout)) {
+      XLOG(FATAL) << "FsdbSubscribeVoqStats: timed out waiting for the "
+                  << "update in round " << round;
+    }
     updateReceived.reset();
   }
 

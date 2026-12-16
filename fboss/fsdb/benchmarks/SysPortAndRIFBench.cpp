@@ -3,9 +3,22 @@
 #include <folly/Benchmark.h>
 #include <gflags/gflags.h>
 
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string_view>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include <folly/logging/xlog.h>
 #include <folly/synchronization/Latch.h>
+#include "fboss/agent/gen-cpp2/switch_state_types.h"
 #include "fboss/fsdb/benchmarks/FsdbBenchmarkTestHelper.h"
 #include "fboss/fsdb/benchmarks/StateGenerator.h"
+#include "fboss/fsdb/client/FsdbPatchSubscriber.h"
+#include "fboss/fsdb/if/gen-cpp2/fsdb_oper_types.h"
 
 DEFINE_int32(n_switchIDs, 1, "number of NPUs in a device");
 // 43 sys ports per device. So to achieve 30k scale, we need ~700 devices
@@ -75,7 +88,10 @@ BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
 
   auto state = std::make_shared<state::SwitchState>();
   helper.publishStatePatch(*state, 1);
-  helper.waitForPublisherConnected();
+  if (!helper.tryWaitForPublisherConnected(kBenchWaitTimeout)) {
+    XLOG(FATAL) << "FsdbSubscribeSysPortsAndRIFs: timed out waiting for the "
+                << "publisher to connect";
+  }
 
   StateGenerator::fillSwitchState(
       state.get(), FLAGS_n_switchIDs, FLAGS_n_system_ports);
@@ -97,7 +113,10 @@ BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
 
   helper.publishStatePatch(*state, 2);
 
-  updateReceived.wait(); // Wait until latch counter is zero
+  if (!updateReceived.try_wait_for(kBenchWaitTimeout)) {
+    XLOG(FATAL) << "FsdbSubscribeSysPortsAndRIFs: timed out waiting for "
+                << "subscribers to receive the update";
+  }
   suspender.rehire();
 
   for (auto& thread : threads) {
@@ -109,7 +128,10 @@ BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
   helper.TearDown();
 }
 
-void subscriberUpdateHelper(switchStateUpdateFn updateFn, int32_t numUpdates) {
+void subscriberUpdateHelper(
+    std::string_view benchName,
+    const switchStateUpdateFn& updateFn,
+    int32_t numUpdates) {
   const int numPeerDevices =
       FLAGS_n_cluster_size - 1; // publish to cluster size - 1 devices
   folly::Latch subscriptionComplete(numPeerDevices);
@@ -126,7 +148,10 @@ void subscriberUpdateHelper(switchStateUpdateFn updateFn, int32_t numUpdates) {
 
   auto state = std::make_shared<state::SwitchState>();
   helper.publishStatePatch(*state, 1);
-  helper.waitForPublisherConnected();
+  if (!helper.tryWaitForPublisherConnected(kBenchWaitTimeout)) {
+    XLOG(FATAL) << benchName << ": timed out waiting for the publisher to "
+                << "connect";
+  }
 
   std::vector<std::thread> threads;
   // Spawn numPeerDevices subscribers
@@ -153,7 +178,10 @@ void subscriberUpdateHelper(switchStateUpdateFn updateFn, int32_t numUpdates) {
       state.get(), FLAGS_n_switchIDs, FLAGS_n_system_ports);
   helper.publishStatePatch(*state, 2);
   // wait for all subscribers to be connected and received initial sync
-  subscriptionComplete.wait(); // Wait until subscription latch counter is zero
+  if (!subscriptionComplete.try_wait_for(kBenchWaitTimeout)) {
+    XLOG(FATAL) << benchName << ": timed out waiting for subscribers to "
+                << "receive the initial sync";
+  }
 
   //  Add new sys ports to the switch state
   updateFn(state.get(), numUpdates);
@@ -162,7 +190,10 @@ void subscriberUpdateHelper(switchStateUpdateFn updateFn, int32_t numUpdates) {
   suspender.dismiss();
   helper.publishStatePatch(*state, 3);
 
-  updateReceived.wait(); // Wait until latch counter is zero
+  if (!updateReceived.try_wait_for(kBenchWaitTimeout)) {
+    XLOG(FATAL) << benchName << ": timed out waiting for subscribers to "
+                << "receive the update";
+  }
   suspender.rehire();
 
   for (auto& thread : threads) {
@@ -178,7 +209,8 @@ BENCHMARK(FsdbUpdateSysPortsAndRIFs) {
   auto sysPortUpdateFn = [](state::SwitchState* state, int32_t numUpdates) {
     StateGenerator::updateSysPorts(state, numUpdates);
   };
-  subscriberUpdateHelper(sysPortUpdateFn, FLAGS_n_sysports_to_add);
+  subscriberUpdateHelper(
+      "FsdbUpdateSysPortsAndRIFs", sysPortUpdateFn, FLAGS_n_sysports_to_add);
 }
 
 BENCHMARK(FsdbUpdateNeighborTable) {
@@ -186,6 +218,9 @@ BENCHMARK(FsdbUpdateNeighborTable) {
                                   int32_t numUpdates) {
     StateGenerator::updateNeighborTables(state, numUpdates);
   };
-  subscriberUpdateHelper(neighborTableUpdateFn, FLAGS_n_neighbor_tables);
+  subscriberUpdateHelper(
+      "FsdbUpdateNeighborTable",
+      neighborTableUpdateFn,
+      FLAGS_n_neighbor_tables);
 }
 } // namespace facebook::fboss::fsdb::test
