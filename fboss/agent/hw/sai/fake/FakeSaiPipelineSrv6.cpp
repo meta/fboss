@@ -407,6 +407,7 @@ void FakeSaiPipeline::srv6DecapAndLookup(
   uint8_t outerTtl = meta.ttl;
   uint8_t outerDscp = meta.dscp;
   uint8_t outerEcn = meta.ecn;
+  auto outerMeta = meta;
   auto inner = stripOuterIPv6(*pkt, meta);
   if (!inner) {
     drop(
@@ -414,6 +415,12 @@ void FakeSaiPipeline::srv6DecapAndLookup(
         "my SID: decap payload is not IP",
         true,
         SAI_IN_DROP_REASON_SRV6_LOCAL_SID_DROP);
+    return;
+  }
+  // TH5 punts an inner packet for the switch before decapsulating it; FBOSS
+  // strips the outer header in software (IPv6Handler).
+  if (routesToCpu(ctx, entry.vrf, meta.dstIP)) {
+    puntToCpu(ctx, *pkt, outerMeta);
     return;
   }
   uint8_t ttl = tunnel->decapTtlMode == SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL

@@ -103,6 +103,11 @@ class FakeSaiPipeline {
       Context& ctx,
       std::unique_ptr<folly::IOBuf> pkt,
       PacketMetadata& meta);
+  // True if the route for dst in vr traps to or points at the CPU port
+  bool routesToCpu(
+      const Context& ctx,
+      sai_object_id_t vr,
+      const folly::IPAddress& dst) const;
   void forwardToNextHop(
       Context& ctx,
       std::unique_ptr<folly::IOBuf> pkt,

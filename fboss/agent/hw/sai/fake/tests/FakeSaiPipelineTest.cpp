@@ -3524,6 +3524,25 @@ TEST_F(FakeSaiSrv6Test, UaLastUsidTakesNextSegmentWithPsp) {
 }
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 1)
+TEST_F(FakeSaiSrv6Test, Udt46PuntsUndecappedPacketForTheSwitch) {
+  addMySid(
+      "3001:db8:7fff::",
+      0,
+      16,
+      SAI_MY_SID_ENTRY_ENDPOINT_BEHAVIOR_UDT46,
+      SAI_NULL_OBJECT_ID);
+  addRoute("10.0.9.9/32", fs_->getCpuPort());
+  Pkt inner;
+  inner.dstIp = folly::IPAddress("10.0.9.9");
+  auto result =
+      rx(in_, srv6Frame(inner, folly::IPAddressV6("3001:db8:7fff::")));
+  EXPECT_TRUE(result.egress.empty());
+  ASSERT_EQ(result.punts.size(), 1);
+  auto meta = parsePacket(*result.punts[0].packet);
+  EXPECT_TRUE(meta.isIPv6);
+  EXPECT_EQ(meta.dstIP, folly::IPAddress("3001:db8:7fff::"));
+}
+
 TEST_F(FakeSaiSrv6Test, Udt46DecapsIntoVrf) {
   auto decapTunnel = fs_->tunnelManager.create(
       SAI_TUNNEL_TYPE_SRV6,

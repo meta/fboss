@@ -1255,6 +1255,16 @@ void FakeSaiPipeline::routeAndForward(
   forwardToNextHop(ctx, std::move(pkt), meta, route->nextHop);
 }
 
+bool FakeSaiPipeline::routesToCpu(
+    const Context& ctx,
+    sai_object_id_t vr,
+    const folly::IPAddress& dst) const {
+  const auto* route = routeLookup(ctx.db, vr, dst);
+  return route &&
+      (route->action == SAI_PACKET_ACTION_TRAP ||
+       route->nextHop == ctx.db.cpuPort);
+}
+
 void FakeSaiPipeline::forwardToNextHop(
     Context& ctx,
     std::unique_ptr<folly::IOBuf> pkt,
