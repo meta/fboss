@@ -891,11 +891,21 @@ TYPED_TEST(FsdbPubSubManagerGRHoldTest, verifyRHoldTimeExpiryOnInitialConnect) {
 TYPED_TEST(FsdbPubSubManagerTest, pubSubExtDelta) {
   folly::Synchronized<std::vector<OperSubDeltaUnit>> deltas;
   this->createPublishers();
-  this->addStateExtDeltaSubscription(
+  auto key = this->addStateExtDeltaSubscription(
       this->makeExtOperDeltaCb(deltas), this->subscrStateChangeCb());
   // Initial sync only after first publish
   this->publishAndVerifyConfig({{"foo", "bar"}});
   WITH_RETRIES(ASSERT_EVENTUALLY_EQ(deltas.rlock()->size(), 1));
+
+  // Chunk counters are exported only with exportPerSubscriptionMetrics_
+  auto prefix =
+      this->pubSubManager_->getSubscriberStatsPrefix(false /* stats */, key);
+  ASSERT_FALSE(prefix.empty());
+  fb303::ThreadCachedServiceData::get()->publishStats();
+  auto* serviceData = fb303::ServiceData::get();
+  EXPECT_FALSE(serviceData->getCounterIfExists(prefix + ".chunksReceived.sum"));
+  EXPECT_FALSE(
+      serviceData->getCounterIfExists(prefix + ".lastChunkReceivedAt"));
 }
 
 template <typename TestParam>

@@ -7,6 +7,7 @@
 #include "fboss/fsdb/if/gen-cpp2/fsdb_common_types.h"
 #include "fboss/fsdb/if/gen-cpp2/fsdb_oper_types.h"
 
+#include <fb303/ServiceData.h>
 #include <fmt/core.h>
 #include <folly/String.h>
 #include <folly/coro/AsyncGenerator.h>
@@ -14,6 +15,7 @@
 #include <folly/logging/xlog.h>
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <optional>
 
@@ -241,6 +243,12 @@ class FsdbSubscriber : public FsdbSubscriberBase {
           getCounterPrefix() + ".disconnectGRHoldExpired", fb303::SUM);
       scheduleStaleStateTimeout();
     }
+    if (subscriptionOptions_.exportPerSubscriptionMetrics_) {
+      heartbeatsReceived_.emplace(
+          getCounterPrefix() + ".heartbeatsReceived", fb303::SUM);
+      chunksReceived_.emplace(
+          getCounterPrefix() + ".chunksReceived", fb303::SUM);
+    }
   }
 
   virtual ~FsdbSubscriber() override {
@@ -435,6 +443,7 @@ class FsdbSubscriber : public FsdbSubscriberBase {
 
  protected:
   void onChunkReceived(bool isHeartbeat, std::optional<OperMetadata> md) {
+    recordChunkReceived(isHeartbeat);
     if (md.has_value()) {
       lastMetadata_ = md;
     }
@@ -449,6 +458,24 @@ class FsdbSubscriber : public FsdbSubscriberBase {
           throw e;
         }
       }
+    }
+  }
+
+  // A heartbeat is a chunk without data. It does not move
+  // lastChunkReceivedAt, so heartbeats cannot hide a data stall.
+  void recordChunkReceived(bool isHeartbeat) {
+    if (!subscriptionOptions_.exportPerSubscriptionMetrics_) {
+      return;
+    }
+    auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                     std::chrono::system_clock::now().time_since_epoch())
+                     .count();
+    if (isHeartbeat) {
+      heartbeatsReceived_->add(1);
+      fb303::fbData->setCounter(lastHeartbeatReceivedAtCounter_, nowMs);
+    } else {
+      chunksReceived_->add(1);
+      fb303::fbData->setCounter(lastChunkReceivedAtCounter_, nowMs);
     }
   }
 
@@ -470,6 +497,13 @@ class FsdbSubscriber : public FsdbSubscriberBase {
       fb303::RATE};
   // Registered only for subscriptions with a GR hold time.
   std::optional<fb303::TimeseriesWrapper> grHoldExpiredEvents_;
+  // Registered only with exportPerSubscriptionMetrics_.
+  std::optional<fb303::TimeseriesWrapper> heartbeatsReceived_;
+  std::optional<fb303::TimeseriesWrapper> chunksReceived_;
+  const std::string lastChunkReceivedAtCounter_{
+      getCounterPrefix() + ".lastChunkReceivedAt"};
+  const std::string lastHeartbeatReceivedAtCounter_{
+      getCounterPrefix() + ".lastHeartbeatReceivedAt"};
   // Set by reconnect(noGR=true) and consumed by handleConnectionState
   // on the next CONNECTED -> DISCONNECTED transition (atomic exchange) to
   // route through DISCONNECTED_GR_HOLD_EXPIRED instead of DISCONNECTED_GR_HOLD.

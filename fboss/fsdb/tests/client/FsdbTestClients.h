@@ -83,9 +83,17 @@ class TestFsdbSubscriber : public PubSubT::SubscriberT {
       folly::EventBase* connRetryEvb,
       bool subscribeStats = false,
       std::optional<std::function<void()>> onInitialSync = std::nullopt,
-      std::optional<std::function<void()>> onDisconnect = std::nullopt)
+      const std::optional<std::function<void()>>& onDisconnect = std::nullopt,
+      bool exportPerSubscriptionMetrics = false)
       : BaseT(
-            clientId,
+            SubscriptionOptions(
+                clientId,
+                subscribeStats,
+                0 /* grHoldTimeSec */,
+                false /* requireInitialSyncToMarkConnect */,
+                false /* forceSubscribe */,
+                std::nullopt /* heartbeatInterval */,
+                exportPerSubscriptionMetrics),
             subscribePath,
             streamEvb,
             connRetryEvb,
@@ -96,7 +104,6 @@ class TestFsdbSubscriber : public PubSubT::SubscriberT {
               }
               initialSyncDone_ = true;
             },
-            subscribeStats,
             [this, onDisconnect](
                 SubscriptionState /*oldState*/,
                 SubscriptionState newState,

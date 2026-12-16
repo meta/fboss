@@ -15,6 +15,7 @@
 #include <folly/io/async/ScopedEventBaseThread.h>
 #include <folly/logging/LogLevel.h>
 #include <folly/logging/LoggerDB.h>
+#include <gflags/gflags.h>
 #include <thrift/lib/cpp2/protocol/Serializer.h>
 #include <memory>
 
@@ -97,7 +98,8 @@ class FsdbPubSubTest : public ::testing::Test {
   std::unique_ptr<SubsT> createSubscriberImpl(
       const std::string& id,
       std::optional<std::function<void()>> onInitialSync = std::nullopt,
-      std::optional<std::function<void()>> onDisconnect = std::nullopt) const {
+      const std::optional<std::function<void()>>& onDisconnect = std::nullopt,
+      bool exportPerSubscriptionMetrics = false) const {
     return std::make_unique<SubsT>(
         id,
         getSubscribePath<SubsT>(),
@@ -105,7 +107,8 @@ class FsdbPubSubTest : public ::testing::Test {
         connRetryEvbThread_->getEventBase(),
         TestParam::PubSubStats,
         onInitialSync,
-        onDisconnect);
+        onDisconnect,
+        exportPerSubscriptionMetrics);
   }
   template <typename SubsT>
   auto getSubscribePath() const {
@@ -120,8 +123,13 @@ class FsdbPubSubTest : public ::testing::Test {
   std::unique_ptr<SubscriberT> createSubscriber(
       const std::string& id,
       std::optional<std::function<void()>> onInitialSync = std::nullopt,
-      std::optional<std::function<void()>> onDisconnect = std::nullopt) const {
-    return createSubscriberImpl<SubscriberT>(id, onInitialSync, onDisconnect);
+      const std::optional<std::function<void()>>& onDisconnect = std::nullopt,
+      bool exportPerSubscriptionMetrics = false) const {
+    return createSubscriberImpl<SubscriberT>(
+        id,
+        std::move(onInitialSync),
+        onDisconnect,
+        exportPerSubscriptionMetrics);
   }
   std::unique_ptr<PublisherT> createPublisherImpl(
       const std::string& id,
@@ -200,6 +208,20 @@ class FsdbPubSubTest : public ::testing::Test {
       ASSERT_EVENTUALLY_TRUE(!pubSub.isConnectedToServer());
       ASSERT_EVENTUALLY_TRUE(!pubSub.serviceLoopRunning());
     });
+  }
+  // Recreates the server, e.g. to pick up flags it reads at construction.
+  void recreateServer() {
+    publisher_.reset();
+    subscriber_.reset();
+    fsdbTestServer_.reset();
+    fsdbTestServer_ = std::make_unique<FsdbTestServer>(
+        getFsdbConfig(),
+        0,
+        kStateServeIntervalMs,
+        kStatsServeIntervalMs,
+        kSubscriptionServeQueueSize);
+    subscriber_ = createSubscriber(kSubscriberId);
+    publisher_ = createPublisher(kPublisherId);
   }
   void cancelConnections() {
     if (subscriber_) {
@@ -1414,19 +1436,7 @@ TYPED_TEST(FsdbPubSubTest, subscriberStreamMetadata) {
     FLAGS_statsSubscriptionHeartbeat_s = origStatsHeartbeat;
   };
 
-  // Recreate server with heartbeats enabled (flag is read at construction).
-  this->publisher_.reset();
-  this->subscriber_.reset();
-  this->fsdbTestServer_.reset();
-  auto config = this->getFsdbConfig();
-  this->fsdbTestServer_ = std::make_unique<FsdbTestServer>(
-      std::move(config),
-      0,
-      kStateServeIntervalMs,
-      kStatsServeIntervalMs,
-      kSubscriptionServeQueueSize);
-  this->subscriber_ = this->createSubscriber(kSubscriberId);
-  this->publisher_ = this->createPublisher(kPublisherId);
+  this->recreateServer();
   this->setupConnections();
 
   // Publish data
@@ -1469,6 +1479,59 @@ TYPED_TEST(FsdbPubSubTest, subscriberStreamMetadata) {
       ASSERT_EVENTUALLY_TRUE(info.numUpdatesServed().has_value());
       EXPECT_EVENTUALLY_GE(*info.numUpdatesServed(), 1);
     }
+  });
+}
+
+TYPED_TEST(FsdbPubSubTest, subscriberChunkCounters) {
+  gflags::FlagSaver flagSaver;
+  FLAGS_serveHeartbeats = true;
+  FLAGS_stateSubscriptionHeartbeat_s = 1;
+  FLAGS_statsSubscriptionHeartbeat_s = 1;
+  this->recreateServer();
+  this->subscriber_ = this->createSubscriber(
+      kSubscriberId,
+      std::nullopt,
+      std::nullopt,
+      true /* exportPerSubscriptionMetrics */);
+  this->setupConnections();
+
+  const auto prefix = this->subscriber_->getCounterPrefix();
+  auto counter = [&prefix](const std::string& name) {
+    fb303::ThreadCachedServiceData::get()->publishStats();
+    return fb303::ServiceData::get()
+        ->getCounterIfExists(fmt::format("{}.{}", prefix, name))
+        .value_or(0);
+  };
+  auto publish = [this](int n) {
+    if (this->pubSubStats()) {
+      this->publishPortStats(makePortStats(n));
+    } else {
+      this->publishAgentConfig(makeAgentConfig({{"foo", std::to_string(n)}}));
+    }
+  };
+
+  publish(1);
+  this->subscriber_->assertQueue(1, this->kRetries);
+  WITH_RETRIES({ EXPECT_EVENTUALLY_GE(counter("chunksReceived.sum"), 1); });
+  EXPECT_GT(counter("lastChunkReceivedAt"), 0);
+
+  // Idle subscription: heartbeats keep arriving and move their timestamp, but
+  // are not counted as data chunks and do not move lastChunkReceivedAt.
+  auto chunks = counter("chunksReceived.sum");
+  auto heartbeats = counter("heartbeatsReceived.sum");
+  auto lastChunkAt = counter("lastChunkReceivedAt");
+  WITH_RETRIES_N(30, {
+    EXPECT_EVENTUALLY_GE(counter("heartbeatsReceived.sum"), heartbeats + 2);
+    EXPECT_EVENTUALLY_GT(counter("lastHeartbeatReceivedAt"), lastChunkAt);
+  });
+  EXPECT_EQ(counter("chunksReceived.sum"), chunks);
+  EXPECT_EQ(counter("lastChunkReceivedAt"), lastChunkAt);
+
+  publish(2);
+  this->subscriber_->assertQueue(2, this->kRetries);
+  WITH_RETRIES({
+    EXPECT_EVENTUALLY_GT(counter("chunksReceived.sum"), chunks);
+    EXPECT_EVENTUALLY_GT(counter("lastChunkReceivedAt"), lastChunkAt);
   });
 }
 

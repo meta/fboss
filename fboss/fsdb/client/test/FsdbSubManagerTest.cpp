@@ -2195,6 +2195,36 @@ TYPED_TEST(FsdbSubManagerHbTest, verifyHeartbeatCb) {
   WITH_RETRIES_N(100, { EXPECT_EVENTUALLY_GT(numHeartbeats, 0); });
 }
 
+TYPED_TEST(FsdbSubManagerHbTest, extPatchChunkCounters) {
+  this->connectPublisherAndPublish(this->path1(), this->data1("foo"));
+  auto options = this->getSubscriptionOptions("test");
+  options.exportPerSubscriptionMetrics_ = true;
+  options.setCounterSuffix("ext_hb");
+  auto subscriber = this->createExtendedSubscriber(
+      std::move(options), this->extSubscriptionPaths());
+  subscriber->subscribe([](const auto&) {});
+
+  auto counter = [&](const std::string& name) -> int64_t {
+    fb303::ThreadCachedServiceData::get()->publishStats();
+    auto counters = fb303::ServiceData::get()->getRegexCounters(
+        fmt::format(
+            "^fsdbPatch{}Subscriber_.*_ext_hb\\.{}$",
+            this->IsStats ? "Stat" : "State",
+            name));
+    return counters.size() == 1 ? counters.begin()->second : -1;
+  };
+  WITH_RETRIES({ ASSERT_EVENTUALLY_GE(counter("chunksReceived\\.sum"), 1); });
+
+  // Heartbeats on an idle subscription are not counted as data chunks
+  auto chunks = counter("chunksReceived\\.sum");
+  auto heartbeats = counter("heartbeatsReceived\\.sum");
+  WITH_RETRIES_N(30, {
+    EXPECT_EVENTUALLY_GE(counter("heartbeatsReceived\\.sum"), heartbeats + 2);
+  });
+  EXPECT_EQ(counter("chunksReceived\\.sum"), chunks);
+  EXPECT_GT(counter("lastHeartbeatReceivedAt"), 0);
+}
+
 TYPED_TEST(FsdbSubManagerHbTest, verifyPublisherRestartWithGR) {
   // Use a longer GR hold time so the stale state timer (which starts at
   // subscriber creation) doesn't fire before heartbeats arrive, even when

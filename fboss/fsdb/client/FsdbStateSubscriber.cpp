@@ -82,6 +82,7 @@ FsdbStateSubscriberImpl<SubUnit, PathElement>::serveStream(StreamT&& stream) {
         lastPublishedAt = state->metadata()->lastPublishedAt().value_or(0);
       }
     } else {
+      this->recordChunkReceived(state->changes()->empty());
       if (!state->changes()->size()) {
         continue;
       }

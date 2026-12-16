@@ -75,6 +75,7 @@ cpp_library(
         "fbsource//xplat/folly/io/async:scoped_event_base_thread",
         "fbsource//xplat/folly/logging:logging",
         ":fsdb_stream_client",
+        "//fb303:service_data",
         "//fboss/fsdb/common:flags",
         "//fboss/fsdb/common:utils",
         "//fboss/fsdb/if:fsdb_common-cpp2-types",

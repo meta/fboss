@@ -113,6 +113,8 @@ FsdbDeltaSubscriberImpl<SubUnit, PathElement>::serveStream(StreamT&& stream) {
         metadata = *delta->metadata();
       }
       this->onChunkReceived((!delta->changes()->size()), metadata);
+    } else {
+      this->recordChunkReceived(delta->changes()->empty());
     }
     if (!delta->changes()->size()) {
       continue;
