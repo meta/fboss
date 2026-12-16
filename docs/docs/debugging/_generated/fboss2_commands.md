@@ -699,7 +699,7 @@ Usage: fboss2 show systemport [OPTIONS] [sys_ports...]
 
 Positionals:
   sys_ports TEXT ...          System port in the format switch:moduleNum/port/subport
-                              e.g. rdsw001.n001.z004.snc1:eth1/5/3 will be parsed to fiveparts: rdsw001.n001.z004.snc1 (switch name), eth(module name)1(module number), 5(port number), 3(subport number)
+                              e.g. rdsw001.pod01.zone01.dc1:eth1/5/3 will be parsed to five parts: rdsw001.pod01.zone01.dc1 (switch name), eth(module name)1(module number), 5(port number), 3(subport number)
 
 
 Options:
@@ -3527,7 +3527,7 @@ Displays the FSDB operational STATS subtree at a given path as JSON, followed by
 Show fsdb subscribers
 
 ```text
-Usage: fboss2 show fsdb subscribers [OPTIONS] [fsdb_client_id...]
+Usage: fboss2 show fsdb subscribers [OPTIONS] [fsdb_client_id...] [SUBCOMMAND]
 
 Positionals:
   fsdb_client_id TEXT ...     Client ID representing fsdb publishers/subscribers IDs e.g.
@@ -3541,11 +3541,36 @@ Options:
 Displays the clients currently subscribed to FSDB: each subscriber's ID, subscription type (PATH/PATCH/DELTA), the raw path, whether it's a stats (vs state) subscription, when it subscribed, and its queue watermark. Use it to see who is consuming FSDB data.
 
 ```text
- Subscribers Id  Type   Raw Path                         isStats  Serve Interval  Subscribed Since     QueueWatermark
-------------------------------------------------------------------------------------------------------------------------------
- bgpd            PATCH  agent/switchState/interfaceMaps  0        default         2023-11-14 22:13:20  0
- fan_service     PATH   qsfp_service/state/tcvrStates    0        default         2023-11-14 22:13:20  1
- netstate        PATH   agent/hwPortStats                1        2s              2023-11-14 22:13:20  0
+ Subscribers Id       Type   Raw Path                         isStats  Serve Interval  Subscribed Since     QueueWatermark
+-----------------------------------------------------------------------------------------------------------------------------------
+ bgpd                 PATCH  agent/switchState/interfaceMaps  0        default         2023-11-14 22:13:20  0
+ fan_service          PATH   qsfp_service/state/tcvrStates    0        default         2023-11-14 22:13:20  1
+ telemetry_collector  PATH   agent/hwPortStats                1        2s              2023-11-14 22:13:20  0
+```
+
+### fboss2 show fsdb subscribers history
+
+Show recently ended fsdb subscriptions
+
+```text
+Usage: fboss2 show fsdb subscribers history [OPTIONS] [fsdb_client_id...]
+
+Positionals:
+  fsdb_client_id TEXT ...     Client ID representing fsdb publishers/subscribers IDs e.g.
+                              'agent'
+
+
+Options:
+  -h,--help                   Print this help message and exit
+```
+
+Displays the subscriptions that recently ended on FSDB, newest first: when each ended, the subscriber ID, subscription UID, client address, type, whether it was a stats or state subscription, why it ended (with the FSDB error code if any), how long it lasted, how many updates it was served, and how long before the end the last update was written. Optional arguments keep only subscribers whose ID contains one of them. Use it to find out why and when a subscriber disconnected.
+
+```text
+ Ended At             Subscriber Id        UID  Peer                 Type   Stats/State  Reason                                 Duration  Updates Served  Last Write Age
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 2023-11-14 23:13:20  bgpd                 42   [::1]:54321          PATCH  state        client_cancelled                       3600s     1200            0.5s
+ 2023-11-14 22:14:20  telemetry_collector  7    [2001:db8::1]:41234  PATCH  stats        publishers_gone (ALL_PUBLISHERS_GONE)  60s       --              --
 ```
 
 ### fboss2 show hw-agent
