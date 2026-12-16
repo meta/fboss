@@ -415,6 +415,41 @@ cpp_library(
     ],
 )
 
+cpp_library(
+    name = "horizon_test_client",
+    srcs = [
+        "facebook/HorizonTestClient.cpp",
+    ],
+    headers = ["facebook/HorizonTestClient.h"],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly:subprocess",
+        "fbsource//xplat/folly/logging:logging",
+        "//fboss/agent:fboss-error",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/json:dynamic",
+    ],
+)
+
+cpp_unittest(
+    name = "horizon_test_client_test",
+    srcs = [
+        "facebook/HorizonTestClientTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/googletest:gmock",
+        "fbsource//third-party/googletest:gtest",
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly/testing:test_util",
+        ":horizon_test_client",
+        "//fboss/agent:fboss-error",
+    ],
+)
+
 cpp_unittest(
     name = "config_utils_test",
     srcs = [
