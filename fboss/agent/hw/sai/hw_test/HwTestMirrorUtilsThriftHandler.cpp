@@ -219,7 +219,7 @@ bool HwTestThriftHandler::isMirrorProgrammed(
     // regular local mirror
     return verifyResolvedLocalMirror(saiSwitch, *mirror, mirrorHandle);
   }
-  if (apache::thrift::get_pointer(tunnel->udpSrcPort())) {
+  if (tunnel->udpSrcPort().has_value()) {
     // sflow mirror
     return verifyResolvedSflowMirror(saiSwitch, *mirror, mirrorHandle);
   }
@@ -347,12 +347,12 @@ bool HwTestThriftHandler::verifyResolvedMirror(
   }
   XLOG(DBG2) << "verifyResolvedMirror: mirror=" << mirrorName
              << " isResolved=1 hasEgressPort=1 hasTunnel="
-             << (apache::thrift::get_pointer(mirror->tunnel()) != nullptr);
+             << (mirror->tunnel().has_value());
   auto tunnel = apache::thrift::get_pointer(mirror->tunnel());
   if (!tunnel) {
     return verifyResolvedLocalMirror(saiSwitch, *mirror, mirrorHandle);
   }
-  if (apache::thrift::get_pointer(tunnel->udpSrcPort())) {
+  if (tunnel->udpSrcPort().has_value()) {
     return verifyResolvedSflowMirror(saiSwitch, *mirror, mirrorHandle);
   }
   return verifyResolvedErspanMirror(saiSwitch, *mirror, mirrorHandle);
