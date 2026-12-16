@@ -3,6 +3,7 @@
 #include <folly/Benchmark.h>
 #include <gflags/gflags.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -75,7 +76,9 @@ BENCHMARK(FsdbPublishSysPortsAndRIFs) {
 BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
   const int numPeerDevices =
       FLAGS_n_cluster_size - 1; // publish to cluster size - 1 devices
+  constexpr int64_t kMeasuredStamp = 2;
   folly::Latch updateReceived(numPeerDevices);
+  std::vector<std::atomic_bool> updateCounted(numPeerDevices);
 
   folly::BenchmarkSuspender suspender;
 
@@ -101,8 +104,14 @@ BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
   for (int i = 0; i < numPeerDevices; i++) {
     threads.emplace_back([&, i] {
       fsdb::FsdbPatchSubscriber::FsdbOperPatchUpdateCb subscriptionCb =
-          [&]([[maybe_unused]] SubscriberChunk&& patch) {
-            updateReceived.count_down(); // Decrement latch counter};
+          [&, i](SubscriberChunk&& patch) {
+            for (const auto& [key, patches] : *patch.patchGroups()) {
+              if (patches[0].metadata()->lastConfirmedAt().value() ==
+                      kMeasuredStamp &&
+                  !updateCounted[i].exchange(true)) {
+                updateReceived.count_down();
+              }
+            }
           };
       helper.addStatePatchSubscription(subscriptionCb, i);
     });
@@ -111,7 +120,7 @@ BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
   // benchmark test: publish state and wait for N subscribers to receive it
   suspender.dismiss();
 
-  helper.publishStatePatch(*state, 2);
+  helper.publishStatePatch(*state, kMeasuredStamp);
 
   if (!updateReceived.try_wait_for(kBenchWaitTimeout)) {
     XLOG(FATAL) << "FsdbSubscribeSysPortsAndRIFs: timed out waiting for "
