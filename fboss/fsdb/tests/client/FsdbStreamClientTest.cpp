@@ -10,6 +10,7 @@
 
 #include <fb303/ServiceData.h>
 #include <fb303/ThreadCachedServiceData.h>
+#include <fmt/format.h>
 #include <folly/Synchronized.h>
 #include <folly/coro/Sleep.h>
 #include <folly/io/async/ScopedEventBaseThread.h>
@@ -19,6 +20,7 @@
 #include <folly/logging/LogMessage.h>
 #include <folly/logging/LoggerDB.h>
 #include <folly/logging/xlog.h>
+#include <thrift/lib/cpp/util/EnumUtils.h>
 
 #include <initializer_list>
 #include <string_view>
@@ -50,6 +52,10 @@ class FaultInjectingStreamClient : public FsdbStreamClient {
     *streamError_.wlock() = std::move(ex);
   }
 
+  void injectFsdbError(FsdbErrorCode errorCode) {
+    *fsdbError_.wlock() = errorCode;
+  }
+
  private:
   folly::coro::Task<StreamT> setupStream() override {
     co_await client_->co_getOperSubscriberInfos({});
@@ -63,12 +69,21 @@ class FaultInjectingStreamClient : public FsdbStreamClient {
       if (ex) {
         throw *ex;
       }
+      std::optional<FsdbErrorCode> fsdbError;
+      fsdbError_.wlock()->swap(fsdbError);
+      if (fsdbError) {
+        FsdbException fsdbEx;
+        fsdbEx.errorCode() = *fsdbError;
+        fsdbEx.message() = "injected";
+        throw fsdbEx;
+      }
       co_await client_->co_getOperSubscriberInfos({});
       co_await folly::coro::sleep(std::chrono::milliseconds(10));
     }
   }
 
   folly::Synchronized<std::optional<TTransportException>> streamError_;
+  folly::Synchronized<std::optional<FsdbErrorCode>> fsdbError_;
 };
 
 class LogCollector : public folly::LogHandler {
@@ -280,6 +295,36 @@ TEST_F(FsdbStreamClientTest, establishedStreamErrorCounted) {
   EXPECT_EQ(getDisconnectReasonCount(prefix, "connectError"), 0);
   EXPECT_EQ(getDisconnectReasonCount(prefix, "chunkTimeout"), 0);
   client.reset();
+}
+
+TEST_F(FsdbStreamClientTest, serverCloseReasonsCounted) {
+  const std::vector<std::pair<FsdbErrorCode, std::string>> cases = {
+      {FsdbErrorCode::SUBSCRIPTION_SERVE_QUEUE_FULL, "serveQueueFull"},
+      {FsdbErrorCode::ALL_PUBLISHERS_GONE, "publishersGone"},
+      {FsdbErrorCode::PUBLISHER_GR_DISCONNECT, "publishersGone"},
+  };
+  for (const auto& [errorCode, reason] : cases) {
+    const auto prefix = fmt::format(
+        "fault_injecting_client_{}",
+        apache::thrift::util::enumNameSafe(errorCode));
+    auto client = std::make_unique<FaultInjectingStreamClient>(
+        streamEvbThread_->getEventBase(),
+        connRetryEvbThread_->getEventBase(),
+        prefix);
+    client->setConnectionOptions(
+        utils::ConnectionOptions("::1", fsdbTestServer_->getFsdbPort()));
+    WITH_RETRIES(ASSERT_EVENTUALLY_TRUE(client->isConnectedToServer()));
+    client->injectFsdbError(errorCode);
+    WITH_RETRIES(
+        EXPECT_EVENTUALLY_EQ(getDisconnectReasonCount(prefix, reason), 1));
+    for (const auto* other :
+         {"serveQueueFull", "publishersGone", "transportError"}) {
+      if (other != reason) {
+        EXPECT_EQ(getDisconnectReasonCount(prefix, other), 0) << prefix;
+      }
+    }
+    client.reset();
+  }
 }
 
 TEST_F(FsdbStreamClientTest, chunkTimeoutCountedAndLogged) {

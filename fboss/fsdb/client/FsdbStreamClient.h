@@ -179,6 +179,13 @@ class FsdbStreamClient : public ReconnectingThriftClient {
       case fsdb::FsdbErrorCode::ID_ALREADY_EXISTS:
         disconnectReasonIdExists_.add(1);
         break;
+      case fsdb::FsdbErrorCode::SUBSCRIPTION_SERVE_QUEUE_FULL:
+        disconnectReasonServeQueueFull_.add(1);
+        break;
+      case fsdb::FsdbErrorCode::ALL_PUBLISHERS_GONE:
+      case fsdb::FsdbErrorCode::PUBLISHER_GR_DISCONNECT:
+        disconnectReasonPublishersGone_.add(1);
+        break;
       case fsdb::FsdbErrorCode::EMPTY_PUBLISHER_ID:
       case fsdb::FsdbErrorCode::UNKNOWN_PUBLISHER:
       case fsdb::FsdbErrorCode::EMPTY_SUBSCRIBER_ID:
@@ -232,6 +239,12 @@ class FsdbStreamClient : public ReconnectingThriftClient {
       getCounterPrefix() + ".disconnectReason.badArgs",
       fb303::SUM,
       fb303::RATE};
+  fb303::TimeseriesWrapper disconnectReasonServeQueueFull_{
+      getCounterPrefix() + ".disconnectReason.serveQueueFull",
+      fb303::SUM};
+  fb303::TimeseriesWrapper disconnectReasonPublishersGone_{
+      getCounterPrefix() + ".disconnectReason.publishersGone",
+      fb303::SUM};
 };
 
 } // namespace facebook::fboss::fsdb
