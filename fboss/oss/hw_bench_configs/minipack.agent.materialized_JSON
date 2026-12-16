@@ -178,6 +178,7 @@
         "config": {
           "bcm_linkscan_interval": "25000",
           "bcm_num_cos": "0xa",
+          "bcm_tunnel_term_compatible_mode": "1",
           "ccm_dma_enable": "0",
           "ccmdma_intr_enable": "0",
           "core_clock_frequency": "1325",
@@ -991,6 +992,7 @@
           "sai_port_phy_time_sync_en": "1",
           "sai_stats_support_mask": "0x2",
           "sai_tunnel_global_sip_mask_enable": "1",
+          "sai_tunnel_support": "0x2",
           "sai_vfp_smac_drop_filter_disable": "1",
           "serdes_core_rx_polarity_flip_physical{100}": "0xE9",
           "serdes_core_rx_polarity_flip_physical{101}": "0xE9",
