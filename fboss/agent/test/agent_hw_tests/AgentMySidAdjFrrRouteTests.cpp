@@ -324,7 +324,8 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
 
   void verifyForwardedViaSrv6Backup(
       const std::vector<int>& liveLags,
-      const std::vector<int>& downLags) {
+      const std::vector<int>& downLags,
+      std::optional<folly::IPAddressV6> expectedRepairSid = std::nullopt) {
     // A repair path wraps the End.X result in a new IPv6 header whose
     // destination is the selected backup's repair SID, whose hop limit and
     // traffic class are copied from the shifted packet, and whose flow label
@@ -368,9 +369,12 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
     ASSERT_TRUE(encapsulatingV6.has_value());
 
     std::vector<folly::IPAddressV6> expectedRepairSids;
-    expectedRepairSids.reserve(liveLags.size());
-    for (const auto lag : liveLags) {
-      expectedRepairSids.push_back(repairSid(lag));
+    if (expectedRepairSid) {
+      expectedRepairSids.push_back(*expectedRepairSid);
+    } else {
+      for (const auto lag : liveLags) {
+        expectedRepairSids.push_back(repairSid(lag));
+      }
     }
     EXPECT_NE(
         std::find(
@@ -576,6 +580,17 @@ class AgentMySidAdjFrrRouteTest : public AgentHwTest {
     addSrv6BackupProtection(backupLags());
   }
 
+  void addSrv6BackupProtection(int backupLag, const folly::IPAddressV6& sid) {
+    programBackupRoutes();
+
+    auto backupNextHops = std::make_unique<std::vector<NextHopThrift>>();
+    backupNextHops->push_back(
+        utility::makeSrv6NextHopThrift(
+            backupNextHopAddress(backupLag), sid, kSrv6TunnelId));
+    ThriftHandler(getSw()).addAdjacencyFrr(
+        makeFrrProtectedObject(), std::move(backupNextHops));
+  }
+
   void addIpBackupProtection(int backupLag) {
     const auto nextHop = makeEcmpHelper().nhop(lagPortDesc(backupLag));
     const auto nextHopIp = nextHop.linkLocalNhopIp.has_value()
@@ -671,6 +686,65 @@ TEST_F(AgentMySidAdjFrrRouteTest, addBackupAndPrimaryToBackupOnlyMySid) {
     verifyForwardedViaPrimary();
 
     unresolveLagNeighbor(kPrimaryLag);
+  };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentMySidAdjFrrRouteTest, changeSrv6BackupWithPrimaryResolved) {
+  auto setup = [this]() { resolveLagNeighbor(kPrimaryLag); };
+  auto verify = [this]() {
+    addSrv6BackupProtection({1});
+    verifyForwardedViaPrimary();
+
+    addSrv6BackupProtection({2});
+    verifyForwardedViaPrimary();
+    bringDownLagLink(kPrimaryLag);
+    verifyForwardedViaSrv6Backup({2}, {kPrimaryLag, 1, 3});
+
+    bringUpLag(kPrimaryLag);
+    deleteSrv6BackupProtection();
+  };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(
+    AgentMySidAdjFrrRouteTest,
+    changeSrv6BackupSegmentListWithPrimaryResolved) {
+  auto setup = [this]() { resolveLagNeighbor(kPrimaryLag); };
+  auto verify = [this]() {
+    constexpr int kBackupLag{1};
+    addSrv6BackupProtection(kBackupLag, repairSid(kBackupLag));
+    verifyForwardedViaPrimary();
+
+    addSrv6BackupProtection(kBackupLag, repairSid(2));
+    verifyForwardedViaPrimary();
+    bringDownLagLink(kPrimaryLag);
+    verifyForwardedViaSrv6Backup(
+        {kBackupLag},
+        {kPrimaryLag, 2, 3},
+        repairSid(2) /* expectedRepairSid */);
+
+    bringUpLag(kPrimaryLag);
+    deleteSrv6BackupProtection();
+  };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentMySidAdjFrrRouteTest, changeSrv6BackupWithUnresolvedBackup) {
+  auto setup = [this]() { resolveLagNeighbor(kPrimaryLag); };
+  auto verify = [this]() {
+    unresolveLagNeighbor(2);
+    addSrv6BackupProtection({1, 2});
+    verifyForwardedViaPrimary();
+
+    addSrv6BackupProtection({3});
+    verifyForwardedViaPrimary();
+    bringDownLagLink(kPrimaryLag);
+    verifyForwardedViaSrv6Backup({3}, {kPrimaryLag, 1, 2});
+
+    bringUpLag(kPrimaryLag);
+    resolveLagNeighbor(2);
+    deleteSrv6BackupProtection();
   };
   verifyAcrossWarmBoots(setup, verify);
 }
