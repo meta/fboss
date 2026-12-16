@@ -406,7 +406,7 @@ DEFINE_bool(dsp_image, false, "if this is a DSP firmware image");
 DEFINE_bool(
     client_parser,
     false,
-    "Used to print DOM data that is parsed by the client as opposed to parsed by the service(which is the default)");
+    "Deprecated; use fboss2 show interface transceiver for qsfp_service data");
 DEFINE_bool(verbose, false, "Print more details");
 DEFINE_bool(list_commands, false, "Print the list of commands");
 DEFINE_bool(vdm_info, false, "get the VDM monitoring info");
@@ -1267,29 +1267,38 @@ int doBatchOps(
   return EX_OK;
 }
 
-std::map<int32_t, DOMDataUnion> fetchDataFromQsfpService(
-    const std::vector<int32_t>& ports,
-    folly::EventBase& evb) {
-  auto client = getQsfpClient(evb);
-
-  std::map<int32_t, TransceiverInfo> qsfpInfoMap;
-
-  client->sync_getTransceiverInfo(qsfpInfoMap, ports);
-
-  std::vector<int32_t> presentPorts;
-  for (auto& qsfpInfo : qsfpInfoMap) {
-    if (*can_throw(qsfpInfo.second.tcvrState())->present()) {
-      presentPorts.push_back(qsfpInfo.first);
+std::string qsfpServiceDisplayHelp(
+    const std::vector<std::string>& ports,
+    bool verbose) {
+  std::string command = "fboss2 show interface";
+  bool needsInterfaceName = false;
+  for (const auto& port : ports) {
+    command += ' ';
+    if (port.starts_with('-') || port.find('/') == std::string::npos ||
+        port.find_first_not_of(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_-.") !=
+            std::string::npos) {
+      command += "<interface>";
+      needsInterfaceName = true;
+    } else {
+      command += port;
     }
   }
-
-  std::map<int32_t, DOMDataUnion> domDataUnionMap;
-
-  if (!presentPorts.empty()) {
-    client->sync_getTransceiverDOMDataUnion(domDataUnionMap, presentPorts);
+  command += " transceiver";
+  if (verbose) {
+    command += " verbose";
   }
 
-  return domDataUnionMap;
+  std::string help =
+      "wedge_qsfp_util no longer displays transceiver details from qsfp_service.\n"
+      "Run: " +
+      command + '\n';
+  if (needsInterfaceName) {
+    help +=
+        "Replace <interface> with a logical interface name (e.g. eth1/1/1).\n";
+  }
+  help += "For direct hardware access, use wedge_qsfp_util --direct_i2c.\n";
+  return help;
 }
 
 std::map<int32_t, TransceiverInfo> fetchInfoFromQsfpService(
@@ -1476,15 +1485,6 @@ void printChannelMonitor(
   }
 }
 
-uint8_t getSensorMonitors(const Sensor& sensor) {
-  uint8_t value = 0;
-  if (auto flags = sensor.flags()) {
-    value = (*(flags->alarm()->high()) << 3) | (*(flags->alarm()->low()) << 2) |
-        (*(flags->warn()->high()) << 1) | (*(flags->warn()->low()));
-  }
-  return value;
-}
-
 void printLaneLine(const char* detail, unsigned int numChannels) {
   if (numChannels == 4) {
     printf(
@@ -1509,310 +1509,6 @@ void printLaneLine(const char* detail, unsigned int numChannels) {
         "Lane 7",
         "Lane 8");
   }
-}
-
-void printGlobalInterruptFlags(const GlobalSensors& sensors) {
-  printf("  Global Interrupt Flags: \n");
-  printf("    Temp: 0x%02x\n", getSensorMonitors(*(sensors.temp())));
-  printf("    Vcc: 0x%02x\n", getSensorMonitors(*(sensors.vcc())));
-}
-
-void printChannelInterruptFlags(const std::vector<Channel>& channels) {
-  int numChannels = channels.size();
-  printLaneLine("  Lane Interrupts: ", numChannels);
-
-  auto getHighAlarm = [](const Sensor& sensor) {
-    return *(sensor.flags()->alarm()->high());
-  };
-  auto getHighWarn = [](const Sensor& sensor) {
-    return *(sensor.flags()->warn()->high());
-  };
-  auto getLowAlarm = [](const Sensor& sensor) {
-    return *(sensor.flags()->alarm()->low());
-  };
-  auto getLowWarn = [](const Sensor& sensor) {
-    return *(sensor.flags()->warn()->low());
-  };
-
-  printf("\n    %-22s", "Tx Pwr High Alarm");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getHighAlarm(*(channel.sensors()->txPwr())));
-  }
-  printf("\n    %-22s", "Tx Pwr High Warn");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getHighWarn(*(channel.sensors()->txPwr())));
-  }
-  printf("\n    %-22s", "Tx Pwr Low Alarm");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getLowAlarm(*(channel.sensors()->txPwr())));
-  }
-  printf("\n    %-22s", "Tx Pwr Low Warn");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getLowWarn(*(channel.sensors()->txPwr())));
-  }
-
-  printf("\n    %-22s", "Tx Bias High Alarm");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getHighAlarm(*(channel.sensors()->txBias())));
-  }
-  printf("\n    %-22s", "Tx Bias High Warn");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getHighWarn(*(channel.sensors()->txBias())));
-  }
-  printf("\n    %-22s", "Tx Bias Low Alarm");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getLowAlarm(*(channel.sensors()->txBias())));
-  }
-  printf("\n    %-22s", "Tx Bias Low Warn");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getLowWarn(*(channel.sensors()->txBias())));
-  }
-
-  printf("\n    %-22s", "Rx Pwr High Alarm");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getHighAlarm(*(channel.sensors()->rxPwr())));
-  }
-  printf("\n    %-22s", "Rx Pwr High Warn");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getHighWarn(*(channel.sensors()->rxPwr())));
-  }
-  printf("\n    %-22s", "Rx Pwr Low Alarm");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getLowAlarm(*(channel.sensors()->rxPwr())));
-  }
-  printf("\n    %-22s", "Rx Pwr Low Warn");
-  for (const auto& channel : channels) {
-    printf(" %-12d", getLowWarn(*(channel.sensors()->rxPwr())));
-  }
-
-  printf("\n");
-}
-
-void printHostLaneSignals(const std::vector<HostLaneSignals>& signals) {
-  unsigned int numLanes = signals.size();
-  if (numLanes == 0) {
-    return;
-  }
-  printLaneLine("  Host Lane Signals: ", numLanes);
-  // Assumption: If a signal is valid for first lane, it is also valid for
-  // other lanes.
-  if (signals[0].txLos()) {
-    printf("\n    %-22s", "Tx LOS");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.txLos()));
-    }
-  }
-  if (signals[0].txLol()) {
-    printf("\n    %-22s", "Tx LOL");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.txLol()));
-    }
-  }
-  if (signals[0].txAdaptEqFault()) {
-    printf("\n    %-22s", "Tx Adaptive Eq Fault");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.txAdaptEqFault()));
-    }
-  }
-  if (signals[0].dataPathDeInit()) {
-    printf("\n    %-22s", "Datapath de-init");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.dataPathDeInit()));
-    }
-  }
-  if (signals[0].modeMismatch()) {
-    printf("\n    %-22s", "Mode Mismatch");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.modeMismatch()));
-    }
-  }
-  if (signals[0].cmisLaneState()) {
-    printf("\n    %-22s", "Lane state");
-    for (const auto& signal : signals) {
-      printf(
-          " %-12s",
-          apache::thrift::util::enumNameSafe(*(signal.cmisLaneState()))
-              .substr(0, 12)
-              .c_str());
-    }
-  }
-  printf("\n");
-}
-
-void printMediaLaneSignals(const std::vector<MediaLaneSignals>& signals) {
-  unsigned int numLanes = signals.size();
-  if (numLanes == 0) {
-    return;
-  }
-  printLaneLine("  Media Lane Signals: ", numLanes);
-  // Assumption: If a signal is valid for first lane, it is also valid for
-  // other lanes.
-  if (signals[0].rxLos()) {
-    printf("\n    %-22s", "Rx LOS");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.rxLos()));
-    }
-  }
-  if (signals[0].rxLol()) {
-    printf("\n    %-22s", "Rx LOL");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.rxLol()));
-    }
-  }
-  if (signals[0].txFault()) {
-    printf("\n    %-22s", "Tx Fault");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.txFault()));
-    }
-  }
-  if (signals[0].modeMismatch()) {
-    printf("\n    %-22s", "Mode Mismatch");
-    for (const auto& signal : signals) {
-      printf(" %-12d", *(signal.modeMismatch()));
-    }
-  }
-  printf("\n");
-}
-
-void printHostLaneSettings(const std::vector<HostLaneSettings>& settings) {
-  unsigned int numLanes = settings.size();
-  if (numLanes == 0) {
-    return;
-  }
-  printLaneLine("  Host Lane Settings:", numLanes);
-  if (settings[0].txInputEqualization()) {
-    printf("\n    %-22s", "Tx Input Equalization");
-    for (const auto& setting : settings) {
-      printf(" 0x%-10x", *(setting.txInputEqualization()));
-    }
-  }
-  if (settings[0].rxOutputEmphasis()) {
-    printf("\n    %-22s", "Rx Output Emphasis");
-    for (const auto& setting : settings) {
-      printf(" 0x%-10x", *(setting.rxOutputEmphasis()));
-    }
-  }
-  if (settings[0].rxOutputPreCursor()) {
-    printf("\n    %-22s", "Rx Out Precursor");
-    for (const auto& setting : settings) {
-      auto pre = *(setting.rxOutputPreCursor());
-      printf(" %-12d", pre);
-    }
-  }
-  if (settings[0].rxOutputPostCursor()) {
-    printf("\n    %-22s", "Rx Out Postcursor");
-    for (const auto& setting : settings) {
-      auto post = *(setting.rxOutputPostCursor());
-      printf(" %-12d", post);
-    }
-  }
-  if (settings[0].rxOutputAmplitude()) {
-    printf("\n    %-22s", "Rx Out Amplitude");
-    for (const auto& setting : settings) {
-      auto amp = *(setting.rxOutputAmplitude());
-      printf(" %-12d", amp);
-    }
-  }
-  if (settings[0].rxOutput()) {
-    printf("\n    %-22s", "Rx Output Disable");
-    for (const auto& setting : settings) {
-      printf(" %-12d", *(setting.rxOutput()));
-    }
-  }
-  if (settings[0].rxSquelch()) {
-    printf("\n    %-22s", "Rx Squelch Disable");
-    for (const auto& setting : settings) {
-      printf(" %-12d", *(setting.rxSquelch()));
-    }
-  }
-  if (settings[0].currentAppSel()) {
-    printf("\n    %-22s", "Current AppSel");
-    for (const auto& setting : settings) {
-      printf(" %-12d", *(setting.currentAppSel()));
-    }
-  }
-  printf("\n");
-}
-
-void printMediaLaneSettings(const std::vector<MediaLaneSettings>& settings) {
-  unsigned int numLanes = settings.size();
-  if (numLanes == 0) {
-    return;
-  }
-  printLaneLine("  Media Lane Settings:", numLanes);
-  if (settings[0].txDisable()) {
-    printf("\n    %-22s", "Tx Disable");
-    for (const auto& setting : settings) {
-      printf(" %-12d", *(setting.txDisable()));
-    }
-  }
-  if (settings[0].txSquelch()) {
-    printf("\n    %-22s", "Tx Squelch Disable");
-    for (const auto& setting : settings) {
-      printf(" %-12d", *(setting.txSquelch()));
-    }
-  }
-  if (settings[0].txAdaptiveEqControl()) {
-    printf("\n    %-22s", "Tx Adaptive Eq Ctrl");
-    for (const auto& setting : settings) {
-      printf(" %-12d", *(setting.txAdaptiveEqControl()));
-    }
-  }
-  if (settings[0].txSquelchForce()) {
-    printf("\n    %-22s", "Tx Forced Squelch");
-    for (const auto& setting : settings) {
-      printf(" %-12d", *(setting.txSquelchForce()));
-    }
-  }
-  printf("\n");
-}
-
-void printGlobalDomMonitors(const GlobalSensors& sensors) {
-  printf("  Global DOM Monitors:\n");
-  printf("    Temperature: %.2f C\n", *(sensors.temp()->value()));
-  printf("    Supply Voltage: %.2f V\n", *(sensors.vcc()->value()));
-}
-
-void printLaneDomMonitors(const std::vector<Channel>& channels) {
-  if (channels.empty()) {
-    return;
-  }
-  int numChannels = channels.size();
-  printLaneLine("  Lane Dom Monitors:", numChannels);
-
-  printf("\n    %-22s", "Tx Pwr (mW)");
-  for (const auto& channel : channels) {
-    printf(" %-12.2f", *(channel.sensors()->txPwr()->value()));
-  }
-  if (channels[0].sensors()->txPwrdBm()) {
-    printf("\n    %-22s", "Tx Pwr (dBm)");
-    for (const auto& channel : channels) {
-      printf(" %-12.2f", *(channel.sensors()->txPwrdBm()->value()));
-    }
-  }
-  printf("\n    %-22s", "Rx Pwr (mW)");
-  for (const auto& channel : channels) {
-    printf(" %-12.2f", *(channel.sensors()->rxPwr()->value()));
-  }
-  if (channels[0].sensors()->rxPwrdBm()) {
-    printf("\n    %-22s", "Rx Pwr (dBm)");
-    for (const auto& channel : channels) {
-      printf(" %-12.2f", *(channel.sensors()->rxPwrdBm()->value()));
-    }
-  }
-  printf("\n    %-22s", "Tx Bias (mA)");
-  for (const auto& channel : channels) {
-    printf(" %-12.2f", *(channel.sensors()->txBias()->value()));
-  }
-  if (auto rxSnrCh0 = channels[0].sensors()->rxSnr()) {
-    printf("\n    %-22s", "Rx SNR");
-    for (const auto& channel : channels) {
-      if (auto snr = channel.sensors()->rxSnr()) {
-        printf(" %-12.2f", *((*snr).value()));
-      }
-    }
-  }
-  printf("\n");
 }
 
 // GET_Precoding reports one bit per lane of the 8 lane bank
@@ -1949,265 +1645,6 @@ std::optional<ModuleLanePrecoding> getLanePrecodingViaService(
         ex.what());
   }
   return std::nullopt;
-}
-
-void printThresholds(const AlarmThreshold& thresholds) {
-  printf("  Thresholds:\n");
-  auto printMonitorThreshold = [](const char* monitor,
-                                  const ThresholdLevels& levels) {
-    printf(
-        "  %-15s %-14s %.2f\n",
-        monitor,
-        "High Alarm",
-        *(levels.alarm()->high()));
-    printf(
-        "  %-15s %-14s %.2f\n",
-        monitor,
-        "High Warning",
-        *(levels.warn()->high()));
-    printf(
-        "  %-15s %-14s %.2f\n",
-        monitor,
-        "Low Warning",
-        *(levels.warn()->low()));
-    printf(
-        "  %-15s %-14s %.2f\n", monitor, "Low Alarm", *(levels.alarm()->low()));
-  };
-  printMonitorThreshold("  Temp (C)", *(thresholds.temp()));
-  printMonitorThreshold("  Vcc (V)", *(thresholds.vcc()));
-  printMonitorThreshold("  Rx Power (mW)", *(thresholds.rxPwr()));
-  printMonitorThreshold("  Tx Power (mW)", *(thresholds.txPwr()));
-  printMonitorThreshold("  Tx Bias (mA)", *(thresholds.txBias()));
-}
-
-void printManagementInterface(
-    const TransceiverInfo& transceiverInfo,
-    const char* fmt) {
-  const TcvrState& tcvrState = *can_throw(transceiverInfo.tcvrState());
-  if (auto mgmtInterface = tcvrState.transceiverManagementInterface()) {
-    printf(fmt, apache::thrift::util::enumNameSafe(*mgmtInterface).c_str());
-  }
-}
-
-void printMediaInterfaceCode(MediaInterfaceCode media, const char* fmt) {
-  printf(fmt, apache::thrift::util::enumNameSafe(media).c_str());
-}
-
-void printVerboseInfo(const TransceiverInfo& transceiverInfo) {
-  const TcvrState& tcvrState = *can_throw(transceiverInfo.tcvrState());
-  const TcvrStats& tcvrStats = *can_throw(transceiverInfo.tcvrStats());
-  auto globalSensors = tcvrStats.sensor();
-
-  if (globalSensors) {
-    printGlobalInterruptFlags(*globalSensors);
-  }
-  printChannelInterruptFlags(*(tcvrStats.channels()));
-  if (auto thresholds = tcvrState.thresholds()) {
-    printThresholds(*thresholds);
-  }
-}
-
-void printVendorInfo(const TransceiverInfo& transceiverInfo) {
-  if (auto vendor = can_throw(transceiverInfo.tcvrState())->vendor()) {
-    auto vendorInfo = *vendor;
-    printf("  Vendor Info:\n");
-    auto name = *(vendorInfo.name());
-    auto pn = *(vendorInfo.partNumber());
-    auto rev = *(vendorInfo.rev());
-    auto sn = *(vendorInfo.serialNumber());
-    auto dateCode = *(vendorInfo.dateCode());
-    printf("    Vendor: %s\n", name.c_str());
-    printf("    Vendor PN: %s\n", pn.c_str());
-    printf("    Vendor Rev: %s\n", rev.c_str());
-    printf("    Vendor SN: %s\n", sn.c_str());
-    printf("    Date Code: %s\n", dateCode.c_str());
-  }
-}
-
-void printCableInfo(const Cable& cable) {
-  printf("  Cable Settings:\n");
-  if (auto sm = cable.singleMode()) {
-    printf("    Length (SMF): %d m\n", *sm);
-  }
-  if (auto om5 = cable.om5()) {
-    printf("    Length (OM5): %d m\n", *om5);
-  }
-  if (auto om4 = cable.om4()) {
-    printf("    Length (OM4): %d m\n", *om4);
-  }
-  if (auto om3 = cable.om3()) {
-    printf("    Length (OM3): %d m\n", *om3);
-  }
-  if (auto om2 = cable.om2()) {
-    printf("    Length (OM2): %d m\n", *om2);
-  }
-  if (auto om1 = cable.om1()) {
-    printf("    Length (OM1): %d m\n", *om1);
-  }
-  if (auto copper = cable.copper()) {
-    printf("    Length (Copper): %d m\n", *copper);
-  }
-  if (auto copperLength = cable.length()) {
-    printf("    Length (Copper dM): %.1f m\n", *copperLength);
-  }
-  if (auto gauge = cable.gauge()) {
-    printf("    DAC Cable Gauge: %d\n", *gauge);
-  }
-}
-
-void printDomMonitors(const TransceiverInfo& transceiverInfo) {
-  const TcvrStats& tcvrStats = *can_throw(transceiverInfo.tcvrStats());
-  auto globalSensors = tcvrStats.sensor();
-  printLaneDomMonitors(*(tcvrStats.channels()));
-  if (globalSensors) {
-    printGlobalDomMonitors(*globalSensors);
-  }
-  if (auto dspTempMargin = tcvrStats.dspTempMargin()) {
-    printf("    DSP Temperature Margin: %.2f C\n", *dspTempMargin);
-  }
-  if (auto laserTempMargin = tcvrStats.laserTempMargin()) {
-    printf("    Laser Temperature Margin: %.2f C\n", *laserTempMargin);
-  }
-}
-
-void printSignalsAndSettings(const TransceiverInfo& transceiverInfo) {
-  const TcvrState& tcvrState = *can_throw(transceiverInfo.tcvrState());
-  auto settings = *(tcvrState.settings());
-  if (auto hostSignals = tcvrState.hostLaneSignals()) {
-    printHostLaneSignals(*hostSignals);
-  }
-  if (auto mediaSignals = tcvrState.mediaLaneSignals()) {
-    printMediaLaneSignals(*mediaSignals);
-  }
-  if (auto hostSettings = settings.hostLaneSettings()) {
-    printHostLaneSettings(*hostSettings);
-  }
-  if (auto mediaSettings = settings.mediaLaneSettings()) {
-    printMediaLaneSettings(*mediaSettings);
-  }
-}
-
-void printSff8472DetailService(
-    const TransceiverInfo& transceiverInfo,
-    unsigned int port,
-    bool /* verbose */) {
-  const TcvrState& tcvrState = *can_throw(transceiverInfo.tcvrState());
-  auto settings = *(tcvrState.settings());
-
-  // ------ Module Status -------
-  printf("  Module Status:\n");
-  if (auto identifier = tcvrState.identifier()) {
-    printf(
-        "    Transceiver Identifier: %s\n",
-        apache::thrift::util::enumNameSafe(*identifier).c_str());
-  }
-  if (auto stateMachineState = tcvrState.stateMachineState()) {
-    printf(
-        "    StateMachine State: %s\n",
-        apache::thrift::util::enumNameSafe(*stateMachineState).c_str());
-  }
-
-  printManagementInterface(
-      transceiverInfo, "    Transceiver Management Interface: %s\n");
-  printMediaInterfaceCode(
-      can_throw(*tcvrState.moduleMediaInterface()),
-      "    Module Media Interface: %s\n");
-  if (auto mediaInterfaceId = settings.mediaInterface()) {
-    printf(
-        "  Current Media Interface: %s\n",
-        apache::thrift::util::enumNameSafe((*mediaInterfaceId)[0]
-                                               .media()
-                                               ->ethernet10GComplianceCode()
-                                               .as_const()
-                                               .value())
-            .c_str());
-  }
-  printSignalsAndSettings(transceiverInfo);
-  printDomMonitors(transceiverInfo);
-
-  // if (verbose) {
-  //   printVerboseInfo(transceiverInfo);
-  // }
-
-  printVendorInfo(transceiverInfo);
-
-  if (auto timeCollected = *transceiverInfo.tcvrState()->timeCollected()) {
-    printf("  Time collected: %s\n", getLocalTime(timeCollected).c_str());
-  }
-}
-
-void printSffDetailService(
-    const TransceiverInfo& transceiverInfo,
-    unsigned int port,
-    bool verbose) {
-  const TcvrState& tcvrState = *can_throw(transceiverInfo.tcvrState());
-
-  auto& settings = *(tcvrState.settings());
-
-  // ------ Module Status -------
-  printf("  Module Status:\n");
-  if (auto identifier = tcvrState.identifier()) {
-    printf(
-        "    Transceiver Identifier: %s\n",
-        apache::thrift::util::enumNameSafe(*identifier).c_str());
-  }
-  if (auto status = tcvrState.status()) {
-    printf("    InterruptL: 0x%02x\n", *(status->interruptL()));
-    printf("    Data_Not_Ready: 0x%02x\n", *(status->dataNotReady()));
-  }
-  printMediaInterfaceCode(
-      can_throw(*tcvrState.moduleMediaInterface()),
-      "    Module Media Interface: %s\n");
-  if (auto ext = tcvrState.extendedSpecificationComplianceCode()) {
-    printf(
-        "    Extended Specification Compliance Code: %s\n",
-        apache::thrift::util::enumNameSafe(*(ext)).c_str());
-  }
-  if (auto stateMachineState = tcvrState.stateMachineState()) {
-    printf(
-        "    StateMachine State: %s\n",
-        apache::thrift::util::enumNameSafe(*stateMachineState).c_str());
-  }
-
-  printManagementInterface(
-      transceiverInfo, "    Transceiver Management Interface: %s\n");
-  printSignalsAndSettings(transceiverInfo);
-  printDomMonitors(transceiverInfo);
-
-  if (verbose) {
-    printVerboseInfo(transceiverInfo);
-  }
-
-  printVendorInfo(transceiverInfo);
-
-  if (auto cable = tcvrState.cable()) {
-    printCableInfo(*cable);
-  }
-  printf(
-      "  EEPROM Checksum: %s\n",
-      *tcvrState.eepromCsumValid() ? "Valid" : "Invalid");
-  printf("  Module Control:\n");
-  printf(
-      "    Rate Select: %s\n",
-      apache::thrift::util::enumNameSafe(*(settings.rateSelect())).c_str());
-  printf(
-      "    Rate Select Setting: %s\n",
-      apache::thrift::util::enumNameSafe(*(settings.rateSelectSetting()))
-          .c_str());
-  printf(
-      "    CDR support:  TX: %s\tRX: %s\n",
-      apache::thrift::util::enumNameSafe(*(settings.cdrTx())).c_str(),
-      apache::thrift::util::enumNameSafe(*(settings.cdrRx())).c_str());
-  printf(
-      "    Power Measurement: %s\n",
-      apache::thrift::util::enumNameSafe(*(settings.powerMeasurement()))
-          .c_str());
-  printf(
-      "    Power Control: %s\n",
-      apache::thrift::util::enumNameSafe(*(settings.powerControl())).c_str());
-  if (auto timeCollected = *transceiverInfo.tcvrState()->timeCollected()) {
-    printf("  Time collected: %s\n", getLocalTime(timeCollected).c_str());
-  }
 }
 
 void printSffDetail(const DOMDataUnion& domDataUnion, unsigned int port) {
@@ -2426,125 +1863,6 @@ void printSffDetail(const DOMDataUnion& domDataUnion, unsigned int port) {
 
   if (auto timeCollected = sffData.timeCollected()) {
     printf("  Time collected: %s\n", getLocalTime(*timeCollected).c_str());
-  }
-}
-
-void printCmisDetailService(
-    const TransceiverInfo& transceiverInfo,
-    unsigned int port,
-    bool verbose) {
-  const TcvrState& tcvrState = *can_throw(transceiverInfo.tcvrState());
-  const TcvrStats& tcvrStats = *can_throw(transceiverInfo.tcvrStats());
-
-  auto moduleStatus = tcvrState.status();
-  auto channels = *(tcvrStats.channels());
-  auto settings = *(tcvrState.settings());
-
-  printManagementInterface(
-      transceiverInfo, "  Transceiver Management Interface: %s\n");
-
-  if (moduleStatus && moduleStatus->cmisModuleState()) {
-    printf(
-        "  Module State: %s\n",
-        apache::thrift::util::enumNameSafe(*(moduleStatus->cmisModuleState()))
-            .c_str());
-  }
-  if (auto stateMachineState = tcvrState.stateMachineState()) {
-    printf(
-        "    StateMachine State: %s\n",
-        apache::thrift::util::enumNameSafe(*stateMachineState).c_str());
-  }
-  printMediaInterfaceCode(
-      can_throw(*tcvrState.moduleMediaInterface()),
-      "  Module Media Interface: %s\n");
-  if (auto mediaInterfaceId = settings.mediaInterface()) {
-    std::string mediaInterface;
-    if ((*mediaInterfaceId)[0].media()->getType() ==
-        MediaInterfaceUnion::Type::smfCode) {
-      mediaInterface = apache::thrift::util::enumNameSafe(
-          (*mediaInterfaceId)[0].media()->smfCode().as_const().value());
-    } else if (
-        (*mediaInterfaceId)[0].media()->getType() ==
-        MediaInterfaceUnion::Type::passiveCuCode) {
-      mediaInterface = apache::thrift::util::enumNameSafe(
-          (*mediaInterfaceId)[0].media()->passiveCuCode().as_const().value());
-    } else if (
-        (*mediaInterfaceId)[0].media()->getType() ==
-        MediaInterfaceUnion::Type::activeCuCode) {
-      mediaInterface = apache::thrift::util::enumNameSafe(
-          (*mediaInterfaceId)[0].media()->activeCuCode().as_const().value());
-    }
-    printf("  Current Media Interface: %s\n", mediaInterface.c_str());
-  }
-  printf(
-      "  Power Control: %s\n",
-      apache::thrift::util::enumNameSafe(*settings.powerControl()).c_str());
-
-  if (moduleStatus && moduleStatus->fwStatus()) {
-    auto fwStatus = *(moduleStatus->fwStatus());
-    if (auto version = fwStatus.version()) {
-      uint8_t integerPart, fractionalPart = 0;
-      size_t pos = version->find('.');
-      if (pos != std::string::npos) {
-        integerPart = stoi(version->substr(0, pos));
-        fractionalPart = stoi(version->substr(pos + 1));
-      } else {
-        integerPart = stoi(version->substr(0));
-      }
-      printf("  FW Version: %x.%x\n", integerPart, fractionalPart);
-    }
-    if (auto buildNumber = fwStatus.buildNumber()) {
-      printf("  FW Build Number: %d\n", *buildNumber);
-    }
-    if (auto fwFault = fwStatus.fwFault()) {
-      printf("  Firmware fault: 0x%x\n", *fwFault);
-    }
-  }
-
-  if (moduleStatus) {
-    if (auto modeMismatch = moduleStatus->modeMismatchFlag()) {
-      printf("  Mode Mismatch Flag: %d\n", *modeMismatch);
-    }
-    if (auto dspNegMargin = moduleStatus->dspTempNegativeMarginFlag()) {
-      printf("  DSP Temp Negative Margin Flag: %d\n", *dspNegMargin);
-    }
-    if (auto laserNegMargin = moduleStatus->laserTempNegativeMarginFlag()) {
-      printf("  Laser Temp Negative Margin Flag: %d\n", *laserNegMargin);
-    }
-  }
-
-  if (verbose) {
-    printVerboseInfo(transceiverInfo);
-  }
-  printf(
-      "  EEPROM Checksum: %s\n",
-      *tcvrState.eepromCsumValid() ? "Valid" : "Invalid");
-  printSignalsAndSettings(transceiverInfo);
-  if (auto precoding = getLanePrecoding(tcvrState)) {
-    printLanePrecoding(*precoding);
-  }
-  printDomMonitors(transceiverInfo);
-  printVendorInfo(transceiverInfo);
-  if (auto tunablelaserstatus = tcvrState.tunableLaserStatus()) {
-    printf(
-        "  Laser Tunning Status: %s\n",
-        apache::thrift::util::enumNameSafe(
-            tunablelaserstatus->tuningStatus().value())
-            .c_str());
-    printf(
-        "  Laser Wavelength Lock Status: %s\n",
-        apache::thrift::util::enumNameSafe(
-            tunablelaserstatus->wavelengthLockingStatus().value())
-            .c_str());
-    printf(
-        "  Laser Status Flags Bytes: 0x%02x\n",
-        tunablelaserstatus->laserStatusFlagsByte().value());
-    printf(
-        "  Laser Frequency (MHz): %ld\n",
-        tunablelaserstatus->laserFrequencyMhz().value());
-  }
-  if (auto timeCollected = *transceiverInfo.tcvrState()->timeCollected()) {
-    printf("  Time collected: %s\n", getLocalTime(timeCollected).c_str());
   }
 }
 
@@ -2932,31 +2250,6 @@ std::optional<PortInfoSummary> getPortInfoSummary(
   }
 
   return PortInfoSummary{port, firstPortName, vendor, vendorPN};
-}
-
-void printPortDetailService(
-    const TransceiverInfo& transceiverInfo,
-    unsigned int port,
-    bool verbose,
-    const std::string& portNames) {
-  if (auto mgmtInterface = can_throw(transceiverInfo.tcvrState())
-                               ->transceiverManagementInterface()) {
-    printf("Port %d\n", port);
-    printf("Logical Ports: %s\n", portNames.c_str());
-    if (*mgmtInterface == TransceiverManagementInterface::SFF) {
-      printSffDetailService(transceiverInfo, port, verbose);
-    } else if (*mgmtInterface == TransceiverManagementInterface::SFF8472) {
-      printSff8472DetailService(transceiverInfo, port, verbose);
-    } else {
-      assert(*mgmtInterface == TransceiverManagementInterface::CMIS);
-      printCmisDetailService(transceiverInfo, port, verbose);
-    }
-  } else {
-    fprintf(
-        stderr,
-        "Management Interface cannot be inferred. Port %d may not be present.\n",
-        port);
-  }
 }
 
 bool isTrident2() {

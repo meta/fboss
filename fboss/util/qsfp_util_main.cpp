@@ -54,8 +54,9 @@ void listCommands() {
          "and for example set_40g and tx_enable on all ports specified.\n\n"
          "Valid commands and their flags:\n";
 
-  std::cerr << "Command:\n    <None>: Print port details. Prints port "
-               "summary for all ports if no port specified.\nFlags:\n\n";
+  std::cerr << "Command:\n    <None>: Print transceiver details with "
+               "--direct_i2c. If qsfp_service is running, use "
+               "fboss2 show interface [interfaces] transceiver.\nFlags:\n\n";
 
   std::copy(
       std::begin(kCommands),
@@ -119,9 +120,6 @@ int main(int argc, char* argv[]) {
   const folly::Init init(&argc, &argv, true);
   gflags::SetCommandLineOptionWithMode(
       "minloglevel", "0", gflags::SET_FLAGS_DEFAULT);
-  initPlatformDescriptorPathFromQsfpConfig();
-  folly::EventBase evb;
-
   if (FLAGS_list_commands) {
     listCommands();
     return EX_OK;
@@ -149,6 +147,28 @@ int main(int argc, char* argv[]) {
     fprintf(stderr, "--port_info_summary requires --direct_i2c\n");
     return EX_USAGE;
   }
+
+  const bool printInfo =
+      !(FLAGS_pause_remediation || FLAGS_get_remediation_until_time ||
+        FLAGS_clear_low_power || FLAGS_tx_disable || FLAGS_tx_enable ||
+        FLAGS_set_100g || FLAGS_set_40g || FLAGS_cdr_enable ||
+        FLAGS_cdr_disable || FLAGS_set_low_power || FLAGS_qsfp_hard_reset ||
+        FLAGS_electrical_loopback || FLAGS_optical_loopback ||
+        FLAGS_host_output_loopback || FLAGS_media_output_loopback ||
+        FLAGS_clear_loopback || FLAGS_read_reg || FLAGS_write_reg ||
+        FLAGS_update_module_firmware || FLAGS_get_module_fw_info ||
+        FLAGS_app_sel || FLAGS_cdb_command || FLAGS_update_bulk_module_fw ||
+        FLAGS_vdm_info || FLAGS_prbs_start || FLAGS_prbs_stop ||
+        FLAGS_prbs_stats || FLAGS_module_io_stats || FLAGS_batch_ops ||
+        FLAGS_capabilities || FLAGS_qsfp_reset || FLAGS_dump_tcvr_i2c_log);
+
+  if (!FLAGS_direct_i2c && printInfo) {
+    std::cerr << qsfpServiceDisplayHelp({argv + 1, argv + argc}, FLAGS_verbose);
+    return EX_USAGE;
+  }
+
+  initPlatformDescriptorPathFromQsfpConfig();
+  folly::EventBase evb;
 
   // Verify the select command is working properly with regard to the
   // --direct-i2c option
@@ -238,64 +258,11 @@ int main(int argc, char* argv[]) {
   if (FLAGS_direct_i2c) {
     bus = QsfpUtilContainer::getInstance()->getTransceiverBus();
     i2cInfo = DirectI2cInfo{bus, wedgeManager.get()};
-  }
-
-  bool printInfo =
-      !(FLAGS_clear_low_power || FLAGS_tx_disable || FLAGS_tx_enable ||
-        FLAGS_set_100g || FLAGS_set_40g || FLAGS_cdr_enable ||
-        FLAGS_cdr_disable || FLAGS_set_low_power || FLAGS_qsfp_hard_reset ||
-        FLAGS_electrical_loopback || FLAGS_optical_loopback ||
-        FLAGS_host_output_loopback || FLAGS_media_output_loopback ||
-        FLAGS_clear_loopback || FLAGS_read_reg || FLAGS_write_reg ||
-        FLAGS_update_module_firmware || FLAGS_get_module_fw_info ||
-        FLAGS_app_sel || FLAGS_cdb_command || FLAGS_update_bulk_module_fw ||
-        FLAGS_vdm_info || FLAGS_prbs_start || FLAGS_prbs_stop ||
-        FLAGS_prbs_stats || FLAGS_module_io_stats || FLAGS_batch_ops ||
-        FLAGS_capabilities || FLAGS_qsfp_reset || FLAGS_dump_tcvr_i2c_log);
-
-  if (FLAGS_direct_i2c || !printInfo) {
     try {
-      if (FLAGS_direct_i2c) {
-        tryOpenBus(bus);
-      }
+      tryOpenBus(bus);
     } catch (const std::exception& ex) {
       fprintf(stderr, "error: unable to open device: %s\n", ex.what());
       return EX_IOERR;
-    }
-  } else {
-    try {
-      std::vector<int32_t> idx = zeroBasedPortIds(ports);
-      if (FLAGS_client_parser) {
-        auto domDataUnionMap = fetchDataFromQsfpService(idx, evb);
-        for (auto& tcvrId : idx) {
-          auto iter = domDataUnionMap.find(tcvrId);
-          if (iter == domDataUnionMap.end()) {
-            fprintf(stderr, "Port %d is not present.\n", tcvrId + 1);
-          } else {
-            auto logicalPorts = folly::join(
-                ", ", getPortNames(tcvrId, transceiverIdToPortNames));
-            printPortDetail(iter->second, iter->first + 1, logicalPorts);
-          }
-        }
-      } else {
-        auto transceiverInfo = fetchInfoFromQsfpService(idx, evb);
-        for (auto& i : idx) {
-          auto iter = transceiverInfo.find(i);
-          if (iter == transceiverInfo.end()) {
-            fprintf(
-                stderr, "qsfp_service didn't return data for Port %d\n", i + 1);
-          } else {
-            auto logicalPorts =
-                folly::join(", ", getPortNames(i, transceiverIdToPortNames));
-            printPortDetailService(
-                iter->second, iter->first + 1, FLAGS_verbose, logicalPorts);
-          }
-        }
-      }
-      return EX_OK;
-    } catch (const std::exception& e) {
-      fprintf(stderr, "Exception talking to qsfp_service: %s\n", e.what());
-      return EX_SOFTWARE;
     }
   }
 

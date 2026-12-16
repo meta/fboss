@@ -59,7 +59,6 @@ DECLARE_string(module_type);
 DECLARE_string(fw_version);
 DECLARE_string(port_range);
 DECLARE_bool(dsp_image);
-DECLARE_bool(client_parser);
 DECLARE_bool(verbose);
 DECLARE_bool(list_commands);
 DECLARE_bool(vdm_info);
@@ -184,9 +183,9 @@ int doBatchOps(
     std::string batchfile,
     folly::EventBase& evb);
 
-std::map<int32_t, DOMDataUnion> fetchDataFromQsfpService(
-    const std::vector<int32_t>& ports,
-    folly::EventBase& evb);
+std::string qsfpServiceDisplayHelp(
+    const std::vector<std::string>& ports,
+    bool verbose);
 
 std::map<int32_t, TransceiverInfo> fetchInfoFromQsfpService(
     const std::vector<int32_t>& ports,
@@ -233,15 +232,6 @@ void printChannelMonitor(
     std::optional<double> rxSNR);
 
 void printSffDetail(const DOMDataUnion& domDataUnion, unsigned int port);
-void printSffDetailService(
-    const TransceiverInfo& transceiverInfo,
-    unsigned int port,
-    bool verbose);
-void printCmisDetail(const DOMDataUnion& domDataUnion, unsigned int port);
-void printCmisDetailService(
-    const TransceiverInfo& transceiverInfo,
-    unsigned int port,
-    bool verbose);
 
 void printPortDetail(
     const DOMDataUnion& domDataUnion,
@@ -253,11 +243,6 @@ std::optional<PortInfoSummary> getPortInfoSummary(
     unsigned int port,
     const std::string& firstPortName);
 void printPortInfoSummary(const std::vector<PortInfoSummary>& summaries);
-void printPortDetailService(
-    const TransceiverInfo& transceiverInfo,
-    unsigned int port,
-    bool verbose,
-    const std::string& portNames);
 
 void tryOpenBus(TransceiverI2CApi* bus);
 

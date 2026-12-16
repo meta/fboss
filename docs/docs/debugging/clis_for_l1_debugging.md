@@ -283,14 +283,16 @@ This command shows FEC uncorrectable codewords on all components for a link
 # wedge_qsfp_util Commands
 
 
-## 2.1 wedge_qsfp_util "interface_name" \[--direct-i2c\] \[--verbose\]
+## 2.1 Show transceiver details
 
-This command displays all the transceiver related information
-
+Use `fboss2 show interface transceiver` for all present modules or specify one
+or more interface names before `transceiver` to filter the output. Append
+`verbose` for interrupt flags and alarm thresholds. For direct hardware access
+when `qsfp_service` is stopped, use `wedge_qsfp_util <interface> --direct-i2c`.
 
 ```
-# wedge_qsfp_util eth9/1/1
-Port 113
+# fboss2 show interface eth9/1/1 transceiver
+eth9/1  Interfaces: eth9/1/1
   Transceiver Management Interface: CMIS
   Module State: READY
     StateMachine State: TRANSCEIVER_PROGRAMMED
@@ -338,13 +340,6 @@ Port 113
     Date Code: 230308
   Time collected: Sat Dec 12 10:24:34 2023
 ```
-
-
-
-
-* Add “--verbose” argument to also display the thresholds configured in module’s eeprom
-* Add “--direct-i2c” argument if qsfp_service is not running
-
 
 ## 2.2 wedge_qsfp_util "interface_name" \[--direct-i2c\] --read-reg
 

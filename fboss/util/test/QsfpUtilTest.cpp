@@ -36,6 +36,34 @@ void QsfpUtilTest::SetUp() {
 
 void QsfpUtilTest::TearDown() {}
 
+TEST_F(QsfpUtilTest, QsfpServiceDisplayHelp) {
+  const auto help = qsfpServiceDisplayHelp({}, false);
+  EXPECT_NE(
+      help.find("Run: fboss2 show interface transceiver\n"), std::string::npos);
+  EXPECT_NE(help.find("wedge_qsfp_util --direct_i2c"), std::string::npos);
+}
+
+TEST_F(QsfpUtilTest, QsfpServiceDisplayHelpForInterfaces) {
+  EXPECT_NE(
+      qsfpServiceDisplayHelp({"eth1/1/1"}, false)
+          .find("Run: fboss2 show interface eth1/1/1 transceiver\n"),
+      std::string::npos);
+  EXPECT_NE(
+      qsfpServiceDisplayHelp({"eth1/1/1", "eth1/2/1"}, true)
+          .find(
+              "Run: fboss2 show interface eth1/1/1 eth1/2/1 transceiver verbose\n"),
+      std::string::npos);
+}
+
+TEST_F(QsfpUtilTest, QsfpServiceDisplayHelpForModuleNumbers) {
+  const auto help = qsfpServiceDisplayHelp({"1", "xe1"}, false);
+  EXPECT_NE(
+      help.find(
+          "Run: fboss2 show interface <interface> <interface> transceiver\n"),
+      std::string::npos);
+  EXPECT_NE(help.find("logical interface name"), std::string::npos);
+}
+
 TEST_F(QsfpUtilTest, VerifyCheckSum) {
   CdbCommandBlock cdb;
   std::vector<uint8_t> lplMem;
