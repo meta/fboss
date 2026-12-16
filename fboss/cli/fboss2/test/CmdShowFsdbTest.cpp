@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 #include <thrift/lib/cpp2/TrustedServerException.h>
 #include <algorithm>
+#include <limits>
 #include <sstream>
 #include <string_view>
 
@@ -143,6 +144,83 @@ TEST_F(CmdShowFsdbTestFixture, subscriberDetailShowsPeerAddress) {
       output.find("Peer Address:                   --"), std::string::npos);
 }
 
+TEST_F(CmdShowFsdbTestFixture, subscriberDetailShowsSubscribeTimeline) {
+  fsdb::SubscriberIdToOperSubscriberInfos subscribers;
+  fsdb::OperSubscriberInfo served;
+  served.subscriberId() = "served";
+  served.requestReceivedAt() = 1700000000000;
+  served.registeredAt() = 1700000000003;
+  served.firstUpdateWrittenAt() = 1700000000250;
+  fsdb::OperSubscriberInfo notServed;
+  notServed.subscriberId() = "not_served";
+  notServed.requestReceivedAt() = 1700000000000;
+  notServed.registeredAt() = 1700000000003;
+  fsdb::OperSubscriberInfo skewed;
+  skewed.subscriberId() = "skewed";
+  skewed.requestReceivedAt() = 1700000000000;
+  skewed.registeredAt() = 0;
+  skewed.firstUpdateWrittenAt() = 1699999999995;
+  subscribers["served"] = {served};
+  subscribers["not_served"] = {notServed};
+  fsdb::OperSubscriberInfo writtenBeforeRegistered;
+  writtenBeforeRegistered.subscriberId() = "written_before_registered";
+  writtenBeforeRegistered.requestReceivedAt() = 1700000000000;
+  writtenBeforeRegistered.registeredAt() = 1700000000020;
+  writtenBeforeRegistered.firstUpdateWrittenAt() = 1700000000015;
+  fsdb::OperSubscriberInfo extremes;
+  extremes.subscriberId() = "extremes";
+  extremes.requestReceivedAt() = 1;
+  extremes.registeredAt() = std::numeric_limits<int64_t>::min();
+  extremes.firstUpdateWrittenAt() = std::numeric_limits<int64_t>::max();
+  subscribers["skewed"] = {skewed};
+  subscribers["written_before_registered"] = {writtenBeforeRegistered};
+  subscribers["extremes"] = {extremes};
+
+  CmdGlobalOptions::getInstance()->setDetailed(true);
+  SCOPE_EXIT {
+    CmdGlobalOptions::getInstance()->setDetailed(false);
+  };
+  std::stringstream ss;
+  CmdShowFsdbSubscribers().printOutput(subscribers, ss);
+
+  auto output = ss.str();
+  std::vector<std::string_view> lines;
+  folly::split('\n', output, lines);
+  auto lineEndingWith = [&](std::string_view label, std::string_view suffix) {
+    return std::any_of(lines.begin(), lines.end(), [&](const auto& l) {
+      return l.starts_with(label) && l.ends_with(suffix);
+    });
+  };
+  EXPECT_TRUE(lineEndingWith("Request Received At:", ".000")) << output;
+  EXPECT_TRUE(lineEndingWith("Registered At:", ".003")) << output;
+  EXPECT_TRUE(lineEndingWith("First Update Written At:", ".250")) << output;
+  EXPECT_TRUE(lineEndingWith("Registered At:", " --")) << output;
+  EXPECT_TRUE(lineEndingWith("Request Received At:", ".001")) << output;
+  EXPECT_EQ(output.find("--."), std::string::npos) << output;
+  EXPECT_NE(
+      output.find(
+          "Subscribe Latency (ms):         registered +3, first write +250"),
+      std::string::npos);
+  EXPECT_NE(
+      output.find(
+          "Subscribe Latency (ms):         registered +3, first write --"),
+      std::string::npos);
+  EXPECT_NE(
+      output.find(
+          "Subscribe Latency (ms):         registered --, first write --"),
+      std::string::npos);
+  EXPECT_NE(
+      output.find(
+          "Subscribe Latency (ms):         registered +20, first write --"),
+      std::string::npos);
+  EXPECT_NE(
+      output.find(
+          "Subscribe Latency (ms):         registered --, first write +" +
+          std::to_string(std::numeric_limits<int64_t>::max() - 1)),
+      std::string::npos);
+  EXPECT_EQ(output.find("+-"), std::string::npos);
+}
+
 namespace {
 
 fsdb::OperSubscriptionEndInfo makeSubscriptionEnd(
@@ -182,6 +260,26 @@ std::vector<fsdb::OperSubscriptionEndInfo> sampleSubscriptionEnds() {
       1700000180000,
       fsdb::SubscriptionEndReason::SERVE_QUEUE_FULL);
   return {oldest, middle, newest};
+}
+
+fsdb::OperSubscriptionEndInfo makeInvalidPathRejection() {
+  auto rejected = makeSubscriptionEnd(
+      "netstate", 1700000300000, fsdb::SubscriptionEndReason::REJECTED);
+  rejected.info()->subscribedSince() = 1700000300;
+  rejected.errorCode() = "INVALID_PATH";
+  return rejected;
+}
+
+fsdb::OperSubscriptionEndInfo makeDupIdRejection() {
+  auto rejected = makeSubscriptionEnd(
+      "bgpd", 1700000240000, fsdb::SubscriptionEndReason::REJECTED);
+  rejected.info()->peerAddress() = "[::1]:42000";
+  rejected.info()->subscribedSince() = 1700000240;
+  rejected.errorCode() = "ID_ALREADY_EXISTS";
+  rejected.conflictingSubscription().ensure();
+  rejected.conflictingSubscription()->subscriptionUid() = 7;
+  rejected.conflictingSubscription()->peerAddress() = "[::1]:40000";
+  return rejected;
 }
 
 } // namespace
@@ -238,6 +336,40 @@ TEST_F(CmdShowFsdbTestFixture, subscribersHistoryTable) {
   EXPECT_NE(agentLine->find("client_cancelled"), std::string::npos);
   EXPECT_NE(agentLine->find(" 60s"), std::string::npos);
   EXPECT_NE(agentLine->find(" 1.5s"), std::string::npos);
+}
+
+TEST_F(CmdShowFsdbTestFixture, subscribersHistoryShowsRejectionHolder) {
+  auto ends = sampleSubscriptionEnds();
+  ends.push_back(makeDupIdRejection());
+  ends.push_back(makeInvalidPathRejection());
+  auto model = CmdShowFsdbSubscribersHistory::createModel(std::move(ends), {});
+  std::stringstream ss;
+  CmdShowFsdbSubscribersHistory().printOutput(model, ss);
+  auto output = ss.str();
+
+  EXPECT_NE(
+      output.find("rejected (ID_ALREADY_EXISTS, held by uid 7 at [::1]:40000)"),
+      std::string::npos)
+      << output;
+  EXPECT_NE(output.find("[::1]:42000"), std::string::npos);
+  std::vector<std::string_view> lines;
+  folly::split('\n', output, lines);
+  for (const auto* subscriberId : {"bgpd", "netstate"}) {
+    auto line = std::find_if(lines.begin(), lines.end(), [&](const auto& l) {
+      return l.find(subscriberId) != std::string::npos;
+    });
+    ASSERT_NE(line, lines.end()) << subscriberId;
+    EXPECT_EQ(line->find(" 0s"), std::string::npos) << *line;
+  }
+  auto invalidLine =
+      std::find_if(lines.begin(), lines.end(), [](const auto& l) {
+        return l.find("netstate") != std::string::npos;
+      });
+  EXPECT_NE(invalidLine->find("rejected (INVALID_PATH)"), std::string::npos)
+      << *invalidLine;
+  EXPECT_EQ(
+      output.find("held by", output.find("held by") + 1), std::string::npos)
+      << output;
 }
 
 TEST_F(CmdShowFsdbTestFixture, subscribersHistoryUnsupportedServer) {

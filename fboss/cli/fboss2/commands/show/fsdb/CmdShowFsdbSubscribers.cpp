@@ -11,6 +11,9 @@
 #include "fboss/cli/fboss2/commands/show/fsdb/CmdShowFsdbSubscribers.h"
 
 #include <algorithm>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
 #include <vector>
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
@@ -31,6 +34,42 @@ namespace {
 // "subscribedSince" is the historical exception and stores plain seconds.
 // Helpers are shared with CmdShowFsdbPublishers via fsdb_cli_format in
 // CmdShowFsdbUtils.h.
+
+// Local time with milliseconds; "--" if unset or non-positive.
+std::string optMillisAsLocalTime(
+    apache::thrift::optional_field_ref<const int64_t&> millis) {
+  if (!millis.has_value() || *millis <= 0) {
+    return "--";
+  }
+  auto seconds = static_cast<time_t>(*millis / 1000);
+  std::tm tm{};
+  localtime_r(&seconds, &tm);
+  std::ostringstream oss;
+  oss << std::put_time(&tm, "%Y-%m-%d %T")
+      << fmt::format(".{:03}", *millis % 1000);
+  return oss.str();
+}
+
+// Offsets from requestReceivedAt to registration and first write; "--" for an
+// unset timestamp or one out of order (e.g. after a wall-clock step).
+std::string subscribeLatencyStr(const fsdb::OperSubscriberInfo& subscriber) {
+  auto receivedAt = subscriber.requestReceivedAt().value_or(0);
+  if (receivedAt <= 0) {
+    return "--";
+  }
+  auto registeredAt = subscriber.registeredAt().value_or(0);
+  auto firstWriteAt = subscriber.firstUpdateWrittenAt().value_or(0);
+  auto offset = [receivedAt](int64_t at) {
+    return at >= receivedAt ? fmt::format("+{}", at - receivedAt)
+                            : std::string("--");
+  };
+  bool registeredValid = registeredAt >= receivedAt;
+  return fmt::format(
+      "registered {}, first write {}",
+      offset(registeredAt),
+      registeredValid && firstWriteAt < registeredAt ? std::string("--")
+                                                     : offset(firstWriteAt));
+}
 
 void printSubscriberDetail(
     const fsdb::OperSubscriberInfo& subscriber,
@@ -75,6 +114,14 @@ void printSubscriberDetail(
   }
   out << fmt::format("Subscribed Since:               {}", subscribedSince)
       << std::endl;
+  out << fmt::format(
+             "Request Received At:            {}",
+             optMillisAsLocalTime(subscriber.requestReceivedAt()))
+      << std::endl;
+  out << fmt::format(
+             "Registered At:                  {}",
+             optMillisAsLocalTime(subscriber.registeredAt()))
+      << std::endl;
 
   out << fmt::format(
              "Initial Sync Completed At:      {}",
@@ -82,6 +129,14 @@ void printSubscriberDetail(
                  ? fsdb_cli_format::epochMillisAsLocalTime(
                        subscriber.initialSyncCompletedAt().value())
                  : "--")
+      << std::endl;
+  out << fmt::format(
+             "First Update Written At:        {}",
+             optMillisAsLocalTime(subscriber.firstUpdateWrittenAt()))
+      << std::endl;
+  out << fmt::format(
+             "Subscribe Latency (ms):         {}",
+             subscribeLatencyStr(subscriber))
       << std::endl;
   out << fmt::format(
              "Last Update Enqueued At:        {}",
