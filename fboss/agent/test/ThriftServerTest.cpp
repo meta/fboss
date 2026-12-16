@@ -652,6 +652,7 @@ CO_TEST_F(ThriftServerTest, statsUpdate) {
 
     // port stats
     HwPortStats portStats;
+    portStats.logicalPortId() = 0;
     portStats.inBytes_() = 10000;
     portStats.outBytes_() = 20000;
     for (auto queueId = 0; queueId < 10; queueId++) {
@@ -733,8 +734,12 @@ CO_TEST_F(ThriftServerTest, statsUpdate) {
   EXPECT_EQ(sw_->getHwSwitchStatsExpensive(switchIndex), getTestStatUpdate());
   PortInfoThrift portInfo;
   handler.getPortInfo(portInfo, 5);
+  EXPECT_EQ(portInfo.hwLogicalPortId(), 0);
   EXPECT_EQ(portInfo.input()->bytes().value(), 10000);
   EXPECT_EQ(portInfo.output()->bytes().value(), 20000);
+  std::map<int32_t, PortInfoThrift> allPortInfo;
+  handler.getAllPortInfo(allPortInfo);
+  EXPECT_EQ(allPortInfo.at(5), portInfo);
   std::map<std::string, HwPortStats> hwPortStats;
   handler.getHwPortStats(hwPortStats);
   EXPECT_EQ(hwPortStats[portName].inBytes_(), 10000);

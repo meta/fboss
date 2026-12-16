@@ -239,6 +239,9 @@ void fillPortStats(
     return;
   }
   const auto& hwPortStats = hwPortsStats.at(PortID(portId));
+  if (auto id = hwPortStats.logicalPortId()) {
+    portInfo.hwLogicalPortId() = *id;
+  }
   portInfo.input()->bytes() = *hwPortStats.inBytes_();
   portInfo.input()->ucastPkts() = *hwPortStats.inUnicastPkts_();
   portInfo.input()->multicastPkts() = *hwPortStats.inMulticastPkts_();
@@ -291,9 +294,6 @@ void getPortInfoHelper(
   *portInfo.speedMbps() = static_cast<int>(port->getSpeed());
   for (auto entry : port->getVlans()) {
     portInfo.vlans()->push_back(entry.first);
-  }
-  if (auto id = sw.getHwLogicalPortId(port->getID())) {
-    portInfo.hwLogicalPortId() = *id;
   }
   *portInfo.portType() = port->getPortType();
   *portInfo.scope() = port->getScope();
