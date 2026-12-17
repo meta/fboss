@@ -1279,4 +1279,87 @@ TEST_F(NormalizedNamedNhgIdTest, RepeatedResolutionLeavesNormalizedIdBalanced) {
       rib_.getNextHopIDManagerCopy()->getIdToNextHopIdSet().count(*id), 0);
 }
 
+class ResolvedDefaultNamedNhgTest : public NormalizedNamedNhgIdTest {
+ protected:
+  void SetUp() override {
+    FLAGS_policy_based_routing = true;
+    NormalizedNamedNhgIdTest::SetUp();
+    addDefaultNhg("X1_gold", "1.1.1.10");
+    addDefaultNhg("X2_gold", "2.2.2.10");
+  }
+
+  void addDefaultNhg(const std::string& name, const std::string& nhip) {
+    addOrUpdateGroups({{name, unresolvedNextHops({nhip})}});
+    addPolicyNaming(name, name);
+  }
+
+  void update(
+      ClientID client,
+      AdminDistance distance,
+      const std::vector<UnicastRoute>& toAdd,
+      const std::vector<IpPrefix>& toDel) {
+    rib_.update(
+        normalizedIdScopeResolver(),
+        kRid,
+        client,
+        distance,
+        toAdd,
+        toDel,
+        false,
+        "update routes",
+        ribToSwitchStateUpdate,
+        &switchState_);
+  }
+
+  void addTeLoopback(const std::string& loopback, const std::string& nhgName) {
+    UnicastRoute route;
+    route.dest()->ip() =
+        facebook::network::toBinaryAddress(folly::IPAddress(loopback));
+    route.dest()->prefixLength() = 32;
+    NamedRouteDestination namedDest;
+    namedDest.nextHopGroup() = nhgName;
+    route.namedRouteDestination() = namedDest;
+    update(ClientID::TE_AGENT, AdminDistance::TE_AGENT, {route}, {});
+  }
+
+  std::shared_ptr<Route<folly::IPAddressV4>> v4Route(
+      const std::string& prefix) const {
+    auto route = findRoute<folly::IPAddressV4>(
+        kRid, folly::IPAddress::createNetwork(prefix), switchState_);
+    CHECK(route) << "no route for " << prefix;
+    return route;
+  }
+
+  std::set<std::string> namedNhgs(const std::string& prefix) const {
+    return v4Route(prefix)
+        ->getForwardInfo()
+        .getResolvedDefaultNamedNextHopGroups();
+  }
+
+  gflags::FlagSaver flagSaver_;
+};
+
+TEST_F(ResolvedDefaultNamedNhgTest, RouteRecordsPolicyDefaultNhgs) {
+  addTeLoopback("10.0.0.1", "X1_gold");
+  addTeLoopback("10.0.0.2", "X2_gold");
+  addRoute("100.0.0.0/24", {"10.0.0.1", "10.0.0.2"});
+
+  // 1. Routes record the policy default NHGs they resolve through.
+  EXPECT_EQ(namedNhgs("10.0.0.1/32"), std::set<std::string>{"X1_gold"});
+  const std::set<std::string> bothNhgs{"X1_gold", "X2_gold"};
+  EXPECT_EQ(namedNhgs("100.0.0.0/24"), bothNhgs);
+
+  // 2. Removing X1's policy drops its name.
+  removePolicy("X1_gold");
+  EXPECT_TRUE(namedNhgs("10.0.0.1/32").empty());
+  EXPECT_EQ(namedNhgs("100.0.0.0/24"), std::set<std::string>{"X2_gold"});
+}
+
+TEST_F(ResolvedDefaultNamedNhgTest, NothingRecordedWithoutPolicyBasedRouting) {
+  FLAGS_policy_based_routing = false;
+  addTeLoopback("10.0.0.1", "X1_gold");
+
+  EXPECT_TRUE(namedNhgs("10.0.0.1/32").empty());
+}
+
 } // namespace facebook::fboss
