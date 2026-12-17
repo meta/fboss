@@ -15,7 +15,17 @@
 #include <folly/logging/Init.h>
 #include <exception>
 
+#ifdef IS_OSS
 FOLLY_INIT_LOGGING_CONFIG("fboss=DBG0; default:async=true");
+#else
+namespace folly {
+
+const char* getBaseLoggingConfig() {
+  return facebook::fboss::utils::getDefaultLoggingConfig();
+}
+
+} // namespace folly
+#endif
 
 namespace facebook::fboss {
 

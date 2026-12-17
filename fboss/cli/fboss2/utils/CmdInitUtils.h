@@ -9,6 +9,9 @@
 #include "fboss/cli/fboss2/CmdList.h" // @manual=:cmd-list-header
 
 namespace facebook::fboss::utils {
+
+const char* getDefaultLoggingConfig();
+
 /**
  * This is the main utility library for CLI::App initialization for both
  * the main fboss2 binary and CLI E2E tests. Instead of putting these functions

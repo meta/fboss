@@ -115,6 +115,7 @@ cpp_library(
     name = "cmd-init-utils",
     srcs = [
         "utils/CmdInitUtils.cpp",
+        "utils/facebook/LoggingConfig.cpp",
     ],
     headers = [
         "utils/CmdInitUtils.h",
