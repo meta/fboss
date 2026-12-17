@@ -3,7 +3,7 @@
         "(c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.",
         "This file is generated. Do not modify it manually!",
         "@codegen-source : configerator\/raw_configs\/neteng\/fboss\/coop\/inputs\/platform_to_agent_sdk_version",
-        "@generated SignedSource<<9cabd11530ecd4bc93e73c8d6024feac>>"
+        "@generated SignedSource<<fab6636ad41035d82d7b5a8b31142f89>>"
     ],
     "WEDGE400": [
         {
@@ -112,15 +112,15 @@
     "ICECUBE800BC": [
         {
             "rolloutType": "PRODUCTION",
-            "asicSdk": "6.5.34",
-            "saiSdk": "14.2.0.0_odp",
-            "saiVersion": "1.17.4"
-        },
-        {
-            "rolloutType": "RELEASE_CANDIDATE",
             "asicSdk": "6.5.37",
             "saiSdk": "16.2.0.0_odp",
             "saiVersion": "1.19.2"
+        },
+        {
+            "rolloutType": "PRODUCTION",
+            "asicSdk": "6.5.34",
+            "saiSdk": "14.2.0.0_odp",
+            "saiVersion": "1.17.4"
         },
         {
             "rolloutType": "RELEASE_CANDIDATE",
@@ -132,12 +132,6 @@
     "ICECUBE800BANW": [
         {
             "rolloutType": "PRODUCTION",
-            "asicSdk": "6.5.34",
-            "saiSdk": "14.2.0.0_odp",
-            "saiVersion": "1.17.4"
-        },
-        {
-            "rolloutType": "RELEASE_CANDIDATE",
             "asicSdk": "6.5.37",
             "saiSdk": "16.2.0.0_odp",
             "saiVersion": "1.19.2"
