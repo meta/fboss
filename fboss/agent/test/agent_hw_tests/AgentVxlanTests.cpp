@@ -8,10 +8,21 @@
 // a snooper never sees it. Packet-level checks live in
 // AgentVxlanSnoopTest, which mirrors egress to a snooper.
 
+#include <folly/Subprocess.h>
+#include <folly/Synchronized.h>
+#include <set>
+#include "fboss/agent/AddressUtil.h"
 #include "fboss/agent/AgentFeatures.h"
+#include "fboss/agent/FbossError.h"
+#include "fboss/agent/NeighborUpdater.h"
+#include "fboss/agent/PacketObserver.h"
+#include "fboss/agent/RxPacket.h"
 #include "fboss/agent/SwSwitchRouteUpdateWrapper.h"
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 #include "fboss/agent/hw/test/ConfigFactory.h"
+#include "fboss/agent/packet/ICMPHdr.h"
+#include "fboss/agent/packet/IPProto.h"
+#include "fboss/agent/packet/IPv6Hdr.h"
 #include "fboss/agent/packet/PktFactory.h"
 #include "fboss/agent/state/RouteNextHop.h"
 #include "fboss/agent/state/VxlanTunnelMap.h"
@@ -19,12 +30,15 @@
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
+#include "fboss/agent/test/utils/CoppTestUtils.h"
 #include "fboss/agent/test/utils/LoadBalancerTestUtils.h"
 #include "fboss/agent/test/utils/MirrorTestUtils.h"
 #include "fboss/agent/test/utils/OlympicTestUtils.h"
 #include "fboss/agent/test/utils/PacketSnooper.h"
 #include "fboss/agent/test/utils/UdfTestUtils.h"
 #include "fboss/agent/test/utils/VxlanTestUtils.h"
+
+DECLARE_bool(tun_intf);
 
 namespace facebook::fboss {
 
@@ -985,6 +999,452 @@ TEST_F(AgentVxlanDecapTest, decapWithVxlanRouterMac) {
 TEST_F(AgentVxlanDecapTest, decapUnknownVniAndOuterDstIp) {
   auto setup = [this]() { setupNoDecap(); };
   auto verify = [this]() { verifyNoDecap(); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+// The ASIC punts packets it decapsulates (to the switch, TTL 1, unresolved next
+// hop) as the original VXLAN frame. The agent decapsulates them and handles the
+// inner packet in the VRF of its VNI. The kernel answers or sends pings through
+// the tun interfaces; the interfaces take the ASIC MAC, the destination MAC of
+// packets the agent sends for the kernel, so that those are routed as in
+// production.
+class AgentVxlanDecapPuntTest : public AgentVxlanDecapTest {
+ protected:
+  static inline const folly::IPAddressV4 kRemoteHostV4Prefix{"200.0.0.0"};
+  static inline const folly::IPAddressV4 kRemoteHostV4{"200.0.0.2"};
+
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {
+        ProductionFeature::VXLAN_ENCAP,
+        ProductionFeature::VXLAN_DECAP,
+        ProductionFeature::MULTI_VRF};
+  }
+
+  void setCmdLineFlagOverrides() const override {
+    AgentVxlanDecapTest::setCmdLineFlagOverrides();
+    FLAGS_disable_icmp_error_response = false;
+    FLAGS_disable_neighbor_updates = false;
+    FLAGS_tun_intf = true;
+    FLAGS_cleanup_probed_kernel_data = true;
+  }
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = AgentVxlanDecapTest::initialConfig(ensemble);
+    // PIPE keeps the inner TTL on decap, so a TTL 1 inner packet is punted
+    for (auto& tunnel : *cfg.vxlanTunnels()) {
+      tunnel.ttlMode() = cfg::TunnelMode::PIPE;
+    }
+    utility::setDefaultCpuTrafficPolicyConfig(
+        cfg, ensemble.getL3Asics(), ensemble.isSai());
+    utility::addCpuQueueConfig(cfg, ensemble.getL3Asics(), ensemble.isSai());
+    auto asicMac =
+        checkSameAndGetAsicForTesting(ensemble.getL3Asics())->getAsicMac();
+    for (auto& intf : *cfg.interfaces()) {
+      intf.mac() = asicMac.toString();
+    }
+    return cfg;
+  }
+
+  // Inner destinations of the packets the agent handles in the overlay VRF
+  class RxRecorder : public PacketObserverIf {
+   public:
+    explicit RxRecorder(SwSwitch* sw) : sw_(sw) {
+      sw_->getPacketObservers()->registerPacketObserver(this, kName);
+    }
+    ~RxRecorder() override {
+      sw_->getPacketObservers()->unregisterPacketObserver(this, kName);
+    }
+    void packetReceived(const RxPacket* pkt) noexcept override {
+      if (pkt->getVrf() != kOverlayVrf) {
+        return;
+      }
+      auto buf = pkt->buf()->clone();
+      buf->coalesce();
+      folly::io::Cursor cursor(buf.get());
+      utility::EthFrame frame(cursor);
+      if (const auto& v6 = frame.v6PayLoad()) {
+        handled_.wlock()->insert(v6->header().dstAddr);
+      } else if (const auto& v4 = frame.v4PayLoad()) {
+        handled_.wlock()->insert(v4->header().dstAddr);
+      }
+    }
+    bool handled(const folly::IPAddress& dst) {
+      return handled_.rlock()->contains(dst);
+    }
+
+   private:
+    static constexpr auto kName = "vxlanDecapPuntRecorder";
+    SwSwitch* sw_;
+    folly::Synchronized<std::set<folly::IPAddress>> handled_;
+  };
+
+  // Overlay VRF on ports 1-4 and the remote VTEP behind port 0, with routes to
+  // the IPv6 and IPv4 remote hosts through the tunnel. Egress of port 0 is
+  // mirrored to the CPU, to see what is encapsulated back.
+  void setupDecapPunt() {
+    // Before the VRF moves: applied after them, nothing is encapsulated
+    applyEgressMirror(
+        this->initialConfig(*this->getAgentEnsemble()), {logicalPort(0)});
+    bindVrfPorts(kDecapVrfPorts);
+    addDecapRoute();
+    addVxlanRoute(0, kDecapRemoteVtep, kOverlayPrefix, stationMac());
+    resolveNeighbors(v4Nhops(), 2);
+    auto underlay = makeEcmpHelper().nhop(0);
+    addBgpRoute(
+        kOverlayVrf,
+        folly::IPAddress(kRemoteHostV4Prefix),
+        24,
+        {vxlanNextHop(kDecapRemoteVtep, underlay.intf, stationMac())},
+        1);
+  }
+
+  utility::EcmpSetupAnyNPorts<folly::IPAddressV4> v4Nhops() {
+    return utility::EcmpSetupAnyNPorts<folly::IPAddressV4>(
+        this->getProgrammedState());
+  }
+
+  // A resolved host on the overlay interface of the second port
+  folly::IPAddress localHost(bool v4) {
+    return v4 ? folly::IPAddress(v4Nhops().nhop(1).ip)
+              : folly::IPAddress(kDecapInnerDstIp);
+  }
+
+  static folly::IPAddress remoteHost(bool v4) {
+    return v4 ? folly::IPAddress(kRemoteHostV4)
+              : folly::IPAddress(kDecapInnerSrcIp);
+  }
+
+  // The switch's address on the overlay interface of the second port
+  folly::IPAddress overlayIntfAddr(bool v4) {
+    auto state = this->getProgrammedState();
+    auto intf = state->getInterfaces()->getNode(
+        state->getInterfaceIDForPort(PortDescriptor(logicalPort(1))));
+    for (const auto& [addr, mask] : intf->getAddressesCopy()) {
+      if (addr.isV4() == v4 && !addr.isLinkLocal()) {
+        return addr;
+      }
+    }
+    throw FbossError("No address on interface ", intf->getID());
+  }
+
+  bool isOverlayVrfAddr(const folly::IPAddress& addr) {
+    auto state = this->getProgrammedState();
+    for (const auto& [_, intfMap] : std::as_const(*state->getInterfaces())) {
+      for (const auto& [intfId, intf] : std::as_const(*intfMap)) {
+        if (state->getInterfaceVrfs()->getVrf(InterfaceID(intfId)) ==
+                kOverlayVrf &&
+            intf->hasAddress(addr)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Send inner from the remote host, VXLAN encapsulated by the remote VTEP
+  void sendFromRemoteVtep(const TxPacket& inner) {
+    this->getAgentEnsemble()->ensureSendPacketOutOfPort(
+        utility::makeVxlanPacket(
+            utility::makeAllocator(this->getSw()),
+            this->getVlanIDForTx(),
+            kRemoteMac,
+            intfMac(),
+            kDecapRemoteVtep,
+            kDecapLocalVtep,
+            kVni,
+            8000,
+            utility::makeEthFrame(inner, true /* skipTtlDecrement */)),
+        logicalPort(0));
+  }
+
+  // A UDP packet from the remote host to dst, through the tunnel
+  void sendFromRemoteHost(const folly::IPAddress& dst, uint8_t ttl) {
+    sendFromRemoteVtep(*utility::makeUDPTxPacket(
+        this->getSw(),
+        std::nullopt,
+        kHostMac,
+        stationMac(),
+        remoteHost(dst.isV4()),
+        dst,
+        8000,
+        8001,
+        0,
+        ttl));
+  }
+
+  struct Icmp {
+    folly::IPAddress src;
+    std::vector<uint8_t> payload;
+  };
+
+  // The ICMP message of type to dst in frame, if any
+  static std::optional<Icmp> icmp(
+      const utility::EthFrame& frame,
+      const folly::IPAddress& dst,
+      uint8_t type) {
+    std::optional<Icmp> msg;
+    if (const auto& v6 = frame.v6PayLoad(); v6 &&
+        v6->header().nextHeader ==
+            static_cast<uint8_t>(IP_PROTO::IP_PROTO_IPV6_ICMP)) {
+      msg = Icmp{
+          v6->header().srcAddr,
+          v6->ipPayload().value_or(std::vector<uint8_t>{})};
+      if (v6->header().dstAddr != dst) {
+        return std::nullopt;
+      }
+    } else if (const auto& v4 = frame.v4PayLoad(); v4 &&
+               v4->header().protocol ==
+                   static_cast<uint8_t>(IP_PROTO::IP_PROTO_ICMP)) {
+      msg = Icmp{
+          v4->header().srcAddr,
+          v4->ipPayload().value_or(std::vector<uint8_t>{})};
+      if (v4->header().dstAddr != dst) {
+        return std::nullopt;
+      }
+    }
+    if (!msg || msg->payload.size() < ICMPHdr::SIZE ||
+        msg->payload[0] != type) {
+      return std::nullopt;
+    }
+    return msg;
+  }
+
+  // Whether the switch sent an ICMP message of type from an overlay VRF address
+  // to dst, encapsulated to the remote VTEP
+  bool sawEncapsulatedIcmp(
+      utility::SwSwitchPacketSnooper& snooper,
+      const folly::IPAddress& dst,
+      uint8_t type) {
+    return utility::verifySnoopedVxlanPackets(
+               snooper,
+               1,
+               [&](const utility::EthFrame&,
+                   const utility::VxlanPacket& vxlan) {
+                 const auto& outer = vxlan.outerFrame.v6PayLoad();
+                 auto msg = icmp(vxlan.innerFrame, dst, type);
+                 return outer && outer->header().dstAddr == kDecapRemoteVtep &&
+                     msg && isOverlayVrfAddr(msg->src);
+               }) == 1;
+  }
+
+  static uint8_t echoType(bool v4, bool reply) {
+    if (v4) {
+      return static_cast<uint8_t>(
+          reply ? ICMPv4Type::ICMPV4_TYPE_ECHO_REPLY
+                : ICMPv4Type::ICMPV4_TYPE_ECHO);
+    }
+    return static_cast<uint8_t>(
+        reply ? ICMPv6Type::ICMPV6_TYPE_ECHO_REPLY
+              : ICMPv6Type::ICMPV6_TYPE_ECHO_REQUEST);
+  }
+
+  // An ICMP echo request or reply from src to dst, from the remote host side
+  std::unique_ptr<TxPacket> makeEcho(
+      const folly::IPAddress& src,
+      const folly::IPAddress& dst,
+      bool reply,
+      const std::vector<uint8_t>& body) {
+    auto serializeBody = [&](folly::io::RWPrivateCursor* cursor) {
+      cursor->push(body.data(), body.size());
+    };
+    ICMPHdr icmpHdr(echoType(dst.isV4(), reply), 0, 0);
+    const auto bodyLen = static_cast<uint32_t>(body.size());
+    std::unique_ptr<TxPacket> pkt;
+    if (dst.isV4()) {
+      IPv4Hdr ipv4(
+          src.asV4(),
+          dst.asV4(),
+          static_cast<uint8_t>(IP_PROTO::IP_PROTO_ICMP),
+          ICMPHdr::SIZE + bodyLen);
+      ipv4.ttl = 64;
+      ipv4.computeChecksum();
+      pkt = this->getSw()->allocatePacket(
+          icmpHdr.computeTotalLengthV4(bodyLen, false));
+      folly::io::RWPrivateCursor cursor(pkt->buf());
+      icmpHdr.serializeFullPacket(
+          &cursor,
+          stationMac(),
+          kHostMac,
+          std::nullopt,
+          ipv4,
+          bodyLen,
+          serializeBody);
+    } else {
+      IPv6Hdr ipv6(src.asV6(), dst.asV6());
+      ipv6.nextHeader = static_cast<uint8_t>(IP_PROTO::IP_PROTO_IPV6_ICMP);
+      ipv6.payloadLength = ICMPHdr::SIZE + bodyLen;
+      ipv6.hopLimit = 64;
+      pkt = this->getSw()->allocatePacket(
+          icmpHdr.computeTotalLengthV6(bodyLen, false));
+      folly::io::RWPrivateCursor cursor(pkt->buf());
+      icmpHdr.serializeFullPacket(
+          &cursor,
+          stationMac(),
+          kHostMac,
+          std::nullopt,
+          ipv6,
+          bodyLen,
+          serializeBody);
+    }
+    return pkt;
+  }
+
+  // A ping to the switch's overlay address gets an echo reply, and a packet to
+  // a local host with TTL 1 gets a time exceeded, both from an overlay VRF
+  // address and encapsulated back to the remote VTEP
+  void verifyPunt(bool v4) {
+    utility::SwSwitchPacketSnooper snooper(
+        this->getSw(), "vxlanDecapPuntSnooper");
+    snooper.ignoreUnclaimedRxPkts();
+    sendFromRemoteHost(localHost(v4), 1);
+    EXPECT_TRUE(sawEncapsulatedIcmp(
+        snooper,
+        remoteHost(v4),
+        v4 ? static_cast<uint8_t>(ICMPv4Type::ICMPV4_TYPE_TIME_EXCEEDED)
+           : static_cast<uint8_t>(ICMPv6Type::ICMPV6_TYPE_TIME_EXCEEDED)));
+
+    std::vector<uint8_t> body(56, 0xab);
+    uint16_t seq = 0;
+    // Retried: the kernel answers once the tun interfaces are up
+    WITH_RETRIES_N_TIMED(20, std::chrono::milliseconds(1000), {
+      body[2] = seq >> 8;
+      body[3] = seq++ & 0xff;
+      sendFromRemoteVtep(
+          *makeEcho(remoteHost(v4), overlayIntfAddr(v4), false, body));
+      EXPECT_EVENTUALLY_TRUE(
+          sawEncapsulatedIcmp(snooper, remoteHost(v4), echoType(v4, true)));
+    });
+  }
+
+  // A packet to an unresolved host on the overlay interface of the fourth port
+  // is punted and the agent resolves the host in the overlay VRF; once
+  // resolved, it is forwarded by the ASIC
+  template <typename AddrT>
+  void verifyGleanThenForward(const utility::EcmpSetupAnyNPorts<AddrT>& nhops) {
+    auto dst = folly::IPAddress(nhops.nhop(3).ip);
+    auto portDesc = nhops.ecmpPortDescriptorAt(3);
+    auto port = portDesc.phyPortID();
+    // The state of dst in the neighbor cache of its interface: INCOMPLETE once
+    // the agent sends the ARP request or neighbor solicitation
+    auto intfId = this->getProgrammedState()->getInterfaceIDForPort(portDesc);
+    auto cacheState = [&]() -> std::optional<std::string> {
+      auto find = [&](const auto& entries) -> std::optional<std::string> {
+        for (const auto& entry : entries) {
+          if (network::toIPAddress(*entry.ip()) == dst &&
+              InterfaceID(*entry.interfaceID()) == intfId) {
+            return *entry.state();
+          }
+        }
+        return std::nullopt;
+      };
+      auto updater = this->getSw()->getNeighborUpdater();
+      return dst.isV4() ? find(updater->getArpCacheDataForIntf().get())
+                        : find(updater->getNdpCacheDataForIntf().get());
+    };
+    EXPECT_EQ(cacheState(), std::nullopt);
+    {
+      RxRecorder recorder(this->getSw());
+      WITH_RETRIES({
+        sendFromRemoteHost(dst, 64);
+        EXPECT_EVENTUALLY_TRUE(recorder.handled(dst));
+        EXPECT_EVENTUALLY_EQ(cacheState(), "INCOMPLETE");
+      });
+    }
+    applyNewState([&](const std::shared_ptr<SwitchState>& in) {
+      return nhops.resolveNextHops(in, {portDesc});
+    });
+    WITH_RETRIES({
+      auto before = getLatestPortStats(port);
+      sendFromRemoteHost(dst, 64);
+      auto now = getNextUpdatedPortStats(port);
+      EXPECT_EVENTUALLY_GE(
+          *now.outUnicastPkts_() - *before.outUnicastPkts_(), 1);
+    });
+    // Unresolved again, to glean again after warm boot
+    applyNewState([&](const std::shared_ptr<SwitchState>& in) {
+      return nhops.unresolveNextHops(in, {portDesc});
+    });
+  }
+
+  // The switch pings the remote host; each encapsulated echo request is
+  // answered by injecting an encapsulated reply
+  void verifySwitchPingsRemoteHost(bool v4) {
+    auto src = overlayIntfAddr(v4);
+    auto dst = remoteHost(v4);
+    utility::SwSwitchPacketSnooper snooper(
+        this->getSw(), "vxlanSwitchPingSnooper");
+    snooper.ignoreUnclaimedRxPkts();
+    int answered = 0;
+    folly::Subprocess pinger(
+        std::vector<std::string>{
+            "ping",
+            v4 ? "-4" : "-6",
+            "-c",
+            "5",
+            "-i",
+            "0.5",
+            "-w",
+            "15",
+            "-I",
+            src.str(),
+            dst.str()},
+        folly::Subprocess::Options().usePath().killChildOnDestruction());
+    while (pinger.poll().running()) {
+      auto buf = snooper.waitForPacket(1);
+      if (!buf.has_value()) {
+        continue;
+      }
+      folly::io::Cursor cursor((*buf).get());
+      auto vxlan = utility::parseVxlanPacket(utility::EthFrame(cursor));
+      if (!vxlan || !vxlan->outerFrame.v6PayLoad() ||
+          vxlan->outerFrame.v6PayLoad()->header().dstAddr != kDecapRemoteVtep) {
+        continue;
+      }
+      auto request = icmp(vxlan->innerFrame, dst, echoType(v4, false));
+      if (!request || request->src != src) {
+        continue;
+      }
+      std::vector<uint8_t> body(
+          request->payload.begin() + ICMPHdr::SIZE, request->payload.end());
+      sendFromRemoteVtep(*makeEcho(dst, src, true, body));
+      ++answered;
+    }
+    // Requests encapsulated to the remote VTEP; replies reached the kernel
+    EXPECT_GT(answered, 0);
+    const auto ret = pinger.returnCode();
+    EXPECT_TRUE(ret.exited() && ret.exitStatus() == 0) << ret.str();
+  }
+};
+
+TEST_F(AgentVxlanDecapPuntTest, puntInOverlayVrf) {
+  auto setup = [this]() { setupDecapPunt(); };
+  auto verify = [this]() {
+    verifyPunt(true);
+    verifyPunt(false);
+  };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentVxlanDecapPuntTest, decapGleanThenForwardInOverlayVrfV4) {
+  auto setup = [this]() { setupDecapPunt(); };
+  auto verify = [this]() { verifyGleanThenForward(v4Nhops()); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentVxlanDecapPuntTest, decapGleanThenForwardInOverlayVrfV6) {
+  auto setup = [this]() { setupDecapPunt(); };
+  auto verify = [this]() { verifyGleanThenForward(makeEcmpHelper()); };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+TEST_F(AgentVxlanDecapPuntTest, switchPingsRemoteHostInOverlayVrf) {
+  auto setup = [this]() { setupDecapPunt(); };
+  auto verify = [this]() {
+    verifySwitchPingsRemoteHost(true);
+    verifySwitchPingsRemoteHost(false);
+  };
   verifyAcrossWarmBoots(setup, verify);
 }
 

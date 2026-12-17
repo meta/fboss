@@ -54,6 +54,9 @@ class IPPacket {
   const std::optional<TCPPacket>& tcpPayload() const {
     return tcpPayLoad_;
   }
+  const std::optional<std::vector<uint8_t>>& ipPayload() const {
+    return ipPayload_;
+  }
 
   const IPPacket<folly::IPAddressV4>* v4PayLoad() const {
     return v4PayLoad_.get();

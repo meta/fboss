@@ -362,6 +362,7 @@ cpp_library(
         "fbsource//xplat/folly:file_util",
         "fbsource//xplat/folly:map_util",
         "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:subprocess",
         "fbsource//xplat/folly/container:f14_hash",
         "fbsource//xplat/folly/executors:function_scheduler",
         "fbsource//xplat/folly/io/async:scoped_event_base_thread",
