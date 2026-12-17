@@ -389,6 +389,7 @@ cpp_library(
     headers = ["ConfigUtils.h"],
     deps = [
         "fbsource//third-party/fmt:fmt",
+        "fbsource//third-party/yaml-cpp:yaml-cpp",
         "fbsource//xplat/folly:file_util",
         "fbsource//xplat/folly:string",
         "fbsource//xplat/folly/testing:test_util",

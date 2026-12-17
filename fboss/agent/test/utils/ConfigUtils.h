@@ -359,6 +359,14 @@ void configurePortGroupsForMaxSpeed(
     bool supportsAddRemovePort,
     cfg::SwitchConfig& config);
 
+// Puts enabled interface ports in PHY loopback, so the ASIC sees link state,
+// where the SDK allows it: each TX lane of the port must map to one of the
+// port's own RX lanes in the chip config's PC_PM_CORE lane maps.
+void setPhyLoopbackForLinkStateTests(
+    cfg::SwitchConfig& config,
+    const cfg::PlatformConfig& platformConfig,
+    const PlatformMapping* platformMapping);
+
 std::vector<PortID> getAllPortsInGroup(
     const PlatformMapping* platformMapping,
     PortID portID);

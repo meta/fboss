@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 
+#include "fboss/agent/AgentConfig.h"
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/EcmpResourceManager.h"
@@ -126,15 +127,11 @@ class AgentVxlanArsTest : public AgentFlowletSwitchingTest {
   cfg::SwitchConfig initialConfig(
       const AgentEnsemble& ensemble) const override {
     auto cfg = AgentFlowletSwitchingTest::initialConfig(ensemble);
-    // PHY loopback on 800G ports, as in AgentAdjFrrRouteTest: the
-    // underlay members below are drawn from the PHY-loopback ports.
-    // Iterate the built config, whose port speeds are populated;
-    // programmed-state speeds are not populated yet at this point.
-    for (auto& port : *cfg.ports()) {
-      if (*port.speed() == cfg::PortSpeed::EIGHTHUNDREDG) {
-        port.loopbackMode() = cfg::PortLoopbackMode::PHY;
-      }
-    }
+    // The underlay members below are drawn from the PHY-loopback ports.
+    utility::setPhyLoopbackForLinkStateTests(
+        cfg,
+        *AgentConfig::fromFile(ensemble.configFileName())->thrift.platform(),
+        ensemble.getSw()->getPlatformMapping());
     utility::addLoadBalancerToConfig(
         cfg,
         checkSameAndGetAsicForTesting(ensemble.getL3Asics()),
@@ -390,10 +387,8 @@ TEST_F(AgentVxlanArsTest, VerifyVxlanEncapUnderlaySplitHorizonOff) {
   verifyVxlanEncapUnderlayArs();
 };
 
-// Prune keys off the link state the ASIC sees, and BRCM only reports that with
-// PHY loopback rather than the default MAC loopback. The adapter rejects PHY
-// loopback on the 400G ports, so -- as AgentAdjFrrRouteTest does -- every port
-// this fixture hands to a test is one of the 800G ports it put in PHY loopback.
+// Prune keys off the link state the ASIC sees, which BRCM only reports with PHY
+// loopback, so every port this fixture hands to a test is in PHY loopback.
 class AgentFlowletSourcePortPruneTest : public AgentFlowletSwitchingTest {
  public:
   std::vector<ProductionFeature> getProductionFeaturesVerified()
@@ -465,11 +460,10 @@ class AgentFlowletSourcePortPruneTest : public AgentFlowletSwitchingTest {
   cfg::SwitchConfig initialConfig(
       const AgentEnsemble& ensemble) const override {
     auto cfg = AgentFlowletSwitchingTest::initialConfig(ensemble);
-    for (auto& port : *cfg.ports()) {
-      if (*port.speed() == cfg::PortSpeed::EIGHTHUNDREDG) {
-        port.loopbackMode() = cfg::PortLoopbackMode::PHY;
-      }
-    }
+    utility::setPhyLoopbackForLinkStateTests(
+        cfg,
+        *AgentConfig::fromFile(ensemble.configFileName())->thrift.platform(),
+        ensemble.getSw()->getPlatformMapping());
     // The ARS config does not program an ECMP hash on its own, so without this
     // every packet resolves to the same member and prune has nothing to
     // redistribute across.

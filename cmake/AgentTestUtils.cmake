@@ -211,6 +211,7 @@ target_link_libraries(config_utils
   port_test_utils
   trunk_test_utils
   trunk_utils
+  ${YAML-CPP}
 )
 
 add_library(asic_test_utils

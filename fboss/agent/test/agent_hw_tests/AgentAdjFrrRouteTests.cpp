@@ -8,12 +8,14 @@
  *
  */
 
+#include "fboss/agent/AgentConfig.h"
 #include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/hw/test/ConfigFactory.h"
 #include "fboss/agent/test/AgentHwTest.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/utils/AclTestUtils.h"
+#include "fboss/agent/test/utils/ConfigUtils.h"
 #include "fboss/agent/test/utils/LoadBalancerTestUtils.h"
 #include "fboss/agent/test/utils/UdfTestUtils.h"
 
@@ -160,13 +162,10 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
         true /* interfaceHasSubnet */);
     config.udfConfig() =
         utility::addUdfAclConfig(utility::kUdfOffsetBthReserved);
-    // BRCM switches require PHY loopback for FRR link
-    // state detection.
-    for (auto& port : *config.ports()) {
-      if (*port.speed() == cfg::PortSpeed::EIGHTHUNDREDG) {
-        port.loopbackMode() = cfg::PortLoopbackMode::PHY;
-      }
-    }
+    utility::setPhyLoopbackForLinkStateTests(
+        config,
+        *AgentConfig::fromFile(ensemble.configFileName())->thrift.platform(),
+        ensemble.getSw()->getPlatformMapping());
     utility::addFlowletConfigs(
         config,
         ensemble.masterLogicalPortIds(),

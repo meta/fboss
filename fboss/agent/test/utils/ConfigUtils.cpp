@@ -32,6 +32,7 @@
 #include <fmt/format.h>
 #include <folly/FileUtil.h>
 #include <folly/String.h>
+#include <yaml-cpp/yaml.h>
 #include "folly/testing/TestUtil.h"
 
 DEFINE_bool(nodeZ, false, "Setup test config as node Z");
@@ -1589,6 +1590,138 @@ void configurePortGroupsForMaxSpeed(
         config,
         maxSpeed,
         subsidiaryPorts);
+  }
+}
+
+namespace {
+constexpr size_t kLanesPerSerdesCore = 8;
+
+struct SerdesLaneMap {
+  std::array<uint8_t, kLanesPerSerdesCore> tx{};
+  std::array<uint8_t, kLanesPerSerdesCore> rx{};
+};
+
+std::optional<std::string> getChipYamlConfig(
+    const cfg::PlatformConfig& platformConfig) {
+  const auto& chip = *platformConfig.chip();
+  if (chip.getType() == cfg::ChipConfig::Type::bcm) {
+    return chip.bcm()->yamlConfig().to_optional();
+  }
+  if (chip.getType() == cfg::ChipConfig::Type::asicConfig) {
+    const auto& common = *chip.asicConfig()->common();
+    if (common.getType() == cfg::AsicConfigEntry::Type::yamlConfig) {
+      return *common.yamlConfig();
+    }
+  }
+  return std::nullopt;
+}
+
+// A lane map packs the physical lane of logical lane i in nibble i.
+std::array<uint8_t, kLanesPerSerdesCore> decodeLaneMap(const std::string& hex) {
+  const auto packed = std::stoul(hex, nullptr, 0);
+  std::array<uint8_t, kLanesPerSerdesCore> lanes{};
+  for (size_t lane = 0; lane < kLanesPerSerdesCore; ++lane) {
+    lanes[lane] = (packed >> (4 * lane)) & 0xf;
+  }
+  return lanes;
+}
+
+std::map<int, SerdesLaneMap> getSerdesLaneMaps(
+    const cfg::PlatformConfig& platformConfig) {
+  std::map<int, SerdesLaneMap> laneMaps;
+  const auto yamlConfig = getChipYamlConfig(platformConfig);
+  if (!yamlConfig) {
+    return laneMaps;
+  }
+  for (const auto& doc : YAML::LoadAll(*yamlConfig)) {
+    const auto devices = doc["device"];
+    if (!devices || !devices.IsMap()) {
+      continue;
+    }
+    for (const auto& device : devices) {
+      const auto cores = device.second["PC_PM_CORE"];
+      if (!cores || !cores.IsMap()) {
+        continue;
+      }
+      for (const auto& core : cores) {
+        const auto pmId = core.first["PC_PM_ID"];
+        const auto coreIndex = core.first["CORE_INDEX"];
+        const auto tx = core.second["TX_LANE_MAP"];
+        const auto rx = core.second["RX_LANE_MAP"];
+        if (!pmId || !tx || !rx || (coreIndex && coreIndex.as<int>() != 0)) {
+          continue;
+        }
+        laneMaps[pmId.as<int>()] = SerdesLaneMap{
+            decodeLaneMap(tx.as<std::string>()),
+            decodeLaneMap(rx.as<std::string>())};
+      }
+    }
+  }
+  return laneMaps;
+}
+
+// Mirrors the SDK's _tscc_phy_lane_swap_validate(): every TX lane of the port
+// must map to a physical lane that one of the port's own RX lanes maps to.
+bool phyLoopbackAllowed(
+    const std::vector<phy::PinConfig>& pins,
+    const std::map<std::string, phy::DataPlanePhyChip>& chips,
+    const std::map<int, SerdesLaneMap>& laneMaps) {
+  if (pins.empty()) {
+    return false;
+  }
+  std::optional<int> pmId;
+  std::vector<int32_t> lanes;
+  for (const auto& pin : pins) {
+    const auto chip = chips.find(*pin.id()->chip());
+    if (chip == chips.end()) {
+      return false;
+    }
+    // Broadcom numbers port macros from 1, platform mappings from 0.
+    const auto pinPmId = *chip->second.physicalID() + 1;
+    if (pmId && *pmId != pinPmId) {
+      return false;
+    }
+    pmId = pinPmId;
+    lanes.push_back(*pin.id()->lane());
+  }
+  const auto laneMap = laneMaps.find(*pmId);
+  if (laneMap == laneMaps.end()) {
+    return false;
+  }
+  std::set<uint8_t> rxPhysicalLanes;
+  for (const auto lane : lanes) {
+    if (lane < 0 || lane >= static_cast<int32_t>(kLanesPerSerdesCore)) {
+      return false;
+    }
+    rxPhysicalLanes.insert(laneMap->second.rx[lane]);
+  }
+  return std::all_of(lanes.begin(), lanes.end(), [&](int32_t lane) {
+    return rxPhysicalLanes.contains(laneMap->second.tx[lane]);
+  });
+}
+} // namespace
+
+void setPhyLoopbackForLinkStateTests(
+    cfg::SwitchConfig& config,
+    const cfg::PlatformConfig& platformConfig,
+    const PlatformMapping* platformMapping) {
+  const auto laneMaps = getSerdesLaneMaps(platformConfig);
+  if (laneMaps.empty()) {
+    XLOG(WARN) << "No PC_PM_CORE lane maps in the chip config, "
+               << "so no port is put in PHY loopback";
+  }
+  const auto& chips = platformMapping->getChips();
+  for (auto& port : *config.ports()) {
+    if (*port.portType() != cfg::PortType::INTERFACE_PORT ||
+        *port.state() != cfg::PortState::ENABLED) {
+      continue;
+    }
+    const auto pins =
+        platformMapping->getPortIphyPinConfigs(PlatformPortProfileConfigMatcher(
+            *port.profileID(), PortID(*port.logicalID())));
+    if (phyLoopbackAllowed(pins, chips, laneMaps)) {
+      port.loopbackMode() = cfg::PortLoopbackMode::PHY;
+    }
   }
 }
 
