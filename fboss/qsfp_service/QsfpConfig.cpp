@@ -13,12 +13,6 @@ DEFINE_string(
     "/etc/coop/qsfp.conf",
     "The path to the local JSON configuration file");
 
-// TODO(joseph5wu) Will deprecate this file and use symlink directly
-DEFINE_string(
-    qsfp_config_current,
-    "/etc/coop/qsfp/current",
-    "[Deprecated] The path to the local JSON configuration file");
-
 // allow us to configure the qsfp_service dir so that the qsfp cold boot test
 // can run concurrently with itself
 DEFINE_string(
@@ -57,14 +51,7 @@ link::PrecodingState toPrecodingState(const PortPrecodingRequest& request) {
 }
 
 std::unique_ptr<QsfpConfig> QsfpConfig::fromDefaultFile() {
-  try {
-    return fromFile(FLAGS_qsfp_config);
-  } catch (const FbossError& err) {
-    XLOG(WARN) << " Can't get qsfp config from " << FLAGS_qsfp_config << ": "
-               << *err.message() << ". Switch back to use "
-               << FLAGS_qsfp_config_current;
-    return fromFile(FLAGS_qsfp_config_current);
-  }
+  return fromFile(FLAGS_qsfp_config);
 }
 
 std::unique_ptr<QsfpConfig> QsfpConfig::fromFile(folly::StringPiece path) {
