@@ -144,6 +144,9 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
       return saiSdkAtLeast("15.4.0.0_odp");
     case HwAsic::Feature::PORT_LATCH_STATUS:
       return saiSdkAtLeast("16.2.0.0_odp");
+    case HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS:
+      // Earlier SDKs reject these reads with NOT_SUPPORTED.
+      return saiSdkAtLeast("16.2.0.0_odp");
     case HwAsic::Feature::SAI_MPLS_TTL_1_TRAP:
       // The hostif trap is only implemented from 15.4 GA onwards; the 15.4
       // early access drop predates it.
@@ -287,7 +290,6 @@ bool Tomahawk6Asic::isSupported(Feature feature) const {
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
     case HwAsic::Feature::ACL_DST_IP_WITH_MASK:
-    case HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS:
       return false;
   }
   return false;

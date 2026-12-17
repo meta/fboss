@@ -147,17 +147,24 @@ TEST(SaiSdkVersionTest, yubaUsesPortTtlDecrementDisableOnMorganSdk) {
   EXPECT_TRUE(yuba.isSupported(HwAsic::Feature::LAG_TTL_DECREMENT_DISABLE));
 }
 
-TEST(HwAsicFeatureTest, hwProtectionCountersDisabledOnTomahawk6Only) {
-  Tomahawk6Asic tomahawk6{0, npuSwitchInfo()};
-  EXPECT_FALSE(tomahawk6.isSupported(
-      HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS));
-  for (const auto* version : {"14.2.0.0_odp", "15.4.0.0_odp"}) {
-    EXPECT_FALSE(asicWithSaiSdk(version).isSupported(
-        HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS));
+TEST(SaiSdkVersionTest, hwProtectionCountersOnTomahawk6From162) {
+  const auto feature = HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS;
+  for (const auto& [version, supported] :
+       std::vector<std::pair<std::string, bool>>{
+           {"14.2.0.0_odp", false},
+           {"15.4.0.0_odp", false},
+           {"16.0_ea_odp", false},
+           {"16.2_ea_odp", false},
+           {"16.2.0.0_odp", true},
+           {"17.1.0.0_odp", true},
+           {"sai", false},
+           {"", false}}) {
+    SCOPED_TRACE(version);
+    EXPECT_EQ(asicWithSaiSdk(version).isSupported(feature), supported);
   }
+  EXPECT_FALSE(Tomahawk6Asic(0, npuSwitchInfo()).isSupported(feature));
   Tomahawk5Asic tomahawk5{0, npuSwitchInfo()};
-  EXPECT_TRUE(tomahawk5.isSupported(
-      HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS));
+  EXPECT_TRUE(tomahawk5.isSupported(feature));
 }
 
 TEST(HwAsicFeatureTest, portLatchStatusOffOnUnsupportedPlatforms) {
