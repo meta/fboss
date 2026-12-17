@@ -208,11 +208,13 @@ void RibRouteUpdater::updateImpl(
   }
 }
 
+template <typename AddressT>
 void RibRouteUpdater::releaseFwdSideNexthopSetIDs(
-    const RouteNextHopEntry& fwd) {
+    const std::shared_ptr<Route<AddressT>>& route) {
   if (!nextHopIDManager_) {
     return;
   }
+  const auto& fwd = route->getForwardInfo();
   if (auto id = fwd.getResolvedNextHopSetID()) {
     nextHopIDManager_->decrOrDeallocRouteNextHopSetID(*id);
   }
@@ -397,7 +399,7 @@ void RibRouteUpdater::delRouteImpl(
   if (route->numClientEntries() == 1) {
     // If this client's the only entry, simply erase
     XLOG(DBG3) << "Deleting route: " << route->str();
-    releaseFwdSideNexthopSetIDs(route->getForwardInfo());
+    releaseFwdSideNexthopSetIDs(route);
     routes->erase(it);
   } else {
     route = writableRoute<AddressT>(it);
@@ -447,7 +449,7 @@ void RibRouteUpdater::delRoute(const LabelID& label, const ClientID clientID) {
   if (route->numClientEntries() == 1) {
     // If this client's the only entry, simply erase
     XLOG(DBG3) << "Deleting route: " << route->str();
-    releaseFwdSideNexthopSetIDs(route->getForwardInfo());
+    releaseFwdSideNexthopSetIDs(route);
     mplsRoutes_->erase(it);
   } else {
     route = writableRoute<LabelID>(route);
@@ -480,14 +482,14 @@ void RibRouteUpdater::removeAllRoutesFromClientImpl(
     if (route->numClientEntries() == 1) {
       // This client's is the only entry avoid unnecessary cloning
       // we are going to prune the route anyways. Release fwd-side IDs first.
-      releaseFwdSideNexthopSetIDs(route->getForwardInfo());
+      releaseFwdSideNexthopSetIDs(route);
       toDelete.push_back(it);
     } else {
       route = writableRoute<AddressT>(it);
       route->delEntryForClient(clientID);
       if (route->hasNoEntry()) {
         // The nexthops we removed was the only one.  Delete the route->
-        releaseFwdSideNexthopSetIDs(route->getForwardInfo());
+        releaseFwdSideNexthopSetIDs(route);
         toDelete.push_back(it);
       }
     }
@@ -525,14 +527,14 @@ void RibRouteUpdater::removeAllUnclaimedRoutesFromClientImpl(
     if (route->numClientEntries() == 1) {
       // This client's is the only entry avoid unnecessary cloning
       // we are going to prune the route anyways. Release fwd-side IDs first.
-      releaseFwdSideNexthopSetIDs(route->getForwardInfo());
+      releaseFwdSideNexthopSetIDs(route);
       toDelete.push_back(it);
     } else {
       route = writableRoute<AddressT>(it);
       route->delEntryForClient(clientID);
       if (route->hasNoEntry()) {
         // The nexthops we removed was the only one.  Delete the route->
-        releaseFwdSideNexthopSetIDs(route->getForwardInfo());
+        releaseFwdSideNexthopSetIDs(route);
         toDelete.push_back(it);
       }
     }
