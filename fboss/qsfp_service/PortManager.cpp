@@ -309,11 +309,12 @@ std::string PortManager::getPortInfo(const std::string& portNameStr) {
 }
 
 std::map<phy::Side, phy::RxSideStatus> PortManager::getXphyRxLaneStatus(
-    const std::string& portName) {
+    const std::string& portNameStr) {
   if (!phyManager_) {
     throw FbossError("getXphyRxLaneStatus: no external PHY on this platform");
   }
-  return phyManager_->getXphyRxLaneStatus(getPortIDByPortNameOrThrow(portName));
+  return phyManager_->getXphyRxLaneStatus(
+      getPortIDByPortNameOrThrow(portNameStr));
 }
 
 void PortManager::setPortLoopbackState(
