@@ -1067,6 +1067,24 @@ cpp_library(
 )
 
 cpp_library(
+    name = "tx_backlog_pacer",
+    srcs = [
+        "TxBacklogPacer.cpp",
+    ],
+    headers = [
+        "TxBacklogPacer.h",
+    ],
+    deps = [
+        "//fboss/agent:core",
+        "//fboss/agent:packet",
+    ],
+    exported_deps = [
+        "//fboss/agent:fboss-types",
+        "//fboss/agent/test:agent_ensemble",
+    ],
+)
+
+cpp_library(
     name = "system_scale_test_utils",
     srcs = [
         "SystemScaleTestUtils.cpp",
@@ -1084,6 +1102,7 @@ cpp_library(
         ":qos_test_utils",
         ":scale_test_utils",
         ":trap_packet_utils",
+        ":tx_backlog_pacer",
         "//fboss/agent:asic_utils",
         "//fboss/agent:handler",
         "//fboss/agent:packet",

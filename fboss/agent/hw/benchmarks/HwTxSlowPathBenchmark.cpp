@@ -12,6 +12,7 @@
 #include "fboss/agent/hw/test/HwSwitchEnsemble.h"
 #include "fboss/agent/hw/test/HwTestPacketUtils.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
+#include "fboss/agent/test/utils/TxBacklogPacer.h"
 
 #include "fboss/agent/SwSwitchRouteUpdateWrapper.h"
 #include "fboss/agent/benchmarks/AgentBenchmarks.h"
@@ -29,12 +30,11 @@
 
 namespace facebook::fboss {
 
-std::pair<uint64_t, uint64_t> getOutPktsAndBytes(
-    AgentEnsemble* ensemble,
-    const PortID& port) {
-  auto stats = ensemble->getLatestPortStats(port);
-  return {*stats.outUnicastPkts_(), *stats.outBytes_()};
-}
+namespace {
+// Must exceed ~1 s of drain (port stats refresh ~1 s) so cpu_tx_pps still
+// measures the drain rate.
+constexpr uint64_t kMaxTxBacklogPkts = 2'000'000;
+} // namespace
 
 BENCHMARK(runTxSlowPathBenchmark) {
   constexpr int kEcmpWidth = 1;
@@ -64,29 +64,37 @@ BENCHMARK(runTxSlowPathBenchmark) {
   auto cpuMac = ensemble->getSw()->getLocalMac(SwitchID(0));
   auto vlanId = ensemble->getVlanIDForTx();
   std::atomic<bool> packetTxDone{false};
-  std::thread t([cpuMac, vlanId, swSwitch, &packetTxDone]() {
+  auto [pktsBefore, bytesBefore] =
+      utility::getOutPktsAndBytes(ensemble.get(), PortID(portUsed));
+  std::thread t([cpuMac,
+                 vlanId,
+                 swSwitch,
+                 ensemblePtr = ensemble.get(),
+                 portUsed,
+                 pktsBefore = pktsBefore,
+                 &packetTxDone]() {
     const auto kSrcIp = folly::IPAddressV6("2620:0:1cfe:face:b00c::3");
     const auto kDstIp = folly::IPAddressV6("2620:0:1cfe:face:b00c::4");
     const auto kSrcMac = folly::MacAddress{"fa:ce:b0:00:00:0c"};
-    while (!packetTxDone) {
-      for (auto i = 0; i < 1'000; ++i) {
-        // Send packet
-        auto txPacket = utility::makeIpTxPacket(
-            [swSwitch](uint32_t size) {
-              return swSwitch->allocatePacket(size);
-            },
-            vlanId,
-            kSrcMac,
-            cpuMac,
-            kSrcIp,
-            kDstIp);
-        swSwitch->sendPacketSwitchedAsync(std::move(txPacket));
-      }
-    }
+    utility::sendTxPacketsWithBacklogCap(
+        ensemblePtr,
+        PortID(portUsed),
+        pktsBefore,
+        kMaxTxBacklogPkts,
+        packetTxDone,
+        [&]() {
+          return utility::makeIpTxPacket(
+              [swSwitch](uint32_t size) {
+                return swSwitch->allocatePacket(size);
+              },
+              vlanId,
+              kSrcMac,
+              cpuMac,
+              kSrcIp,
+              kDstIp);
+        });
   });
 
-  auto [pktsBefore, bytesBefore] =
-      getOutPktsAndBytes(ensemble.get(), PortID(portUsed));
   auto timeBefore = std::chrono::steady_clock::now();
   // Let the packet flood warm up
   std::this_thread::sleep_for(std::chrono::seconds(30));
@@ -104,7 +112,7 @@ BENCHMARK(runTxSlowPathBenchmark) {
     auto pktsPrior = pktsAfter;
     auto bytesPrior = bytesAfter;
     std::tie(pktsAfter, bytesAfter) =
-        getOutPktsAndBytes(ensemble.get(), PortID(portUsed));
+        utility::getOutPktsAndBytes(ensemble.get(), PortID(portUsed));
     if (pktsPrior == pktsAfter && bytesPrior == bytesAfter) {
       break;
     }

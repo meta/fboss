@@ -138,6 +138,7 @@ BUILD_HW_BENCHMARK_LIBS(tx_slow_path_rate
     config_factory
     hw_packet_utils
     ecmp_helper
+    tx_backlog_pacer
     Folly::folly
     Folly::follybenchmark
 )
