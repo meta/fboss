@@ -105,6 +105,15 @@ void assertRouteOverrideSetIds(
           << "override id missing from FibInfo: " << route->str();
       EXPECT_EQ(resolveMemberIds(state, it->second), *fwd.getOverrideNextHops())
           << route->str();
+      if (FLAGS_resolve_nexthops_from_id) {
+        // Programming must not need the inline override nexthops.
+        RouteNextHopEntry idOnly(fwd.toThrift());
+        idOnly.setOverrideNextHops(std::nullopt);
+        EXPECT_EQ(
+            getNormalizedNextHops(state, idOnly),
+            getNormalizedNextHops(state, fwd))
+            << route->str();
+      }
     }
   };
   checkFib(cfib(state));

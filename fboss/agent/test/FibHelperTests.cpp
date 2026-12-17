@@ -768,13 +768,17 @@ TYPED_TEST(FibHelperTest, getNormalizedNextHopsWithOverrides) {
       continue;
     }
     auto result = getNormalizedNextHops(state, fwdInfo);
-    EXPECT_EQ(result, fwdInfo.normalizedNextHops());
     auto nonOverrideResult = getNonOverrideNormalizedNextHops(state, fwdInfo);
     EXPECT_EQ(nonOverrideResult, fwdInfo.nonOverrideNormalizedNextHops());
-
-    if (fwdInfo.getOverrideNextHops().has_value()) {
-      // This is kPrefix2 — override (A only) should differ from
-      // non-override (A and B)
+    if (!fwdInfo.getOverrideNextHops().has_value()) {
+      EXPECT_EQ(result, nonOverrideResult);
+      continue;
+    }
+    // kPrefix2 has inline override nexthops (A only) and no override id. With
+    // resolve on an override is its id, so the inline set is not used.
+    if (TestFixture::resolveFromId) {
+      EXPECT_EQ(result, nonOverrideResult);
+    } else {
       EXPECT_EQ(result, overrideNhops);
       EXPECT_NE(result, nonOverrideResult);
     }
@@ -832,6 +836,9 @@ TYPED_TEST(FibHelperTest, getOverrideNextHopsResolvesOverrideSetId) {
   const auto expected =
       TestFixture::resolveFromId ? RouteNextHopSet{*nhopB} : inlineOverride;
   EXPECT_EQ(getOverrideNextHops(state, fwd), expected);
+  EXPECT_EQ(
+      getNormalizedNextHops(state, fwd),
+      RouteNextHopEntry::normalizeNextHops(expected, getEcmpWidth(state)));
 
   // With resolve on an id missing from the override map is an error, not a
   // fallback to the inline nexthops.

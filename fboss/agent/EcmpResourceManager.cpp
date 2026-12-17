@@ -1813,8 +1813,16 @@ EcmpResourceManager::routeAddedWithOverrideNhops(
   XLOG(DBG2) << " Processing route with override nhops: " << newRoute->str();
   auto nonOverrideNhops = getNonOverrideNormalizedNextHops(
       inOutState->getInputNewState(), newRoute->getForwardInfo());
-  auto overrideNhops = getNormalizedNextHops(
-      inOutState->getInputNewState(), newRoute->getForwardInfo());
+  const auto& state = inOutState->getInputNewState();
+  const auto& fwd = newRoute->getForwardInfo();
+  RouteNextHopSet overrideNhops;
+  if (fwd.getOverrideNextHopSetID().has_value()) {
+    overrideNhops = getNormalizedNextHops(state, fwd);
+  } else {
+    // TODO: delete once no persisted state has override nhops without an
+    // override id.
+    overrideNhops = fwd.normalizedNextHops(getEcmpWidth(state));
+  }
   auto [overrideGrpInfo, overrideGrpInserted] =
       getOrCreateGroupInfo(overrideNhops, *inOutState);
   auto [grpInfo, grpInserted] =

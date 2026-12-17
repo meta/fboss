@@ -146,7 +146,7 @@ std::optional<RouteNextHopSet> getOverrideNextHops(
     const RouteNextHopEntry& entry);
 
 // Resolve override-aware normalized nexthops from RouteNextHopEntry.
-// If overrides present, uses entry.normalizedNextHops() (overrides are inline).
+// If overrides present, normalizes getOverrideNextHops() (ID-aware).
 // If no overrides, delegates to getNonOverrideNormalizedNextHops (ID-aware).
 RouteNextHopSet getNormalizedNextHops(
     const std::shared_ptr<SwitchState>& state,

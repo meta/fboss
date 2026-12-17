@@ -503,10 +503,9 @@ std::optional<RouteNextHopSet> getOverrideNextHops(
 RouteNextHopSet getNormalizedNextHops(
     const std::shared_ptr<SwitchState>& state,
     const RouteNextHopEntry& entry) {
-  if (entry.getOverrideNextHops().has_value()) {
-    // Override nexthops are inline for now
-    // normalizedNextHops() handles the override normalization path correctly.
-    return entry.normalizedNextHops(getEcmpWidth(state));
+  if (auto overrideNhops = getOverrideNextHops(state, entry)) {
+    return RouteNextHopEntry::normalizeNextHops(
+        *overrideNhops, getEcmpWidth(state));
   }
   // No overrides, delegate to ID-aware non-override path.
   return getNonOverrideNormalizedNextHops(state, entry);
