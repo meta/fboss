@@ -30,3 +30,26 @@
 html[data-theme='dark'] .docusaurus-highlight-code-line {
   background-color: rgba(0, 0, 0, 0.3);
 }
+
+.mod-packet-layout {
+  container-type: inline-size;
+}
+
+.mod-packet-layout pre {
+  /* Fit 104 monospace columns plus padding without wrapping bit fields. */
+  font-family: 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace;
+  font-size: min(0.875rem, calc((100cqw - 1rem) / 66));
+  font-variant-ligatures: none;
+  line-height: 1.4;
+  padding: 0.5rem;
+  overflow: visible;
+  white-space: pre;
+}
+
+.mod-packet-layout pre > code {
+  display: block;
+  float: none;
+  font: inherit;
+  padding: 0;
+  white-space: inherit;
+}
