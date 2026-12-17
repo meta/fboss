@@ -590,6 +590,11 @@ void RibRouteTables::updateRib(const RibUpdateFn& updateRibFn) {
       lockedRouteTables->ecmpWidth,
       lockedRouteTables->routerIDToRouteTable,
       lockedRouteTables->interfaceVrfs);
+  resolveMySidsAndNamedNhgs(lockedRouteTables);
+}
+
+void RibRouteTables::resolveMySidsAndNamedNhgs(
+    const SynchronizedRouteTables::WLockedPtr& lockedRouteTables) {
   if (lockedRouteTables->nextHopIDManager) {
     auto* nhIdManager = lockedRouteTables->nextHopIDManager.get();
     const bool hasMySids = !lockedRouteTables->mySidTable.empty();
@@ -1558,15 +1563,31 @@ void RibRouteTables::updateEcmpOverrides(
       [&rid2prefix2SwitchingMode](RouterID /*rid*/, const auto& /*oldRoute*/) {
       });
 
+  // All VRFs' overrides change under one lock, so a reader never sees a
+  // partial update.
+  auto lockedRouteTables = synchronizedRouteTables_.wlock();
+  auto routeTableOf = [&lockedRouteTables](RouterID vrf) -> VrfRouteTable& {
+    auto it = lockedRouteTables->routerIDToRouteTable.find(vrf);
+    if (it == lockedRouteTables->routerIDToRouteTable.end()) {
+      throw FbossError("VRF ", vrf, " not configured");
+    }
+    return it->second;
+  };
+  bool applied = false;
   for (const auto& vrf : vrfs) {
     auto rmitr = rid2prefix2SwitchingMode.find(vrf);
     if (rmitr != rid2prefix2SwitchingMode.end()) {
-      setOverrideEcmpMode(vrf, rmitr->second);
+      setOverrideEcmpMode(routeTableOf(vrf), rmitr->second);
+      applied = true;
     }
     auto rnitr = rid2prefix2Nhops.find(vrf);
     if (rnitr != rid2prefix2Nhops.end()) {
-      setOverrideEcmpNhops(vrf, rnitr->second);
+      setOverrideEcmpNhops(routeTableOf(vrf), rnitr->second);
+      applied = true;
     }
+  }
+  if (applied) {
+    resolveMySidsAndNamedNhgs(lockedRouteTables);
   }
 }
 
@@ -1627,104 +1648,84 @@ void RibRouteTables::setClassID(
 }
 
 void RibRouteTables::setOverrideEcmpMode(
-    RouterID rid,
+    VrfRouteTable& routeTable,
     const std::unordered_map<
         folly::CIDRNetwork,
         std::optional<cfg::SwitchingMode>>& prefix2EcmpMode) {
-  updateRib(
-      rid,
-      [&](auto& routeTable,
-          auto* /*mySidTable*/,
-          auto* /*nextHopIDManager*/,
-          uint32_t /*ecmpWidth*/,
-          auto& /*routeTables*/,
-          auto& /*interfaceVrfs*/) {
-        // Update rib
-        auto updateRoute =
-            [](auto& rib,
-               auto ip,
-               uint8_t mask,
-               std::optional<cfg::SwitchingMode> overrideEcmpMode) {
-              auto ritr = rib.exactMatch(ip, mask);
-              if (ritr == rib.end()) {
-                return;
-              }
-              auto& ribRoute = ritr->value();
-              if (!ribRoute->isResolved() ||
-                  ribRoute->getForwardInfo().getOverrideEcmpSwitchingMode() ==
-                      overrideEcmpMode) {
-                return;
-              }
-              ritr->value() = ribRoute->clone();
-              const auto& curForwardInfo = ritr->value()->getForwardInfo();
-              // Copy and adjust rather than rebuild from the nexthop set:
-              // under drop_inline_nexthops_with_id that set is empty and the
-              // ctor rejects it.
-              RouteNextHopEntry newForwardInfo(curForwardInfo.toThrift());
-              newForwardInfo.setOverrideEcmpSwitchingMode(overrideEcmpMode);
-              ritr->value()->setResolved(newForwardInfo);
-              ritr->value()->publish();
-            };
-        auto& v4Rib = routeTable.v4NetworkToRoute;
-        auto& v6Rib = routeTable.v6NetworkToRoute;
-        for (const auto& [prefix, ecmpMode] : prefix2EcmpMode) {
-          if (prefix.first.isV4()) {
-            updateRoute(v4Rib, prefix.first.asV4(), prefix.second, ecmpMode);
-          } else {
-            updateRoute(v6Rib, prefix.first.asV6(), prefix.second, ecmpMode);
-          }
-        }
-      });
+  // Update rib
+  auto updateRoute = [](auto& rib,
+                        auto ip,
+                        uint8_t mask,
+                        std::optional<cfg::SwitchingMode> overrideEcmpMode) {
+    auto ritr = rib.exactMatch(ip, mask);
+    if (ritr == rib.end()) {
+      return;
+    }
+    auto& ribRoute = ritr->value();
+    if (!ribRoute->isResolved() ||
+        ribRoute->getForwardInfo().getOverrideEcmpSwitchingMode() ==
+            overrideEcmpMode) {
+      return;
+    }
+    ritr->value() = ribRoute->clone();
+    const auto& curForwardInfo = ritr->value()->getForwardInfo();
+    // Copy and adjust rather than rebuild from the nexthop set:
+    // under drop_inline_nexthops_with_id that set is empty and the
+    // ctor rejects it.
+    RouteNextHopEntry newForwardInfo(curForwardInfo.toThrift());
+    newForwardInfo.setOverrideEcmpSwitchingMode(overrideEcmpMode);
+    ritr->value()->setResolved(newForwardInfo);
+    ritr->value()->publish();
+  };
+  auto& v4Rib = routeTable.v4NetworkToRoute;
+  auto& v6Rib = routeTable.v6NetworkToRoute;
+  for (const auto& [prefix, ecmpMode] : prefix2EcmpMode) {
+    if (prefix.first.isV4()) {
+      updateRoute(v4Rib, prefix.first.asV4(), prefix.second, ecmpMode);
+    } else {
+      updateRoute(v6Rib, prefix.first.asV6(), prefix.second, ecmpMode);
+    }
+  }
 }
 
 void RibRouteTables::setOverrideEcmpNhops(
-    RouterID rid,
+    VrfRouteTable& routeTable,
     const std::unordered_map<folly::CIDRNetwork, OverrideNhops>& prefix2Nhops) {
-  updateRib(
-      rid,
-      [&](auto& routeTable,
-          auto* /*mySidTable*/,
-          auto* /*nextHopIDManager*/,
-          uint32_t /*ecmpWidth*/,
-          auto& /*routeTables*/,
-          auto& /*interfaceVrfs*/) {
-        // Update rib
-        auto updateRoute =
-            [](auto& rib,
-               auto ip,
-               uint8_t mask,
-               const RibRouteTables::OverrideNhops& overrideNhops) {
-              auto ritr = rib.exactMatch(ip, mask);
-              if (ritr == rib.end()) {
-                return;
-              }
-              auto& ribRoute = ritr->value();
-              if (!ribRoute->isResolved() ||
-                  (ribRoute->getForwardInfo().getOverrideNextHops() ==
-                       overrideNhops.nhops &&
-                   ribRoute->getForwardInfo().getOverrideNextHopSetID() ==
-                       overrideNhops.setId)) {
-                return;
-              }
-              ritr->value() = ribRoute->clone();
-              const auto& curForwardInfo = ritr->value()->getForwardInfo();
-              // See setOverrideEcmpSwitchingMode: copy and adjust.
-              RouteNextHopEntry newForwardInfo(curForwardInfo.toThrift());
-              newForwardInfo.setOverrideNextHops(overrideNhops.nhops);
-              newForwardInfo.setOverrideNextHopSetID(overrideNhops.setId);
-              ritr->value()->setResolved(newForwardInfo);
-              ritr->value()->publish();
-            };
-        auto& v4Rib = routeTable.v4NetworkToRoute;
-        auto& v6Rib = routeTable.v6NetworkToRoute;
-        for (const auto& [prefix, nhops] : prefix2Nhops) {
-          if (prefix.first.isV4()) {
-            updateRoute(v4Rib, prefix.first.asV4(), prefix.second, nhops);
-          } else {
-            updateRoute(v6Rib, prefix.first.asV6(), prefix.second, nhops);
-          }
-        }
-      });
+  // Update rib
+  auto updateRoute = [](auto& rib,
+                        auto ip,
+                        uint8_t mask,
+                        const RibRouteTables::OverrideNhops& overrideNhops) {
+    auto ritr = rib.exactMatch(ip, mask);
+    if (ritr == rib.end()) {
+      return;
+    }
+    auto& ribRoute = ritr->value();
+    if (!ribRoute->isResolved() ||
+        (ribRoute->getForwardInfo().getOverrideNextHops() ==
+             overrideNhops.nhops &&
+         ribRoute->getForwardInfo().getOverrideNextHopSetID() ==
+             overrideNhops.setId)) {
+      return;
+    }
+    ritr->value() = ribRoute->clone();
+    const auto& curForwardInfo = ritr->value()->getForwardInfo();
+    // See setOverrideEcmpSwitchingMode: copy and adjust.
+    RouteNextHopEntry newForwardInfo(curForwardInfo.toThrift());
+    newForwardInfo.setOverrideNextHops(overrideNhops.nhops);
+    newForwardInfo.setOverrideNextHopSetID(overrideNhops.setId);
+    ritr->value()->setResolved(newForwardInfo);
+    ritr->value()->publish();
+  };
+  auto& v4Rib = routeTable.v4NetworkToRoute;
+  auto& v6Rib = routeTable.v6NetworkToRoute;
+  for (const auto& [prefix, nhops] : prefix2Nhops) {
+    if (prefix.first.isV4()) {
+      updateRoute(v4Rib, prefix.first.asV4(), prefix.second, nhops);
+    } else {
+      updateRoute(v6Rib, prefix.first.asV6(), prefix.second, nhops);
+    }
+  }
 }
 
 template <typename AddressT>

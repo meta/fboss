@@ -209,19 +209,10 @@ class RibRouteTables {
       RibToSwitchStateFunction ribToSwitchStateFunc,
       std::optional<cfg::AclLookupClass> classId,
       void* cookie);
-  void setOverrideEcmpMode(
-      RouterID rid,
-      const std::unordered_map<
-          folly::CIDRNetwork,
-          std::optional<cfg::SwitchingMode>>& prefix2EcmpMode);
   struct OverrideNhops {
     std::optional<RouteNextHopSet> nhops;
     std::optional<NextHopSetID> setId;
   };
-  void setOverrideEcmpNhops(
-      RouterID rid,
-      const std::unordered_map<folly::CIDRNetwork, OverrideNhops>&
-          prefix2Nhops);
   /*
    * VrfAndNetworkToInterfaceRoute is conceptually a mapping from the pair
    * (RouterID, folly::CIDRNetwork) to the pair (Interface(1),
@@ -390,6 +381,15 @@ class RibRouteTables {
   // Like updateRib(vrf, ...), for changes across VRFs
   template <typename RibUpdateFn>
   void updateRib(const RibUpdateFn& updateRib);
+  static void setOverrideEcmpMode(
+      VrfRouteTable& routeTable,
+      const std::unordered_map<
+          folly::CIDRNetwork,
+          std::optional<cfg::SwitchingMode>>& prefix2EcmpMode);
+  static void setOverrideEcmpNhops(
+      VrfRouteTable& routeTable,
+      const std::unordered_map<folly::CIDRNetwork, OverrideNhops>&
+          prefix2Nhops);
   void updateEcmpOverrides(
       const std::vector<RouterID>& vrfs,
       const StateDelta& delta);
@@ -484,6 +484,10 @@ class RibRouteTables {
   // changed any route.
   // TODO: remove once FLAGS_enable_nexthop_id_manager is permanently on.
   static bool backfillNextHopIds(
+      const SynchronizedRouteTables::WLockedPtr& lockedRouteTables);
+
+  // Re-resolves MySids and policy-named next-hop groups against the RIB.
+  static void resolveMySidsAndNamedNhgs(
       const SynchronizedRouteTables::WLockedPtr& lockedRouteTables);
 
   SynchronizedRouteTables synchronizedRouteTables_;
