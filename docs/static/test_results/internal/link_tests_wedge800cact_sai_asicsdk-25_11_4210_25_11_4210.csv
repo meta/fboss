@@ -59,4 +59,3 @@
 "warm_boot.AgentEnsembleLinkTest.qsfpColdbootAfterAgentUp","wedge800cact","25.11.4210","PASSED","2026-12-10T23:53:08Z"
 "warm_boot.AgentEnsembleLinkTest.opticsVdmPerformanceMonitoring","wedge800cact","25.11.4210","PASSED","2026-12-10T23:44:21Z"
 "warm_boot.AgentEnsembleLinkSanityTestDataPlaneFlood.qsfpWarmbootIsHitLess","wedge800cact","25.11.4210","PASSED","2026-12-10T22:34:48Z"
-"warm_boot.AgentEnsembleLinkTest.opticsRxOutputDisableEnable","wedge800cact","25.11.4210","PASSED","2026-12-10T08:36:44Z"

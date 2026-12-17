@@ -1,4 +1,4 @@
 "Test Case","Vendor","SDK Version","Topology","Status","Result Time"
-"cold_boot.AgentMultiNodeTeSrv6Test.VerifySetupAndBasicForwarding","Broadcom","15.4.0.0_odp","rbb","PASSED","2026-12-16T06:51:39Z"
-"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiLifecycle","Broadcom","15.4.0.0_odp","rbb","PASSED","2026-12-16T06:49:48Z"
-"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiExpiration","Broadcom","15.4.0.0_odp","rbb","PASSED","2026-12-16T06:45:50Z"
+"cold_boot.AgentMultiNodeTeSrv6Test.VerifySetupAndBasicForwarding","Broadcom","15.4.0.0_odp","rbb","FAILED","2026-12-17T14:12:18Z"
+"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiLifecycle","Broadcom","15.4.0.0_odp","rbb","FAILED","2026-12-17T14:01:16Z"
+"cold_boot.AgentMultiNodeL3TrafficLoopTest.VerifyThriftApiExpiration","Broadcom","15.4.0.0_odp","rbb","FAILED","2026-12-17T13:50:18Z"
