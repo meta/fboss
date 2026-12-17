@@ -171,11 +171,23 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
         ensemble.masterLogicalPortIds(),
         ensemble.isSai(),
         cfg::SwitchingMode::PER_PACKET_QUALITY);
+    if (ensemble.getHwAsicTable()->isFeatureSupportedOnAllAsic(
+            HwAsic::Feature::VIRTUAL_ARS_GROUP)) {
+      addVirtualArsGroupConfig(config);
+    }
     addFlowletAndEcmpHashCancelAcls(config, ensemble.isSai());
     config.loadBalancers()->push_back(
         utility::getEcmpFullHashConfig(ensemble.getL3Asics()));
     config.switchSettings()->ecmpGroupSettings() = splitHorizonSettings();
     return config;
+  }
+
+  // Same virtual ARS settings as the TH6 production flowlet config.
+  static void addVirtualArsGroupConfig(cfg::SwitchConfig& config) {
+    auto& flowletCfg = *config.flowletSwitchingConfig();
+    flowletCfg.minWidthForArsVirtualGroup() = 1;
+    flowletCfg.maxArsVirtualGroupWidth() = 256;
+    flowletCfg.maxArsVirtualGroups() = 255;
   }
 
   // Split horizon is CREATE_ONLY and SaiSwitch rejects an ecmpGroupSettings
