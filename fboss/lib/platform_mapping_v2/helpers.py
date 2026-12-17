@@ -1,7 +1,7 @@
 import json
 import re
 from collections import defaultdict
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from fboss.lib.platform_mapping_v2.si_settings import SiSettings
 from fboss.lib.platform_mapping_v2.static_mapping import (
@@ -16,6 +16,7 @@ from neteng.fboss.phy.phy.thrift_types import (
     PinConfig,
     PinConnection,
     PinID,
+    PinJunction,
     PortPinConfig,
     PortProfileConfig,
     ProfileSideConfig,
@@ -42,7 +43,7 @@ from neteng.fboss.switch_config.thrift_types import PortProfileID, PortSpeed
 from neteng.fboss.transceiver.thrift_types import TransmitterTechnology, Vendor
 
 
-def profile_to_port_speed(profile: PortProfileID) -> List[PortSpeed]:
+def profile_to_port_speed(profile: PortProfileID) -> list[PortSpeed]:
     profiles_by_speed = {
         PortSpeed.FIFTYTHREEPOINTONETWOFIVEG: [
             PortProfileID.PROFILE_53POINT125G_1_PAM4_RS545_COPPER,
@@ -309,8 +310,7 @@ def get_laser_source_chip(chip: Chip) -> DataPlanePhyChip:
 
 
 def _create_xphy_profile_side_config(
-    speed_setting: SpeedSetting,
-    use_a_chip_settings: bool,
+    speed_setting: SpeedSetting, use_a_chip_settings: bool
 ) -> ProfileSideConfig:
     """Create a ProfileSideConfig for XPHY line or system side.
 
@@ -327,14 +327,13 @@ def _create_xphy_profile_side_config(
         else speed_setting.z_chip_settings
     )
 
-    config = ProfileSideConfig(
+    return ProfileSideConfig(
         numLanes=speed_setting.num_lanes,
         modulation=speed_setting.modulation,
         fec=chip_settings.chip_fec,
         interfaceType=chip_settings.chip_interface_type,
         medium=speed_setting.media_type,
     )
-    return config
 
 
 # Creates a PlatformPortProfileConfigEntry for a given profileID, numlanes,
@@ -378,8 +377,7 @@ def get_platform_config_entry(
         if xphy_system_speed_setting is not None:
             # XPHY System side config (from NPU→XPHY row, XPHY is Z-end)
             xphy_system = _create_xphy_profile_side_config(
-                xphy_system_speed_setting,
-                use_a_chip_settings=False,
+                xphy_system_speed_setting, use_a_chip_settings=False
             )
 
         profile_config = PortProfileConfig(
@@ -440,7 +438,7 @@ def _convert_xphy_core_type(
 def _find_matching_xphy_connection_in_pairs(
     reference_connection: ConnectionEnd,
     target_core_type: CoreType,
-    connection_pairs: List[ConnectionPair],
+    connection_pairs: list[ConnectionPair],
 ) -> Optional[ConnectionEnd]:
     """
     For XPHY chips, SYSTEM lane = LINE lane + 8
@@ -498,15 +496,12 @@ def find_corresponding_xphy_system_lane(
             raise Exception(
                 f"Expected line_connection_end to have a *_LINE core type, got {line_core_type_name}"
             )
-        else:
-            raise Exception(
-                f"Could not find corresponding SYSTEM core type for {line_core_type_name}"
-            )
+        raise Exception(
+            f"Could not find corresponding SYSTEM core type for {line_core_type_name}"
+        )
 
     return _find_matching_xphy_connection_in_pairs(
-        line_connection_end,
-        system_core_type,
-        static_mapping._az_connections,
+        line_connection_end, system_core_type, static_mapping._az_connections
     )
 
 
@@ -558,9 +553,10 @@ def get_connection_pairs_for_profile(
     static_mapping: StaticMapping,
     port: Port,
     num_lanes: int,
-    profile: PortProfileID,
+    # TODO(T305249443): remove this noqa once the internal and OSS linters are aligned
+    profile: PortProfileID,  # noqa: ARG001
     has_switch_asic: bool,
-) -> List[ConnectionPair]:
+) -> list[ConnectionPair]:
     connections = []
     if num_lanes == 0:
         return connections
@@ -590,17 +586,10 @@ def get_connection_pairs_for_profile(
             )
             if next_connection_end:
                 connections.append(
-                    ConnectionPair(
-                        a=next_connection_end,
-                        z=current_connection_end,
-                    )
+                    ConnectionPair(a=next_connection_end, z=current_connection_end)
                 )
             else:
-                connections.append(
-                    ConnectionPair(
-                        a=current_connection_end,
-                    )
-                )
+                connections.append(ConnectionPair(a=current_connection_end))
 
             # Check if next_connection_end is a retimer XPHY *_LINE type
             # If so, replace with corresponding *_SYSTEM
@@ -610,8 +599,7 @@ def get_connection_pairs_for_profile(
                 and CoreType(next_connection_end.chip.core_type).name.endswith("_LINE")
             ):
                 system_connection = find_corresponding_xphy_system_lane(
-                    next_connection_end,
-                    static_mapping,
+                    next_connection_end, static_mapping
                 )
                 if system_connection:
                     next_connection_end = system_connection
@@ -664,9 +652,7 @@ def get_pin_config(connection_end: ConnectionEnd) -> PinConfig:
     else:
         raise Exception("Don't understand chip type ", connection_end.chip.chip_type)
 
-    return PinConfig(
-        id=PinID(chip=pin_name, lane=connection_end.lane.logical_id),
-    )
+    return PinConfig(id=PinID(chip=pin_name, lane=connection_end.lane.logical_id))
 
 
 def _create_override_from_si_setting(
@@ -707,14 +693,14 @@ def _create_override_from_si_setting(
     )
 
 
-def _format_custom_collection_json(custom_collection: Dict[str, List[int]]) -> str:
+def _format_custom_collection_json(custom_collection: dict[str, list[int]]) -> str:
     return json.dumps(
         {
             "attributes": [
                 {
                     key: {
                         "sai_metadata": {
-                            "sai_attr_value_type": "SAI_ATTR_VALUE_TYPE_INT32_LIST",
+                            "sai_attr_value_type": "SAI_ATTR_VALUE_TYPE_INT32_LIST"
                         },
                         "value": value,
                     }
@@ -726,8 +712,8 @@ def _format_custom_collection_json(custom_collection: Dict[str, List[int]]) -> s
 
 
 def _aggregate_custom_collection_attributes(
-    custom_tx_collection: List[Dict[str, int]],
-    custom_rx_collection: List[Dict[str, int]],
+    custom_tx_collection: list[dict[str, int]],
+    custom_rx_collection: list[dict[str, int]],
 ) -> Optional[str]:
     tx_collection = defaultdict(list)
     for lane_collection in custom_tx_collection:
@@ -754,16 +740,15 @@ def _process_connection_with_si_settings(
     lane_speed: PortSpeed,
     port_id: Optional[int] = None,
 ) -> tuple[
-    List[PinConfig],
-    List[PlatformPortConfigOverride],
-    List[Dict[str, int]],
-    List[Dict[str, int]],
+    list[PinConfig],
+    list[PlatformPortConfigOverride],
+    list[dict[str, int]],
+    list[dict[str, int]],
 ]:
     """Generic connection processing that applies SI settings and handles overrides."""
     pin_config = get_pin_config(connection_end=connection)
     pin_connection = SiSettingPinConnection(
-        chip=connection.chip,
-        logical_lane_id=connection.lane.logical_id,
+        chip=connection.chip, logical_lane_id=connection.lane.logical_id
     )
     si_setting_and_factor_list = si_settings.get_factor_and_setting(
         pin_connection=pin_connection,
@@ -799,16 +784,15 @@ def _process_connection_with_si_settings(
 
         if si_setting_and_factor.factor is None:
             configured_pins.append(pin_conf)
-        elif si_setting_and_factor.factor.tcvr_override_setting:
-            if port_id is not None:
-                override = _create_override_from_si_setting(
-                    si_setting_and_factor,
-                    pin_conf,
-                    profile,
-                    port_id,
-                    connection.chip.chip_type,
-                )
-                overrides.append(override)
+        elif si_setting_and_factor.factor.tcvr_override_setting and port_id is not None:
+            override = _create_override_from_si_setting(
+                si_setting_and_factor,
+                pin_conf,
+                profile,
+                port_id,
+                connection.chip.chip_type,
+            )
+            overrides.append(override)
 
     # pyrefly: ignore [bad-return]
     return (
@@ -825,10 +809,7 @@ def _process_xphy_connection(
     profile: PortProfileID,
     lane_speed: PortSpeed,
 ) -> tuple[
-    List[PinConfig],
-    List[PinConfig],
-    List[Dict[str, int]],
-    List[Dict[str, int]],
+    list[PinConfig], list[PinConfig], list[dict[str, int]], list[dict[str, int]]
 ]:
     """Process XPHY connection and return (sys_pins, line_pins)."""
     configured_pins, _, custom_tx_collection_list, custom_rx_collection_list = (
@@ -840,10 +821,9 @@ def _process_xphy_connection(
     core_type_name = CoreType(connection.chip.core_type).name
     if core_type_name.endswith("_SYSTEM"):
         return configured_pins, [], custom_tx_collection_list, custom_rx_collection_list
-    elif core_type_name.endswith("_LINE"):
+    if core_type_name.endswith("_LINE"):
         return [], configured_pins, custom_tx_collection_list, custom_rx_collection_list
-    else:
-        return [], [], [], []
+    return [], [], [], []
 
 
 def _process_npu_connection(
@@ -853,10 +833,10 @@ def _process_npu_connection(
     lane_speed: PortSpeed,
     port_id: int,
 ) -> tuple[
-    List[PinConfig],
-    List[PlatformPortConfigOverride],
-    List[Dict[str, int]],
-    List[Dict[str, int]],
+    list[PinConfig],
+    list[PlatformPortConfigOverride],
+    list[dict[str, int]],
+    list[dict[str, int]],
 ]:
     """Process NPU connection and return (iphy_pins, overrides)."""
     return _process_connection_with_si_settings(
@@ -867,13 +847,13 @@ def _process_npu_connection(
 # Helper function that creates a PortPinConfig from the types that store
 # the parsed information from the CSVs
 def get_pin_data_from_connections(
-    connections: List[ConnectionPair],
+    connections: list[ConnectionPair],
     si_settings: SiSettings,
     profile: PortProfileID,
     lane_speed: PortSpeed,
     port_id: int,
     integrated_tcvr_mapping: Optional[Any] = None,
-) -> tuple[PortPinConfig, List[PlatformPortConfigOverride]]:
+) -> tuple[PortPinConfig, list[PlatformPortConfigOverride]]:
     port_pin_config_iphy = []
     port_pin_config_tcvr = []
     port_pin_config_xphy_sys = []
@@ -948,14 +928,11 @@ def get_pin_data_from_connections(
         laserSource=port_pin_config_laser_source or None,
     )
 
-    return (
-        port_pin_config_ret,
-        port_pin_config_overrides,
-    )
+    return (port_pin_config_ret, port_pin_config_overrides)
 
 
 def _find_corresponding_xphy_line_and_terminal(
-    xphy_sys_connection: ConnectionEnd, connection_pairs: List[ConnectionPair]
+    xphy_sys_connection: ConnectionEnd, connection_pairs: list[ConnectionPair]
 ) -> tuple[Optional[ConnectionEnd], Optional[ConnectionEnd]]:
     """Find corresponding XPHY line and terminal connections for a XPHY system connection."""
     if not (xphy_sys_connection.chip and xphy_sys_connection.lane):
@@ -982,9 +959,12 @@ def _find_corresponding_xphy_line_and_terminal(
     terminal_connection = None
     for connection_pair in connection_pairs:
         if connection_pair.a == xphy_line_connection:
-            if connection_pair.z and connection_pair.z.chip:
-                if is_terminal_chip(connection_pair.z.chip.chip_type):
-                    terminal_connection = connection_pair.z
+            if (
+                connection_pair.z
+                and connection_pair.z.chip
+                and is_terminal_chip(connection_pair.z.chip.chip_type)
+            ):
+                terminal_connection = connection_pair.z
             break
 
     return xphy_line_connection, terminal_connection
@@ -996,30 +976,19 @@ def _create_xphy_junction(
     terminal_connection: ConnectionEnd,
 ) -> Pin:
     """Create XPHY junction pin structure."""
-    from neteng.fboss.phy.phy.thrift_types import PinJunction
-
     xphy_sys_pin_name = get_xphy_chip_name(xphy_sys_connection.chip)
     xphy_line_pin_name = get_xphy_chip_name(xphy_line_connection.chip)
     terminal_pin_name = get_terminal_chip_name(terminal_connection.chip)
 
     line_connection = PinConnection(
-        a=PinID(
-            chip=xphy_line_pin_name,
-            lane=xphy_line_connection.lane.logical_id,
-        ),
+        a=PinID(chip=xphy_line_pin_name, lane=xphy_line_connection.lane.logical_id),
         z=Pin(
-            end=PinID(
-                chip=terminal_pin_name,
-                lane=terminal_connection.lane.logical_id,
-            )
+            end=PinID(chip=terminal_pin_name, lane=terminal_connection.lane.logical_id)
         ),
     )
 
     junction = PinJunction(
-        system=PinID(
-            chip=xphy_sys_pin_name,
-            lane=xphy_sys_connection.lane.logical_id,
-        ),
+        system=PinID(chip=xphy_sys_pin_name, lane=xphy_sys_connection.lane.logical_id),
         line=[line_connection],
     )
 
@@ -1034,7 +1003,7 @@ def _is_xphy_system_core_type(core_type: CoreType) -> bool:
 
 # Helper function that creates a list of PinConnections that go into platform mapping
 # given the list of ConnectionPairs (how the CSV information is stored internally)
-def get_mapping_pins(connection_pairs: List[ConnectionPair]) -> List[PinConnection]:
+def get_mapping_pins(connection_pairs: list[ConnectionPair]) -> list[PinConnection]:
     pin_connections = []
 
     for connection in connection_pairs:
@@ -1105,8 +1074,7 @@ def get_mapping_pins(connection_pairs: List[ConnectionPair]) -> List[PinConnecti
                     terminal_pin_name = get_terminal_chip_name(connection_z.chip)
                     z_pin = Pin(
                         end=PinID(
-                            chip=terminal_pin_name,
-                            lane=connection_z.lane.logical_id,
+                            chip=terminal_pin_name, lane=connection_z.lane.logical_id
                         )
                     )
                 else:
@@ -1121,7 +1089,7 @@ def get_mapping_pins(connection_pairs: List[ConnectionPair]) -> List[PinConnecti
 
 def transmitter_tech_from_profile(
     profile: PortProfileID,
-) -> List[TransmitterTechnology]:
+) -> list[TransmitterTechnology]:
     if profile in [
         PortProfileID.PROFILE_53POINT125G_1_PAM4_RS545_OPTICAL,
         PortProfileID.PROFILE_200G_2_PAM4_RS544X2N_OPTICAL,
@@ -1178,7 +1146,8 @@ def transmitter_tech_from_profile(
     raise Exception("Can't figure out transmitter tech for profile ", profile)
 
 
-def fec_from_profile(profile: PortProfileID) -> FecMode:
+# TODO(T305249443): remove this noqa once the internal and OSS linters are aligned
+def fec_from_profile(profile: PortProfileID) -> FecMode:  # noqa: PLR0911
     # NOFEC profiles
     if profile in [
         PortProfileID.PROFILE_10G_1_NRZ_NOFEC,
@@ -1278,8 +1247,8 @@ def fec_from_profile(profile: PortProfileID) -> FecMode:
 
 
 def get_unique_connection_pairs(
-    connection_pairs: List[ConnectionPair],
-) -> List[ConnectionPair]:
+    connection_pairs: list[ConnectionPair],
+) -> list[ConnectionPair]:
     connection_pair_strs = set()
     unique_connection_pairs = []
 
