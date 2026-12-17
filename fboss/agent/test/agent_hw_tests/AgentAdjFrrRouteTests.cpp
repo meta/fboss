@@ -332,6 +332,30 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
     throw FbossError("unhandled traffic type");
   }
 
+  uint64_t sprayAclPackets() const {
+    return utility::getAclInOutPackets(
+        getSw(), utility::kFlowletAclCounterName);
+  }
+
+  uint64_t cancelAclPackets() const {
+    return utility::getAclInOutPackets(getSw(), kEcmpHashCancelCounterName);
+  }
+
+  // Spray and cancel ACL counts once neither changes across a stats update.
+  std::pair<uint64_t, uint64_t> settledAclPackets(PortID statsPort) {
+    std::pair<uint64_t, uint64_t> previous{
+        sprayAclPackets(), cancelAclPackets()};
+    WITH_RETRIES({
+      getNextUpdatedPortStats(statsPort);
+      const std::pair<uint64_t, uint64_t> current{
+          sprayAclPackets(), cancelAclPackets()};
+      const bool settled = current == previous;
+      previous = current;
+      EXPECT_EVENTUALLY_TRUE(settled);
+    });
+    return previous;
+  }
+
   // Audits the whole group after one burst. Every packet has to leave the box
   // on some member. When the ingress port is itself a member it is in PHY
   // loopback, so its own counter includes the injected copies and they are
@@ -346,16 +370,14 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
       const char* description,
       std::optional<bool> expectIngressForwards = std::nullopt) {
     const auto state = getProgrammedState();
-    const auto beforeStats = getLatestPortStats(groupPorts);
-    // Declared outside the retry loop so the settled value survives it.
-    int64_t ingressForwarded{0};
     // Which ACL claimed the burst is what decides whether the backup group
     // sprays or hashes, so prove it rather than assuming the L4 port did it.
     const bool sprayEligible = traffic == TrafficType::RoceSpray;
-    const auto flowletAclBefore =
-        utility::getAclInOutPackets(getSw(), utility::kFlowletAclCounterName);
-    const auto cancelAclBefore =
-        utility::getAclInOutPackets(getSw(), kEcmpHashCancelCounterName);
+    const auto [flowletAclBefore, cancelAclBefore] =
+        settledAclPackets(injectionPort);
+    const auto beforeStats = getLatestPortStats(groupPorts);
+    // Declared outside the retry loop so the settled value survives it.
+    int64_t ingressForwarded{0};
 
     const int packetCount = pumpPhaseTraffic(injectionPort, traffic);
 
@@ -394,10 +416,8 @@ class AgentAdjFrrRouteTest : public AgentHwTest {
       // Assert both directions on both counters: a burst has to be claimed by
       // exactly one ACL, so checking only that the other did not move would
       // leave "matched nothing at all" indistinguishable from a correct run.
-      const auto flowletAclAfter =
-          utility::getAclInOutPackets(getSw(), utility::kFlowletAclCounterName);
-      const auto cancelAclAfter =
-          utility::getAclInOutPackets(getSw(), kEcmpHashCancelCounterName);
+      const auto flowletAclAfter = sprayAclPackets();
+      const auto cancelAclAfter = cancelAclPackets();
       if (sprayEligible) {
         EXPECT_EVENTUALLY_GE(flowletAclAfter, flowletAclBefore + packetCount);
         EXPECT_EVENTUALLY_EQ(cancelAclAfter, cancelAclBefore);
@@ -1215,15 +1235,6 @@ class AgentAdjFrrRouteSprayTest : public AgentAdjFrrRouteTest {
     return features;
   }
 
-  uint64_t sprayAclPackets() const {
-    return utility::getAclInOutPackets(
-        getSw(), utility::kFlowletAclCounterName);
-  }
-
-  uint64_t cancelAclPackets() const {
-    return utility::getAclInOutPackets(getSw(), kEcmpHashCancelCounterName);
-  }
-
   // Ports that forwarded at least one packet, and the sole active port when
   // there is exactly one.
   static std::pair<size_t, std::optional<PortID>> activeEgressPorts(
@@ -1257,8 +1268,8 @@ class AgentAdjFrrRouteSprayTest : public AgentAdjFrrRouteTest {
       std::optional<PortID> expectedSingleEgressPort,
       const char* phaseDescription) {
     CHECK(!nextHopPorts.empty());
-    const auto sprayAclBefore = sprayAclPackets();
-    const auto cancelAclBefore = cancelAclPackets();
+    const auto [sprayAclBefore, cancelAclBefore] =
+        settledAclPackets(injectionPort);
     const auto beforePortStats = getLatestPortStats(nextHopPorts);
 
     pumpRoceTraffic(
