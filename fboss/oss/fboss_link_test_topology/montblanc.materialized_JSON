@@ -300,16 +300,6 @@
             "profileID": 45,
             "hasTransceiver": true
         },
-        "eth1/56/1": {
-            "neighbor": "eth1/57/1",
-            "profileID": 50,
-            "hasTransceiver": true
-        },
-        "eth1/57/1": {
-            "neighbor": "eth1/56/1",
-            "profileID": 50,
-            "hasTransceiver": true
-        },
         "eth1/58/1": {
             "neighbor": "eth1/59/1",
             "profileID": 38,
