@@ -347,6 +347,7 @@ target_link_libraries(multi_switch_agent_hw_test
 add_library(agent_scale_test_src
   fboss/agent/test/agent_hw_tests/AgentAclScaleTests.cpp
   fboss/agent/test/agent_hw_tests/AgentEcmpScaleTests.cpp
+  fboss/agent/test/agent_hw_tests/AgentVrfScaleTests.cpp
 )
 
 add_sai_sdk_dependencies(agent_scale_test_src)

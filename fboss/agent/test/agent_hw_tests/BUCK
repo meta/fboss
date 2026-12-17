@@ -538,6 +538,7 @@ cpp_library(
         "AgentRouteScaleTests.cpp",
         "AgentVoqSwitchEcmpCompressionTests.cpp",
         "AgentVoqSwitchScaleTests.cpp",
+        "AgentVrfScaleTests.cpp",
         "facebook/AgentAccessPolicyAclStressTests.cpp",
     ],
     headers = [
@@ -548,6 +549,7 @@ cpp_library(
     ],
     link_whole = True,
     deps = [
+        "fbsource//xplat/folly/logging:logging",
         "//fboss/agent:ecmp_resource_manager",
         "//fboss/agent/hw:hardware_stats-cpp2-types",
         "//fboss/agent/test:production_features-cpp2-types",
