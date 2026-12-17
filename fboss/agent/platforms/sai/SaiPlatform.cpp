@@ -301,6 +301,9 @@ void SaiPlatform::initSaiProfileValues() {
     kSaiProfileValues.insert(
         std::make_pair("SAI_CUSTOM_KERNEL_BDE_NAME", "linux_ngbde"));
   }
+  if (getAsic()->getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWK5) {
+    kSaiProfileValues.emplace("SAI_NHG_HIERARCHICAL_NEXTHOP", "false");
+  }
   kSaiProfileValues.insert(
       std::make_pair(SAI_KEY_INIT_CONFIG_FILE, getHwConfigDumpFile()));
   kSaiProfileValues.insert(
