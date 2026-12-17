@@ -269,11 +269,16 @@ int resolvePbrNextHops(
 void addOrUpdateNamedNhgs(
     AgentEnsemble& ensemble,
     const std::vector<std::pair<std::string, RouteNextHopSet>>& groups) {
+  std::map<std::string, std::string> namedNhgToCounterName;
+  for (const auto& [name, _nhops] : groups) {
+    namedNhgToCounterName[name] = name + "_cnt";
+  }
   ensemble.getSw()->getRib()->addOrUpdateNamedNextHopGroups(
       ensemble.getSw()->getScopeResolver(),
       groups,
       createRibToSwitchStateFunction(),
-      ensemble.getSw());
+      ensemble.getSw(),
+      namedNhgToCounterName);
 }
 
 void programPbrPolicies(

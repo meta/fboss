@@ -4657,6 +4657,7 @@ NextHopGroup makeGroup(
     const std::vector<std::string>& nhopIps) {
   NextHopGroup group;
   group.name() = name;
+  group.counterName() = "site_cnt";
   std::vector<NextHopThrift> nhops;
   nhops.reserve(nhopIps.size());
   for (const auto& ip : nhopIps) {
@@ -5926,6 +5927,7 @@ TEST_F(NamedNextHopGroupThriftTest, pbrEntryMatchesRouteOfWeightedGroup) {
   nhop2.weight() = 4;
   NextHopGroup teGroup;
   teGroup.name() = "teGroup";
+  teGroup.counterName() = "teGroup_cnt";
   teGroup.nexthops() = {nhop1, nhop2};
   auto groups = std::make_unique<std::vector<NextHopGroup>>();
   groups->push_back(std::move(teGroup));

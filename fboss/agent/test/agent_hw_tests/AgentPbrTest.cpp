@@ -213,6 +213,7 @@ class AgentPbrTest : public AgentHwTest {
     for (const auto& [name, nhops] : groups) {
       NextHopGroup group;
       group.name() = name;
+      group.counterName() = name + "_cnt";
       group.nexthops() = {};
       for (const auto& nhop : nhops) {
         group.nexthops()->push_back(nhop.toThrift());
@@ -228,6 +229,7 @@ class AgentPbrTest : public AgentHwTest {
       const std::vector<PortDescriptor>& ports) const {
     NextHopGroup group;
     group.name() = name;
+    group.counterName() = name + "_cnt";
     group.nexthops() = {};
     auto helper = ecmpHelper();
     for (const auto& port : ports) {

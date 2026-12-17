@@ -101,7 +101,8 @@ class PolicyRouteBindingTest : public ::testing::Test {
         scopeResolver(),
         {{name, nhops}},
         ribToSwitchStateUpdate,
-        &switchState_);
+        &switchState_,
+        {{name, name + "_cnt"}});
   }
 
   void addRoute(
@@ -221,7 +222,7 @@ class NamedNhgGroupCounterTest : public PolicyRouteBindingTest {
          {silver, silverNhops}},
         ribToSwitchStateUpdate,
         &switchState_,
-        {{silver, site + "_silver_cnt"}});
+        {{gold, site + "_gold_cnt"}, {silver, site + "_silver_cnt"}});
     ClassBasedPolicy policy;
     policy.name() = rb;
     policy.defaultNexthopGroup() = gold;

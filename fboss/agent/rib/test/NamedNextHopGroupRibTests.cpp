@@ -1098,11 +1098,16 @@ class NormalizedNamedNhgIdTest : public ::testing::Test {
 
   void addOrUpdateGroups(
       const std::vector<std::pair<std::string, RouteNextHopSet>>& groups) {
+    std::map<std::string, std::string> namedNhgToCounterName;
+    for (const auto& [name, _nhops] : groups) {
+      namedNhgToCounterName[name] = name + "_cnt";
+    }
     rib_.addOrUpdateNamedNextHopGroups(
         normalizedIdScopeResolver(),
         groups,
         ribToSwitchStateUpdate,
-        &switchState_);
+        &switchState_,
+        namedNhgToCounterName);
   }
 
   // Only a policy gives a named group a normalized id.
