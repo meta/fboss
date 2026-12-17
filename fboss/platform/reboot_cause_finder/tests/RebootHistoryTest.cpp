@@ -3,12 +3,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 
+#include <fmt/format.h>
 #include <folly/FileUtil.h>
 #include <folly/testing/TestUtil.h>
 #include <gtest/gtest.h>
@@ -263,11 +263,9 @@ TEST_F(RebootHistoryTest, UnreadableDirectoryReportsAWarning) {
 
 TEST_F(RebootHistoryTest, CapsRecordCountAndReportsTheRest) {
   for (int i = 0; i < 70; ++i) {
-    char name[64];
-    snprintf(name, sizeof(name), "reboot-cause-%03d.json", i);
-    char id[16];
-    snprintf(id, sizeof(id), "%03d", i);
-    write(path(name), makeRecord(id, (1000 + i) * 1000));
+    write(
+        path(fmt::format("reboot-cause-{:03}.json", i)),
+        makeRecord(fmt::format("{:03}", i), (1000 + i) * 1000));
   }
   auto response = call();
   EXPECT_EQ(response.records.size(), 64);
