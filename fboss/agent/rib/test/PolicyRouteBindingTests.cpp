@@ -257,6 +257,37 @@ class NamedNhgGroupCounterTest : public PolicyRouteBindingTest {
         &switchState_);
   }
 
+  void delRoute(const std::string& prefix) {
+    auto network = folly::IPAddress::createNetwork(prefix);
+    IpPrefix ipPrefix;
+    ipPrefix.ip() = facebook::network::toBinaryAddress(network.first);
+    ipPrefix.prefixLength() = network.second;
+    rib_.update(
+        scopeResolver(),
+        kRid,
+        ClientID::BGPD,
+        AdminDistance::EBGP,
+        std::vector<UnicastRoute>{},
+        std::vector<IpPrefix>{ipPrefix},
+        false,
+        "delete route",
+        ribToSwitchStateUpdate,
+        &switchState_);
+  }
+
+  bool isIndexed(const std::string& prefix) const {
+    const NextHopIDManager::RoutePrefixKey key{
+        kRid, folly::IPAddress::createNetwork(prefix)};
+    auto manager = rib_.getNextHopIDManagerCopy();
+    for (const auto& [_group, routes] :
+         manager->getNormalizedIdToDefaultNamedNhgRoutes()) {
+      if (routes.contains(key)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   NextHopSetID group(const std::string& prefix) const {
     auto route = findRoute<folly::IPAddressV6>(
         kRid, folly::IPAddress::createNetwork(prefix), switchState_);
@@ -505,6 +536,39 @@ TEST_F(NamedNhgGroupCounterTest, groupCountersFollowTheSitesBehindIt) {
       manager->getCounterWeightsForGroup(
           group("3001::/64"), ForwardingClass::CLASS_2),
       bothWeights);
+}
+
+TEST_F(NamedNhgGroupCounterTest, groupsFollowRouteChangesAndWarmBoot) {
+  addBgpRoute("2001::/64", {"fd00::11", "fd00::12"});
+  addBgpRoute("3001::/64", {"fd00::12", "fd00::22"});
+
+  // 1. Re-announcing a prefix via other RBs moves it to their group.
+  const auto siteXGroup = group("2001::/64");
+  addBgpRoute("2001::/64", {"fd00::11", "fd00::21"});
+  auto manager = rib_.getNextHopIDManagerCopy();
+  EXPECT_EQ(manager->getDefaultNamedNhgsForGroup(siteXGroup), std::nullopt);
+  const std::set<std::string> movedNhgs{"X1_gold", "Z1_gold"};
+  EXPECT_EQ(
+      manager->getDefaultNamedNhgsForGroup(group("2001::/64")), movedNhgs);
+
+  // 2. Warm boot rebuilds the same groups from switch state.
+  NextHopIDManager rebooted;
+  rebooted.reconstructFromSwitchStateMaps(
+      switchState_->getFibsInfoMap(), nullptr, nullptr, nullptr);
+  EXPECT_EQ(
+      rebooted.getNormalizedIdToDefaultNamedNhgRoutes(),
+      manager->getNormalizedIdToDefaultNamedNhgRoutes());
+
+  // 3. A prefix whose loopbacks are all withdrawn leaves the index.
+  ASSERT_TRUE(isIndexed("2001::/64"));
+  delRoute("fd00::11/128");
+  delRoute("fd00::21/128");
+  EXPECT_FALSE(isIndexed("2001::/64"));
+
+  // 4. A deleted prefix leaves the index.
+  ASSERT_TRUE(isIndexed("3001::/64"));
+  delRoute("3001::/64");
+  EXPECT_FALSE(isIndexed("3001::/64"));
 }
 
 } // namespace facebook::fboss
