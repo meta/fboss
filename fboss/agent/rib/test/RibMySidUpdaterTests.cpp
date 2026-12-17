@@ -132,7 +132,11 @@ TEST_F(RibMySidUpdaterTest, noUnresolvedId_entrySkipped) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   EXPECT_FALSE(mySidTable_.at(key)->getResolvedNextHopsId().has_value());
@@ -149,7 +153,11 @@ TEST_F(RibMySidUpdaterTest, nhopWithIntfId_resolvedSetIdAllocated) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto resolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -170,7 +178,11 @@ TEST_F(RibMySidUpdaterTest, nhopRefCountBumped_afterResolvingNhopWithIntfId) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto resolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -204,7 +216,11 @@ TEST_F(RibMySidUpdaterTest, gatewayNhopMatchingV6Route_resolvedSetIdAllocated) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto resolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -262,7 +278,11 @@ TEST_F(RibMySidUpdaterTest, nextHopSetIdsChangeOnlyWhenResolvedNextHopsChange) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto initialPrimaryResolvedId =
@@ -348,7 +368,11 @@ TEST_F(RibMySidUpdaterTest, gatewayNhopNoRouteMatch_noResolvedSetId) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   EXPECT_FALSE(mySidTable_.at(key)->getResolvedNextHopsId().has_value());
@@ -384,7 +408,11 @@ TEST_F(
 
   // First resolve: allocates resolvedId pointing to routeNhops1.
   RibMySidUpdater updater1(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater1.resolve();
 
   const auto firstResolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -396,7 +424,11 @@ TEST_F(
 
   // Second resolve: old resolvedId decremented, new one allocated.
   RibMySidUpdater updater2(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater2.resolve();
 
   const auto secondResolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -441,7 +473,11 @@ TEST_F(
   mySidTable_[key2] = mySid2;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto id1 = mySidTable_.at(key1)->getResolvedNextHopsId();
@@ -478,7 +514,11 @@ TEST_F(RibMySidUpdaterTest, resolveFiltered_onlyMatchingEntryResolved) {
       {folly::IPAddress("fc00:100::1"), 48}};
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve(filter);
 
   EXPECT_TRUE(mySidTable_.at(key1)->getResolvedNextHopsId().has_value());
@@ -495,7 +535,11 @@ TEST_F(RibMySidUpdaterTest, resolveFiltered_cidrNotInTable_skipped) {
       {folly::IPAddress("fc00:999::1"), 48}};
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve(filter);
 
   EXPECT_FALSE(mySidTable_.at(key)->getResolvedNextHopsId().has_value());
@@ -510,7 +554,11 @@ TEST_F(RibMySidUpdaterTest, resolveFiltered_entryWithNoUnresolvedId_skipped) {
       {folly::IPAddress("fc00:100::1"), 48}};
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve(filter);
 
   EXPECT_FALSE(mySidTable_.at(key)->getResolvedNextHopsId().has_value());
@@ -539,7 +587,11 @@ TEST_F(
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto resolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -621,7 +673,11 @@ TEST_F(
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const std::set<std::pair<folly::IPAddress, InterfaceID>> expectedNextHops{
@@ -675,7 +731,8 @@ TEST_F(
       {{&v4Routes_, &v6Routes_}, {&v4Routes2, &v6Routes2}},
       &manager(),
       &mySidTable_,
-      kEcmpWidth);
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto resolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -712,7 +769,8 @@ TEST_F(RibMySidUpdaterTest, multiVrf_nhopMatchInFirstVrf_firstVrfWins) {
       {{&v4Routes_, &v6Routes_}, {&v4Routes2, &v6Routes2}},
       &manager(),
       &mySidTable_,
-      kEcmpWidth);
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   const auto resolvedId = mySidTable_.at(key)->getResolvedNextHopsId();
@@ -732,7 +790,11 @@ TEST_F(RibMySidUpdaterTest, resolve_publishesEntryWithNoUnresolvedId) {
   mySidTable_[key] = makeMySid("fc00:100::1", 48); // no unresolvedId
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   EXPECT_TRUE(mySidTable_.at(key)->isPublished());
@@ -749,7 +811,11 @@ TEST_F(RibMySidUpdaterTest, resolve_publishesEntryAfterResolvingNhops) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   EXPECT_TRUE(mySidTable_.at(key)->isPublished());
@@ -768,7 +834,11 @@ TEST_F(RibMySidUpdaterTest, resolve_publishesEntryWhenNhopCantBeResolved) {
   mySidTable_[key] = mySid;
 
   RibMySidUpdater updater(
-      {{&v4Routes_, &v6Routes_}}, &manager(), &mySidTable_, kEcmpWidth);
+      {{&v4Routes_, &v6Routes_}},
+      &manager(),
+      &mySidTable_,
+      kEcmpWidth,
+      nullptr);
   updater.resolve();
 
   EXPECT_FALSE(mySidTable_.at(key)->getResolvedNextHopsId().has_value());

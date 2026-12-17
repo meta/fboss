@@ -15,6 +15,7 @@ namespace facebook::fboss {
 
 class NextHopIDManager;
 class MySid;
+class MultiSwitchFibInfoMap;
 
 /**
  * RibMySidUpdater resolves the next hops for MySid entries in the MySidTable.
@@ -37,7 +38,8 @@ class RibMySidUpdater {
       const VrfRouteTables& routeTables,
       NextHopIDManager* nextHopIDManager,
       MySidTable* mySidTable,
-      uint32_t ecmpWidth);
+      uint32_t ecmpWidth,
+      const MultiSwitchFibInfoMap* overrideFibsInfoMap);
 
   void resolve();
   void resolve(const std::set<folly::CIDRNetwork>& mySidsToResolve);
@@ -55,6 +57,7 @@ class RibMySidUpdater {
   NextHopIDManager* nextHopIDManager_{nullptr};
   MySidTable* mySidTable_{nullptr};
   uint32_t ecmpWidth_;
+  const MultiSwitchFibInfoMap* overrideFibsInfoMap_{nullptr};
 };
 
 } // namespace facebook::fboss

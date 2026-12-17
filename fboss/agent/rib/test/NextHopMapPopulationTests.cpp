@@ -1123,7 +1123,8 @@ TEST_F(NextHopMapPopulationTest, getNormalizedNextHopsFromRibOverrideAware) {
   for (bool flag : {false, true}) {
     FLAGS_resolve_nexthops_from_id = flag;
     EXPECT_EQ(
-        getNormalizedNextHopsFromRib(manager.get(), overrideEntry, ecmpWidth),
+        getNormalizedNextHopsFromRib(
+            manager.get(), overrideEntry, ecmpWidth, nullptr),
         overrideEntry.normalizedNextHops(ecmpWidth));
   }
   FLAGS_resolve_nexthops_from_id = false;
@@ -1138,7 +1139,8 @@ TEST_F(NextHopMapPopulationTest, getNormalizedNextHopsFromRibOverrideAware) {
   RouteNextHopEntry plainEntry(overrideNhops, DISTANCE);
   ASSERT_FALSE(plainEntry.getOverrideNextHops().has_value());
   EXPECT_EQ(
-      getNormalizedNextHopsFromRib(manager.get(), plainEntry, ecmpWidth),
+      getNormalizedNextHopsFromRib(
+          manager.get(), plainEntry, ecmpWidth, nullptr),
       getNonOverrideNormalizedNextHopsFromRib(
           manager.get(), plainEntry, ecmpWidth));
 }
@@ -1165,7 +1167,7 @@ TEST_F(NextHopMapPopulationTest, getNormalizedNextHopsFromRibUsesRibWidth) {
   // Must normalize to the RIB width (collapsing to one nexthop), not to
   // FLAGS_ecmp_width (64 would keep both).
   auto result = getNormalizedNextHopsFromRib(
-      manager.get(), entry, sw_->getRib()->getEcmpWidth());
+      manager.get(), entry, sw_->getRib()->getEcmpWidth(), nullptr);
   EXPECT_EQ(
       result, RouteNextHopEntry::normalizeNextHops(nhops, kNarrowEcmpWidth));
   EXPECT_NE(result, RouteNextHopEntry::normalizeNextHops(nhops));

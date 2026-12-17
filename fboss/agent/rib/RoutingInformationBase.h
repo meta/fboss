@@ -441,6 +441,9 @@ class RibRouteTables {
     // VRFs of the interfaces that are not in VRF 0. Interface-scoped next
     // hops of client routes resolve only through interfaces of their VRF.
     InterfaceToVrf interfaceVrfs;
+    // FibInfos of the state ECMP overrides were last synced from, to resolve
+    // the RIB routes' override NextHopSetIDs.
+    std::shared_ptr<MultiSwitchFibInfoMap> overrideFibsInfoMap;
   };
 
   static RouterIDAndClientToRoutes getRoutesForNamedNhgs(
@@ -951,7 +954,8 @@ RouteNextHopSet getNonOverrideNormalizedNextHopsFromRib(
 RouteNextHopSet getNormalizedNextHopsFromRib(
     const NextHopIDManager* manager,
     const RouteNextHopEntry& entry,
-    uint32_t ecmpWidth);
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap);
 
 // Resolve a next-hop set against the RIB the same way route resolution
 // resolves a route's next hops: each member is dereferenced to the
@@ -963,7 +967,8 @@ RouteNextHopSet resolveNextHopSetFromRib(
     const VrfRouteTables& routeTables,
     const NextHopIDManager* manager,
     const RouteNextHopSet& nhops,
-    uint32_t ecmpWidth);
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap);
 
 // Resolve each named group's next hops against the RIB and point the policies
 // referencing it at the normalized set id for the result. A name with no such
@@ -972,11 +977,13 @@ void resolveNamedNhgs(
     const VrfRouteTables& routeTables,
     NextHopIDManager* manager,
     const std::set<std::string>& names,
-    uint32_t ecmpWidth);
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap);
 
 void resolveNamedNhgs(
     const VrfRouteTables& routeTables,
     NextHopIDManager* manager,
-    uint32_t ecmpWidth);
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap);
 
 } // namespace facebook::fboss

@@ -409,7 +409,8 @@ RouteNextHopSet resolveNhopFromRib(
     const VrfRouteTables& routeTables,
     const NextHopIDManager* manager,
     const NextHop& nh,
-    uint32_t ecmpWidth) {
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap) {
   if (nh.intfID().has_value()) {
     return {nh};
   }
@@ -431,7 +432,7 @@ RouteNextHopSet resolveNhopFromRib(
     }
 
     const auto fwdNhops = getNormalizedNextHopsFromRib(
-        manager, route->getForwardInfo(), ecmpWidth);
+        manager, route->getForwardInfo(), ecmpWidth, overrideFibsInfoMap);
     // Only MySid and policy next hop group next hops resolve here, and they
     // need an egress interface in this level. Next hops resolved in the next
     // level have none; unicast routes resolve through them in RibRouteUpdater.
@@ -607,12 +608,16 @@ void RibRouteTables::resolveMySidsAndNamedNhgs(
             routeTables,
             nhIdManager,
             &lockedRouteTables->mySidTable,
-            lockedRouteTables->ecmpWidth);
+            lockedRouteTables->ecmpWidth,
+            lockedRouteTables->overrideFibsInfoMap.get());
         mySidUpdater.resolve();
       }
       if (hasPolicies) {
         resolveNamedNhgs(
-            routeTables, nhIdManager, lockedRouteTables->ecmpWidth);
+            routeTables,
+            nhIdManager,
+            lockedRouteTables->ecmpWidth,
+            lockedRouteTables->overrideFibsInfoMap.get());
       }
     }
   }
@@ -663,7 +668,8 @@ void RibRouteTables::updateRibMySids(const RibUpdateFn& updateRibFn) {
       routeTables,
       &lockedRouteTables->mySidTable,
       lockedRouteTables->nextHopIDManager.get(),
-      lockedRouteTables->ecmpWidth);
+      lockedRouteTables->ecmpWidth,
+      lockedRouteTables->overrideFibsInfoMap.get());
 }
 
 void RibRouteTables::reconfigure(
@@ -1380,6 +1386,8 @@ void RibRouteTables::updateFib(
         XLOG(FATAL) << " RIB Rollback failed, aborting program";
       };
       auto lockedRouteTables = synchronizedRouteTables_.wlock();
+      lockedRouteTables->overrideFibsInfoMap =
+          hwUpdateError.appliedState->getFibsInfoMap();
       for (const auto& vrfUpdate : vrfUpdates) {
         if (vrfUpdate.added) {
           // Its caller removes its table
@@ -1563,9 +1571,10 @@ void RibRouteTables::updateEcmpOverrides(
       [&rid2prefix2SwitchingMode](RouterID /*rid*/, const auto& /*oldRoute*/) {
       });
 
-  // All VRFs' overrides change under one lock, so a reader never sees a
-  // partial update.
+  // The override map and the routes' override ids change under one lock, so
+  // a reader never resolves an old id against the new map.
   auto lockedRouteTables = synchronizedRouteTables_.wlock();
+  lockedRouteTables->overrideFibsInfoMap = delta.newState()->getFibsInfoMap();
   auto routeTableOf = [&lockedRouteTables](RouterID vrf) -> VrfRouteTable& {
     auto it = lockedRouteTables->routerIDToRouteTable.find(vrf);
     if (it == lockedRouteTables->routerIDToRouteTable.end()) {
@@ -2479,7 +2488,8 @@ void RibRouteTables::updateMySidFrrProtection(
   updateRibMySids([&](const RibMySidUpdater::VrfRouteTables& routeTables,
                       MySidTable* mySidTable,
                       NextHopIDManager* nextHopIDManager,
-                      uint32_t ecmpWidth) {
+                      uint32_t ecmpWidth,
+                      const MultiSwitchFibInfoMap* overrideFibsInfoMap) {
     if (!nextHopIDManager) {
       throw FbossError("NextHopIDManager not initialized");
     }
@@ -2539,7 +2549,11 @@ void RibRouteTables::updateMySidFrrProtection(
     }
     if (!mySidsToResolve.empty()) {
       RibMySidUpdater updater(
-          routeTables, nextHopIDManager, mySidTable, ecmpWidth);
+          routeTables,
+          nextHopIDManager,
+          mySidTable,
+          ecmpWidth,
+          overrideFibsInfoMap);
       updater.resolve(mySidsToResolve);
     }
   });
@@ -2556,7 +2570,8 @@ void RibRouteTables::updateMySidsImpl(
   updateRibMySids([&](const RibMySidUpdater::VrfRouteTables& routeTables,
                       MySidTable* mySidTable,
                       NextHopIDManager* nextHopIDManager,
-                      uint32_t ecmpWidth) {
+                      uint32_t ecmpWidth,
+                      const MultiSwitchFibInfoMap* overrideFibsInfoMap) {
     auto toAddWithNextHops = toAdd;
     for (auto& entry : toAddWithNextHops) {
       if (!entry.nextHopGroupName.has_value()) {
@@ -2706,7 +2721,11 @@ void RibRouteTables::updateMySidsImpl(
     }
     if (nextHopIDManager && !addedPrefixes.empty()) {
       RibMySidUpdater updater(
-          routeTables, nextHopIDManager, mySidTable, ecmpWidth);
+          routeTables,
+          nextHopIDManager,
+          mySidTable,
+          ecmpWidth,
+          overrideFibsInfoMap);
       updater.resolve(addedPrefixes);
     }
   });
@@ -2927,7 +2946,8 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
           routeTables,
           nhIdManager,
           &lockedRouteTables->mySidTable,
-          lockedRouteTables->ecmpWidth);
+          lockedRouteTables->ecmpWidth,
+          lockedRouteTables->overrideFibsInfoMap.get());
       updater.resolve(mySidsToReresolve);
     }
     std::set<std::string> groupNames;
@@ -2935,7 +2955,11 @@ void RibRouteTables::addOrUpdateNamedNextHopGroups(
       groupNames.insert(name);
     }
     resolveNamedNhgs(
-        routeTables, nhIdManager, groupNames, lockedRouteTables->ecmpWidth);
+        routeTables,
+        nhIdManager,
+        groupNames,
+        lockedRouteTables->ecmpWidth,
+        lockedRouteTables->overrideFibsInfoMap.get());
   }
 
   reprogramRoutes(
@@ -3088,7 +3112,11 @@ void RibRouteTables::addOrUpdatePolicies(
     auto routeTables =
         makeVrfRouteTables(lockedRouteTables->routerIDToRouteTable);
     resolveNamedNhgs(
-        routeTables, nhIdManager, names, lockedRouteTables->ecmpWidth);
+        routeTables,
+        nhIdManager,
+        names,
+        lockedRouteTables->ecmpWidth,
+        lockedRouteTables->overrideFibsInfoMap.get());
   }
   reprogramRoutes(
       resolver,
@@ -3292,6 +3320,7 @@ void RibRouteTables::importFibs(
     const SynchronizedRouteTables::WLockedPtr& lockedRouteTables,
     const std::shared_ptr<MultiSwitchFibInfoMap>& multiSwitchfibsInfoMap,
     const std::shared_ptr<MultiLabelForwardingInformationBase>& labelFibs) {
+  lockedRouteTables->overrideFibsInfoMap = multiSwitchfibsInfoMap;
   auto importRoutes = [](const auto& fib, auto* addrToRoute) {
     for (const auto& iter : std::as_const(*fib)) {
       const auto& route = iter.second;
@@ -3568,7 +3597,8 @@ RouteNextHopSet getNonOverrideNormalizedNextHopsFromRib(
 RouteNextHopSet getNormalizedNextHopsFromRib(
     const NextHopIDManager* manager,
     const RouteNextHopEntry& entry,
-    uint32_t ecmpWidth) {
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* /* overrideFibsInfoMap */) {
   if (entry.getOverrideNextHops().has_value()) {
     // Override nexthops are inline for now;
     // normalizedNextHops() handles the override normalization path correctly.
@@ -3582,10 +3612,12 @@ RouteNextHopSet resolveNextHopSetFromRib(
     const VrfRouteTables& routeTables,
     const NextHopIDManager* manager,
     const RouteNextHopSet& nhops,
-    uint32_t ecmpWidth) {
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap) {
   RouteNextHopSet resolved;
   for (const auto& nh : nhops) {
-    auto nhResolved = resolveNhopFromRib(routeTables, manager, nh, ecmpWidth);
+    auto nhResolved = resolveNhopFromRib(
+        routeTables, manager, nh, ecmpWidth, overrideFibsInfoMap);
     resolved.insert(nhResolved.begin(), nhResolved.end());
   }
   return resolved;
@@ -3595,7 +3627,8 @@ void resolveNamedNhgs(
     const VrfRouteTables& routeTables,
     NextHopIDManager* manager,
     const std::set<std::string>& names,
-    uint32_t ecmpWidth) {
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap) {
   for (const auto& name : names) {
     auto nhops = manager->getNextHopsForName(name);
     if (!nhops.has_value()) {
@@ -3605,7 +3638,8 @@ void resolveNamedNhgs(
     }
     NextHopForwardInfos nhToFwds;
     for (const auto& nh : *nhops) {
-      if (auto fwd = resolveNhopFromRib(routeTables, manager, nh, ecmpWidth);
+      if (auto fwd = resolveNhopFromRib(
+              routeTables, manager, nh, ecmpWidth, overrideFibsInfoMap);
           !fwd.empty()) {
         nhToFwds.emplace(nh, std::move(fwd));
       }
@@ -3618,7 +3652,8 @@ void resolveNamedNhgs(
 void resolveNamedNhgs(
     const VrfRouteTables& routeTables,
     NextHopIDManager* manager,
-    uint32_t ecmpWidth) {
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap) {
   // Runs on every route update, so walk the policies rather than every named
   // group - only groups a policy names carry a normalized id.
   std::set<std::string> names;
@@ -3628,7 +3663,7 @@ void resolveNamedNhgs(
       names.insert(nhgName);
     }
   }
-  resolveNamedNhgs(routeTables, manager, names, ecmpWidth);
+  resolveNamedNhgs(routeTables, manager, names, ecmpWidth, overrideFibsInfoMap);
 }
 
 } // namespace facebook::fboss

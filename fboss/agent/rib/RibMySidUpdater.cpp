@@ -12,11 +12,13 @@ RibMySidUpdater::RibMySidUpdater(
     const VrfRouteTables& routeTables,
     NextHopIDManager* nextHopIDManager,
     MySidTable* mySidTable,
-    uint32_t ecmpWidth)
+    uint32_t ecmpWidth,
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap)
     : routeTables_{routeTables},
       nextHopIDManager_{nextHopIDManager},
       mySidTable_{mySidTable},
-      ecmpWidth_{ecmpWidth} {}
+      ecmpWidth_{ecmpWidth},
+      overrideFibsInfoMap_{overrideFibsInfoMap} {}
 
 void RibMySidUpdater::resolve() {
   for (auto& [prefix, mySid] : *mySidTable_) {
@@ -57,7 +59,11 @@ void RibMySidUpdater::resolveOneMySid(std::shared_ptr<MySid>& mySid) {
 RouteNextHopSet RibMySidUpdater::resolveNextHopSet(
     const RouteNextHopSet& unresolvedNhops) const {
   return resolveNextHopSetFromRib(
-      routeTables_, nextHopIDManager_, unresolvedNhops, ecmpWidth_);
+      routeTables_,
+      nextHopIDManager_,
+      unresolvedNhops,
+      ecmpWidth_,
+      overrideFibsInfoMap_);
 }
 
 void RibMySidUpdater::updateResolvedNextHopSetId(
