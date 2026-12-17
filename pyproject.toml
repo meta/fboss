@@ -1,0 +1,8 @@
+# Python formatting for fboss/, used by the ufmt pre-commit hook. Matches Meta's
+# internal formatter: ruff formatting with usort import sorting.
+
+[tool.ufmt]
+formatter = "ruff-api"
+
+[tool.usort]
+first_party_detection = false

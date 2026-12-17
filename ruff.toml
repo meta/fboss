@@ -1,58 +1,24 @@
-# Ruff configuration for all Python code in fboss/
-# This configuration aligns with Meta's internal Python standards
+# Ruff lint configuration for all Python code in fboss/.
+# The rules match Meta's internal Python lint, so code that lints clean
+# internally passes here and vice versa. Formatting and import sorting are done
+# by ufmt, configured in pyproject.toml.
 
-line-length = 88  # Black's default line length
+line-length = 88
 
 [lint]
-select = [
-    "E",   # pycodestyle errors
-    "F",   # pyflakes
-    "W",   # pycodestyle warnings
-    "I",   # isort - import sorting
-    "N",   # pep8-naming conventions
-    "UP",  # pyupgrade - modern Python idioms
-    "B",   # flake8-bugbear - likely bugs
-    "A",   # flake8-builtins - shadowing built-ins
-    "C4",  # flake8-comprehensions
-    "T10", # flake8-debugger - no debugger statements
-    "RET", # flake8-return - return statement issues
-    "SIM", # flake8-simplify
-    "ARG", # flake8-unused-arguments
-    "PL",  # pylint
-    "RUF", # ruff-specific rules
-]
-
+select = ["B", "E", "F", "W"]
 ignore = [
-    "E501",    # Line too long - handled by formatter
-    "B904",    # Allow raising exceptions without 'from' for cleaner error messages
-    "PLR0913", # Allow more than 5 arguments
-    "PLR2004", # Allow magic values in comparisons
-    "PLW0603", # Allow global statement usage
+    "B904",  # raise without from inside except
+    "B905",  # zip() without strict=
+    "E402",  # module level import not at top of file
+    "E501",  # line too long, handled by the formatter
+    "E701",  # multiple statements on one line (colon)
+    "E702",  # multiple statements on one line (semicolon)
+    "E703",  # statement ends with a semicolon
+    "F401",  # unused import, advisory only internally
+    "F722",  # syntax error in forward annotation
+    "W291",  # trailing whitespace, handled by trailing-whitespace
+    "W292",  # no newline at end of file, handled by end-of-file-fixer
+    "W293",  # whitespace on blank line
+    "W391",  # blank line at end of file
 ]
-
-[lint.per-file-ignores]
-# Tests may have unused mock arguments and use assert statements
-"**/tests/*.py" = ["ARG002", "S101"]
-"**/test_*.py" = ["ARG002", "S101"]
-"**/*_test.py" = ["ARG002", "S101"]
-# Scripts may use print statements
-"**/scripts/*.py" = ["T201"]
-"**/oss/scripts/**/*.py" = ["T201"]
-
-[lint.isort]
-known-first-party = ["fboss"]
-force-single-line = false
-combine-as-imports = true
-order-by-type = false
-# Match the formatter's skip-magic-trailing-comma so the isort rule does not
-# re-explode imports that the formatter collapses (keeps `I` and `[format]` in sync).
-split-on-trailing-comma = false
-
-[lint.pylint]
-max-args = 8
-
-[format]
-quote-style = "double"
-indent-style = "space"
-skip-magic-trailing-comma = true
-line-ending = "auto"

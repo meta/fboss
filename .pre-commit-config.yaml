@@ -35,13 +35,24 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.12.0
     hooks:
-      # Ruff linter for all Python files in fboss/
+      # Ruff linter for all Python files in fboss/, rules in ruff.toml
       - id: ruff-check
         files: ^fboss/
         args: [--fix]
-      # Ruff formatter for all Python files in fboss/
-      - id: ruff-format
+  # Python formatter and import sorter for all Python files in fboss/. Keep the
+  # versions in sync with Meta's internal formatter so both produce the same
+  # output.
+  - repo: https://github.com/omnilib/ufmt
+    rev: v2.9.1
+    hooks:
+      - id: ufmt
         files: ^fboss/
+        args: [format]
+        additional_dependencies:
+          - black==25.11.0
+          - ruff-api==0.2.1
+          - stdlibs==2025.10.28
+          - usort==1.1.0
   # TODO: Uncomment once existing violations are fixed (run
   # `fboss/oss/scripts/buck_cmake_dep_checker.py --check-files --check-sorted --from-commit HEAD~1`
   # to see what would be flagged on a given commit).
