@@ -2817,8 +2817,15 @@ void SaiSwitch::updatePmdInfo(
 
   std::map<int, phy::LaneStats> laneStats;
   std::map<int, phy::LaneState> laneStates;
-  auto eyeStatus =
-      managerTable_->portManager().getPortEyeValues(port->adapterKey());
+  std::vector<sai_port_lane_eye_values_t> eyeStatus;
+  try {
+    eyeStatus =
+        managerTable_->portManager().getPortEyeValues(port->adapterKey());
+  } catch (const SaiApiError& e) {
+    // e.g. Credo fails the eye read while a lane reports no speed
+    XLOG_EVERY_MS(ERR, 10000)
+        << "Failed to get eye values for port " << portID << ": " << e.what();
+  }
   // Collect eyeInfos for all lanes
   std::map<int, std::vector<phy::EyeInfo>> eyeInfos;
   for (int i = 0; i < eyeStatus.size(); i++) {
