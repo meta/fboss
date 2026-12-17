@@ -58,9 +58,6 @@
     }
   },
   "variants": {
-    "default": {},
-    "p1": {
-      "platform_mapping_name": "m4062nhp_p1"
-    }
+    "default": {}
   }
 }
