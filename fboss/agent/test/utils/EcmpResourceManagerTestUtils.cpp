@@ -664,13 +664,28 @@ void assertAllDeltaIdsResolvable(const std::vector<StateDelta>& deltas) {
 void assertRibFibEquivalence(
     const std::shared_ptr<SwitchState>& state,
     const RoutingInformationBase* rib) {
-  auto validateFib = [rib](const auto fib) {
+  auto validateFib = [rib, &state](const auto fib) {
     for (const auto& [_, route] : std::as_const(*fib)) {
       auto ribRoute = rib->longestMatch(route->prefix().network(), RouterID(0));
       ASSERT_NE(ribRoute, nullptr);
       // TODO - check why are the pointers different even though the
       // forwarding info matches. This is true with or w/o consolidator
       EXPECT_EQ(ribRoute->getForwardInfo(), route->getForwardInfo());
+      const auto& fwd = route->getForwardInfo();
+      if (!route->isResolved() ||
+          fwd.getAction() != RouteForwardAction::NEXTHOPS) {
+        continue;
+      }
+      // The RIB resolves a route's nexthops, overrides included, to what the
+      // switch programs.
+      auto ribNhops =
+          rib->getRouteAndNextHops(route->prefix().network(), RouterID(0));
+      ASSERT_TRUE(ribNhops.has_value()) << route->str();
+      if (ribNhops->first->prefix() != route->prefix()) {
+        continue;
+      }
+      EXPECT_EQ(ribNhops->second, getNormalizedNextHops(state, fwd))
+          << route->str();
     }
   };
 

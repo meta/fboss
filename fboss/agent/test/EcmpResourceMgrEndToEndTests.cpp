@@ -247,6 +247,7 @@ class EcmpResourceMgrEndToEndTest : public BaseEcmpResourceMgrMergeGroupsTest {
               .getOverrideNextHopSetID(),
           id)
           << route->str();
+      expectRibLookupMatchesState(sw, route);
     }
     EXPECT_GT(numMerged, 0);
     assertOverrideSetIdsConsistency(*sw->getEcmpResourceManager(), state);
@@ -288,6 +289,7 @@ class EcmpResourceMgrEndToEndTest : public BaseEcmpResourceMgrMergeGroupsTest {
           << route->str();
       EXPECT_EQ(ribFwd.getOverrideNextHopSetID(), fwd.getOverrideNextHopSetID())
           << route->str();
+      expectRibLookupMatchesState(sw, route);
     }
   }
 
@@ -340,6 +342,19 @@ class EcmpResourceMgrEndToEndTest : public BaseEcmpResourceMgrMergeGroupsTest {
     EXPECT_EQ(overrideIds, persistedOverrideIds);
     applyInitialConfig(newSw);
     expectStateAndRibConsistent(newSw);
+  }
+
+  // A normalized RIB lookup returns the nexthops the switch programs.
+  void expectRibLookupMatchesState(
+      SwSwitch* sw,
+      const std::shared_ptr<RouteV6>& route) {
+    auto ribNhops = sw->getRib()->getRouteAndNextHops(
+        route->prefix().network(), RouterID(0));
+    ASSERT_TRUE(ribNhops.has_value()) << route->str();
+    EXPECT_EQ(
+        ribNhops->second,
+        getNormalizedNextHops(sw->getState(), route->getForwardInfo()))
+        << route->str();
   }
 
   cfg::SwitchConfig wbCfg_;

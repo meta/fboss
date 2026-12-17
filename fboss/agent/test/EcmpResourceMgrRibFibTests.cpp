@@ -27,6 +27,9 @@
 #include <folly/IPAddress.h>
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <thread>
+
 namespace facebook::fboss {
 
 class EcmpResourceManagerRibFibTest : public ::testing::Test {
@@ -230,6 +233,165 @@ TEST_F(EcmpResourceManagerRibFibTest, ermReconstructsAfterNextHopCollapse) {
   auto erm = makeEcmpResourceManager(
       state, sw_->getHwAsicTable()->getL3Asics().front());
   EXPECT_NO_THROW(erm->reconstructFromSwitchState(state));
+}
+
+// A normalized RIB lookup of a route with ECMP overrides returns its override
+// nexthops. The inline override nexthops and the override NextHopSetID name
+// different nexthops so the test can tell which one is read.
+TEST_F(EcmpResourceManagerRibFibTest, ribLookupReturnsOverrideNextHops) {
+  const NextHopSetID overrideId(
+      nextHopIdTypeStart(NextHopIdType::OVERRIDE_SET));
+  auto state0 = sw_->getState();
+  std::shared_ptr<RouteV6> route;
+  for (const auto& [_, fibRoute] : std::as_const(*cfib(state0))) {
+    if (getNextHops(state0, fibRoute->getForwardInfo()).size() >= 2) {
+      route = fibRoute;
+      break;
+    }
+  }
+  ASSERT_NE(route, nullptr);
+  const auto nhops = getNextHops(state0, route->getForwardInfo());
+  const RouteNextHopSet inlineOverride{*nhops.begin()};
+  const RouteNextHopSet idOverride{*nhops.rbegin()};
+  std::optional<NextHopId> idOverrideMember;
+  for (const auto& [id, node] : std::as_const(
+           *state0->getFibsInfoMap()->cbegin()->second->getIdToNextHopMap())) {
+    if (util::fromThrift(node->toThrift(), true) == *idOverride.begin()) {
+      idOverrideMember = id;
+    }
+  }
+  ASSERT_TRUE(idOverrideMember.has_value());
+
+  auto state1 = state0->clone();
+  auto newRoute = route->clone();
+  RouteNextHopEntry fwd(route->getForwardInfo().toThrift());
+  fwd.setOverrideNextHops(inlineOverride);
+  fwd.setOverrideNextHopSetID(overrideId);
+  newRoute->setResolved(fwd);
+  fib(state1)->updateNode(newRoute);
+  auto overrideMap = std::make_shared<IdToNextHopIdSetMap>();
+  overrideMap->addNextHopIdSet(
+      static_cast<NextHopSetId>(overrideId), {*idOverrideMember});
+  for (const auto& [matcher, _] : std::as_const(*state0->getFibsInfoMap())) {
+    state1->getFibsInfoMap()
+        ->getNodeIf(matcher)
+        ->modify(&state1)
+        ->setOverrideIdToNextHopIdSetMap(overrideMap);
+  }
+  state1->publish();
+  // An empty RIB update whose fib delta carries the overrides.
+  sw_->getRib()->update(
+      sw_->getScopeResolver(),
+      RouterID(0),
+      ClientID::BGPD,
+      AdminDistance::EBGP,
+      std::vector<UnicastRoute>{},
+      std::vector<IpPrefix>{},
+      false,
+      "sync overrides",
+      [&](const SwitchIdScopeResolver*,
+          const std::vector<RibVrfFib>&,
+          const NextHopIDManager*,
+          const MySidTable&,
+          void*) { return StateDelta(state0, state1); },
+      nullptr);
+
+  const auto& expected =
+      FLAGS_resolve_nexthops_from_id ? idOverride : inlineOverride;
+  auto result = sw_->getRib()->getRouteAndNextHops(
+      route->prefix().network(), RouterID(0));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(
+      result->second,
+      RouteNextHopEntry::normalizeNextHops(
+          expected, sw_->getRib()->getEcmpWidth()));
+}
+
+// Override syncs that free the route's previous override id must never let a
+// concurrent RIB lookup resolve the old id against the new override map.
+TEST_F(EcmpResourceManagerRibFibTest, ribLookupConsistentDuringOverrideSync) {
+  if (!FLAGS_resolve_nexthops_from_id) {
+    GTEST_SKIP() << "override ids are only read with resolve on";
+  }
+  auto state0 = sw_->getState();
+  std::shared_ptr<RouteV6> route;
+  for (const auto& [_, fibRoute] : std::as_const(*cfib(state0))) {
+    if (getNextHops(state0, fibRoute->getForwardInfo()).size() >= 2) {
+      route = fibRoute;
+      break;
+    }
+  }
+  ASSERT_NE(route, nullptr);
+  const auto nhops = getNextHops(state0, route->getForwardInfo());
+  std::map<NextHop, NextHopId> nhopToId;
+  for (const auto& [id, node] : std::as_const(
+           *state0->getFibsInfoMap()->cbegin()->second->getIdToNextHopMap())) {
+    nhopToId.emplace(util::fromThrift(node->toThrift(), true), id);
+  }
+  // Each state gives the route a different override id; the other's id is
+  // absent from its override map.
+  auto withOverride = [&](NextHopSetID overrideId, const NextHop& member) {
+    auto state = state0->clone();
+    auto newRoute = route->clone();
+    RouteNextHopEntry fwd(route->getForwardInfo().toThrift());
+    fwd.setOverrideNextHops(RouteNextHopSet{member});
+    fwd.setOverrideNextHopSetID(overrideId);
+    newRoute->setResolved(fwd);
+    fib(state)->updateNode(newRoute);
+    auto overrideMap = std::make_shared<IdToNextHopIdSetMap>();
+    overrideMap->addNextHopIdSet(
+        static_cast<NextHopSetId>(overrideId), {nhopToId.at(member)});
+    for (const auto& [matcher, _] : std::as_const(*state0->getFibsInfoMap())) {
+      state->getFibsInfoMap()
+          ->getNodeIf(matcher)
+          ->modify(&state)
+          ->setOverrideIdToNextHopIdSetMap(overrideMap);
+    }
+    state->publish();
+    return state;
+  };
+  const NextHopSetID idA(nextHopIdTypeStart(NextHopIdType::OVERRIDE_SET));
+  const NextHopSetID idB(static_cast<int64_t>(idA) + 1);
+  const auto& memberA = *nhops.begin();
+  const auto& memberB = *nhops.rbegin();
+  auto stateA = withOverride(idA, memberA);
+  auto stateB = withOverride(idB, memberB);
+  auto* rib = sw_->getRib();
+  const auto ecmpWidth = rib->getEcmpWidth();
+  auto lookup = [&]() {
+    return rib->getRouteAndNextHops(route->prefix().network(), RouterID(0))
+        ->second;
+  };
+  rib->updateEcmpOverrides(StateDelta(state0, stateA));
+  EXPECT_EQ(
+      lookup(),
+      RouteNextHopEntry::normalizeNextHops(
+          RouteNextHopSet{memberA}, ecmpWidth));
+
+  std::atomic<bool> done{false};
+  std::atomic<int> lookupErrors{0};
+  std::thread reader([&]() {
+    while (!done) {
+      try {
+        lookup();
+      } catch (const FbossError&) {
+        ++lookupErrors;
+      }
+    }
+  });
+  for (int i = 0; i < 5000; ++i) {
+    rib->updateEcmpOverrides(StateDelta(stateA, stateB));
+    rib->updateEcmpOverrides(StateDelta(stateB, stateA));
+  }
+  done = true;
+  reader.join();
+  EXPECT_EQ(lookupErrors, 0);
+
+  rib->updateEcmpOverrides(StateDelta(stateA, stateB));
+  EXPECT_EQ(
+      lookup(),
+      RouteNextHopEntry::normalizeNextHops(
+          RouteNextHopSet{memberB}, ecmpWidth));
 }
 
 TEST_F(EcmpResourceManagerRibFibTest, ribMirrorsOverrideNextHopSetId) {

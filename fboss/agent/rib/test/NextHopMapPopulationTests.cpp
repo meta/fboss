@@ -1141,6 +1141,51 @@ TEST_F(NextHopMapPopulationTest, getNormalizedNextHopsFromRibOverrideAware) {
           manager.get(), plainEntry, ecmpWidth));
 }
 
+// The inline override nexthops and the override NextHopSetID name different
+// nexthops so the test can tell which one is read.
+TEST_F(
+    NextHopMapPopulationTest,
+    getNormalizedNextHopsFromRibResolvesOverrideId) {
+  gflags::FlagSaver flagSaver;
+  auto manager = sw_->getRib()->getNextHopIDManagerCopy();
+  const RouteNextHopSet inlineOverride{ResolvedNextHop(
+      folly::IPAddress("1.1.1.1"), InterfaceID(1), ECMP_WEIGHT)};
+  const RouteNextHopSet idOverride{ResolvedNextHop(
+      folly::IPAddress("2.2.2.2"), InterfaceID(2), ECMP_WEIGHT)};
+  const NextHopSetId overrideId =
+      nextHopIdTypeStart(NextHopIdType::OVERRIDE_SET);
+  RouteNextHopEntry entry(inlineOverride, DISTANCE);
+  entry.setOverrideNextHops(inlineOverride);
+  entry.setOverrideNextHopSetID(NextHopSetID(overrideId));
+
+  auto idToNextHopMap = std::make_shared<IdToNextHopMap>();
+  idToNextHopMap->addNextHop(1, idOverride.begin()->toThrift());
+  auto overrideMap = std::make_shared<IdToNextHopIdSetMap>();
+  overrideMap->addNextHopIdSet(overrideId, {1});
+  auto fibInfo = std::make_shared<FibInfo>();
+  fibInfo->setIdToNextHopMap(idToNextHopMap);
+  fibInfo->setOverrideIdToNextHopIdSetMap(overrideMap);
+  MultiSwitchFibInfoMap fibsInfoMap;
+  fibsInfoMap.addNode("id=0", fibInfo);
+
+  const auto ecmpWidth = sw_->getRib()->getEcmpWidth();
+  for (bool resolveFromId : {false, true}) {
+    FLAGS_resolve_nexthops_from_id = resolveFromId;
+    const auto& expected = resolveFromId ? idOverride : inlineOverride;
+    EXPECT_EQ(getOverrideNextHopsFromRib(&fibsInfoMap, entry), expected);
+    EXPECT_EQ(
+        getNormalizedNextHopsFromRib(
+            manager.get(), entry, ecmpWidth, &fibsInfoMap),
+        RouteNextHopEntry::normalizeNextHops(expected, ecmpWidth));
+    // Without the FibInfos the id cannot resolve.
+    if (resolveFromId) {
+      EXPECT_THROW(getOverrideNextHopsFromRib(nullptr, entry), FbossError);
+    } else {
+      EXPECT_EQ(getOverrideNextHopsFromRib(nullptr, entry), inlineOverride);
+    }
+  }
+}
+
 // Verifies getNormalizedNextHopsFromRib sources the ECMP width from the
 // RibRouteTables width (config-sourced via cfg.SwitchSettings.ecmpWidth), not
 // from FLAGS_ecmp_width.
