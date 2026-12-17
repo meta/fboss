@@ -12,6 +12,8 @@
 
 #include <map>
 #include <optional>
+#include <set>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include "fboss/agent/if/gen-cpp2/common_types.h"
@@ -232,6 +234,7 @@ class RibRouteUpdater {
       const std::optional<int32_t>& tunnelVni,
       std::optional<RouteCounterID>* inheritedCounterID,
       bool* inheritsPolicyDefaultNhg,
+      std::set<std::string>* inheritedDefaultNamedNhgs,
       RouteNextHopSet& fwd);
 
   template <typename AddressT>
@@ -284,6 +287,7 @@ class RibRouteUpdater {
     RouteNextHopSet nextHops;
     std::optional<RouteCounterID> counterID;
     bool resolvesToPolicyDefaultNhg{false};
+    std::set<std::string> resolvedDefaultNamedNhgs;
   };
   // Per level; a pair key would compare the next hop sets twice.
   std::map<int32_t, std::map<RouteNextHopSet, ResolvedForwardInfo>>

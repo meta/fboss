@@ -131,6 +131,7 @@ DECLARE_bool(enable_nexthop_id_manager);
 DECLARE_bool(resolve_nexthops_from_id);
 DECLARE_bool(enable_hierarchical_ecmp);
 DECLARE_bool(drop_inline_nexthops_with_id);
+DECLARE_bool(policy_based_routing);
 
 DECLARE_int32(update_stats_interval_s);
 DECLARE_bool(update_route_with_dlb_type);

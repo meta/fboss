@@ -442,6 +442,12 @@ DEFINE_bool(
     "only; requires resolve_nexthops_from_id and enable_nexthop_id_manager, "
     "and turning either of those off afterwards needs a cold boot");
 
+DEFINE_bool(
+    policy_based_routing,
+    false,
+    "Enable policy-based routing: record on each resolved route the policy "
+    "default named next-hop groups it resolves through");
+
 DEFINE_int32(
     ecmp_resource_manager_make_before_break_buffer,
     2,
