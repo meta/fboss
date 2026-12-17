@@ -251,6 +251,13 @@ class RibRouteUpdater {
       const RouteNextHopEntry& clientEntry);
 
   template <typename AddressT>
+  void updateDefaultNamedNhgGroup(
+      const std::shared_ptr<Route<AddressT>>& route,
+      const std::optional<NextHopSetID>& oldGroup,
+      const std::optional<NextHopSetID>& newGroup,
+      const std::set<std::string>& names);
+
+  template <typename AddressT>
   bool needResolve(const std::shared_ptr<Route<AddressT>>& route) const;
   // Whether intf is in vrf. Interfaces not in interfaceVrfs_ are in VRF 0.
   bool isInterfaceInVrf(RouterID vrf, InterfaceID intf) const {

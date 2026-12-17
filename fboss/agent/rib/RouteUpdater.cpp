@@ -221,6 +221,11 @@ void RibRouteUpdater::releaseFwdSideNexthopSetIDs(
   if (auto id = fwd.getNormalizedResolvedNextHopSetID()) {
     nextHopIDManager_->decrOrDeallocRouteNextHopSetID(*id);
   }
+  updateDefaultNamedNhgGroup(
+      route,
+      fwd.getNormalizedResolvedNextHopSetID(),
+      std::nullopt /*newGroup*/,
+      {} /*names*/);
 }
 
 std::optional<RouteNextHopEntry> RibRouteUpdater::stampClientNextHopSetID(
@@ -369,6 +374,21 @@ void RibRouteUpdater::maybeRemoveNamedNhgMapping(
       nextHopIDManager_->removeRouteForNamedNhg(
           *nhgName, routerID_, route->prefix().toCidrNetwork());
     }
+  }
+}
+
+template <typename AddressT>
+void RibRouteUpdater::updateDefaultNamedNhgGroup(
+    const std::shared_ptr<Route<AddressT>>& route,
+    const std::optional<NextHopSetID>& oldGroup,
+    const std::optional<NextHopSetID>& newGroup,
+    const std::set<std::string>& names) {
+  if constexpr (!std::is_same_v<AddressT, LabelID>) {
+    nextHopIDManager_->updateRouteDefaultNamedNhgGroup(
+        {routerID_, route->prefix().toCidrNetwork()},
+        oldGroup,
+        newGroup,
+        names);
   }
 }
 
@@ -1396,6 +1416,11 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
           nextHopIDManager_->decrOrDeallocRouteNextHopSetID(
               *oldNormalizedNextHopSetID);
         }
+        updateDefaultNamedNhgGroup(
+            updatedRoute,
+            oldNormalizedNextHopSetID,
+            newNormalizedResolvedNextHopSetId,
+            nhop->getResolvedDefaultNamedNextHopGroups());
       }
       nhop->setResolvedNextHopSetID(newResolvedNextHopSetId);
       nhop->setNormalizedResolvedNextHopSetID(
@@ -1421,6 +1446,11 @@ std::shared_ptr<Route<AddressT>> RibRouteUpdater::resolveOne(
           nextHopIDManager_->decrOrDeallocRouteNextHopSetID(
               *oldNormalizedNextHopSetID);
         }
+        updateDefaultNamedNhgGroup(
+            updatedRoute,
+            oldNormalizedNextHopSetID,
+            std::nullopt /*newGroup*/,
+            {} /*names*/);
         // Assert clientNextHopSetID not present in fwd entry so the invariant
         // can't be silently broken.
         CHECK(!updatedRoute->getForwardInfo()
