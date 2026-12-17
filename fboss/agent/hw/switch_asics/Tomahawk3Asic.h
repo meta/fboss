@@ -96,6 +96,14 @@ class Tomahawk3Asic : public BroadcomXgsAsic {
   std::optional<uint32_t> getMaxEcmpMembers() const override {
     return 64000;
   }
+  std::optional<uint32_t> getMaxVrfs() const override {
+    // The VRF id field (L3_IIF.VRF) is 11 bits, but
+    // the TH3 bcm config runs combined ALPM (l3_alpm_enable=2) with
+    // num_ipv6_lpm_128b_entries=768. In combined ALPM brcm-sai adds a 0/0 and
+    // a ::/0 drop route to every new VRF (_brcm_sai_create_default_route), and
+    // each VRF's ::/0 takes one of the 768 IPv6 128b LPM entries.
+    return 768;
+  }
   uint32_t getStaticQueueLimitBytes() const override {
     // Per ITM buffers limits the queue size
     return getMMUSizeBytes() / 2;

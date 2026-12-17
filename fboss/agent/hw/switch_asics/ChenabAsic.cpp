@@ -462,6 +462,10 @@ std::optional<uint32_t> ChenabAsic::getMaxEcmpGroups() const {
 std::optional<uint32_t> ChenabAsic::getMaxEcmpMembers() const {
   return 64000;
 }
+std::optional<uint32_t> ChenabAsic::getMaxVrfs() const {
+  // SPECTRUM4_ROUTER_VRID_MAX + 1
+  return 4000;
+}
 uint32_t ChenabAsic::getNumCores() const {
   return 1;
 }

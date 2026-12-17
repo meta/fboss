@@ -64,6 +64,7 @@ class ChenabAsic : public HwAsic {
       const override;
   std::optional<uint32_t> getMaxEcmpGroups() const override;
   std::optional<uint32_t> getMaxEcmpMembers() const override;
+  std::optional<uint32_t> getMaxVrfs() const override;
   uint32_t getThresholdGranularity() const override;
   std::optional<uint32_t> getMaxArsGroups() const override;
   std::optional<uint32_t> getArsBaseIndex() const override;

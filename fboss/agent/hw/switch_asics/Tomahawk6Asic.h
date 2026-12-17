@@ -124,7 +124,19 @@ class Tomahawk6Asic : public BroadcomXgsAsic {
     return 8192;
   }
   std::optional<uint32_t> getMaxVrfs() const override {
-    return 8192;
+    // The TH6 bcm config uses ALPM template 1
+    // (combined) with ipv6_lpm_128b_enable=1, so brcm-sai adds a 0/0 and a
+    // ::/0 drop route to every new VRF (_brcm_sai_create_default_route). The
+    // first route of each address family in a VRF adds a 0/0 root entry for
+    // that VRF to ALPM level 1 (SDKLT rm_alpm alpm_vrf_add). On BCM78914 B0
+    // level 1 is 10 blocks of 2 x 128 rows (512 half-rows each). Block 0 is
+    // LPM_L3MC_DOUBLE: an IPv4 root takes 1 half-row and an IPv6 root 2.
+    // Blocks 1-9 are LPM_DST_QUAD: IPv4 takes 1 and IPv6 4. Block 0 fills
+    // first, 3 half-rows per VRF, so it holds 170 VRFs plus the IPv4 roots of
+    // 2 more, whose IPv6 roots go to the quad blocks (8 half-rows). The
+    // remaining 4600 quad half-rows hold 920 VRFs at 5 each:
+    // 172 + 920 = 1092.
+    return 1092;
   }
   std::optional<uint32_t> getMaxRoutes() const override {
     return 125000;

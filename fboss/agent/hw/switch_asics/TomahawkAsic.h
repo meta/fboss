@@ -108,6 +108,10 @@ class TomahawkAsic : public BroadcomXgsAsic {
     // 56960-DS113
     return 16000;
   }
+  std::optional<uint32_t> getMaxVrfs() const override {
+    // 11-bit L3_IIF.VRF
+    return 2048;
+  }
   uint32_t getStaticQueueLimitBytes() const override {
     return getMMUSizeBytes();
   }

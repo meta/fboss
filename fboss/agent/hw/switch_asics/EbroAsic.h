@@ -123,6 +123,9 @@ class EbroAsic : public TajoAsic {
     // for headroom.
     return 31000;
   }
+  std::optional<uint32_t> getMaxVrfs() const override {
+    return 256;
+  }
   std::optional<uint32_t> getMaxNdpTableSize() const override {
     return 88465;
   }
