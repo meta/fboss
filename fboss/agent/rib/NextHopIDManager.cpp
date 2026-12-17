@@ -30,6 +30,14 @@ namespace facebook::fboss {
 
 namespace {
 
+uint64_t totalEffectiveWeight(const RouteNextHopSet& nextHops) {
+  uint64_t total = 0;
+  for (const auto& nextHop : nextHops) {
+    total += nextHop.weight() == ECMP_WEIGHT ? 1 : nextHop.weight();
+  }
+  return total;
+}
+
 // Verifies that the idToNextHopMap and idToNextHopIdSetMap are identical
 // across all switchId -> fibInfo entries. In production, these maps are synced
 // from the global RIB and must be the same on every switch.
@@ -1128,6 +1136,51 @@ NextHopIDManager::getDefaultNamedNhgsForGroup(NextHopSetID group) const {
     return std::nullopt;
   }
   return it->second.begin()->second;
+}
+
+std::optional<std::string> NextHopIDManager::classNhgForDefault(
+    const std::string& defaultNhg,
+    ForwardingClass forwardingClass) const {
+  // Policies sharing a default NHG may disagree; the first that maps the class
+  // wins, as nullopt would drop PBR for the whole group.
+  for (const auto& policyName : getPoliciesForNamedNhg(defaultNhg)) {
+    const auto& policy = pbrPolicyToNamedNhg_.at(policyName);
+    if (policy.defaultNexthopGroup != defaultNhg) {
+      continue;
+    }
+    if (forwardingClass == ForwardingClass::DEFAULT) {
+      return defaultNhg;
+    }
+    auto it = policy.class2NextHopGroup.find(forwardingClass);
+    if (it != policy.class2NextHopGroup.end()) {
+      return it->second;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<std::map<std::string, uint64_t>>
+NextHopIDManager::getCounterWeightsForGroup(
+    NextHopSetID group,
+    ForwardingClass forwardingClass) const {
+  auto names = getDefaultNamedNhgsForGroup(group);
+  if (!names) {
+    return std::nullopt;
+  }
+  std::map<std::string, uint64_t> counterToWeight;
+  for (const auto& name : *names) {
+    auto classNhg = classNhgForDefault(name, forwardingClass);
+    if (!classNhg) {
+      return std::nullopt;
+    }
+    auto counterIt = namedNhgToCounterName_.find(*classNhg);
+    if (counterIt == namedNhgToCounterName_.end()) {
+      return std::nullopt;
+    }
+    counterToWeight[counterIt->second] +=
+        totalEffectiveWeight(nameToNextHopSet_.at(*classNhg));
+  }
+  return counterToWeight;
 }
 
 void NextHopIDManager::addMySidForNamedNhg(

@@ -311,6 +311,14 @@ class NextHopIDManager {
     return normalizedIdToDefaultNamedNhgRoutes_;
   }
 
+  // Counter -> total weight of the `forwardingClass` NHGs behind a named NHG
+  // group; ForwardingClass::DEFAULT uses the group's own named NHGs. If
+  // policies sharing a default named NHG disagree, any one that maps the class
+  // wins. nullopt if a named NHG lacks a policy, the class or a counter.
+  std::optional<std::map<std::string, uint64_t>> getCounterWeightsForGroup(
+      NextHopSetID group,
+      ForwardingClass forwardingClass) const;
+
   void addMySidForNamedNhg(
       const std::string& name,
       const folly::CIDRNetworkV6& mySid);
@@ -530,6 +538,10 @@ class NextHopIDManager {
       const ClassBasedPolicyNhgs& nhgs);
 
   void delPolicy2NamedNhgMap(const std::string& policyName);
+
+  std::optional<std::string> classNhgForDefault(
+      const std::string& defaultNhg,
+      ForwardingClass forwardingClass) const;
 
   // Get the ref count for a given NextHop
   uint32_t getNextHopRefCount(const NextHop& nextHop);
