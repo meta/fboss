@@ -751,6 +751,15 @@ void NextHopIDManager::reconstructFibPass(
               id2NhopMapInFib,
               id2NhopIdSetMapInFib,
               ctx);
+          auto group = NextHopSetID(*normalizedSetIdOpt);
+          if (ctx.setIdRemap.contains(group)) {
+            group = ctx.setIdRemap.at(group);
+          }
+          updateRouteDefaultNamedNhgGroup(
+              {rid, route->prefix().toCidrNetwork()},
+              std::nullopt /*oldGroup*/,
+              group,
+              fwdInfo.getResolvedDefaultNamedNextHopGroups());
         }
 
         // Reconstruct named NHG reverse mapping from per-client entries,
