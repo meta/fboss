@@ -44,7 +44,7 @@ class AgentVxlanScaleTest : public AgentHwTest {
 
   static constexpr size_t kNumRoutes{4000};
   static constexpr size_t kNumTunnelNextHops{100};
-  static constexpr size_t kBatchSize{1};
+  static constexpr size_t kBatchSize{250};
 
   // Overlay VRFs and the indexes of the logical ports in them
   using VrfPorts = std::map<RouterID, std::vector<size_t>>;
@@ -407,6 +407,39 @@ TEST_F(AgentVxlanScaleTest, overlayEcmpMembersScaleTest) {
   auto verify = [this]() {
     verifyScaleTest(
         kNumRoutes, 6, kNumTunnelNextHops, "overlayEcmpMembersScaleTest");
+  };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+// VRF-to-VNI scale: 1000 overlay VRFs share the one tunnel, one
+// VNI each. Every VRF-to-VNI mapping programs an encap and a
+// decap tunnel mapper, so the SAI replayer log should show 1000
+// new create_tunnel_map calls per direction on top of the
+// config-model default mapping.
+TEST_F(AgentVxlanScaleTest, vrfToVniScaleTest) {
+  static constexpr size_t kNumScaleVrfs{1000};
+  auto setup = [this]() {
+    std::vector<VrfEntry> vrfs;
+    for (size_t i = 0; i < kNumScaleVrfs; ++i) {
+      auto vrf = RouterID(2000 + i);
+      if (!getProgrammedState()->getVrfs()->getNodeIf(vrf)) {
+        auto& entry = vrfs.emplace_back();
+        entry.vrfId() = vrf;
+        entry.vni() = static_cast<int32_t>(20001 + i);
+      }
+    }
+    getSw()->addVrfs(vrfs);
+    XLOG(INFO) << "vrfToVniScaleTest: added " << vrfs.size() << " VRFs";
+  };
+  auto verify = [this]() {
+    auto tunnel = getProgrammedState()->getVxlanTunnels()->getNodeIf(kTunnelId);
+    ASSERT_NE(tunnel, nullptr);
+    auto vrf2Vni = tunnel->getVrf2Vni();
+    ASSERT_TRUE(vrf2Vni.has_value());
+    XLOG(INFO) << "vrfToVniScaleTest: " << vrf2Vni->size()
+               << " VRF-to-VNI mappings on the tunnel";
+    // The config model already maps the default VRF.
+    EXPECT_EQ(vrf2Vni->size(), 1 + kNumScaleVrfs);
   };
   verifyAcrossWarmBoots(setup, verify);
 }
