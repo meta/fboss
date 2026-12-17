@@ -46,6 +46,8 @@
             <installmedia>
                 <initrd action="add">
                     <dracut module="rewrite_512b_partition_tables"/>
+                    <!-- add_efi_boot_entry registers the installed system with the UEFI firmware, after the netboot entries -->
+                    <dracut module="add_efi_boot_entry"/>
                 </initrd>
             </installmedia>
         </type>
