@@ -43,83 +43,76 @@ from neteng.fboss.transceiver.thrift_types import TransmitterTechnology, Vendor
 
 
 def profile_to_port_speed(profile: PortProfileID) -> List[PortSpeed]:
-    if profile in [
-        PortProfileID.PROFILE_53POINT125G_1_PAM4_RS545_COPPER,
-        PortProfileID.PROFILE_53POINT125G_1_PAM4_RS545_OPTICAL,
-    ]:
-        return [PortSpeed.FIFTYTHREEPOINTONETWOFIVEG]
-    if profile in [
-        PortProfileID.PROFILE_106POINT25G_1_PAM4_RS544_OPTICAL,
-        PortProfileID.PROFILE_106POINT25G_1_PAM4_RS544_COPPER,
-    ]:
-        return [PortSpeed.HUNDREDANDSIXPOINTTWOFIVEG]
-    if profile in [
-        PortProfileID.PROFILE_100G_4_NRZ_RS528_COPPER,
-        PortProfileID.PROFILE_100G_4_NRZ_NOFEC_COPPER,
-        PortProfileID.PROFILE_100G_4_NRZ_RS528_OPTICAL,
-        PortProfileID.PROFILE_100G_2_PAM4_RS544_COPPER,
-        PortProfileID.PROFILE_100G_1_PAM4_RS544_OPTICAL,
-        PortProfileID.PROFILE_100G_1_PAM4_RS544_COPPER,
-        PortProfileID.PROFILE_100G_1_PAM4_RS544X2N_COPPER,
-        PortProfileID.PROFILE_100G_1_PAM4_NOFEC_COPPER,
-    ]:
-        return [PortSpeed.HUNDREDG]
-    if profile in [
-        PortProfileID.PROFILE_200G_4_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_200G_4_PAM4_RS544X2N_COPPER,
-        PortProfileID.PROFILE_200G_2_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_200G_2_PAM4_RS544_COPPER,
-        PortProfileID.PROFILE_200G_1_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_200G_1_PAM4_RS544X2N_COPPER,
-    ]:
-        return [PortSpeed.TWOHUNDREDG]
-    if profile in [
-        PortProfileID.PROFILE_212POINT5G_1_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_212POINT5G_1_PAM4_RS544X2N_COPPER,
-    ]:
-        return [PortSpeed.TWOHUNDREDANDTWELVEPOINTFIVEG]
-    if profile in [
-        PortProfileID.PROFILE_400G_4_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_400G_4_PAM4_RS544X2N_COPPER,
-        PortProfileID.PROFILE_400G_8_PAM4_RS544X2N_COPPER,
-        PortProfileID.PROFILE_400G_2_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_400G_2_PAM4_RS544X2N_COPPER,
-    ]:
-        return [PortSpeed.FOURHUNDREDG]
-    if profile in [
-        PortProfileID.PROFILE_800G_8_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_800G_8_PAM4_RS544X2N_COPPER,
-        PortProfileID.PROFILE_800G_4_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_800G_4_PAM4_RS544X2N_COPPER,
-    ]:
-        return [PortSpeed.EIGHTHUNDREDG]
-    if profile in [
-        PortProfileID.PROFILE_1600G_8_PAM4_RS544X2N_OPTICAL,
-        PortProfileID.PROFILE_1600G_8_PAM4_RS544X2N_COPPER,
-    ]:
-        return [PortSpeed.ONEPOINTSIXT]
-    if profile in [
-        PortProfileID.PROFILE_10G_1_NRZ_NOFEC_COPPER,
-        PortProfileID.PROFILE_10G_1_NRZ_NOFEC_OPTICAL,
-    ]:
-        return [PortSpeed.XG]
-    if profile in [
-        PortProfileID.PROFILE_50G_2_NRZ_RS528_OPTICAL,
-        PortProfileID.PROFILE_50G_2_NRZ_NOFEC_OPTICAL,
-        PortProfileID.PROFILE_50G_2_NRZ_NOFEC_COPPER,
-        PortProfileID.PROFILE_50G_2_NRZ_RS528_COPPER,
-        PortProfileID.PROFILE_50G_1_PAM4_RS544_COPPER,
-    ]:
-        return [PortSpeed.FIFTYG]
-    if profile in [
-        PortProfileID.PROFILE_25G_1_NRZ_NOFEC_OPTICAL,
-        PortProfileID.PROFILE_25G_1_NRZ_RS528_COPPER,
-        PortProfileID.PROFILE_25G_1_NRZ_RS528_OPTICAL,
-        PortProfileID.PROFILE_25G_1_NRZ_NOFEC_COPPER,
-    ]:
-        return [PortSpeed.TWENTYFIVEG]
-    if profile in [PortProfileID.PROFILE_DEFAULT]:
-        return [PortSpeed.DEFAULT]
+    profiles_by_speed = {
+        PortSpeed.FIFTYTHREEPOINTONETWOFIVEG: [
+            PortProfileID.PROFILE_53POINT125G_1_PAM4_RS545_COPPER,
+            PortProfileID.PROFILE_53POINT125G_1_PAM4_RS545_OPTICAL,
+        ],
+        PortSpeed.HUNDREDANDSIXPOINTTWOFIVEG: [
+            PortProfileID.PROFILE_106POINT25G_1_PAM4_RS544_OPTICAL,
+            PortProfileID.PROFILE_106POINT25G_1_PAM4_RS544_COPPER,
+        ],
+        PortSpeed.HUNDREDG: [
+            PortProfileID.PROFILE_100G_4_NRZ_RS528_COPPER,
+            PortProfileID.PROFILE_100G_4_NRZ_NOFEC_COPPER,
+            PortProfileID.PROFILE_100G_4_NRZ_RS528_OPTICAL,
+            PortProfileID.PROFILE_100G_2_PAM4_RS544_COPPER,
+            PortProfileID.PROFILE_100G_1_PAM4_RS544_OPTICAL,
+            PortProfileID.PROFILE_100G_1_PAM4_RS544_COPPER,
+            PortProfileID.PROFILE_100G_1_PAM4_RS544X2N_COPPER,
+            PortProfileID.PROFILE_100G_1_PAM4_NOFEC_COPPER,
+        ],
+        PortSpeed.TWOHUNDREDG: [
+            PortProfileID.PROFILE_200G_4_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_200G_4_PAM4_RS544X2N_COPPER,
+            PortProfileID.PROFILE_200G_2_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_200G_2_PAM4_RS544_COPPER,
+            PortProfileID.PROFILE_200G_1_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_200G_1_PAM4_RS544X2N_COPPER,
+        ],
+        PortSpeed.TWOHUNDREDANDTWELVEPOINTFIVEG: [
+            PortProfileID.PROFILE_212POINT5G_1_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_212POINT5G_1_PAM4_RS544X2N_COPPER,
+        ],
+        PortSpeed.FOURHUNDREDG: [
+            PortProfileID.PROFILE_400G_4_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_400G_4_PAM4_RS544X2N_COPPER,
+            PortProfileID.PROFILE_400G_8_PAM4_RS544X2N_COPPER,
+            PortProfileID.PROFILE_400G_2_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_400G_2_PAM4_RS544X2N_COPPER,
+        ],
+        PortSpeed.EIGHTHUNDREDG: [
+            PortProfileID.PROFILE_800G_8_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_800G_8_PAM4_RS544X2N_COPPER,
+            PortProfileID.PROFILE_800G_4_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_800G_4_PAM4_RS544X2N_COPPER,
+        ],
+        PortSpeed.ONEPOINTSIXT: [
+            PortProfileID.PROFILE_1600G_8_PAM4_RS544X2N_OPTICAL,
+            PortProfileID.PROFILE_1600G_8_PAM4_RS544X2N_COPPER,
+        ],
+        PortSpeed.XG: [
+            PortProfileID.PROFILE_10G_1_NRZ_NOFEC_COPPER,
+            PortProfileID.PROFILE_10G_1_NRZ_NOFEC_OPTICAL,
+        ],
+        PortSpeed.FIFTYG: [
+            PortProfileID.PROFILE_50G_2_NRZ_RS528_OPTICAL,
+            PortProfileID.PROFILE_50G_2_NRZ_NOFEC_OPTICAL,
+            PortProfileID.PROFILE_50G_2_NRZ_NOFEC_COPPER,
+            PortProfileID.PROFILE_50G_2_NRZ_RS528_COPPER,
+            PortProfileID.PROFILE_50G_1_PAM4_RS544_COPPER,
+        ],
+        PortSpeed.TWENTYFIVEG: [
+            PortProfileID.PROFILE_25G_1_NRZ_NOFEC_OPTICAL,
+            PortProfileID.PROFILE_25G_1_NRZ_RS528_COPPER,
+            PortProfileID.PROFILE_25G_1_NRZ_RS528_OPTICAL,
+            PortProfileID.PROFILE_25G_1_NRZ_NOFEC_COPPER,
+        ],
+        PortSpeed.DEFAULT: [PortProfileID.PROFILE_DEFAULT],
+    }
+    for speed, profiles in profiles_by_speed.items():
+        if profile in profiles:
+            return [speed]
     raise Exception("Can't convert profile to speed for profileID ", profile)
 
 
