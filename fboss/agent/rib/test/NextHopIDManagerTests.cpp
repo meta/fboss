@@ -3371,6 +3371,127 @@ TEST_F(NextHopIDManagerTest, ClassBasedPolicyStore) {
   EXPECT_TRUE(manager_->getPbrPolicyToNamedNhg().empty());
 }
 
+TEST_F(NextHopIDManagerTest, namedNhgGroupIndexFollowsRoutes) {
+  const NextHopIDManager::RoutePrefixKey route1{
+      RouterID(0), folly::IPAddress::createNetwork("2001::/64")};
+  const NextHopIDManager::RoutePrefixKey route2{
+      RouterID(0), folly::IPAddress::createNetwork("2002::/64")};
+  const NextHopSetID group1(kSetIdOffset + 1);
+  const NextHopSetID group2(kSetIdOffset + 2);
+  const std::set<std::string> xNhgs{"X1_gold", "X2_gold"};
+  const std::set<std::string> zNhgs{"Z1_gold"};
+
+  // 1. Two routes with the same names share a group.
+  manager_->updateRouteDefaultNamedNhgGroup(
+      route1, std::nullopt, group1, xNhgs);
+  manager_->updateRouteDefaultNamedNhgGroup(
+      route2, std::nullopt, group1, xNhgs);
+  EXPECT_EQ(manager_->getDefaultNamedNhgsForGroup(group1), xNhgs);
+
+  // 2. A route that disagrees on the names: the lowest-keyed route's win.
+  manager_->updateRouteDefaultNamedNhgGroup(route2, group1, group1, zNhgs);
+  EXPECT_EQ(manager_->getDefaultNamedNhgsForGroup(group1), xNhgs);
+  EXPECT_EQ(
+      manager_->getNormalizedIdToDefaultNamedNhgRoutes().at(group1).at(route2),
+      zNhgs);
+
+  // 3. Moving that route to its own group takes it out of group1.
+  manager_->updateRouteDefaultNamedNhgGroup(route2, group1, group2, zNhgs);
+  EXPECT_FALSE(
+      manager_->getNormalizedIdToDefaultNamedNhgRoutes().at(group1).contains(
+          route2));
+  EXPECT_EQ(manager_->getDefaultNamedNhgsForGroup(group2), zNhgs);
+
+  // 4. Removing a group's last route drops the group.
+  manager_->updateRouteDefaultNamedNhgGroup(route2, group2, std::nullopt, {});
+  EXPECT_FALSE(
+      manager_->getNormalizedIdToDefaultNamedNhgRoutes().contains(group2));
+}
+
+TEST_F(NextHopIDManagerTest, counterWeightsForNamedNhgGroup) {
+  auto nextHops =
+      [](const std::vector<std::pair<std::string, uint64_t>>& addrAndWeights) {
+        std::vector<NextHop> nhops;
+        for (const auto& [addr, weight] : addrAndWeights) {
+          nhops.emplace_back(
+              ResolvedNextHop(folly::IPAddress(addr), InterfaceID(1), weight));
+        }
+        return RouteNextHopSet(nhops.begin(), nhops.end());
+      };
+  auto addNhg = [this](
+                    const std::string& name,
+                    const RouteNextHopSet& nhops,
+                    const std::string& counter) {
+    manager_->allocateNamedNextHopGroup(name, nhops);
+    manager_->setNamedNhgCounter(name, counter);
+  };
+  auto addPolicy = [this](
+                       const std::string& name,
+                       const std::string& gold,
+                       const std::string& silver) {
+    ClassBasedPolicy policy;
+    policy.name() = name;
+    policy.defaultNexthopGroup() = gold;
+    policy.class2NamedNextHopGroup()[ForwardingClass::CLASS_2] = silver;
+    manager_->addOrUpdatePolicy(policy);
+  };
+  // 1. X1's Silver NHG is weighted 2:1; X2's has one ECMP_WEIGHT path.
+  addNhg("X1_gold", nextHops({{"10.0.0.1", 1}}), "siteX_gold_cnt");
+  addNhg(
+      "X1_silver",
+      nextHops({{"10.0.1.1", 2}, {"10.0.1.2", 1}}),
+      "siteX_silver_cnt");
+  addNhg("X2_gold", nextHops({{"10.0.0.2", 1}}), "siteX_gold_cnt");
+  addNhg(
+      "X2_silver", nextHops({{"10.0.2.1", ECMP_WEIGHT}}), "siteX_silver_cnt");
+  addPolicy("X1", "X1_gold", "X1_silver");
+  addPolicy("X2", "X2_gold", "X2_silver");
+  const NextHopSetID group(kSetIdOffset + 1);
+  manager_->updateRouteDefaultNamedNhgGroup(
+      {RouterID(0), folly::IPAddress::createNetwork("2001::/64")},
+      std::nullopt,
+      group,
+      {"X1_gold", "X2_gold"});
+
+  // 2. NHGs sharing a counter add up, per class.
+  const std::map<std::string, uint64_t> silverWeights{{"siteX_silver_cnt", 4}};
+  const std::map<std::string, uint64_t> goldWeights{{"siteX_gold_cnt", 2}};
+  EXPECT_EQ(
+      manager_->getCounterWeightsForGroup(group, ForwardingClass::CLASS_2),
+      silverWeights);
+  EXPECT_EQ(
+      manager_->getCounterWeightsForGroup(group, ForwardingClass::DEFAULT),
+      goldWeights);
+
+  // 3. A class without an NHG gives none.
+  EXPECT_EQ(
+      manager_->getCounterWeightsForGroup(group, ForwardingClass::CLASS_3),
+      std::nullopt);
+
+  // 4. A policy sharing X1's default but lacking Silver doesn't hide X1's.
+  ClassBasedPolicy goldOnly;
+  goldOnly.name() = "X1b";
+  goldOnly.defaultNexthopGroup() = "X1_gold";
+  manager_->addOrUpdatePolicy(goldOnly);
+  EXPECT_EQ(
+      manager_->getCounterWeightsForGroup(group, ForwardingClass::CLASS_2),
+      silverWeights);
+  manager_->removePolicy("X1b");
+
+  // 5. A named NHG without a policy gives none.
+  manager_->removePolicy("X2");
+  EXPECT_EQ(
+      manager_->getCounterWeightsForGroup(group, ForwardingClass::CLASS_2),
+      std::nullopt);
+  addPolicy("X2", "X2_gold", "X2_silver");
+
+  // 6. A class NHG without a counter gives none.
+  manager_->setNamedNhgCounter("X2_silver", std::nullopt);
+  EXPECT_EQ(
+      manager_->getCounterWeightsForGroup(group, ForwardingClass::CLASS_2),
+      std::nullopt);
+}
+
 TEST_F(NextHopIDManagerTest, policyUpdateRepointsNamedNhgIndex) {
   ClassBasedPolicy policy;
   policy.name() = "pol1";
