@@ -29,8 +29,8 @@ MAX_COMMENT_ATTEMPTS = 3
 def close_comment(days):
     return (
         f"This pull request has been closed because it has been inactive for over {days} days. "
-        "If these changes are still needed, please rebase onto the current main branch "
-        "and reopen the pull request."
+        "If these changes are still required, please rebase onto the current main branch "
+        "and resubmit them in a new pull request."
     )
 
 

@@ -127,7 +127,8 @@ class CloseStalePRsTest(unittest.TestCase):
         self.assertEqual(12, len(api.comments))
         self.assertEqual(1, api.comments[0][0])
         self.assertIn("rebase", api.comments[0][1])
-        self.assertIn("reopen", api.comments[0][1])
+        self.assertIn("resubmit them in a new pull request", api.comments[0][1])
+        self.assertNotIn("reopen", api.comments[0][1])
         self.assertIn("12 candidate(s)", output)
         self.assertIn("Closed 12 PR(s)", output)
 
