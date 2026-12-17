@@ -254,8 +254,8 @@ class RouteNextHopEntry
   bool hasOverrideSwitchingModeOrNhops() const;
   bool hasOverrideSwitchingMode() const;
   bool hasOverrideNextHops() const;
-  std::set<std::string> getResolvedNamedNextHopGroups() const;
-  void setResolvedNamedNextHopGroups(const std::set<std::string>& names);
+  std::set<std::string> getResolvedDefaultNamedNextHopGroups() const;
+  void setResolvedDefaultNamedNextHopGroups(const std::set<std::string>& names);
   // ecmpWidth defaults to FLAGS_ecmp_width while the flag is being retired;
   // callers with a SwitchState (e.g. FibHelpers) pass the config-sourced value.
   NextHopSet normalizedNextHops(uint32_t ecmpWidth = FLAGS_ecmp_width) const {

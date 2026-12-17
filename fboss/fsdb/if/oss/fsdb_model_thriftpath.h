@@ -3289,7 +3289,7 @@ class ChildThriftPath<::facebook::fboss::state::RouteNextHopEntry, ::facebook::f
     STRUCT_CHILD_GETTERS(overrideNextHopSetID, 12);
     STRUCT_CHILD_GETTERS(level, 13);
     STRUCT_CHILD_GETTERS(resolvesToPolicyDefaultNhg, 14);
-    STRUCT_CHILD_GETTERS(resolvedNamedNextHopGroups, 15);
+    STRUCT_CHILD_GETTERS(resolvedDefaultNamedNextHopGroups, 15);
 };
 
 

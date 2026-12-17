@@ -640,7 +640,7 @@ struct RouteNextHopEntry {
   // Level of the route, from UnicastRoute.level
   13: optional i32 level;
   14: bool resolvesToPolicyDefaultNhg = false;
-  15: optional set<string> resolvedNamedNextHopGroups;
+  15: optional set<string> resolvedDefaultNamedNextHopGroups;
 }
 
 struct RouteNextHopsMulti {
