@@ -305,6 +305,7 @@ void NextHopIDManager::clearNhopIdManagerState() {
   nameToNextHopSetID_.clear();
   namedNhgToCounterName_.clear();
   nameToRoutes_.clear();
+  normalizedIdToDefaultNamedNhgRoutes_.clear();
   nameToMySids_.clear();
   pbrPolicyToNamedNhg_.clear();
   namedNhgToPbrPolicies_.clear();
@@ -1099,6 +1100,34 @@ const NextHopIDManager::RouteSet& NextHopIDManager::getRoutesForNamedNhg(
 bool NextHopIDManager::hasRoutesForNamedNhg(const std::string& name) const {
   auto it = nameToRoutes_.find(name);
   return it != nameToRoutes_.end() && !it->second.empty();
+}
+
+void NextHopIDManager::updateRouteDefaultNamedNhgGroup(
+    const RoutePrefixKey& route,
+    std::optional<NextHopSetID> oldGroup,
+    std::optional<NextHopSetID> newGroup,
+    const std::set<std::string>& names) {
+  if (oldGroup) {
+    auto it = normalizedIdToDefaultNamedNhgRoutes_.find(*oldGroup);
+    if (it != normalizedIdToDefaultNamedNhgRoutes_.end()) {
+      it->second.erase(route);
+      if (it->second.empty()) {
+        normalizedIdToDefaultNamedNhgRoutes_.erase(it);
+      }
+    }
+  }
+  if (newGroup && !names.empty()) {
+    normalizedIdToDefaultNamedNhgRoutes_[*newGroup][route] = names;
+  }
+}
+
+std::optional<std::set<std::string>>
+NextHopIDManager::getDefaultNamedNhgsForGroup(NextHopSetID group) const {
+  auto it = normalizedIdToDefaultNamedNhgRoutes_.find(group);
+  if (it == normalizedIdToDefaultNamedNhgRoutes_.end()) {
+    return std::nullopt;
+  }
+  return it->second.begin()->second;
 }
 
 void NextHopIDManager::addMySidForNamedNhg(

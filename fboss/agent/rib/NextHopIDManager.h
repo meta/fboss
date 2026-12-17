@@ -292,6 +292,25 @@ class NextHopIDManager {
 
   bool hasRoutesForNamedNhg(const std::string& name) const;
 
+  using RouteToDefaultNamedNhgs =
+      std::map<RoutePrefixKey, std::set<std::string>>;
+
+  void updateRouteDefaultNamedNhgGroup(
+      const RoutePrefixKey& route,
+      std::optional<NextHopSetID> oldGroup,
+      std::optional<NextHopSetID> newGroup,
+      const std::set<std::string>& names);
+
+  // nullopt if no route uses the group; if its routes disagree on the names,
+  // the lowest-keyed route's names win.
+  std::optional<std::set<std::string>> getDefaultNamedNhgsForGroup(
+      NextHopSetID group) const;
+
+  const std::unordered_map<NextHopSetID, RouteToDefaultNamedNhgs>&
+  getNormalizedIdToDefaultNamedNhgRoutes() const {
+    return normalizedIdToDefaultNamedNhgRoutes_;
+  }
+
   void addMySidForNamedNhg(
       const std::string& name,
       const folly::CIDRNetworkV6& mySid);
@@ -496,6 +515,8 @@ class NextHopIDManager {
   std::map<std::string, std::string> namedNhgToCounterName_;
   // Reverse mapping: named NHG name to routes referencing it
   std::unordered_map<std::string, RouteSet> nameToRoutes_;
+  std::unordered_map<NextHopSetID, RouteToDefaultNamedNhgs>
+      normalizedIdToDefaultNamedNhgRoutes_;
   // Reverse mapping: named NHG name to MySids referencing it
   std::unordered_map<std::string, MySidSet> nameToMySids_;
 
