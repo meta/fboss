@@ -3393,26 +3393,37 @@ RibRouteTables::getRouteAndNextHops(
     return std::nullopt;
   }
   const auto& fwdInfo = route->getForwardInfo();
-  std::optional<std::pair<std::shared_ptr<Route<AddressT>>, RouteNextHopSet>>
-      result;
-  auto* nextHopIDManager = lockedRouteTables->nextHopIDManager.get();
-  if (FLAGS_resolve_nexthops_from_id && nextHopIDManager) {
-    auto setId = normalized ? fwdInfo.getNormalizedResolvedNextHopSetID()
-                            : fwdInfo.getResolvedNextHopSetID();
-    if (!setId.has_value()) {
-      result = std::make_pair(route, RouteNextHopSet{});
-    } else {
-      result = std::make_pair(
-          route,
-          nextHopIDManager->getNextHops(static_cast<NextHopSetID>(*setId)));
-    }
-  } else {
-    result = std::make_pair(
+  const auto* nextHopIDManager = lockedRouteTables->nextHopIDManager.get();
+  const auto ecmpWidth = lockedRouteTables->ecmpWidth;
+
+  // Resolve off: the route's inline nexthops. normalizedNextHops() returns the
+  // ECMP override nexthops if the route has them.
+  if (!FLAGS_resolve_nexthops_from_id || !nextHopIDManager) {
+    return std::make_pair(
         route,
-        normalized ? fwdInfo.normalizedNextHops(lockedRouteTables->ecmpWidth)
+        normalized ? fwdInfo.normalizedNextHops(ecmpWidth)
                    : fwdInfo.getNextHopSet());
   }
-  return result;
+
+  // Resolve on, normalized: a route ERM merged programs its override nexthops.
+  if (normalized) {
+    if (auto overrideNhops = getOverrideNextHopsFromRib(
+            lockedRouteTables->overrideFibsInfoMap.get(), fwdInfo)) {
+      return std::make_pair(
+          route,
+          RouteNextHopEntry::normalizeNextHops(*overrideNhops, ecmpWidth));
+    }
+  }
+
+  // Resolve on: the nexthops of the route's set id. Drop, to-CPU and unresolved
+  // routes have none, so they return no nexthops.
+  auto setId = normalized ? fwdInfo.getNormalizedResolvedNextHopSetID()
+                          : fwdInfo.getResolvedNextHopSetID();
+  if (!setId.has_value()) {
+    return std::make_pair(route, RouteNextHopSet{});
+  }
+  return std::make_pair(
+      route, nextHopIDManager->getNextHops(static_cast<NextHopSetID>(*setId)));
 }
 
 template std::shared_ptr<Route<folly::IPAddressV4>>
@@ -3594,15 +3605,37 @@ RouteNextHopSet getNonOverrideNormalizedNextHopsFromRib(
   return entry.nonOverrideNormalizedNextHops(ecmpWidth);
 }
 
+std::optional<RouteNextHopSet> getOverrideNextHopsFromRib(
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap,
+    const RouteNextHopEntry& entry) {
+  if (!FLAGS_resolve_nexthops_from_id) {
+    return entry.getOverrideNextHops();
+  }
+  auto setId = entry.getOverrideNextHopSetID();
+  if (!setId.has_value()) {
+    return std::nullopt;
+  }
+  auto nhops = overrideFibsInfoMap
+      ? overrideFibsInfoMap->resolveOverrideNextHopSetFromIdIf(
+            static_cast<NextHopSetId>(*setId))
+      : std::nullopt;
+  if (!nhops) {
+    throw FbossError(
+        "Override NextHopSetID ",
+        static_cast<int64_t>(*setId),
+        " not found in the RIB's FibInfos");
+  }
+  return RouteNextHopSet(nhops->begin(), nhops->end());
+}
+
 RouteNextHopSet getNormalizedNextHopsFromRib(
     const NextHopIDManager* manager,
     const RouteNextHopEntry& entry,
     uint32_t ecmpWidth,
-    const MultiSwitchFibInfoMap* /* overrideFibsInfoMap */) {
-  if (entry.getOverrideNextHops().has_value()) {
-    // Override nexthops are inline for now;
-    // normalizedNextHops() handles the override normalization path correctly.
-    return entry.normalizedNextHops(ecmpWidth);
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap) {
+  if (auto overrideNhops =
+          getOverrideNextHopsFromRib(overrideFibsInfoMap, entry)) {
+    return RouteNextHopEntry::normalizeNextHops(*overrideNhops, ecmpWidth);
   }
   // No overrides, delegate to ID-aware non-override path.
   return getNonOverrideNormalizedNextHopsFromRib(manager, entry, ecmpWidth);

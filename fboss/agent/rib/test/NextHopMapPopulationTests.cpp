@@ -1094,10 +1094,11 @@ TEST_F(
   FLAGS_resolve_nexthops_from_id = false;
 }
 
-// Verifies getNormalizedNextHopsFromRib dispatch: an entry carrying
-// overrideNextHops is resolved via normalizedNextHops() (honoring the
-// override, independent of flag/manager); an entry without overrides
-// delegates to getNonOverrideNormalizedNextHopsFromRib.
+// Verifies getNormalizedNextHopsFromRib dispatch with the flag off: an entry
+// carrying overrideNextHops is resolved via normalizedNextHops() (honoring the
+// override); an entry without overrides delegates to
+// getNonOverrideNormalizedNextHopsFromRib. With the flag on an override is its
+// override NextHopSetID, see getNormalizedNextHopsFromRibResolvesOverrideId.
 TEST_F(NextHopMapPopulationTest, getNormalizedNextHopsFromRibOverrideAware) {
   auto manager = sw_->getRib()->getNextHopIDManagerCopy();
   ASSERT_NE(manager, nullptr);
@@ -1115,19 +1116,14 @@ TEST_F(NextHopMapPopulationTest, getNormalizedNextHopsFromRibOverrideAware) {
   overrideEntry.setOverrideNextHops(overrideNhops);
   ASSERT_TRUE(overrideEntry.getOverrideNextHops().has_value());
 
-  // Override branch short-circuits before the flag/manager logic, so it holds
-  // for both flag states.
   // The RIB width must track the config-sourced width on SwitchState.
   auto ecmpWidth = getEcmpWidth(sw_->getState());
   EXPECT_EQ(ecmpWidth, sw_->getRib()->getEcmpWidth());
-  for (bool flag : {false, true}) {
-    FLAGS_resolve_nexthops_from_id = flag;
-    EXPECT_EQ(
-        getNormalizedNextHopsFromRib(
-            manager.get(), overrideEntry, ecmpWidth, nullptr),
-        overrideEntry.normalizedNextHops(ecmpWidth));
-  }
   FLAGS_resolve_nexthops_from_id = false;
+  EXPECT_EQ(
+      getNormalizedNextHopsFromRib(
+          manager.get(), overrideEntry, ecmpWidth, nullptr),
+      overrideEntry.normalizedNextHops(ecmpWidth));
   // The override actually changes the result vs. ignoring it, so honoring it
   // is meaningful.
   EXPECT_NE(

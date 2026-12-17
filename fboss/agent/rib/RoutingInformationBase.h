@@ -324,7 +324,8 @@ class RibRouteTables {
   // Atomically perform longestMatch + NextHopSetID resolution under a single
   // rlock on synchronizedRouteTables_. Returns nullopt if no route found.
   // Otherwise returns {route, resolved nexthops}.
-  // When normalized=true (default), returns weight-normalized nexthops.
+  // When normalized=true (default), returns weight-normalized nexthops, the
+  // ECMP override nexthops if the route has them.
   // When normalized=false, returns raw resolved nexthops.
   template <typename AddressT>
   std::optional<std::pair<std::shared_ptr<Route<AddressT>>, RouteNextHopSet>>
@@ -946,10 +947,19 @@ RouteNextHopSet getNonOverrideNormalizedNextHopsFromRib(
     const RouteNextHopEntry& entry,
     uint32_t ecmpWidth);
 
+// Resolve ERM override nexthops from a RouteNextHopEntry, nullopt if none.
+// When FLAGS_resolve_nexthops_from_id is on, an override is its override
+// NextHopSetID, resolved via overrideFibsInfoMap's override id maps; throws
+// FbossError if the id does not resolve. When off, returns the inline override
+// nexthops. Companion to FibHelpers::getOverrideNextHops.
+std::optional<RouteNextHopSet> getOverrideNextHopsFromRib(
+    const MultiSwitchFibInfoMap* overrideFibsInfoMap,
+    const RouteNextHopEntry& entry);
+
 // Resolve the normalized nexthops from a RouteNextHopEntry via the
-// NextHopIDManager. If the entry has override nexthops (inline for now),
-// returns entry.normalizedNextHops(ecmpWidth) so the override is honored;
-// otherwise delegates to the ID-aware getNonOverrideNormalizedNextHopsFromRib.
+// NextHopIDManager. If the entry has override nexthops, normalizes
+// getOverrideNextHopsFromRib so the override is honored; otherwise delegates
+// to the ID-aware getNonOverrideNormalizedNextHopsFromRib.
 // Companion to FibHelpers::getNormalizedNextHops.
 RouteNextHopSet getNormalizedNextHopsFromRib(
     const NextHopIDManager* manager,
