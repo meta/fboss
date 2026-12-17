@@ -1110,7 +1110,7 @@
   "chassisEepromDevicePath": "/FCB_SLOT@0/[IDPROM]",
   "numXcvrs": 65,
   "bspKmodsRpmName": "cisco_bsp_kmods",
-  "bspKmodsRpmVersion": "2026.10.3-1",
+  "bspKmodsRpmVersion": "2026.12.2-1",
   "nonBspKmodsToLoad": [
     "spidev",
     "i2c_i801",
