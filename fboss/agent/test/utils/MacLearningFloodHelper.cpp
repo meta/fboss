@@ -4,6 +4,8 @@
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/utils/QosTestUtils.h"
 
+#include <fmt/format.h>
+
 namespace facebook::fboss::utility {
 
 void MacLearningFloodHelper::startChurnMacTable() {
@@ -32,17 +34,15 @@ void MacLearningFloodHelper::sendMacTestTraffic() {
           ->getInterfaceID());
   // Send packet
   for (auto mac : macs_) {
-    char macByteHex[2];
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wformat-truncation"
-    std::snprintf(macByteHex, sizeof(macByteHex), "%lx", mac.u64HBO() & 0xffff);
+    const auto macByteHex =
+        fmt::format("{:x}", mac.u64HBO() & 0xffff).substr(0, 1);
     auto txPacket = utility::makeTCPTxPacket(
         ensemble_->getSw(),
         vlan_,
         mac,
         // unicast packet to install mac entry
         macDstInterface,
-        folly::IPAddressV6("2620:0:1cfe:face:b00c::" + std::string(macByteHex)),
+        folly::IPAddressV6("2620:0:1cfe:face:b00c::" + macByteHex),
         folly::IPAddressV6("2620:0:1cfe:face:b10c::4"),
         47231,
         277);
@@ -50,7 +50,6 @@ void MacLearningFloodHelper::sendMacTestTraffic() {
         std::move(txPacket), srcPortID_);
   }
 }
-#pragma GCC diagnostic pop
 
 void MacLearningFloodHelper::macFlap() {
   XLOG(DBG2) << "MacLearningFloodHelper started thread id: " << gettid();

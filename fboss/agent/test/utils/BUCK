@@ -1162,6 +1162,7 @@ cpp_library(
         "MacLearningFloodHelper.h",
     ],
     deps = [
+        "fbsource//third-party/fmt:fmt",
         ":qos_test_utils",
         "//fboss/agent:packet",
         "//fboss/agent/packet:packet_factory",
