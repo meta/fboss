@@ -1362,4 +1362,53 @@ TEST_F(ResolvedDefaultNamedNhgTest, NothingRecordedWithoutPolicyBasedRouting) {
   EXPECT_TRUE(namedNhgs("10.0.0.1/32").empty());
 }
 
+TEST_F(ResolvedDefaultNamedNhgTest, NonDefaultNhgIsNotRecorded) {
+  addOrUpdateGroups({{"X1_lsp", unresolvedNextHops({"1.1.1.10"})}});
+  addTeLoopback("10.0.0.1", "X1_gold");
+  addTeLoopback("10.0.0.11", "X1_lsp");
+  addRoute("100.0.0.0/24", {"10.0.0.1", "10.0.0.11"});
+
+  EXPECT_TRUE(namedNhgs("10.0.0.11/32").empty());
+  EXPECT_EQ(namedNhgs("100.0.0.0/24"), std::set<std::string>{"X1_gold"});
+}
+
+TEST_F(
+    ResolvedDefaultNamedNhgTest,
+    DefaultNhgsWithIdenticalMembersKeepTheirOwnNames) {
+  addDefaultNhg("X3_gold", "1.1.1.10");
+  addTeLoopback("10.0.0.1", "X1_gold");
+  addTeLoopback("10.0.0.3", "X3_gold");
+
+  EXPECT_EQ(namedNhgs("10.0.0.1/32"), std::set<std::string>{"X1_gold"});
+  EXPECT_EQ(namedNhgs("10.0.0.3/32"), std::set<std::string>{"X3_gold"});
+}
+
+TEST_F(ResolvedDefaultNamedNhgTest, OpenrFallbackDropsTheNameOnly) {
+  // 1. Open/R and TE both cover X1's loopback with the same next hops.
+  auto network = folly::IPAddress::createNetwork("10.0.0.1/32");
+  UnicastRoute openrRoute;
+  openrRoute.dest()->ip() = facebook::network::toBinaryAddress(network.first);
+  openrRoute.dest()->prefixLength() = network.second;
+  openrRoute.nextHopAddrs()->push_back(
+      facebook::network::toBinaryAddress(folly::IPAddress("1.1.1.10")));
+  update(ClientID::OPENR, AdminDistance::OPENR, {openrRoute}, {});
+  addTeLoopback("10.0.0.1", "X1_gold");
+  addTeLoopback("10.0.0.2", "X2_gold");
+  addRoute("100.0.0.0/24", {"10.0.0.1", "10.0.0.2"});
+  const std::set<std::string> bothNhgs{"X1_gold", "X2_gold"};
+  ASSERT_EQ(namedNhgs("100.0.0.0/24"), bothNhgs);
+  const auto nextHops =
+      getNextHops(switchState_, v4Route("100.0.0.0/24")->getForwardInfo());
+
+  // 2. TE withdraws X1's loopback, so Open/R takes over.
+  update(ClientID::TE_AGENT, AdminDistance::TE_AGENT, {}, {*openrRoute.dest()});
+
+  // 3. X1_gold is dropped while the forwarding stays the same.
+  EXPECT_TRUE(namedNhgs("10.0.0.1/32").empty());
+  EXPECT_EQ(namedNhgs("100.0.0.0/24"), std::set<std::string>{"X2_gold"});
+  EXPECT_EQ(
+      getNextHops(switchState_, v4Route("100.0.0.0/24")->getForwardInfo()),
+      nextHops);
+}
+
 } // namespace facebook::fboss
