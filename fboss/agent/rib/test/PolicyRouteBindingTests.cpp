@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "fboss/agent/AddressUtil.h"
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/SwitchIdScopeResolver.h"
 #include "fboss/agent/rib/FibUpdateHelpers.h"
@@ -187,6 +188,83 @@ class PolicyRouteBindingTest : public ::testing::Test {
 
   RoutingInformationBase rib_;
   std::shared_ptr<SwitchState> switchState_;
+};
+
+class NamedNhgGroupCounterTest : public PolicyRouteBindingTest {
+ protected:
+  void SetUp() override {
+    FLAGS_policy_based_routing = true;
+    PolicyRouteBindingTest::SetUp();
+    addRb("X1", "siteX", "fd00::11", "fe80::11", {"fe80::111"});
+    addRb("X2", "siteX", "fd00::12", "fe80::12", {"fe80::121"});
+    addRb("Z1", "siteZ", "fd00::21", "fe80::21", {"fe80::211"});
+    addRb("Z2", "siteZ", "fd00::22", "fe80::22", {"fe80::221", "fe80::222"});
+  }
+
+  void addRb(
+      const std::string& rb,
+      const std::string& site,
+      const std::string& loopback,
+      const std::string& goldHop,
+      const std::vector<std::string>& silverHops) {
+    const auto gold = rb + "_gold";
+    const auto silver = rb + "_silver";
+    RouteNextHopSet silverNhops;
+    for (const auto& hop : silverHops) {
+      silverNhops.insert(
+          makeResolvedNextHop(InterfaceID(1), hop, UCMP_DEFAULT_WEIGHT));
+    }
+    rib_.addOrUpdateNamedNextHopGroups(
+        scopeResolver(),
+        {{gold,
+          {makeResolvedNextHop(InterfaceID(1), goldHop, UCMP_DEFAULT_WEIGHT)}},
+         {silver, silverNhops}},
+        ribToSwitchStateUpdate,
+        &switchState_,
+        {{silver, site + "_silver_cnt"}});
+    ClassBasedPolicy policy;
+    policy.name() = rb;
+    policy.defaultNexthopGroup() = gold;
+    policy.class2NamedNextHopGroup()[ForwardingClass::CLASS_2] = silver;
+    rib_.addOrUpdatePolicies(
+        scopeResolver(), {policy}, ribToSwitchStateUpdate, &switchState_);
+    NamedRouteDestination namedDest;
+    namedDest.nextHopGroup() = gold;
+    addRoute(loopback + "/128", namedDest);
+  }
+
+  void addBgpRoute(
+      const std::string& prefix,
+      const std::vector<std::string>& loopbacks) {
+    auto network = folly::IPAddress::createNetwork(prefix);
+    UnicastRoute route;
+    route.dest()->ip() = facebook::network::toBinaryAddress(network.first);
+    route.dest()->prefixLength() = network.second;
+    for (const auto& loopback : loopbacks) {
+      route.nextHopAddrs()->push_back(
+          facebook::network::toBinaryAddress(folly::IPAddress(loopback)));
+    }
+    rib_.update(
+        scopeResolver(),
+        kRid,
+        ClientID::BGPD,
+        AdminDistance::EBGP,
+        {route},
+        {},
+        false,
+        "add bgp route",
+        ribToSwitchStateUpdate,
+        &switchState_);
+  }
+
+  NextHopSetID group(const std::string& prefix) const {
+    auto route = findRoute<folly::IPAddressV6>(
+        kRid, folly::IPAddress::createNetwork(prefix), switchState_);
+    CHECK(route) << "no route for " << prefix;
+    return *route->getForwardInfo().getNormalizedResolvedNextHopSetID();
+  }
+
+  gflags::FlagSaver flagSaver_;
 };
 
 TEST_F(PolicyRouteBindingTest, nextHopGroupVariantBindsToNamedNhg) {
@@ -403,6 +481,30 @@ TEST_F(
   rib_.removePolicies(
       scopeResolver(), {kSharedName}, ribToSwitchStateUpdate, &switchState_);
   EXPECT_FALSE(resolvesToPolicyDefaultNhg("2001:db8:e::/64"));
+}
+
+TEST_F(NamedNhgGroupCounterTest, groupCountersFollowTheSitesBehindIt) {
+  addBgpRoute("2001::/64", {"fd00::11", "fd00::12"});
+  addBgpRoute("3001::/64", {"fd00::11", "fd00::12", "fd00::21", "fd00::22"});
+  auto manager = rib_.getNextHopIDManagerCopy();
+
+  // 1. A prefix behind site X only credits site X.
+  const std::set<std::string> siteXNhgs{"X1_gold", "X2_gold"};
+  EXPECT_EQ(
+      manager->getDefaultNamedNhgsForGroup(group("2001::/64")), siteXNhgs);
+  const std::map<std::string, uint64_t> siteXWeights{{"siteX_silver_cnt", 2}};
+  EXPECT_EQ(
+      manager->getCounterWeightsForGroup(
+          group("2001::/64"), ForwardingClass::CLASS_2),
+      siteXWeights);
+
+  // 2. A prefix behind both sites splits by weight; Z2 has 2 Silver next hops.
+  const std::map<std::string, uint64_t> bothWeights{
+      {"siteX_silver_cnt", 2}, {"siteZ_silver_cnt", 3}};
+  EXPECT_EQ(
+      manager->getCounterWeightsForGroup(
+          group("3001::/64"), ForwardingClass::CLASS_2),
+      bothWeights);
 }
 
 } // namespace facebook::fboss
