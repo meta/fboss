@@ -17,6 +17,7 @@
 #include "fboss/agent/test/utils/QosTestUtils.h"
 #include "fboss/agent/test/utils/ScaleTestUtils.h"
 #include "fboss/agent/test/utils/TrapPacketUtils.h"
+#include "fboss/agent/test/utils/TxBacklogPacer.h"
 #include "folly/Benchmark.h"
 
 DECLARE_bool(json);
@@ -626,13 +627,6 @@ std::pair<uint64_t, uint64_t> stopRxMeasure(AgentEnsemble* ensemble) {
   auto [pktsAfter, bytesAfter] = utility::getCpuQueueOutPacketsAndBytes(
       *statsAfter.portStats_(), kCpuQueue);
   return std::make_pair(pktsAfter, bytesAfter);
-}
-
-std::pair<uint64_t, uint64_t> getOutPktsAndBytes(
-    AgentEnsemble* ensemble,
-    const PortID& port) {
-  auto stats = ensemble->getLatestPortStats(port);
-  return {*stats.outUnicastPkts_(), *stats.outBytes_()};
 }
 
 void startTxMeasure(AgentEnsemble* ensemble, int& pps, int& bytesPerSec) {

@@ -303,6 +303,14 @@ target_link_libraries(linkstate_toggler
   test_ensemble_if
 )
 
+add_library(tx_backlog_pacer
+  fboss/agent/test/utils/TxBacklogPacer.cpp
+)
+
+target_link_libraries(tx_backlog_pacer
+  agent_ensemble
+)
+
 add_library(system_scale_test_utils
   fboss/agent/test/utils/SystemScaleTestUtils.cpp
 )
@@ -321,6 +329,7 @@ target_link_libraries(system_scale_test_utils
   route_scale_gen
   qos_test_utils
   trap_packet_utils
+  tx_backlog_pacer
   port_flap_helper
   mac_learning_flood_helper
   Folly::folly

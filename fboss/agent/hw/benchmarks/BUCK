@@ -16,6 +16,7 @@ agent_benchmark_lib(
         "fbsource//xplat/folly/logging:logging",
         "//fboss/agent:core",
         "//fboss/agent/benchmarks:mono_agent_benchmarks",
+        "//fboss/agent/test/utils:tx_backlog_pacer",
     ],
 )
 
