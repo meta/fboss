@@ -42,6 +42,7 @@
 #include <type_traits>
 #include <utility>
 
+#include <folly/ExceptionString.h>
 #include <folly/ScopeGuard.h>
 #include <folly/logging/xlog.h>
 #include <thrift/lib/cpp/util/EnumUtils.h>
@@ -2811,6 +2812,19 @@ void RoutingInformationBase::updateStateInRibThread(
   }
 }
 
+void RoutingInformationBase::updateStateInRibThreadAsync(
+    std::function<void()> fn) {
+  ensureRunning();
+  ribUpdateEventBase_.runInFbossEventBaseThread([fn = std::move(fn)]() {
+    try {
+      fn();
+    } catch (const std::exception& ex) {
+      XLOG(ERR) << "State update in the RIB thread failed: "
+                << folly::exceptionStr(ex);
+    }
+  });
+}
+
 template <typename RibUpdateFn>
 void RibRouteTables::updateRibNamedNextHopGroups(
     const RibUpdateFn& updateRibFn) {
@@ -3495,7 +3509,10 @@ uint32_t RibRouteTables::getEcmpWidth() const {
 }
 
 void RoutingInformationBase::setEcmpWidth(uint32_t ecmpWidth) {
-  ribTables_.setEcmpWidth(ecmpWidth);
+  // In the RIB thread, like every other change: see synchronizedRouteTables_.
+  // That is also between two RIB updates, never in the middle of one, and
+  // done when this returns.
+  updateStateInRibThread([&]() { ribTables_.setEcmpWidth(ecmpWidth); });
 }
 
 uint32_t RoutingInformationBase::getEcmpWidth() const {
