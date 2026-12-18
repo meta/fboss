@@ -56,5 +56,3 @@
 "cold_boot.AgentEnsembleEmptyLinkTest.CheckInit","tahansb800bc","16.0_ea_odp","PASSED","2026-12-13T07:08:54Z"
 "warm_boot.AgentEnsembleFsdbTest.statsPublishSubscribe","tahansb800bc","16.0_ea_odp","PASSED","2026-12-13T07:05:30Z"
 "cold_boot.AgentEnsembleFsdbTest.statsPublishSubscribe","tahansb800bc","16.0_ea_odp","PASSED","2026-12-13T07:05:29Z"
-"warm_boot.AgentEnsembleLinkDebounceTest.LinkUpDebounceTimerWithinTolerance","tahansb800bc","16.0_ea_odp","PASSED","2026-12-11T09:03:16Z"
-"cold_boot.AgentEnsembleLinkDebounceTest.LinkUpDebounceTimerWithinTolerance","tahansb800bc","16.0_ea_odp","PASSED","2026-12-11T09:03:15Z"

@@ -1,4 +1,5 @@
 "Test Case","Platform","ASIC SDK","Status","Result Time"
+"cold_boot.AgentEnsembleEmptyLinkTest.CheckInit","morgan800cc","25.5.4210","FAILED","2026-12-18T12:46:45Z"
 "warm_boot.AgentEnsembleQsfpFsdbTest.portState","morgan800cc","25.5.4210","PASSED","2026-12-17T13:10:31Z"
 "cold_boot.AgentEnsembleQsfpFsdbTest.portState","morgan800cc","25.5.4210","PASSED","2026-12-17T13:10:30Z"
 "warm_boot.AgentEnsembleQsfpFsdbTest.phy","morgan800cc","25.5.4210","PASSED","2026-12-17T13:03:54Z"
@@ -55,7 +56,6 @@
 "warm_boot.AgentEnsembleLacpTest.lacpFlap","morgan800cc","25.5.4210","PASSED","2026-12-17T09:55:25Z"
 "cold_boot.AgentEnsembleLacpTest.lacpFlap","morgan800cc","25.5.4210","PASSED","2026-12-17T09:55:24Z"
 "warm_boot.AgentEnsembleEmptyLinkTest.CheckInit","morgan800cc","25.5.4210","PASSED","2026-12-17T09:50:27Z"
-"cold_boot.AgentEnsembleEmptyLinkTest.CheckInit","morgan800cc","25.5.4210","PASSED","2026-12-17T09:50:25Z"
 "warm_boot.AgentEnsembleFsdbTest.statsPublishSubscribe","morgan800cc","25.5.4210","PASSED","2026-12-16T12:21:58Z"
 "cold_boot.AgentEnsembleFsdbTest.statsPublishSubscribe","morgan800cc","25.5.4210","PASSED","2026-12-16T12:21:57Z"
 "warm_boot.Prbs_TCVR_L_P31Q_TO_TCVR_L_P31Q_FR4_200G.prbsSanity","morgan800cc","25.5.4210","PASSED","2026-12-15T14:34:14Z"
