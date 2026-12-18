@@ -8,6 +8,7 @@ by _get_tests_to_run via args.filter_file."""
 
 import json
 import os
+import socket
 import subprocess
 import tempfile
 from argparse import Namespace
@@ -685,6 +686,13 @@ class TestSimulatorEnv:
         assert runner.env_var["SOC_TARGET_SERVER"] == "localhost"
         assert runner.env_var["SAI_BOOT_FLAGS"] == "0x1020000"
 
+    def test_simulator_env_kept_for_services(self, runner):
+        # The hw agent runs as a systemd unit, which does not inherit env_var,
+        # so the runner keeps the simulator vars to pass on to it.
+        runner._apply_simulator_env("th5")
+        assert runner.simulator_env["BCM_SIM_PATH"] == "1"
+        assert runner.simulator_env["SOC_TARGET_PORT"] == "22222"
+
     def test_no_simulator_leaves_env_unchanged(self, runner):
         before = dict(runner.env_var)
         runner._apply_simulator_env(None)
@@ -698,6 +706,40 @@ class TestSimulatorEnv:
         runner._apply_simulator_env("th4")
         assert "SOC_TARGET_PORT" in runner.env_var
         assert "SOC_TARGET_PORT" not in other.env_var
+
+    def test_wait_for_listen(self, runner):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+            assert not runner._wait_for_listen(port, 0)
+            s.listen()
+            assert runner._wait_for_listen(port, 0)
+
+    @pytest.mark.parametrize(
+        "asic, reuse, listening, restarts",
+        [
+            ("th5", True, True, False),
+            ("th5", True, False, True),
+            ("th5", False, True, True),
+            ("j3", True, True, True),
+        ],
+    )
+    def test_restart_bcmsim_reuse(self, runner, asic, reuse, listening, restarts):
+        runner.args = Namespace(reuse_simulator=reuse)
+        with (
+            patch.object(runner, "_wait_for_listen", return_value=listening),
+            patch("subprocess.Popen") as mock_popen,
+            patch("os.remove") as mock_remove,
+            patch("time.sleep"),
+        ):
+            runner._restart_bcmsim(asic)
+        assert mock_popen.called == restarts
+        if restarts:
+            mock_remove.assert_not_called()
+        else:
+            mock_remove.assert_called_once_with(
+                "/dev/shm/fboss/warm_boot/can_warm_boot_0"
+            )
 
 
 class TestPrepareConfigForRun:
