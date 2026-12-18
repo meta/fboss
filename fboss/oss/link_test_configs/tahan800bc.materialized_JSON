@@ -3,6 +3,7 @@
     "check_wb_handles": "true",
     "counter_refresh_interval": "0",
     "disable_neighbor_updates": "true",
+    "drop_inline_nexthops_with_id": "true",
     "enable_acl_table_group": "true",
     "enable_nexthop_id_manager": "true",
     "enable_replayer": "true",

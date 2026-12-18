@@ -3,6 +3,7 @@
     "check_wb_handles": "true",
     "counter_refresh_interval": "0",
     "disable_neighbor_updates": "true",
+    "drop_inline_nexthops_with_id": "true",
     "dsf_edsw_platform_mapping": "true",
     "dsf_single_stage_r128_f40_e16_8k_sys_ports": "true",
     "dsf_single_stage_r128_f40_e16_uniform_local_offset": "true",
