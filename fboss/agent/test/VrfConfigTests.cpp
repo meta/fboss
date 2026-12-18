@@ -780,24 +780,24 @@ TEST(SwSwitchVrfs, VniInTunnelMaps) {
   auto handle = createTestHandle(&config);
   auto sw = handle->getSw();
   using VniMap = std::map<int64_t, int64_t>;
-  // A new tunnel maps the default VRF to VNI 0xFFFFFF
-  EXPECT_EQ(vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFF}}));
+  // A new tunnel maps the default VRF to VNI 0xFFFFFE
+  EXPECT_EQ(vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFE}}));
   sw->addVrfs({makeVniVrfEntry(kTestVrf, 5001)});
   EXPECT_EQ(
-      vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFF}, {kTestVrf, 5001}}));
+      vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFE}, {kTestVrf, 5001}}));
   EXPECT_EQ(
       vxlanTunnel(sw)->getVniToVrf(),
-      (VniMap{{0xFFFFFF, 0}, {5001, kTestVrf}}));
+      (VniMap{{0xFFFFFE, 0}, {5001, kTestVrf}}));
 
   // Config apply keeps the VNIs
   config.vxlanTunnels()->front().ttlMode() = cfg::TunnelMode::PIPE;
   sw->applyConfig("change tunnel", config);
   EXPECT_EQ(
-      vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFF}, {kTestVrf, 5001}}));
+      vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFE}, {kTestVrf, 5001}}));
 
   sw->deleteVrfs({kTestVrf});
-  EXPECT_EQ(vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFF}}));
-  EXPECT_EQ(vxlanTunnel(sw)->getVniToVrf(), (VniMap{{0xFFFFFF, 0}}));
+  EXPECT_EQ(vxlanTunnel(sw)->getVrf2Vni(), (VniMap{{0, 0xFFFFFE}}));
+  EXPECT_EQ(vxlanTunnel(sw)->getVniToVrf(), (VniMap{{0xFFFFFE, 0}}));
 
   // With only the default VRF's VNI left, the tunnel can be removed
   config.vxlanTunnels() = {};
@@ -938,7 +938,7 @@ TEST(SwSwitchVrfs, SyncRejectsVniChange) {
   EXPECT_EQ(intf55Vrf(sw->getState()), kTestVrf);
   EXPECT_EQ(
       vxlanTunnel(sw)->getVrf2Vni(),
-      (std::map<int64_t, int64_t>{{0, 0xFFFFFF}, {kTestVrf, 5001}}));
+      (std::map<int64_t, int64_t>{{0, 0xFFFFFE}, {kTestVrf, 5001}}));
 }
 
 TEST(SwSwitchVrfs, SyncRenamesVrf) {

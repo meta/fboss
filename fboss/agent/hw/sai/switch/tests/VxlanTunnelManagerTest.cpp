@@ -157,7 +157,7 @@ TEST_F(VxlanTunnelManagerTest, addVxlanTunnelMapsDefaultVrfToMaxVni) {
   EXPECT_EQ(handle->encapEntries.size(), 1);
   EXPECT_TRUE(handle->encapEntries.contains(0));
   EXPECT_EQ(handle->decapEntries.size(), 1);
-  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFF));
+  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFE));
 }
 
 TEST_F(VxlanTunnelManagerTest, changeVniMapsInPlace) {
@@ -187,7 +187,7 @@ TEST_F(VxlanTunnelManagerTest, changeVniMapsInPlace) {
   EXPECT_EQ(handle->encapEntries.size(), 1);
   EXPECT_TRUE(handle->encapEntries.contains(0));
   EXPECT_EQ(handle->decapEntries.size(), 1);
-  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFF));
+  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFE));
 }
 
 TEST_F(VxlanTunnelManagerTest, deleteVrfWithVniInOneDelta) {
@@ -217,7 +217,7 @@ TEST_F(VxlanTunnelManagerTest, deleteVrfWithVniInOneDelta) {
   EXPECT_EQ(handle->encapEntries.size(), 1);
   EXPECT_TRUE(handle->encapEntries.contains(0));
   EXPECT_EQ(handle->decapEntries.size(), 1);
-  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFF));
+  EXPECT_TRUE(handle->decapEntries.contains(0xFFFFFE));
   EXPECT_EQ(
       saiManagerTable->virtualRouterManager().getVirtualRouterHandle(vrfId),
       nullptr);

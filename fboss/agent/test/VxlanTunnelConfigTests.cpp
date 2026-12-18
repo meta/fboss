@@ -162,9 +162,9 @@ TEST_F(VxlanTunnelConfigTest, CreateVxlanTunnelMinimalConfig) {
   EXPECT_EQ(tunnel->getDscpMode(), std::nullopt);
   EXPECT_EQ(tunnel->getEcnMode(), std::nullopt);
   EXPECT_EQ(tunnel->getTunnelTermType(), std::nullopt);
-  // The default VRF maps to VNI 0xFFFFFF
-  const std::map<int64_t, int64_t> defaultVrfVni{{0, 0xFFFFFF}};
-  const std::map<int64_t, int64_t> defaultVniVrf{{0xFFFFFF, 0}};
+  // The default VRF maps to VNI 0xFFFFFE
+  const std::map<int64_t, int64_t> defaultVrfVni{{0, 0xFFFFFE}};
+  const std::map<int64_t, int64_t> defaultVniVrf{{0xFFFFFE, 0}};
   EXPECT_EQ(tunnel->getVrf2Vni(), defaultVrfVni);
   EXPECT_EQ(tunnel->getVniToVrf(), defaultVniVrf);
 }
