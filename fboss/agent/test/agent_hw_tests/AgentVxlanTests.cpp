@@ -570,9 +570,11 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
   static inline const folly::IPAddressV6 kRemoteVtep4{"10::5"};
   static inline const folly::IPAddressV6 kOverlayPrefix4{"103::"};
   static inline const folly::IPAddressV6 kOverlayDst4{"103::1"};
-  static inline const folly::IPAddressV6 kReresolutionVtep{"10::1:0:0:2"};
-  static inline const folly::IPAddressV6 kLessSpecificPrefix{"10::"};
-  static inline const folly::IPAddressV6 kMoreSpecificPrefix{"10::1:0:0:0"};
+  // Outside every interface subnet: a connected route would win over the
+  // less specific underlay route and leave the VTEP unresolved.
+  static inline const folly::IPAddressV6 kReresolutionVtep{"5002::1:0:0:2"};
+  static inline const folly::IPAddressV6 kLessSpecificPrefix{"5002::"};
+  static inline const folly::IPAddressV6 kMoreSpecificPrefix{"5002::1:0:0:0"};
   // Inner traffic ingresses on port 4, outside the underlay
   // egress set, so its interface is in the overlay VRF.
   static inline const VrfPorts kEncapVrfPorts{{kOverlayVrf, {4}}};
