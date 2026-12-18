@@ -35,8 +35,7 @@ folly::IPAddressV6 ipV6WordToAddress(uint32_t word, int wordIndex) {
   return folly::IPAddressV6(bytes);
 }
 
-#if (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
-    defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
+#if defined(TAJO_SDK_GTE_26_5) || defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
 bool isAclEntryLabelSame(
     const facebook::fboss::SaiAclEntryHandle* aclEntryHandle,
     const std::string& aclEntryName) {
@@ -425,8 +424,7 @@ bool HwTestThriftHandler::isAclEntrySame(
     return false;
   }
 
-#if (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
-    defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
+#if defined(TAJO_SDK_GTE_26_5) || defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
   if (!isAclEntryLabelSame(aclEntryHandle, swAcl->getID())) {
     return false;
   }
