@@ -1,4 +1,5 @@
 ---
+name: debug-agent-hw-test
 description: Debug FBOSS AgentHwTest failures - build, run, analyze logs, crash debug, vendor diag shell, hypothesis-driven debugging. Use when running sai_agent_hw_test or multi_switch_agent_hw_test and investigating test failures.
 user-invocable: true
 ---

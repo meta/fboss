@@ -1,4 +1,5 @@
 ---
+name: platform-services
 description: FBOSS platform services - BMC-Lite stack (platform_manager, sensor_service, fan_service, data_corral_service, rackmon), per-platform JSON configs, CLI utilities (fw_util, weutil, fixmyfboss), hardware tests, BSP kernel modules
 ---
 

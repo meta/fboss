@@ -1,4 +1,5 @@
 ---
+name: debug-qsfp-hw-test
 description: Debug QSFP HW test failures from logs - isolate the root-cause assertion among benign noise. Use when a qsfp_hw_test gtest failed and you have its log as pasted text, a file, or a CI run link.
 user-invocable: true
 allowed-tools: Bash, Read

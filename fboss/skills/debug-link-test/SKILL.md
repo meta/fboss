@@ -1,4 +1,5 @@
 ---
+name: debug-link-test
 description: Debug FBOSS link test (agent ensemble link test) failures from logs - find the root cause among benign noise, and when the link test log is not enough (ports never came up, transceivers not ACTIVE, qsfp_service errors) use the qsfp_service log for the same window to root-cause the optics side. Works on logs handed to it (link test log, optionally qsfp_service / hw agent logs and the result record) without fetching anything, or fetches them itself from a result record or CI run link. Use when a link test (sai_mono_link_test / sai_multi_switch_link_test / agent_ensemble link test) failed.
 user-invocable: true
 allowed-tools: Bash, Read

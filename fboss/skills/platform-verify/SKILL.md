@@ -1,4 +1,5 @@
 ---
+name: platform-verify
 description: End-to-end workflow for building a platform binary, deploying to a switch, running it, and verifying output for errors, BSP version, and exploration status. Triggers on test on switch, verify on switch, build and run on switch, check platform_manager output.
 ---
 

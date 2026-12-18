@@ -1,4 +1,5 @@
 ---
+name: build-fboss-oss-local
 description: Build FBOSS locally from source with getdeps and CMake, in a container - container setup, run-getdeps.py, supplying a vendor SAI SDK, fake SAI, build targets, packaging, tests and test artifacts, and why the build works the way it does. Use when building FBOSS from source on your own machine, debugging a local getdeps or CMake failure, or answering questions about the open-source build system. Also answers how the OSS CI and export work; not for triaging a specific CI run.
 user-invocable: true
 allowed-tools: Bash, Read, Edit, Write
