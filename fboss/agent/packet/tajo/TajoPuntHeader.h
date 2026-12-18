@@ -98,6 +98,7 @@ inline bool tajoPuntInnerStartsAtL3(TajoPuntNextHeaderKind kind) {
 // Decode the punt prefix in ASIC wire order, retaining its raw bytes.
 // A full unrecognized prefix is retained and skipped; a short capture
 // consumes nothing. The following sample remains for the caller to decode.
+
 ParsedTajoPuntHeader parseTajoPuntHeader(folly::io::Cursor& cursor);
 
 } // namespace facebook::fboss

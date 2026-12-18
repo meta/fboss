@@ -192,7 +192,8 @@ class AgentMirrorOnDropStatelessTest : public AgentMirrorOnDropTestBase {
       const PortID& injectionPortId,
       const MirrorOnDropDropReasonCodes& expectedReasons,
       std::optional<folly::IPAddressV6> expectedInnerDstIp = std::nullopt,
-      std::optional<folly::IPAddressV6> expectedInnerSrcIp = std::nullopt);
+      std::optional<folly::IPAddressV6> expectedInnerSrcIp = std::nullopt,
+      std::optional<folly::MacAddress> expectedOuterDstMac = std::nullopt);
 
   // Wait until outUnicastPkts on every port stabilizes across 3 iterations.
   void waitForStatsToStabilize(const std::vector<PortID>& ports);
