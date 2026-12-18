@@ -167,6 +167,13 @@
                 "type": ["integer", "string"]
             }
         },
+        "vxlan_defaults": {
+            "type": "object",
+            "description": "VXLAN tunnel SOC properties applied conditionally via conditional_settings, gated by the enable_vxlan feature or by HW_TEST config generation.",
+            "additionalProperties": {
+                "type": ["integer", "string"]
+            }
+        },
         "phb_control_defaults": {
             "type": "object",
             "description": "Defaults for the PHB_CONTROL output table. Applied conditionally via conditional_settings, gated by the generate_phb_control feature.",

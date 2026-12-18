@@ -303,6 +303,10 @@
                         "enable_uncached_port_stats": {
                             "type": "boolean",
                             "description": "When true, enables uncached port statistics."
+                        },
+                        "enable_vxlan": {
+                            "type": "boolean",
+                            "description": "When true, includes the VXLAN tunnel SOC properties from the ASIC vxlan_defaults block. HW_TEST variants always include them."
                         }
                     }
                 },

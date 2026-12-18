@@ -83,6 +83,15 @@
   "dlb_ecmp_config_defaults": {
     "PATH_QUALITY_PROFILE_MODE": "WIDE"
   },
+  "vxlan_defaults": {
+    "sai_tunnel_support": "0xa",
+    "sai_tunnel_ecmp_sharing_mode": 2,
+    "sai_tunnel_underlay_route_mode": 2,
+    "sai_tunnel_vxlan_scale": 1,
+    "riot_overlay_l3_intf_mem_size": 4096,
+    "riot_overlay_l3_egress_mem_size": 16384,
+    "l3_ecmp_member_first_lkup_mem_size": 12288
+  },
 
   "port_config_defaults": {"PORT_SYSTEM_PROFILE_OPERMODE_PIPEUNIQUE": 1},
   "fp_config_defaults": {"FP_ING_OPERMODE": "GLOBAL_PIPE_AWARE"},
@@ -161,6 +170,18 @@
       "apply": {
         "DEVICE_CONFIG": {"AUTOLOAD_BOARD_SETTINGS": 0}
       }
+    },
+    {
+      "name": "vxlan",
+      "description": "Enables the VXLAN tunnel SOC properties.",
+      "condition": {"source": "features", "param": "enable_vxlan", "equals": true},
+      "apply_from": {"source": "vxlan_defaults", "target_table": "global"}
+    },
+    {
+      "name": "hw_test_vxlan",
+      "description": "Enables the VXLAN tunnel SOC properties in every HW test config.",
+      "condition": {"param": "config_gen_type", "equals": "HW_TEST"},
+      "apply_from": {"source": "vxlan_defaults", "target_table": "global"}
     }
   ]
 }
