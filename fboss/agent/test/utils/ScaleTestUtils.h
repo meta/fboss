@@ -32,6 +32,16 @@ constexpr auto evenUcmpWeight = 2;
 // C(n, k): ceiling on how many width-wide distinct groups n ports supply.
 uint64_t numDistinctEcmpGroups(size_t numPorts, size_t groupWidth);
 
+// Returns the widest value <= desiredWidth for which C(numPorts, width) >=
+// numGroups, so callers can build numGroups distinct ECMP groups even on
+// platforms with too few ports for desiredWidth (e.g. 32 ports can't supply
+// 1000 distinct 32-wide groups: C(32,32)=1). Logs a warning when narrowing
+// occurs. Fatal if no width, down to the floor, can supply numGroups.
+uint32_t clampEcmpWidthToPortCount(
+    size_t numPorts,
+    uint32_t desiredWidth,
+    uint32_t numGroups);
+
 // The rank-th groupSize-element combination of poolSize indexes, in
 // increasing order. Distinct ranks give distinct sets, and retrieving
 // one rank avoids materializing all C(poolSize, groupSize) combinations.
