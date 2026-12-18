@@ -87,10 +87,11 @@ class AgentVxlanScaleTest : public AgentHwTest {
         kTunnelId,
         InterfaceID(cfg.interfaces()[0].intfID().value()),
         localVtep,
-        remoteVtep);
-    tunnel.ttlMode() = cfg::TunnelMode::UNIFORM;
-    tunnel.dscpMode() = cfg::TunnelMode::UNIFORM;
-    tunnel.ecnMode() = cfg::TunnelMode::UNIFORM;
+        remoteVtep,
+        cfg::TunnelMode::UNIFORM,
+        cfg::TunnelMode::UNIFORM,
+        cfg::TunnelMode::UNIFORM,
+        utility::VxlanTunnelDirection::EncapOnly);
     return tunnel;
   }
 

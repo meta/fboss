@@ -178,7 +178,11 @@ class AgentVxlanArsTest : public AgentFlowletSwitchingTest {
         kTunnelId,
         InterfaceID(cfg.interfaces()[0].intfID().value()),
         kLocalVtep,
-        kRemoteVtep);
+        kRemoteVtep,
+        cfg::TunnelMode::UNIFORM,
+        cfg::TunnelMode::UNIFORM,
+        cfg::TunnelMode::UNIFORM,
+        utility::VxlanTunnelDirection::EncapOnly);
     cfg.vxlanTunnels() = {tunnel};
     return cfg;
   }

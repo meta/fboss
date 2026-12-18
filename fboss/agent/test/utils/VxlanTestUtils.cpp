@@ -17,7 +17,8 @@ cfg::VxLanTunnel makeVxlanTunnelConfig(
     const folly::IPAddressV6& dstIp,
     cfg::TunnelMode ttlMode,
     cfg::TunnelMode dscpMode,
-    cfg::TunnelMode ecnMode) {
+    cfg::TunnelMode ecnMode,
+    VxlanTunnelDirection direction) {
   return makeVxlanTunnelConfig(
       name,
       underlayIntf,
@@ -25,7 +26,8 @@ cfg::VxLanTunnel makeVxlanTunnelConfig(
       folly::IPAddress(dstIp),
       ttlMode,
       dscpMode,
-      ecnMode);
+      ecnMode,
+      direction);
 }
 
 cfg::VxLanTunnel makeVxlanTunnelConfig(
@@ -35,16 +37,25 @@ cfg::VxLanTunnel makeVxlanTunnelConfig(
     const folly::IPAddress& dstIp,
     cfg::TunnelMode ttlMode,
     cfg::TunnelMode dscpMode,
-    cfg::TunnelMode ecnMode) {
+    cfg::TunnelMode ecnMode,
+    VxlanTunnelDirection direction) {
   cfg::VxLanTunnel tunnel;
   tunnel.vxlanTunnelId() = name;
   tunnel.underlayIntfID() = static_cast<int32_t>(underlayIntf);
   tunnel.srcIp() = srcIp.str();
   tunnel.dstIp() = dstIp.str();
-  tunnel.ttlMode() = ttlMode;
-  tunnel.dscpMode() = dscpMode;
-  tunnel.ecnMode() = ecnMode;
-  tunnel.tunnelTermType() = cfg::TunnelTerminationType::P2MP;
+  // A single-direction tunnel omits the other half's params, so the SAI
+  // create carries only the halves the test exercises. Omitted modes fall
+  // back to the SAI spec defaults (uniform/uniform/standard), matching the
+  // values passed explicitly today.
+  if (direction != VxlanTunnelDirection::DecapOnly) {
+    tunnel.ttlMode() = ttlMode;
+    tunnel.dscpMode() = dscpMode;
+    tunnel.ecnMode() = ecnMode;
+  }
+  if (direction != VxlanTunnelDirection::EncapOnly) {
+    tunnel.tunnelTermType() = cfg::TunnelTerminationType::P2MP;
+  }
   tunnel.tunnelType() = TunnelType::VXLAN;
   return tunnel;
 }

@@ -30,6 +30,8 @@ inline constexpr size_t kVxlanHeaderSize = 8;
 inline constexpr uint32_t kVxlanMaxVni = 0xFFFFFF;
 inline constexpr uint8_t kVxlanFlagI = 0x08;
 
+enum class VxlanTunnelDirection { EncapOnly, DecapOnly, Both };
+
 struct VxlanPacket {
   EthFrame outerFrame;
   UDPDatagram udp;
@@ -45,7 +47,8 @@ cfg::VxLanTunnel makeVxlanTunnelConfig(
     const folly::IPAddressV6& dstIp,
     cfg::TunnelMode ttlMode = cfg::TunnelMode::UNIFORM,
     cfg::TunnelMode dscpMode = cfg::TunnelMode::UNIFORM,
-    cfg::TunnelMode ecnMode = cfg::TunnelMode::UNIFORM);
+    cfg::TunnelMode ecnMode = cfg::TunnelMode::UNIFORM,
+    VxlanTunnelDirection direction = VxlanTunnelDirection::Both);
 
 cfg::VxLanTunnel makeVxlanTunnelConfig(
     const std::string& name,
@@ -54,7 +57,8 @@ cfg::VxLanTunnel makeVxlanTunnelConfig(
     const folly::IPAddress& dstIp,
     cfg::TunnelMode ttlMode = cfg::TunnelMode::UNIFORM,
     cfg::TunnelMode dscpMode = cfg::TunnelMode::UNIFORM,
-    cfg::TunnelMode ecnMode = cfg::TunnelMode::UNIFORM);
+    cfg::TunnelMode ecnMode = cfg::TunnelMode::UNIFORM,
+    VxlanTunnelDirection direction = VxlanTunnelDirection::Both);
 
 std::array<uint8_t, kVxlanHeaderSize> makeVxlanHeader(uint32_t vni);
 

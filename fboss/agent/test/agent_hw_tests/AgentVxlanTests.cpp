@@ -69,12 +69,18 @@ class AgentVxlanTest : public AgentHwTest {
   cfg::VxLanTunnel tunnelConfig(
       const cfg::SwitchConfig& cfg,
       const folly::IPAddressV6& localVtep,
-      const folly::IPAddressV6& remoteVtep) const {
+      const folly::IPAddressV6& remoteVtep,
+      utility::VxlanTunnelDirection direction =
+          utility::VxlanTunnelDirection::Both) const {
     return utility::makeVxlanTunnelConfig(
         kTunnelId,
         InterfaceID(cfg.interfaces()[0].intfID().value()),
         localVtep,
-        remoteVtep);
+        remoteVtep,
+        cfg::TunnelMode::UNIFORM,
+        cfg::TunnelMode::UNIFORM,
+        cfg::TunnelMode::UNIFORM,
+        direction);
   }
 
   // Overlay VRFs and the indexes of the logical ports in them
@@ -136,9 +142,11 @@ class AgentVxlanTest : public AgentHwTest {
   cfg::SwitchConfig vxlanConfig(
       const AgentEnsemble& ensemble,
       const folly::IPAddressV6& localVtep,
-      const folly::IPAddressV6& remoteVtep) const {
+      const folly::IPAddressV6& remoteVtep,
+      utility::VxlanTunnelDirection direction =
+          utility::VxlanTunnelDirection::Both) const {
     auto cfg = interfaceConfig(ensemble);
-    cfg.vxlanTunnels() = {tunnelConfig(cfg, localVtep, remoteVtep)};
+    cfg.vxlanTunnels() = {tunnelConfig(cfg, localVtep, remoteVtep, direction)};
     cfg.switchSettings()->vxlanRouterMac() = kTestVxlanRouterMac.toString();
     // Decap DSCP UNIFORM copies through the PHB DSCP->TC map;
     // without a QoS map in config the SDK leaves the inner DSCP
@@ -296,8 +304,11 @@ class AgentVxlanTest : public AgentHwTest {
   static inline const folly::IPAddressV6 kDecapInnerDstIp{"100::1"};
   static inline const folly::IPAddressV6 kDecapOverlayPrefix{"101::"};
 
-  cfg::SwitchConfig decapConfig(const AgentEnsemble& ensemble) const {
-    return vxlanConfig(ensemble, kDecapLocalVtep, kDecapRemoteVtep);
+  cfg::SwitchConfig decapConfig(
+      const AgentEnsemble& ensemble,
+      utility::VxlanTunnelDirection direction =
+          utility::VxlanTunnelDirection::Both) const {
+    return vxlanConfig(ensemble, kDecapLocalVtep, kDecapRemoteVtep, direction);
   }
 
   // Route the decapped inner destination out the second port in
@@ -593,7 +604,11 @@ class AgentVxlanEncapTest : public AgentVxlanTest {
 
   cfg::SwitchConfig initialConfig(
       const AgentEnsemble& ensemble) const override {
-    return vxlanConfig(ensemble, kLocalVtep, kRemoteVtep);
+    return vxlanConfig(
+        ensemble,
+        kLocalVtep,
+        kRemoteVtep,
+        utility::VxlanTunnelDirection::EncapOnly);
   }
 
   void verifyEncapOnPort(
@@ -792,7 +807,7 @@ class AgentVxlanDecapTest : public AgentVxlanTest {
 
   cfg::SwitchConfig initialConfig(
       const AgentEnsemble& ensemble) const override {
-    return decapConfig(ensemble);
+    return decapConfig(ensemble, utility::VxlanTunnelDirection::DecapOnly);
   }
 
   void setupDecap() {
