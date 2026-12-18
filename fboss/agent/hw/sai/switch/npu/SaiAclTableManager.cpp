@@ -315,7 +315,13 @@ std::
                               FieldRouteDestination>{qualifierExistsFn(
                 cfg::AclTableQualifier::NEXT_HOP_GROUP_ID)}
           : std::nullopt,
-      std::nullopt,
+      SaiAclTableTraits::Attributes::FieldLoadBalanceHashValue::
+              optionalExtensionAttributeId()
+                  .has_value()
+          ? std::optional<SaiAclTableTraits::Attributes::
+                              FieldLoadBalanceHashValue>{qualifierExistsFn(
+                cfg::AclTableQualifier::LOAD_BALANCE_HASH_VALUE)}
+          : std::nullopt,
 #endif
       fieldPortUserMeta,
   };

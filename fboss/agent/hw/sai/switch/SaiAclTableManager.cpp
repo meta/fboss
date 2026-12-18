@@ -1543,10 +1543,6 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
       aclActionSetUserTrap{std::nullopt};
 #endif
 
-  if (addedAclEntry->getLoadBalanceHashValue().has_value() ||
-      addedAclEntry->getLoadBalanceHashValueMask().has_value()) {
-    throw FbossError("loadBalanceHashValue is not supported yet");
-  }
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
   std::optional<SaiAclEntryTraits::Attributes::ActionSetArsObject>
       aclActionSetArsObject{std::nullopt};
@@ -1564,6 +1560,30 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
       aclFieldRouteDestination{std::nullopt};
   std::optional<SaiAclEntryTraits::Attributes::FieldLoadBalanceHashValue>
       aclFieldLoadBalanceHashValue{std::nullopt};
+  if (addedAclEntry->getLoadBalanceHashValue().has_value() !=
+      addedAclEntry->getLoadBalanceHashValueMask().has_value()) {
+    throw FbossError(
+        "acl entry ",
+        addedAclEntry->getID(),
+        " sets only one of loadBalanceHashValue and loadBalanceHashValueMask");
+  }
+  if (addedAclEntry->getLoadBalanceHashValue().has_value() &&
+      addedAclEntry->getLoadBalanceHashValueMask().has_value()) {
+    if (!SaiAclEntryTraits::Attributes::FieldLoadBalanceHashValue::
+             optionalExtensionAttributeId()
+                 .has_value()) {
+      throw FbossError(
+          "attempted to program acl entry ",
+          addedAclEntry->getID(),
+          " with a load balance hash qualifier the SDK does not support");
+    }
+    aclFieldLoadBalanceHashValue =
+        SaiAclEntryTraits::Attributes::FieldLoadBalanceHashValue{
+            AclEntryFieldU64(
+                std::make_pair(
+                    addedAclEntry->getLoadBalanceHashValue().value(),
+                    addedAclEntry->getLoadBalanceHashValueMask().value()))};
+  }
   if (addedAclEntry->getNextHopGroupId()) {
     if (!SaiAclEntryTraits::Attributes::FieldRouteDestination::
              optionalExtensionAttributeId()
@@ -1800,6 +1820,32 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
       if (matchAction.getFlowletAction().has_value()) {
         auto flowletAction = matchAction.getFlowletAction().value();
         switch (flowletAction) {
+          case cfg::FlowletAction::FORWARD_ALTERNATE: {
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+            auto alternateArsHandlePtr =
+                managerTable_->arsManager().getAlternateArsHandle();
+            if (!alternateArsHandlePtr->ars) {
+              throw FbossError(
+                  "acl entry ",
+                  addedAclEntry->getID(),
+                  " steers to alternate ARS members, but no alternate ARS "
+                  "object exists. It needs a wide ARS group, which needs "
+                  "arsGroupWidth past the ASIC's native ARS width");
+            }
+            aclActionSetArsObject =
+                SaiAclEntryTraits::Attributes::ActionSetArsObject{
+                    AclEntryActionSaiObjectIdT(
+                        alternateArsHandlePtr->ars->adapterKey())};
+            // Only the winning entry's actions apply, so add FORWARD's too.
+            [[fallthrough]];
+#else
+            throw FbossError(
+                "acl entry ",
+                addedAclEntry->getID(),
+                " steers to alternate ARS members, which this SDK does not "
+                "support");
+#endif
+          }
           case cfg::FlowletAction::FORWARD: {
 #if defined(CHENAB_SAI_SDK)
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
@@ -1839,8 +1885,6 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
             aclActionDisableArsForwarding =
                 SaiAclEntryTraits::Attributes::ActionDisableArsForwarding{true};
             break;
-          case cfg::FlowletAction::FORWARD_ALTERNATE:
-            throw FbossError("FORWARD_ALTERNATE is not supported yet");
         }
       }
     }
@@ -2526,6 +2570,13 @@ std::set<cfg::AclTableQualifier> SaiAclTableManager::getSupportedQualifierSet(
     if (isFake) {
       bcmQualifiers.insert(cfg::AclTableQualifier::L4_DST_PORT_RANGE);
     }
+    if (platform_->getAsic()->isSupported(
+            HwAsic::Feature::ARS_ALTERNATE_MEMBERS) &&
+        SaiAclTableTraits::Attributes::FieldLoadBalanceHashValue::
+            optionalExtensionAttributeId()
+                .has_value()) {
+      bcmQualifiers.insert(cfg::AclTableQualifier::LOAD_BALANCE_HASH_VALUE);
+    }
 
     return bcmQualifiers;
   }
@@ -2754,7 +2805,14 @@ bool SaiAclTableManager::isQualifierSupported(
       return false;
 #endif
     case cfg::AclTableQualifier::LOAD_BALANCE_HASH_VALUE:
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+      return hasField(
+          std::get<std::optional<
+              SaiAclTableTraits::Attributes::FieldLoadBalanceHashValue>>(
+              attributes));
+#else
       return false;
+#endif
     case cfg::AclTableQualifier::UDF:
       /* not supported */
       return false;

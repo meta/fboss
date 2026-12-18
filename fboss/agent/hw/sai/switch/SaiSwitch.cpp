@@ -4860,24 +4860,44 @@ bool SaiSwitch::isValidStateUpdateLocked(
         "Changing arsGroupWidth after initial config application is not "
         "permitted");
   }
-  auto rejectUnsupportedAcl = [](const std::shared_ptr<AclEntry>& entry) {
-    const auto& action = entry->getAclAction();
-    if (action &&
-        MatchAction::fromThrift(action->toThrift()).getFlowletAction() ==
-            cfg::FlowletAction::FORWARD_ALTERNATE) {
-      throw FbossError(
-          "acl entry ",
-          entry->getID(),
-          " steers to alternate ARS members, which this switch does not have");
-    }
-    if (entry->getLoadBalanceHashValue() ||
-        entry->getLoadBalanceHashValueMask()) {
-      throw FbossError(
-          "acl entry ",
-          entry->getID(),
-          " matches on the load balance hash, which is not supported yet");
-    }
-  };
+  bool alternateArsEnabled = false;
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  if (const auto& newFlowletConfig = flowletDelta.getNew()) {
+    alternateArsEnabled =
+        managerTable_->arsManager().alternateArsEnabled(newFlowletConfig);
+  }
+#endif
+  auto rejectUnsupportedAcl =
+      [alternateArsEnabled](const std::shared_ptr<AclEntry>& entry) {
+        const auto& action = entry->getAclAction();
+        if (!alternateArsEnabled && action &&
+            MatchAction::fromThrift(action->toThrift()).getFlowletAction() ==
+                cfg::FlowletAction::FORWARD_ALTERNATE) {
+          throw FbossError(
+              "acl entry ",
+              entry->getID(),
+              " steers to alternate ARS members, which this switch does not "
+              "have");
+        }
+        if (entry->getLoadBalanceHashValue().has_value() !=
+            entry->getLoadBalanceHashValueMask().has_value()) {
+          throw FbossError(
+              "acl entry ",
+              entry->getID(),
+              " sets only one of loadBalanceHashValue and "
+              "loadBalanceHashValueMask");
+        }
+        if (entry->getLoadBalanceHashValue() &&
+            !SaiAclEntryTraits::Attributes::FieldLoadBalanceHashValue::
+                 optionalExtensionAttributeId()
+                     .has_value()) {
+          throw FbossError(
+              "acl entry ",
+              entry->getID(),
+              " matches on the load balance hash, which this SDK does not "
+              "support");
+        }
+      };
   forEachNewAclEntry(delta, rejectUnsupportedAcl);
 
   auto qualifiersSupported =
