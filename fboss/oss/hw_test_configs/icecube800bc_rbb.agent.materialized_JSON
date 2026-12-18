@@ -2,6 +2,7 @@
   "defaultCommandLineArgs": {
     "check_wb_handles": "true",
     "counter_refresh_interval": "0",
+    "drop_inline_nexthops_with_id": "true",
     "egress_buffer_pool_size": "252000000",
     "enable_1to1_intf_route_table_mapping": "true",
     "enable_acl_table_group": "true",
