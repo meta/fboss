@@ -259,6 +259,7 @@ class SaiSwitch : public HwSwitch {
   bool transactionsSupported() const override;
   bool l2LearningModeChangeProhibited() const;
   bool ecmpGroupSettingsChangeProhibited() const;
+  bool arsGroupWidthChangeProhibited() const;
 
   virtual std::map<PortID, phy::PhyInfo> updateAllPhyInfoImpl() override;
 

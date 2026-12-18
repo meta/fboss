@@ -5355,6 +5355,9 @@ void ThriftConfigApplier::checkAcl(const cfg::AclEntry* config) const {
           *tcpFlagsMask);
     }
   }
+  if (config->loadBalanceHashValue() || config->loadBalanceHashValueMask()) {
+    throw FbossError("loadBalanceHashValue is not supported yet");
+  }
   // TODO(daiweix): check proto should be 58 if icmp type/code is specified
   // after CS00012373216 is resolved.
   if (config->icmpType() && config->proto() &&

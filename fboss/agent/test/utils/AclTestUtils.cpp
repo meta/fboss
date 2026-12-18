@@ -792,6 +792,10 @@ std::set<cfg::AclTableQualifier> getRequiredQualifers(
         addQualifier(aclEntry.mplsLabel0Ttl().has_value(), qualifier);
         break;
 
+      case cfg::AclTableQualifier::LOAD_BALANCE_HASH_VALUE:
+        addQualifier(aclEntry.loadBalanceHashValue().has_value(), qualifier);
+        break;
+
       case cfg::AclTableQualifier::ETHER_TYPE:
         addQualifier(aclEntry.etherType().has_value(), qualifier);
         break;

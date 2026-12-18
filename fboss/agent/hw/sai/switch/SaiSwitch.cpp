@@ -1069,6 +1069,13 @@ bool SaiSwitch::ecmpGroupSettingsChangeProhibited() const {
   return getSwitchRunState() >= ecmpGroupSettingsChangeProhibitedAfter;
 }
 
+bool SaiSwitch::arsGroupWidthChangeProhibited() const {
+  auto prohibitedAfter = bootType_ == BootType::WARM_BOOT
+      ? SwitchRunState::INITIALIZED
+      : SwitchRunState::CONFIGURED;
+  return getSwitchRunState() >= prohibitedAfter;
+}
+
 template <typename LockPolicyT, typename AddrT>
 void SaiSwitch::processRemovedRoutesDelta(
     const RouterID& routerID,
@@ -4776,6 +4783,36 @@ void SaiSwitch::unregisterCallbacksLocked(
   }
 }
 
+namespace {
+void forEachNewAclEntry(
+    const StateDelta& delta,
+    const std::function<void(const std::shared_ptr<AclEntry>&)>& check) {
+  auto checkAcls = [&](const AclMapDelta& aclsDelta) {
+    DeltaFunctions::forEachAdded(aclsDelta, check);
+    DeltaFunctions::forEachChanged(
+        aclsDelta,
+        [&](const std::shared_ptr<AclEntry>& /*oldEntry*/,
+            const std::shared_ptr<AclEntry>& newEntry) { check(newEntry); });
+  };
+  if (!FLAGS_enable_acl_table_group) {
+    checkAcls(delta.getAclsDelta());
+    return;
+  }
+  for (const auto& tableGroups :
+       {delta.newState()->getAclTableGroups(),
+        delta.newState()->getPortAclTableGroups()}) {
+    for (const auto& [_, tableGroupMap] : std::as_const(*tableGroups)) {
+      for (const auto& [_, tableGroup] : std::as_const(*tableGroupMap)) {
+        for (const auto& iter : std::as_const(*tableGroup->getAclTableMap())) {
+          checkAcls(
+              delta.getAclsDelta(tableGroup->getID(), iter.second->getID()));
+        }
+      }
+    }
+  }
+}
+} // namespace
+
 bool SaiSwitch::isValidStateUpdateLocked(
     const std::lock_guard<std::mutex>& /* lock */,
     const StateDelta& delta) const {
@@ -4810,6 +4847,31 @@ bool SaiSwitch::isValidStateUpdateLocked(
           throw FbossError("QCM is not supported on SAI");
         }
       });
+
+  const auto& flowletDelta = delta.getFlowletSwitchingConfigDelta();
+  auto arsGroupWidth =
+      [](const std::shared_ptr<FlowletSwitchingConfig>& flowletConfig) {
+        return flowletConfig ? flowletConfig->getArsGroupWidth() : std::nullopt;
+      };
+  if (arsGroupWidth(flowletDelta.getOld()) !=
+          arsGroupWidth(flowletDelta.getNew()) &&
+      arsGroupWidthChangeProhibited()) {
+    throw FbossError(
+        "Changing arsGroupWidth after initial config application is not "
+        "permitted");
+  }
+  auto rejectSteering = [](const std::shared_ptr<AclEntry>& entry) {
+    const auto& action = entry->getAclAction();
+    if (action &&
+        MatchAction::fromThrift(action->toThrift()).getFlowletAction() ==
+            cfg::FlowletAction::FORWARD_ALTERNATE) {
+      throw FbossError(
+          "acl entry ",
+          entry->getID(),
+          " steers to alternate ARS members, which this switch does not have");
+    }
+  };
+  forEachNewAclEntry(delta, rejectSteering);
 
   auto qualifiersSupported =
       managerTable_->aclTableManager().getSupportedQualifierSet(

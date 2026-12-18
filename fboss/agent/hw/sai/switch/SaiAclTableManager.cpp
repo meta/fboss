@@ -1835,6 +1835,8 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
             aclActionDisableArsForwarding =
                 SaiAclEntryTraits::Attributes::ActionDisableArsForwarding{true};
             break;
+          case cfg::FlowletAction::FORWARD_ALTERNATE:
+            throw FbossError("FORWARD_ALTERNATE is not supported yet");
         }
       }
     }
@@ -2747,6 +2749,8 @@ bool SaiAclTableManager::isQualifierSupported(
 #else
       return false;
 #endif
+    case cfg::AclTableQualifier::LOAD_BALANCE_HASH_VALUE:
+      return false;
     case cfg::AclTableQualifier::UDF:
       /* not supported */
       return false;

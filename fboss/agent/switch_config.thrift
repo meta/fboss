@@ -786,6 +786,9 @@ struct AclEntry {
   43: optional AclIpV6WordMatch dstIpV6Word1WithMask;
   44: optional AclIpV6WordMatch dstIpV6Word0WithMask;
 
+  45: optional i64 loadBalanceHashValue;
+  46: optional i64 loadBalanceHashValueMask;
+
   /*
    * dstIpV6Word3WithMask matches destination IPv6 bits 127:96, and
    * dstIpV6Word2WithMask matches bits 95:64, with the same word layout as
@@ -847,6 +850,7 @@ enum AclTableQualifier {
   MPLS_LABEL0_TTL = 33,
   DST_IPV6_WORD1 = 34,
   DST_IPV6_WORD0 = 35,
+  LOAD_BALANCE_HASH_VALUE = 36,
 }
 
 enum AclTableGroupBindPoint {
@@ -969,6 +973,7 @@ enum FlowletAction {
   * Disable the packet to DLB engine.
   */
   DISABLE = 2,
+  FORWARD_ALTERNATE = 3,
 }
 
 // Support for Set Hash Algorithm action
