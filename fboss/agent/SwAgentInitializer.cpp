@@ -8,6 +8,10 @@
 #include "fboss/agent/ThriftHandler.h"
 #include "fboss/lib/CommonFileUtils.h"
 
+#include <folly/logging/LoggerDB.h>
+
+#include <cstdlib>
+
 #ifndef IS_OSS
 #if __has_feature(address_sanitizer)
 #include <sanitizer/lsan_interface.h>
@@ -112,6 +116,12 @@ void SwSwitchInitializer::initThread(
     const HwWriteBehavior& hwWriteBehavior) {
   try {
     init(callback, hwWriteBehavior);
+  } catch (const SwSwitchColdBootRequiredError& ex) {
+    XLOG(ERR) << "switch initialization stopped: " << folly::exceptionStr(ex);
+    folly::LoggerDB::get().flushAllHandlers();
+    // No teardown: the agent is mid-init with nothing to save, and _Exit skips
+    // the atexit handlers that would re-drive live event bases.
+    std::_Exit(EXIT_SUCCESS);
   } catch (const std::exception& ex) {
     XLOG(FATAL) << "switch initialization failed: " << folly::exceptionStr(ex);
   }
