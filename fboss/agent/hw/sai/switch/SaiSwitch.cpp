@@ -4860,7 +4860,7 @@ bool SaiSwitch::isValidStateUpdateLocked(
         "Changing arsGroupWidth after initial config application is not "
         "permitted");
   }
-  auto rejectSteering = [](const std::shared_ptr<AclEntry>& entry) {
+  auto rejectUnsupportedAcl = [](const std::shared_ptr<AclEntry>& entry) {
     const auto& action = entry->getAclAction();
     if (action &&
         MatchAction::fromThrift(action->toThrift()).getFlowletAction() ==
@@ -4870,8 +4870,15 @@ bool SaiSwitch::isValidStateUpdateLocked(
           entry->getID(),
           " steers to alternate ARS members, which this switch does not have");
     }
+    if (entry->getLoadBalanceHashValue() ||
+        entry->getLoadBalanceHashValueMask()) {
+      throw FbossError(
+          "acl entry ",
+          entry->getID(),
+          " matches on the load balance hash, which is not supported yet");
+    }
   };
-  forEachNewAclEntry(delta, rejectSteering);
+  forEachNewAclEntry(delta, rejectUnsupportedAcl);
 
   auto qualifiersSupported =
       managerTable_->aclTableManager().getSupportedQualifierSet(

@@ -5355,8 +5355,24 @@ void ThriftConfigApplier::checkAcl(const cfg::AclEntry* config) const {
           *tcpFlagsMask);
     }
   }
-  if (config->loadBalanceHashValue() || config->loadBalanceHashValueMask()) {
-    throw FbossError("loadBalanceHashValue is not supported yet");
+  auto hashValue = config->loadBalanceHashValue();
+  auto hashValueMask = config->loadBalanceHashValueMask();
+  if (hashValue.has_value() != hashValueMask.has_value()) {
+    throw FbossError(
+        "loadBalanceHashValue and loadBalanceHashValueMask must both be set "
+        "or both be unset");
+  }
+  if (hashValue.has_value() && hashValueMask.has_value()) {
+    if (*hashValueMask == 0) {
+      throw FbossError("loadBalanceHashValueMask must not be zero");
+    }
+    if (*hashValue & ~*hashValueMask) {
+      throw FbossError(
+          "loadBalanceHashValue ",
+          *hashValue,
+          " sets bits outside loadBalanceHashValueMask ",
+          *hashValueMask);
+    }
   }
   // TODO(daiweix): check proto should be 58 if icmp type/code is specified
   // after CS00012373216 is resolved.
@@ -5436,6 +5452,12 @@ shared_ptr<AclEntry> ThriftConfigApplier::createAcl(
   }
   if (auto tcpFlagsMask = config->tcpFlagsMask()) {
     newAcl->setTcpFlagsMask(*tcpFlagsMask);
+  }
+  if (auto hashValue = config->loadBalanceHashValue()) {
+    newAcl->setLoadBalanceHashValue(*hashValue);
+  }
+  if (auto hashValueMask = config->loadBalanceHashValueMask()) {
+    newAcl->setLoadBalanceHashValueMask(*hashValueMask);
   }
   if (auto srcPort = config->srcPort()) {
     newAcl->setSrcPort(*srcPort);

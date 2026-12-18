@@ -1543,6 +1543,10 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
       aclActionSetUserTrap{std::nullopt};
 #endif
 
+  if (addedAclEntry->getLoadBalanceHashValue().has_value() ||
+      addedAclEntry->getLoadBalanceHashValueMask().has_value()) {
+    throw FbossError("loadBalanceHashValue is not supported yet");
+  }
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
   std::optional<SaiAclEntryTraits::Attributes::ActionSetArsObject>
       aclActionSetArsObject{std::nullopt};

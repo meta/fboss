@@ -1590,6 +1590,69 @@ TEST(Acl, TcpFlagsMaskValidation) {
   EXPECT_EQ(acl->getTcpFlagsMask(), 0x12);
 }
 
+TEST(Acl, LoadBalanceHashValueValidation) {
+  FLAGS_enable_acl_table_group = false;
+  auto platform = createMockPlatform();
+  auto stateV0 = make_shared<SwitchState>();
+  registerPort(stateV0, PortID(1), "port1", scope());
+
+  auto makeConfig = [](std::optional<int64_t> value,
+                       std::optional<int64_t> mask) {
+    cfg::SwitchConfig config;
+    config.ports()->resize(1);
+    preparedMockPortConfig(config.ports()[0], 1);
+    config.acls()->resize(1);
+    *config.acls()[0].name() = "acl0";
+    *config.acls()[0].actionType() = cfg::AclActionType::DENY;
+    if (value) {
+      config.acls()[0].loadBalanceHashValue() = *value;
+    }
+    if (mask) {
+      config.acls()[0].loadBalanceHashValueMask() = *mask;
+    }
+    return config;
+  };
+  auto expectRejected = [&](std::optional<int64_t> value,
+                            std::optional<int64_t> mask) {
+    auto config = makeConfig(value, mask);
+    EXPECT_THROW(
+        publishAndApplyConfig(stateV0, &config, platform.get()), FbossError);
+  };
+
+  expectRejected(0x1, std::nullopt);
+  expectRejected(std::nullopt, 0x1);
+  expectRejected(0x0, 0x0);
+  expectRejected(0x2, 0x1);
+
+  auto config = makeConfig(0x1, 0x1);
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  auto acl = stateV1->getAcl("acl0");
+  ASSERT_NE(nullptr, acl);
+  EXPECT_EQ(acl->getLoadBalanceHashValue(), 0x1);
+  EXPECT_EQ(acl->getLoadBalanceHashValueMask(), 0x1);
+}
+
+TEST(Acl, LoadBalanceHashValueUnsetByDefault) {
+  FLAGS_enable_acl_table_group = false;
+  auto platform = createMockPlatform();
+  auto stateV0 = make_shared<SwitchState>();
+  registerPort(stateV0, PortID(1), "port1", scope());
+
+  cfg::SwitchConfig config;
+  config.ports()->resize(1);
+  preparedMockPortConfig(config.ports()[0], 1);
+  config.acls()->resize(1);
+  *config.acls()[0].name() = "acl0";
+  *config.acls()[0].actionType() = cfg::AclActionType::DENY;
+
+  auto stateV1 = publishAndApplyConfig(stateV0, &config, platform.get());
+  ASSERT_NE(nullptr, stateV1);
+  auto acl = stateV1->getAcl("acl0");
+  ASSERT_NE(nullptr, acl);
+  EXPECT_EQ(acl->getLoadBalanceHashValue(), std::nullopt);
+  EXPECT_EQ(acl->getLoadBalanceHashValueMask(), std::nullopt);
+}
+
 TEST(Acl, TcpFlagsMaskChange) {
   FLAGS_enable_acl_table_group = false;
   auto platform = createMockPlatform();
