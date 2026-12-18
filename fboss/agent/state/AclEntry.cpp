@@ -134,6 +134,9 @@ std::set<cfg::AclTableQualifier> AclEntry::getRequiredAclTableQualifiers()
   if (getMplsLabel0Ttl()) {
     qualifiers.insert(cfg::AclTableQualifier::MPLS_LABEL0_TTL);
   }
+  if (getLoadBalanceHashValue()) {
+    qualifiers.insert(cfg::AclTableQualifier::LOAD_BALANCE_HASH_VALUE);
+  }
   if (getPacketLookupResult()) {
     // TODO: add qualifier in AclTableQualifier enum
   }

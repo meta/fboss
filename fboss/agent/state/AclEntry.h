@@ -266,6 +266,28 @@ class AclEntry : public ThriftStructNode<AclEntry, state::AclEntryFields> {
     set<switch_state_tags::tcpFlagsMask>(flagsMask);
   }
 
+  std::optional<uint64_t> getLoadBalanceHashValue() const {
+    if (auto value = cref<switch_state_tags::loadBalanceHashValue>()) {
+      return value->cref();
+    }
+    return std::nullopt;
+  }
+
+  void setLoadBalanceHashValue(const uint64_t value) {
+    set<switch_state_tags::loadBalanceHashValue>(value);
+  }
+
+  std::optional<uint64_t> getLoadBalanceHashValueMask() const {
+    if (auto mask = cref<switch_state_tags::loadBalanceHashValueMask>()) {
+      return mask->cref();
+    }
+    return std::nullopt;
+  }
+
+  void setLoadBalanceHashValueMask(const uint64_t mask) {
+    set<switch_state_tags::loadBalanceHashValueMask>(mask);
+  }
+
   std::optional<uint16_t> getSrcPort() const {
     if (auto srcPort = cref<switch_state_tags::srcPort>()) {
       return srcPort->cref();
@@ -585,7 +607,8 @@ class AclEntry : public ThriftStructNode<AclEntry, state::AclEntryFields> {
         getNextHopGroupId() || getDstIpV6Word3() || getDstIpV6Word2() ||
         getLookupClassPort() || getMplsLabel0Ttl() || getDstIpWithMask() ||
         getDstIpV6Word1WithMask() || getDstIpV6Word0WithMask() ||
-        getDstIpV6Word3WithMask() || getDstIpV6Word2WithMask();
+        getDstIpV6Word3WithMask() || getDstIpV6Word2WithMask() ||
+        getLoadBalanceHashValue();
   }
 
   std::set<cfg::AclTableQualifier> getRequiredAclTableQualifiers() const;
