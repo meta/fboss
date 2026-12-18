@@ -5,7 +5,9 @@
 #include <stdexcept>
 #include <string>
 
+#include "fboss/agent/gen-cpp2/agent_config_types.h"
 #include "fboss/cli/fboss2/commands/config/switch/resource_limit/CmdConfigResourceLimit.h"
+#include "fboss/cli/fboss2/session/AgentConfigDomain.h"
 #include "fboss/cli/fboss2/session/ConfigSession.h"
 #include "fboss/cli/fboss2/test/config/CmdConfigTestBase.h"
 #include "fboss/cli/fboss2/utils/HostInfo.h"
@@ -143,7 +145,7 @@ TEST_F(CmdConfigResourceLimitTestFixture, setL2Max) {
   EXPECT_THAT(result, HasSubstr("l2-max"));
   EXPECT_THAT(result, HasSubstr("7000"));
 
-  auto& config = ConfigSession::getInstance().getAgentConfig();
+  auto& config = ConfigSession::getInstance().config<AgentConfigDomain>();
   auto& cliArgs = *config.defaultCommandLineArgs();
   EXPECT_EQ(cliArgs.at("max_l2_entries"), "7000");
   // Pre-existing flags are preserved.
@@ -161,7 +163,7 @@ TEST_F(CmdConfigResourceLimitTestFixture, setArpMax) {
   auto result = cmd.queryClient(hostInfo, args);
   EXPECT_THAT(result, HasSubstr("9000"));
 
-  auto& config = ConfigSession::getInstance().getAgentConfig();
+  auto& config = ConfigSession::getInstance().config<AgentConfigDomain>();
   EXPECT_EQ(config.defaultCommandLineArgs()->at("max_arp_entries"), "9000");
 }
 
@@ -174,7 +176,7 @@ TEST_F(CmdConfigResourceLimitTestFixture, setNdpMax) {
 
   cmd.queryClient(hostInfo, args);
 
-  auto& config = ConfigSession::getInstance().getAgentConfig();
+  auto& config = ConfigSession::getInstance().config<AgentConfigDomain>();
   EXPECT_EQ(config.defaultCommandLineArgs()->at("max_ndp_entries"), "4000");
 }
 
@@ -187,7 +189,7 @@ TEST_F(CmdConfigResourceLimitTestFixture, setHwProtection) {
   auto result = cmd.queryClient(hostInfo, args);
   EXPECT_THAT(result, HasSubstr("hw-protection"));
 
-  auto& config = ConfigSession::getInstance().getAgentConfig();
+  auto& config = ConfigSession::getInstance().config<AgentConfigDomain>();
   EXPECT_EQ(
       config.defaultCommandLineArgs()->at("enable_hw_update_protection"),
       "true");
@@ -207,7 +209,7 @@ TEST_F(CmdConfigResourceLimitTestFixture, idempotentSameValue) {
   EXPECT_EQ(sessionConfigText(), sessionBefore)
       << "a no-op set must not save the config";
 
-  auto& config = ConfigSession::getInstance().getAgentConfig();
+  auto& config = ConfigSession::getInstance().config<AgentConfigDomain>();
   EXPECT_EQ(config.defaultCommandLineArgs()->at("max_l2_entries"), "5000");
 }
 
@@ -222,8 +224,9 @@ TEST_F(CmdConfigResourceLimitTestFixture, limitRefusedWithoutHwProtection) {
     expectLimitRefused(attr);
   }
 
-  auto& cliArgs =
-      *ConfigSession::getInstance().getAgentConfig().defaultCommandLineArgs();
+  auto& cliArgs = *ConfigSession::getInstance()
+                       .config<AgentConfigDomain>()
+                       .defaultCommandLineArgs();
   EXPECT_FALSE(cliArgs.contains("max_l2_entries"));
   EXPECT_FALSE(cliArgs.contains("max_arp_entries"));
   EXPECT_FALSE(cliArgs.contains("max_ndp_entries"));
@@ -237,8 +240,9 @@ TEST_F(CmdConfigResourceLimitTestFixture, limitRefusedWhenHwProtectionFalse) {
       ResourceLimitConfigArgs({"hw-protection", "false"}));
 
   expectLimitRefused("l2-max");
-  auto& cliArgs =
-      *ConfigSession::getInstance().getAgentConfig().defaultCommandLineArgs();
+  auto& cliArgs = *ConfigSession::getInstance()
+                       .config<AgentConfigDomain>()
+                       .defaultCommandLineArgs();
   EXPECT_FALSE(cliArgs.contains("max_l2_entries"));
 }
 
@@ -257,8 +261,9 @@ TEST_F(CmdConfigResourceLimitTestFixture, hwProtectionOffNotesInertLimits) {
   EXPECT_THAT(result, Not(HasSubstr("max_arp_entries")));
 
   // The limits are left in place for when protection is turned back on.
-  auto& cliArgs =
-      *ConfigSession::getInstance().getAgentConfig().defaultCommandLineArgs();
+  auto& cliArgs = *ConfigSession::getInstance()
+                       .config<AgentConfigDomain>()
+                       .defaultCommandLineArgs();
   EXPECT_EQ(cliArgs.at("enable_hw_update_protection"), "false");
   EXPECT_EQ(cliArgs.at("max_l2_entries"), "7000");
 }
