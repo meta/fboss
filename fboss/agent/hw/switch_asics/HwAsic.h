@@ -680,6 +680,10 @@ class HwAsic {
     // Buffer pool shared watermark (SAI_BUFFER_POOL_STAT_WATERMARK_BYTES). The
     // headroom watermark is BUFFER_POOL_HEADROOM_WATERMARK.
     BUFFER_POOL_WATERMARK,
+    // The adapter cannot remove a port while the port RIF built on it (in-LIF,
+    // my-MAC entry) exists, so re-creating a port in place must take the RIF,
+    // its neighbors and its routes down first and put them back after
+    PORT_RECREATE_REQUIRES_RIF_REMOVAL,
   };
 
   enum class AsicMode {
