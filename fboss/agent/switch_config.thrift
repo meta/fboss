@@ -1933,6 +1933,7 @@ enum AsicType {
   ASIC_TYPE_JERICHO4 = 24,
   ASIC_TYPE_CHENAB2 = 25,
   ASIC_TYPE_P200 = 26,
+  ASIC_TYPE_RUBICON = 27,
 }
 
 enum AsicVendor {
@@ -1943,6 +1944,7 @@ enum AsicVendor {
   ASIC_VENDOR_CHENAB = 5,
   ASIC_VENDOR_MOCK = 6,
   ASIC_VENDOR_FAKE = 7,
+  ASIC_VENDOR_UPSCALE = 8,
 }
 
 /**
