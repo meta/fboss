@@ -198,11 +198,13 @@ class AgentVxlanArsTest : public AgentFlowletSwitchingTest {
         phyPorts.emplace_back(portId);
       }
     }
-    CHECK_GE(phyPorts.size(), kUnderlayWidth)
-        << "need " << kUnderlayWidth << " ports in PHY loopback, found "
-        << phyPorts.size();
+    const auto members =
+        phyPorts.empty() ? masterLogicalInterfacePortIds() : phyPorts;
+    CHECK_GE(members.size(), kUnderlayWidth)
+        << "need " << kUnderlayWidth << " underlay ports, found "
+        << members.size();
     return std::vector<PortID>(
-        phyPorts.begin(), phyPorts.begin() + kUnderlayWidth);
+        members.begin(), members.begin() + kUnderlayWidth);
   }
 
   PortID overlayIngressPort() const {
