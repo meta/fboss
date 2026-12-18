@@ -82,6 +82,12 @@ cfg::L2LearningMode SaiBridgeManager::getL2LearningMode() const {
   return mode_;
 }
 
+bool SaiBridgeManager::hardwareLearningNotifiesSwSwitch() const {
+  return mode_ == cfg::L2LearningMode::HARDWARE &&
+      platform_->getAsic()->getAsicVendor() ==
+      HwAsic::AsicVendor::ASIC_VENDOR_TAJO;
+}
+
 void SaiBridgeManager::setL2LearningMode(
     std::optional<cfg::L2LearningMode> l2LearningMode) {
   if (l2LearningMode) {
