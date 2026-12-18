@@ -43,6 +43,28 @@ bool needsDecapHalf(const std::shared_ptr<VxlanTunnel>& tunnel) {
 }
 #endif
 
+// Chenab gives every VXLAN tunnel a decap half and fills its unset modes with
+// the SAI defaults, which warm boot reads back. Passing the same defaults keeps
+// the AdapterHostKey stable across warm boot.
+constexpr std::optional<sai_tunnel_ttl_mode_t> kDefaultDecapTtlMode{
+    SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
+constexpr std::optional<sai_tunnel_dscp_mode_t> kDefaultDecapDscpMode{
+    SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+constexpr std::optional<sai_tunnel_decap_ecn_mode_t> kDefaultDecapEcnMode{
+    SAI_TUNNEL_DECAP_ECN_MODE_STANDARD};
+
+template <typename T>
+std::optional<T> decapModeOrDefault(
+    bool needDecap,
+    const std::optional<T>& mode,
+    [[maybe_unused]] const std::optional<T>& chenabDefault) {
+#if defined(CHENAB_SAI_SDK)
+  return needDecap && mode ? mode : chenabDefault;
+#else
+  return needDecap ? mode : std::nullopt;
+#endif
+}
+
 } // namespace
 
 SaiVxlanTunnelManager::SaiVxlanTunnelManager(
@@ -142,9 +164,9 @@ void SaiVxlanTunnelManager::addVxlanTunnel(
       needEncap ? dscpMode : std::nullopt,
       needEncap ? encapEcnMode : std::nullopt,
       encapMappers,
-      needDecap ? ttlMode : std::nullopt,
-      needDecap ? dscpMode : std::nullopt,
-      needDecap ? decapEcnMode : std::nullopt,
+      decapModeOrDefault(needDecap, ttlMode, kDefaultDecapTtlMode),
+      decapModeOrDefault(needDecap, dscpMode, kDefaultDecapDscpMode),
+      decapModeOrDefault(needDecap, decapEcnMode, kDefaultDecapEcnMode),
       decapMappers};
   auto& tunnelStore = saiStore_->get<SaiVxlanTunnelTraits>();
   handle->tunnel = tunnelStore.setObject(attrs, attrs);
