@@ -110,6 +110,10 @@ class Tomahawk6Asic : public BroadcomXgsAsic {
   std::optional<uint32_t> getMaxPbrAclEntries() const override {
     return 1791;
   }
+  // Single-wide tables that fit next to the SAI hostif trap group.
+  std::optional<uint32_t> getMaxAclTables() const override {
+    return 4;
+  }
   std::optional<AcceptedValues> getAcceptedLinkUpHoldoffTimeMs()
       const override {
     return AcceptedValues::range(2, 500);
