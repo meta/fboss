@@ -22,6 +22,10 @@ std::map<int32_t, std::pair<std::string, std::size_t>> _TunnelMap{
     SAI_ATTR_MAP(IpInIpTunnel, EncapTtlMode),
     SAI_ATTR_MAP(IpInIpTunnel, EncapDscpMode),
     SAI_ATTR_MAP(IpInIpTunnel, EncapEcnMode),
+#if defined(CHENAB_SAI_SDK)
+    // Distinct type on Chenab (default getter); shares the IP-in-IP id.
+    SAI_ATTR_MAP(VxlanTunnel, EncapEcnMode),
+#endif
     SAI_ATTR_MAP(VxlanTunnel, EncapMappers),
     SAI_ATTR_MAP(VxlanTunnel, DecapMappers),
 #if SAI_API_VERSION >= SAI_VERSION(1, 12, 0)

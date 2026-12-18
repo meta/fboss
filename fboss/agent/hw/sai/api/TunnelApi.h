@@ -143,8 +143,13 @@ template <>
 struct TunnelAttributesTypes<SAI_TUNNEL_TYPE_VXLAN> {
   using EnumType = sai_tunnel_attr_t;
   using OverlayInterface = void;
-  using EncapSrcIp =
-      SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_SRC_IP, folly::IPAddress>;
+  // On Chenab a decap-only tunnel returns NOT_SUPPORTED for the encap-mode
+  // GETs; StdNullOptDefault reads them back as unset.
+  using EncapSrcIp = TunnelAttributesTypes<SAI_TUNNEL_TYPE_IPINIP>::EncapSrcIp;
+  using EncapTtlMode =
+      TunnelAttributesTypes<SAI_TUNNEL_TYPE_IPINIP>::EncapTtlMode;
+  using EncapDscpMode =
+      TunnelAttributesTypes<SAI_TUNNEL_TYPE_IPINIP>::EncapDscpMode;
   // EncapDstIp is only valid with P2P peer mode; our tunnels are P2MP, which
   // is also the SAI default, so peer mode needs no attribute.
   using EncapDstIp = void;
@@ -155,12 +160,16 @@ struct TunnelAttributesTypes<SAI_TUNNEL_TYPE_VXLAN> {
   using DecapEcnMode =
       SaiAttribute<EnumType, SAI_TUNNEL_ATTR_DECAP_ECN_MODE, sai_int32_t>;
   using DecapQosDscpToTcMap = void;
-  using EncapTtlMode =
-      SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_TTL_MODE, sai_int32_t>;
-  using EncapDscpMode =
-      SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_DSCP_MODE, sai_int32_t>;
+#if defined(CHENAB_SAI_SDK)
+  using EncapEcnMode = SaiAttribute<
+      EnumType,
+      SAI_TUNNEL_ATTR_ENCAP_ECN_MODE,
+      sai_int32_t,
+      StdNullOptDefault<sai_int32_t>>;
+#else
   using EncapEcnMode =
       SaiAttribute<EnumType, SAI_TUNNEL_ATTR_ENCAP_ECN_MODE, sai_int32_t>;
+#endif
   using EncapMappers = SaiAttribute<
       EnumType,
       SAI_TUNNEL_ATTR_ENCAP_MAPPERS,
@@ -332,9 +341,7 @@ SAI_ATTRIBUTE_NAME(IpInIpTunnel, EncapDscpMode);
 SAI_ATTRIBUTE_NAME(IpInIpTunnel, EncapEcnMode);
 
 #if defined(CHENAB_SAI_SDK)
-SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapSrcIp);
-SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapTtlMode);
-SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapDscpMode);
+SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapEcnMode);
 #endif
 SAI_ATTRIBUTE_NAME(VxlanTunnel, EncapMappers);
 SAI_ATTRIBUTE_NAME(VxlanTunnel, DecapMappers);
