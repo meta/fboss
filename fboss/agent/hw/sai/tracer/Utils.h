@@ -94,6 +94,11 @@ void aclEntryFieldU32Attr(
     int i,
     std::vector<std::string>& attrLines);
 
+void aclEntryFieldU64Attr(
+    const sai_attribute_t* attr_list,
+    int i,
+    std::vector<std::string>& attrLines);
+
 void aclEntryFieldMacAttr(
     const sai_attribute_t* attr_list,
     int i,

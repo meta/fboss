@@ -315,6 +315,7 @@ std::
                               FieldRouteDestination>{qualifierExistsFn(
                 cfg::AclTableQualifier::NEXT_HOP_GROUP_ID)}
           : std::nullopt,
+      std::nullopt,
 #endif
       fieldPortUserMeta,
   };

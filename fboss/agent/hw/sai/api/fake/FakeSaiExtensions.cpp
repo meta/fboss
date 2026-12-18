@@ -1250,6 +1250,16 @@ SaiAclCounterTraits::Attributes::AttributeLabelExtendedWrapper::operator()() {
 }
 #endif
 
+std::optional<sai_attr_id_t> SaiAclEntryTraits::Attributes::
+    AttributeFieldLoadBalanceHashValue::operator()() {
+  return SAI_ACL_ENTRY_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE;
+}
+
+std::optional<sai_attr_id_t> SaiAclTableTraits::Attributes::
+    AttributeFieldLoadBalanceHashValue::operator()() {
+  return SAI_ACL_TABLE_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE;
+}
+
 std::optional<sai_attr_id_t>
 SaiArsTraits::Attributes::AttributeNextHopGroupType::operator()() {
   return SAI_ARS_ATTR_EXTENSION_NEXT_HOP_GROUP_TYPE;

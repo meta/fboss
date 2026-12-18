@@ -217,6 +217,10 @@ class AclTableStoreTest : public SaiStoreTest {
     return std::make_pair(81, 0);
   }
 
+  std::pair<sai_uint64_t, sai_uint64_t> kLoadBalanceHashValue() const {
+    return std::make_pair(0x1, 0x1);
+  }
+
   sai_uint8_t kSetTC() const {
     return 1;
   }
@@ -313,6 +317,7 @@ class AclTableStoreTest : public SaiStoreTest {
             kUdfGroupId() + 4, // udf group 4
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
             true, // route destination
+            true, // load balance hash value
 #endif
             true, // port meta
         },
@@ -378,6 +383,7 @@ class AclTableStoreTest : public SaiStoreTest {
             AclEntryActionU32(this->kHashAlgorithm()),
             AclEntryActionBool(this->kL3SwitchCancel()),
             AclEntryFieldSaiObjectIdT(this->kRouteDestination()),
+            AclEntryFieldU64(this->kLoadBalanceHashValue()),
             AclEntryFieldU32(this->kPortUserMeta()),
         },
         0);
@@ -557,6 +563,7 @@ TEST_P(AclTableStoreParamTest, aclTableCtorCreate) {
       kUdfGroupId() + 4, // udf group 4
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
       true, // route destination
+      true, // load balance hash value
 #endif
       true, // port meta
   };
@@ -567,6 +574,10 @@ TEST_P(AclTableStoreParamTest, aclTableCtorCreate) {
   SaiObject<SaiAclTableTraits> obj = createObj<SaiAclTableTraits>(k, c, 0);
   EXPECT_EQ(GET_ATTR(AclTable, Stage, obj.attributes()), GetParam());
   EXPECT_TRUE(GET_OPT_ATTR(AclTable, FieldPortUserMeta, obj.attributes()));
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  EXPECT_TRUE(
+      GET_OPT_ATTR(AclTable, FieldLoadBalanceHashValue, obj.attributes()));
+#endif
 }
 
 TEST_P(AclTableStoreParamTest, AclEntryCreateCtor) {
@@ -630,6 +641,7 @@ TEST_P(AclTableStoreParamTest, AclEntryCreateCtor) {
       this->kHashAlgorithm(),
       this->kL3SwitchCancel(),
       this->kRouteDestination(),
+      this->kLoadBalanceHashValue(),
       this->kPortUserMeta()};
 
   SaiObject<SaiAclEntryTraits> obj = createObj<SaiAclEntryTraits>(k, c, 0);
@@ -638,6 +650,12 @@ TEST_P(AclTableStoreParamTest, AclEntryCreateCtor) {
       GET_OPT_ATTR(AclEntry, FieldPortUserMeta, obj.attributes())
           .getDataAndMask(),
       this->kPortUserMeta());
+#if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
+  EXPECT_EQ(
+      GET_OPT_ATTR(AclEntry, FieldLoadBalanceHashValue, obj.attributes())
+          .getDataAndMask(),
+      this->kLoadBalanceHashValue());
+#endif
 }
 
 TEST_P(AclTableStoreParamTest, AclCounterCreateCtor) {

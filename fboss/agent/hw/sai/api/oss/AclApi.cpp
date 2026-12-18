@@ -26,4 +26,14 @@ SaiAclCounterTraits::Attributes::AttributeLabelExtendedWrapper::operator()() {
 }
 #endif
 
+std::optional<sai_attr_id_t> SaiAclEntryTraits::Attributes::
+    AttributeFieldLoadBalanceHashValue::operator()() {
+  return std::nullopt;
+}
+
+std::optional<sai_attr_id_t> SaiAclTableTraits::Attributes::
+    AttributeFieldLoadBalanceHashValue::operator()() {
+  return std::nullopt;
+}
+
 } // namespace facebook::fboss

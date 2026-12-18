@@ -201,6 +201,7 @@ DEFINE_extract(facebook::fboss::SaiJsonString, json);
 DEFINE_extract(facebook::fboss::AclEntryFieldU8, aclfield);
 DEFINE_extract(facebook::fboss::AclEntryFieldU16, aclfield);
 DEFINE_extract(facebook::fboss::AclEntryFieldU32, aclfield);
+DEFINE_extract(facebook::fboss::AclEntryFieldU64, aclfield);
 DEFINE_extract(facebook::fboss::AclEntryFieldIpV6, aclfield);
 DEFINE_extract(facebook::fboss::AclEntryFieldIpV4, aclfield);
 DEFINE_extract(facebook::fboss::AclEntryFieldMac, aclfield);
@@ -406,6 +407,19 @@ inline void _fill(
     sai_acl_field_data_t& dst) {
   dst.enable = true;
   std::tie(dst.data.u32, dst.mask.u32) = src.getDataAndMask();
+}
+
+inline void _fill(
+    const sai_acl_field_data_t& src,
+    facebook::fboss::AclEntryFieldU64& dst) {
+  dst.setDataAndMask(std::make_pair(src.data.u64, src.mask.u64));
+}
+
+inline void _fill(
+    const facebook::fboss::AclEntryFieldU64& src,
+    sai_acl_field_data_t& dst) {
+  dst.enable = true;
+  std::tie(dst.data.u64, dst.mask.u64) = src.getDataAndMask();
 }
 
 inline void _fill(

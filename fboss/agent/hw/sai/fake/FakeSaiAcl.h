@@ -122,6 +122,9 @@ class FakeAclEntry {
   bool fieldRouteDestinationEnable{false};
   sai_object_id_t fieldRouteDestinationData{};
   sai_uint32_t fieldRouteDestinationMask{};
+  bool fieldLoadBalanceHashValueEnable{false};
+  sai_uint64_t fieldLoadBalanceHashValueData{};
+  sai_uint64_t fieldLoadBalanceHashValueMask{};
 
   bool fieldL4SrcPortEnable{false};
   sai_uint16_t fieldL4SrcPortData;
@@ -415,6 +418,7 @@ class FakeAclTable {
   sai_object_id_t userDefinedFieldGroupMin3;
   sai_object_id_t userDefinedFieldGroupMin4;
   bool fieldRouteDestination{false};
+  bool fieldLoadBalanceHashValue{false};
 };
 
 class FakeAclCounter {

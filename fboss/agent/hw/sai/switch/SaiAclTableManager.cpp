@@ -1558,6 +1558,8 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
       aclActionL3SwitchCancel{std::nullopt};
   std::optional<SaiAclEntryTraits::Attributes::FieldRouteDestination>
       aclFieldRouteDestination{std::nullopt};
+  std::optional<SaiAclEntryTraits::Attributes::FieldLoadBalanceHashValue>
+      aclFieldLoadBalanceHashValue{std::nullopt};
   if (addedAclEntry->getNextHopGroupId()) {
     if (!SaiAclEntryTraits::Attributes::FieldRouteDestination::
              optionalExtensionAttributeId()
@@ -2086,6 +2088,7 @@ AclEntrySaiId SaiAclTableManager::addAclEntry(
       aclActionSetEcmpHashAlgorithm,
       aclActionL3SwitchCancel,
       aclFieldRouteDestination,
+      aclFieldLoadBalanceHashValue,
 #endif
 #if (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
     defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)

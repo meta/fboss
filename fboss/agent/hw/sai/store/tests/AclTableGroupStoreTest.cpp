@@ -86,6 +86,7 @@ class AclTableGroupStoreTest : public SaiStoreTest {
             4, // udf group 4
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
             true, // route destination
+            true, // load balance hash value
 #endif
             true, // port meta
         },

@@ -46,4 +46,22 @@ SaiAclCounterTraits::Attributes::AttributeLabelExtendedWrapper::operator()() {
 }
 #endif
 
+std::optional<sai_attr_id_t> SaiAclEntryTraits::Attributes::
+    AttributeFieldLoadBalanceHashValue::operator()() {
+#if defined(BRCM_SAI_SDK_XGS_GTE_16_2)
+  return SAI_ACL_ENTRY_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE;
+#else
+  return std::nullopt;
+#endif
+}
+
+std::optional<sai_attr_id_t> SaiAclTableTraits::Attributes::
+    AttributeFieldLoadBalanceHashValue::operator()() {
+#if defined(BRCM_SAI_SDK_XGS_GTE_16_2)
+  return SAI_ACL_TABLE_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE;
+#else
+  return std::nullopt;
+#endif
+}
+
 } // namespace facebook::fboss

@@ -286,6 +286,13 @@ struct SaiAclTableTraits {
         bool,
         AttributeFieldRouteDestination,
         SaiBoolDefaultFalse>;
+    struct AttributeFieldLoadBalanceHashValue {
+      std::optional<sai_attr_id_t> operator()();
+    };
+    using FieldLoadBalanceHashValue = SaiExtensionAttribute<
+        bool,
+        AttributeFieldLoadBalanceHashValue,
+        SaiBoolDefaultFalse>;
   };
 
   using AdapterKey = AclTableSaiId;
@@ -345,7 +352,8 @@ struct SaiAclTableTraits {
 #endif
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
       ,
-      std::optional<Attributes::FieldRouteDestination>
+      std::optional<Attributes::FieldRouteDestination>,
+      std::optional<Attributes::FieldLoadBalanceHashValue>
 #endif
       ,
       std::optional<Attributes::FieldPortUserMeta>>;
@@ -409,6 +417,7 @@ SAI_ATTRIBUTE_NAME(AclTable, UserDefinedFieldGroupMin4);
 #endif
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
 SAI_ATTRIBUTE_NAME(AclTable, FieldRouteDestination);
+SAI_ATTRIBUTE_NAME(AclTable, FieldLoadBalanceHashValue);
 #endif
 
 struct SaiAclEntryTraits {
@@ -690,6 +699,13 @@ struct SaiAclEntryTraits {
         AclEntryFieldSaiObjectIdT,
         AttributeFieldRouteDestination,
         SaiAclEntryFieldSaiObjectIdTDefault>;
+    struct AttributeFieldLoadBalanceHashValue {
+      std::optional<sai_attr_id_t> operator()();
+    };
+    using FieldLoadBalanceHashValue = SaiExtensionAttribute<
+        AclEntryFieldU64,
+        AttributeFieldLoadBalanceHashValue,
+        StdNullOptDefault<AclEntryFieldU64>>;
 #if (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
     defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
     using Label = SaiAttribute<
@@ -785,7 +801,8 @@ struct SaiAclEntryTraits {
       ,
       std::optional<Attributes::ActionSetEcmpHashAlgorithm>,
       std::optional<Attributes::ActionL3SwitchCancel>,
-      std::optional<Attributes::FieldRouteDestination>
+      std::optional<Attributes::FieldRouteDestination>,
+      std::optional<Attributes::FieldLoadBalanceHashValue>
 #endif
 #if (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
     defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)
@@ -868,6 +885,7 @@ SAI_ATTRIBUTE_NAME(AclEntry, ActionDisableArsForwarding);
 SAI_ATTRIBUTE_NAME(AclEntry, ActionSetEcmpHashAlgorithm);
 SAI_ATTRIBUTE_NAME(AclEntry, ActionL3SwitchCancel);
 SAI_ATTRIBUTE_NAME(AclEntry, FieldRouteDestination);
+SAI_ATTRIBUTE_NAME(AclEntry, FieldLoadBalanceHashValue);
 #endif
 #if (defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)) || \
     defined(BRCM_SAI_SDK_XGS_GTE_15_4_1)

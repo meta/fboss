@@ -361,6 +361,7 @@ class SaiTracer {
       {TYPE_INDEX(AclEntryFieldIpV4), &aclEntryFieldIpV4Attr},
       {TYPE_INDEX(AclEntryActionSaiObjectIdT), &aclEntryActionSaiObjectIdAttr},
       {TYPE_INDEX(AclEntryFieldU32), &aclEntryFieldU32Attr},
+      {TYPE_INDEX(AclEntryFieldU64), &aclEntryFieldU64Attr},
       {TYPE_INDEX(AclEntryActionU32), &aclEntryActionU32Attr},
       {TYPE_INDEX(AclEntryFieldU16), &aclEntryFieldU16Attr},
       {TYPE_INDEX(AclEntryFieldU8), &aclEntryFieldU8Attr},

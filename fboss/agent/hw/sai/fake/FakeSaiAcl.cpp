@@ -118,6 +118,7 @@ bool FakeAclTable::entryFieldSupported(const sai_attribute_t& attr) const {
     case SAI_ACL_ENTRY_ATTR_ACTION_L3_SWITCH_CANCEL:
       return true;
     case SAI_ACL_ENTRY_ATTR_FIELD_ROUTE_DST:
+    case SAI_ACL_ENTRY_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE:
       return true;
     default:
       return false;
@@ -176,6 +177,7 @@ sai_status_t create_acl_table_fn(
   sai_object_id_t userDefinedFieldGroupMin3 = SAI_NULL_OBJECT_ID;
   sai_object_id_t userDefinedFieldGroupMin4 = SAI_NULL_OBJECT_ID;
   bool fieldRouteDestination = false;
+  bool fieldLoadBalanceHashValue = false;
 
   for (int i = 0; i < attr_count; ++i) {
     switch (attr_list[i].id) {
@@ -259,6 +261,9 @@ sai_status_t create_acl_table_fn(
         break;
       case SAI_ACL_TABLE_ATTR_FIELD_ROUTE_DST:
         fieldRouteDestination = attr_list[i].value.booldata;
+        break;
+      case SAI_ACL_TABLE_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE:
+        fieldLoadBalanceHashValue = attr_list[i].value.booldata;
         break;
       case SAI_ACL_TABLE_ATTR_FIELD_DST_MAC:
         fieldDstMac = attr_list[i].value.booldata;
@@ -371,6 +376,8 @@ sai_status_t create_acl_table_fn(
 
   fs->aclTableManager.get(*acl_table_id).fieldRouteDestination =
       fieldRouteDestination;
+  fs->aclTableManager.get(*acl_table_id).fieldLoadBalanceHashValue =
+      fieldLoadBalanceHashValue;
 
   return SAI_STATUS_SUCCESS;
 }
@@ -542,6 +549,10 @@ sai_status_t get_acl_table_attribute_fn(
       case SAI_ACL_TABLE_ATTR_FIELD_ROUTE_DST: {
         const auto& aclTable = fs->aclTableManager.get(acl_table_id);
         attr[i].value.booldata = aclTable.fieldRouteDestination;
+      } break;
+      case SAI_ACL_TABLE_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE: {
+        const auto& aclTable = fs->aclTableManager.get(acl_table_id);
+        attr[i].value.booldata = aclTable.fieldLoadBalanceHashValue;
       } break;
       case SAI_ACL_TABLE_ATTR_FIELD_DST_MAC: {
         const auto& aclTable = fs->aclTableManager.get(acl_table_id);
@@ -1041,6 +1052,12 @@ sai_status_t set_acl_entry_attribute_fn(
       aclEntry.fieldRouteDestinationMask = attr->value.aclfield.mask.u32;
       res = SAI_STATUS_SUCCESS;
       break;
+    case SAI_ACL_ENTRY_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE:
+      aclEntry.fieldLoadBalanceHashValueEnable = attr->value.aclfield.enable;
+      aclEntry.fieldLoadBalanceHashValueData = attr->value.aclfield.data.u64;
+      aclEntry.fieldLoadBalanceHashValueMask = attr->value.aclfield.mask.u64;
+      res = SAI_STATUS_SUCCESS;
+      break;
     default:
       res = SAI_STATUS_NOT_SUPPORTED;
       break;
@@ -1398,6 +1415,14 @@ sai_status_t get_acl_entry_attribute_fn(
             aclEntry.fieldRouteDestinationData;
         attr_list[i].value.aclfield.mask.u32 =
             aclEntry.fieldRouteDestinationMask;
+        break;
+      case SAI_ACL_ENTRY_ATTR_FIELD_EXT_LOADBALANCE_HASH_VALUE:
+        attr_list[i].value.aclfield.enable =
+            aclEntry.fieldLoadBalanceHashValueEnable;
+        attr_list[i].value.aclfield.data.u64 =
+            aclEntry.fieldLoadBalanceHashValueData;
+        attr_list[i].value.aclfield.mask.u64 =
+            aclEntry.fieldLoadBalanceHashValueMask;
         break;
       default:
         return SAI_STATUS_NOT_SUPPORTED;

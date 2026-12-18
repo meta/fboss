@@ -131,6 +131,7 @@ std::
 #endif
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
       std::nullopt, // FieldRouteDestination
+      std::nullopt, // FieldLoadBalanceHashValue
 #endif
       std::nullopt, // port meta
   };

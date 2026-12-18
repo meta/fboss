@@ -265,6 +265,19 @@ void aclEntryFieldU32Attr(
       to<string>(prefix, "mask.u32=", attr_list[i].value.aclfield.mask.u32));
 }
 
+void aclEntryFieldU64Attr(
+    const sai_attribute_t* attr_list,
+    int i,
+    std::vector<std::string>& attrLines) {
+  string prefix = to<string>("s_a", "[", i, "].value.aclfield.");
+  attrLines.push_back(
+      to<string>(prefix, "enable=", attr_list[i].value.aclfield.enable));
+  attrLines.push_back(
+      to<string>(prefix, "data.u64=", attr_list[i].value.aclfield.data.u64));
+  attrLines.push_back(
+      to<string>(prefix, "mask.u64=", attr_list[i].value.aclfield.mask.u64));
+}
+
 void aclEntryFieldMacAttr(
     const sai_attribute_t* attr_list,
     int i,
