@@ -82,6 +82,54 @@
         "15": 30,
         "110": 100
       }
+    },
+    {
+      "sensorName": "DIMM1_TEMP",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
+      "normalUpTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      },
+      "normalDownTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      },
+      "failUpTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      },
+      "failDownTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      }
+    },
+    {
+      "sensorName": "DIMM2_TEMP",
+      "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
+      "normalUpTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      },
+      "normalDownTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      },
+      "failUpTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      },
+      "failDownTable": {
+        "15": 30,
+        "30": 43,
+        "42": 56
+      }
     }
   ],
   "fans": [
@@ -140,6 +188,8 @@
       "zoneName": "zone1",
       "sensorNames": [
         "SMB_BOARD_FRONT_TEMP",
+        "DIMM1_TEMP",
+        "DIMM2_TEMP",
         "osfp_group_1"
       ],
       "fanNames": [
