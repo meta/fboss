@@ -1591,12 +1591,19 @@ std::shared_ptr<SwitchState> SaiSwitch::stateChangedImplLocked(
       lockPolicy,
       &SaiRouterInterfaceManager::addRemoteRouterInterface);
 
-  // Remove the VNI map entries of deleted VRFs before their virtual routers
+  // Remove the VNI map entries of deleted VRFs before their virtual routers.
+  // processChangedDelta only sees tunnels that remain; also strip maps from
+  // removed tunnels so overlay dummy-SVI refs drop before VRF SAI remove.
   processChangedDelta(
       delta.getVxlanTunnelsDelta(),
       managerTable_->vxlanTunnelManager(),
       lockPolicy,
       &SaiVxlanTunnelManager::removeVniMapEntries);
+  processRemovedDelta(
+      delta.getVxlanTunnelsDelta(),
+      managerTable_->vxlanTunnelManager(),
+      lockPolicy,
+      &SaiVxlanTunnelManager::clearVniMapEntries);
 
   // Remove virtual routers after the routes and router interfaces using them
   // are removed or moved to another virtual router
