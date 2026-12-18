@@ -147,6 +147,25 @@ TEST(SaiSdkVersionTest, yubaUsesPortTtlDecrementDisableOnMorganSdk) {
   EXPECT_TRUE(yuba.isSupported(HwAsic::Feature::LAG_TTL_DECREMENT_DISABLE));
 }
 
+TEST(SaiSdkVersionTest, yubaMyMacRequiresFixedLeabaSdk) {
+  const auto feature = HwAsic::Feature::MY_MAC;
+  for (const auto& [version, supported] :
+       std::vector<std::pair<std::string, bool>>{
+           {"24.8.3001", false},
+           {"25.5.4210", false},
+           {"25.11.4210", true},
+           {"26.2.4210", true},
+           {"26.5.4210", true},
+           {"sai", false},
+           {"", false}}) {
+    SCOPED_TRACE(version);
+    EXPECT_EQ(
+        YubaAsic(0, npuSwitchInfo(), saiSdk(version)).isSupported(feature),
+        supported);
+  }
+  EXPECT_FALSE(YubaAsic(0, npuSwitchInfo()).isSupported(feature));
+}
+
 TEST(SaiSdkVersionTest, hwProtectionCountersOnTomahawk6From162) {
   const auto feature = HwAsic::Feature::HW_PROTECTION_SWITCHOVER_COUNTERS;
   for (const auto& [version, supported] :

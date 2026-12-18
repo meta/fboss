@@ -123,8 +123,8 @@ bool YubaAsic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::PORT_QUEUE_WATERMARK_STATS:
     case HwAsic::Feature::BUFFER_POOL_WATERMARK:
-    case HwAsic::Feature::MY_MAC:
       return true;
+    case HwAsic::Feature::MY_MAC:
     case HwAsic::Feature::ACL_DST_IPV6_WORD_WITH_MASK:
       return saiSdkAtLeast("25.11.4210");
     case HwAsic::Feature::SRV6_MYSID_RESOURCE_COUNTER:
