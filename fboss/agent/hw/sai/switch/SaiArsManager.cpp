@@ -28,6 +28,7 @@ SaiArsManager::SaiArsManager(
   arsHandle_ = std::make_unique<SaiArsHandle>();
   virtualArsGroupHandle_ = std::make_unique<SaiArsHandle>();
   standbyArsHandle_ = std::make_unique<SaiArsHandle>();
+  alternateArsHandle_ = std::make_unique<SaiArsHandle>();
 #endif
 }
 
@@ -119,6 +120,9 @@ void SaiArsManager::removeArs(
   if (standbyArsHandle_->ars) {
     standbyArsHandle_->ars.reset();
   }
+  if (alternateArsHandle_->ars) {
+    alternateArsHandle_->ars.reset();
+  }
 }
 
 void SaiArsManager::changeArs(
@@ -138,6 +142,10 @@ SaiArsHandle* SaiArsManager::getVirtualArsGroupHandle() const {
 
 SaiArsHandle* SaiArsManager::getStandbyArsHandle() const {
   return standbyArsHandle_.get();
+}
+
+SaiArsHandle* SaiArsManager::getAlternateArsHandle() const {
+  return alternateArsHandle_.get();
 }
 
 #endif

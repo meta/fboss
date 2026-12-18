@@ -57,6 +57,10 @@ class SaiArsManager {
   SaiArsHandle* getArsHandle() const;
   SaiArsHandle* getVirtualArsGroupHandle() const;
   SaiArsHandle* getStandbyArsHandle() const;
+  SaiArsHandle* getAlternateArsHandle() const;
+  bool alternateArsEnabled(
+      const std::shared_ptr<FlowletSwitchingConfig>& flowletSwitchingConfig)
+      const;
   sai_int32_t cfgSwitchingModeToSai(cfg::SwitchingMode switchingMode) const;
 
   SaiArsTraits::CreateAttributes makeArsAttributes(
@@ -101,6 +105,7 @@ class SaiArsManager {
   std::unique_ptr<SaiArsHandle> arsHandle_;
   std::unique_ptr<SaiArsHandle> virtualArsGroupHandle_;
   std::unique_ptr<SaiArsHandle> standbyArsHandle_;
+  std::unique_ptr<SaiArsHandle> alternateArsHandle_;
 #endif
 };
 

@@ -22,7 +22,28 @@
 
 namespace facebook::fboss {
 
+namespace {
+#if defined(BRCM_SAI_SDK_XGS_GTE_16_2)
+// Broadcom's recommended values (CS00012460393).
+constexpr sai_uint32_t kAlternateArsQualityThreshold = 7;
+constexpr sai_uint32_t kAlternateArsPathCost = 0;
+constexpr sai_uint32_t kAlternateArsPathBias = 1;
+#endif
+} // namespace
+
 #if SAI_API_VERSION >= SAI_VERSION(1, 14, 0)
+bool SaiArsManager::alternateArsEnabled(
+    const std::shared_ptr<FlowletSwitchingConfig>& flowletSwitchConfig) const {
+#if defined(BRCM_SAI_SDK_XGS_GTE_16_2)
+  auto arsGroupWidth = flowletSwitchConfig->getArsGroupWidth();
+  auto maxArsWidth = platform_->getAsic()->getMaxArsWidth();
+  return arsGroupWidth && maxArsWidth &&
+      static_cast<int64_t>(*arsGroupWidth) > static_cast<int64_t>(*maxArsWidth);
+#else
+  return false;
+#endif
+}
+
 void SaiArsManager::addArs(
     const std::shared_ptr<FlowletSwitchingConfig>& flowletSwitchConfig,
     std::optional<bool> splitHorizonEnabled) {
@@ -95,6 +116,26 @@ void SaiArsManager::addArs(
           toSourcePortPruneAttribute(splitHorizonEnabled),
           ecmpMemberCountForArs));
 
+#if defined(BRCM_SAI_SDK_XGS_GTE_16_2)
+  if (alternateArsEnabled(flowletSwitchConfig)) {
+    setArsObject(
+        alternateArsHandle_.get(),
+        makeArsAttributes(
+            switchingMode,
+            idleTime,
+            maxFlows,
+            SaiArsTraits::Attributes::PrimaryPathQualityThreshold{
+                kAlternateArsQualityThreshold},
+            SaiArsTraits::Attributes::AlternatePathCost{kAlternateArsPathCost},
+            SaiArsTraits::Attributes::AlternatePathBias{kAlternateArsPathBias},
+            nextHopGroupType,
+            toSourcePortPruneAttribute(splitHorizonEnabled),
+            ecmpMemberCountForArs));
+  } else if (alternateArsHandle_->ars) {
+    alternateArsHandle_->ars.reset();
+  }
+#endif
+
 #if SAI_API_VERSION >= SAI_VERSION(1, 16, 0)
   auto standbySwitchingMode = flowletSwitchConfig->getStandbySwitchingMode();
   if (standbySwitchingMode.has_value()) {
@@ -162,12 +203,13 @@ void SaiArsManager::addArs(
         }
       }
     }
-    // The adapter only programs the DGM parameters from a virtual group, so
-    // this is the one object where the alternate path cost and bias reach
-    // hardware. Everywhere else they stay 0 to keep the adapter host key
-    // matching what the adapter reports back. Config sets the two fields
-    // independently, so apply them only as a pair: cost without bias, or the
-    // reverse, is half a DGM policy rather than a weaker one.
+    // Apart from the alternate steering object, the adapter only programs the
+    // DGM parameters from a virtual group, so this is the one object where the
+    // alternate path cost and bias reach hardware. Everywhere else they stay 0
+    // to keep the adapter host key matching what the adapter reports back.
+    // Config sets the two fields independently, so apply them only as a pair:
+    // cost without bias, or the reverse, is half a DGM policy rather than a
+    // weaker one.
     if (cost.has_value() && bias.has_value()) {
       virtualAlternatePathCost = SaiArsTraits::Attributes::AlternatePathCost{
           static_cast<sai_uint32_t>(*cost)};

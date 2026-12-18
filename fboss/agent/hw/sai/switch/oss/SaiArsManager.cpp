@@ -20,6 +20,12 @@
 namespace facebook::fboss {
 
 #if SAI_API_VERSION >= SAI_VERSION(1, 14, 0)
+bool SaiArsManager::alternateArsEnabled(
+    const std::shared_ptr<FlowletSwitchingConfig>& /* flowletSwitchConfig */)
+    const {
+  return false;
+}
+
 void SaiArsManager::addArs(
     const std::shared_ptr<FlowletSwitchingConfig>& flowletSwitchConfig,
     std::optional<bool> splitHorizonEnabled) {
