@@ -570,6 +570,14 @@ class SwitchStats : public boost::noncopyable, public ThriftCallDurationLogger {
     pendingNeighborLimitDrop_.addValue(1);
   }
 
+  void neighborLearnSkippedTableFull() {
+    neighborLearnSkippedTableFull_.addValue(1);
+  }
+
+  int getNeighborLearnSkippedTableFull() const {
+    return getCumulativeValue(neighborLearnSkippedTableFull_);
+  }
+
   void hiPriPktsReceived() {
     hiPriPktsReceived_.addValue(1);
   }
@@ -1276,6 +1284,7 @@ class SwitchStats : public boost::noncopyable, public ThriftCallDurationLogger {
   TLTimeseries multiSwitchStatus_;
   TLTimeseries neighborTableUpdateFailure_;
   TLTimeseries pendingNeighborLimitDrop_;
+  TLTimeseries neighborLearnSkippedTableFull_;
 
   TLTimeseries macTableUpdateFailure_;
 
