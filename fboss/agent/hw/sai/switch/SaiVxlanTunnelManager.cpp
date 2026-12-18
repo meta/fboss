@@ -31,6 +31,18 @@ VirtualRouterSaiId getVirtualRouterSaiId(
   return VirtualRouterSaiId{vrHandle->virtualRouter->adapterKey()};
 }
 
+#if defined(CHENAB_SAI_SDK)
+// A tunnel half is programmed only when the config selects it: encap modes
+// select the encap half, the termination type selects the decap half.
+bool needsEncapHalf(const std::shared_ptr<VxlanTunnel>& tunnel) {
+  return tunnel->getTTLMode() || tunnel->getDscpMode() || tunnel->getEcnMode();
+}
+
+bool needsDecapHalf(const std::shared_ptr<VxlanTunnel>& tunnel) {
+  return tunnel->getTunnelTermType().has_value();
+}
+#endif
+
 } // namespace
 
 SaiVxlanTunnelManager::SaiVxlanTunnelManager(
@@ -87,33 +99,52 @@ void SaiVxlanTunnelManager::addVxlanTunnel(
   }
   using Attrs = SaiVxlanTunnelTraits::Attributes;
   auto handle = std::make_unique<SaiVxlanTunnelHandle>();
+#if defined(CHENAB_SAI_SDK)
+  const bool needEncap = needsEncapHalf(vxlanTunnel);
+  const bool needDecap = needsDecapHalf(vxlanTunnel);
+#else
+  constexpr bool needEncap = true;
+  constexpr bool needDecap = true;
+#endif
   // Program the VNI<->VR tunnel maps before the tunnel: the tunnel
   // create attributes reference the maps by OID. The maps are created even
-  // when empty, since entries are added later as VRFs get VNIs.
-  SaiTunnelMapTraits::CreateAttributes encapMapAttrs{
-      SAI_TUNNEL_MAP_TYPE_VIRTUAL_ROUTER_ID_TO_VNI};
-  handle->encapMap = saiStore_->get<SaiTunnelMapTraits>().setObject(
-      encapMapAttrs, encapMapAttrs);
-  SaiTunnelMapTraits::CreateAttributes decapMapAttrs{
-      SAI_TUNNEL_MAP_TYPE_VNI_TO_VIRTUAL_ROUTER_ID};
-  handle->decapMap = saiStore_->get<SaiTunnelMapTraits>().setObject(
-      decapMapAttrs, decapMapAttrs);
+  // when empty, since entries are added later as VRFs get VNIs. Only the
+  // halves the config selects get a map.
+  if (needEncap) {
+    SaiTunnelMapTraits::CreateAttributes encapMapAttrs{
+        SAI_TUNNEL_MAP_TYPE_VIRTUAL_ROUTER_ID_TO_VNI};
+    handle->encapMap = saiStore_->get<SaiTunnelMapTraits>().setObject(
+        encapMapAttrs, encapMapAttrs);
+  }
+  if (needDecap) {
+    SaiTunnelMapTraits::CreateAttributes decapMapAttrs{
+        SAI_TUNNEL_MAP_TYPE_VNI_TO_VIRTUAL_ROUTER_ID};
+    handle->decapMap = saiStore_->get<SaiTunnelMapTraits>().setObject(
+        decapMapAttrs, decapMapAttrs);
+  }
   addVniMapEntries(handle.get(), vxlanTunnel);
-  std::optional<Attrs::EncapMappers> encapMappers{std::vector<sai_object_id_t>{
-      static_cast<sai_object_id_t>(handle->encapMap->adapterKey())}};
-  std::optional<Attrs::DecapMappers> decapMappers{std::vector<sai_object_id_t>{
-      static_cast<sai_object_id_t>(handle->decapMap->adapterKey())}};
+  std::optional<Attrs::EncapMappers> encapMappers{std::nullopt};
+  if (handle->encapMap) {
+    encapMappers = std::vector<sai_object_id_t>{
+        static_cast<sai_object_id_t>(handle->encapMap->adapterKey())};
+  }
+  std::optional<Attrs::DecapMappers> decapMappers{std::nullopt};
+  if (handle->decapMap) {
+    decapMappers = std::vector<sai_object_id_t>{
+        static_cast<sai_object_id_t>(handle->decapMap->adapterKey())};
+  }
   SaiVxlanTunnelTraits::CreateAttributes attrs{
       SAI_TUNNEL_TYPE_VXLAN,
       Attrs::UnderlayInterface(saiIntfId),
-      std::optional<Attrs::EncapSrcIp>(srcIp.value()),
-      ttlMode,
-      dscpMode,
-      encapEcnMode,
+      needEncap ? std::optional<Attrs::EncapSrcIp>(srcIp.value())
+                : std::nullopt,
+      needEncap ? ttlMode : std::nullopt,
+      needEncap ? dscpMode : std::nullopt,
+      needEncap ? encapEcnMode : std::nullopt,
       encapMappers,
-      ttlMode,
-      dscpMode,
-      decapEcnMode,
+      needDecap ? ttlMode : std::nullopt,
+      needDecap ? dscpMode : std::nullopt,
+      needDecap ? decapEcnMode : std::nullopt,
       decapMappers};
   auto& tunnelStore = saiStore_->get<SaiVxlanTunnelTraits>();
   handle->tunnel = tunnelStore.setObject(attrs, attrs);
@@ -193,7 +224,7 @@ void SaiVxlanTunnelManager::addVniMapEntries(
     const std::shared_ptr<VxlanTunnel>& tunnel) {
   const std::map<int64_t, int64_t> kNoMap;
   for (const auto& [vrf, vni] : tunnel->getVrf2Vni().value_or(kNoMap)) {
-    if (handle->encapEntries.contains(vrf)) {
+    if (!handle->encapMap || handle->encapEntries.contains(vrf)) {
       continue;
     }
     SaiVrToVniTunnelMapEntryTraits::CreateAttributes entryAttrs{
@@ -206,7 +237,7 @@ void SaiVxlanTunnelManager::addVniMapEntries(
             entryAttrs, entryAttrs);
   }
   for (const auto& [vni, vrf] : tunnel->getVniToVrf().value_or(kNoMap)) {
-    if (handle->decapEntries.contains(vni)) {
+    if (!handle->decapMap || handle->decapEntries.contains(vni)) {
       continue;
     }
     SaiVniToVrTunnelMapEntryTraits::CreateAttributes entryAttrs{
