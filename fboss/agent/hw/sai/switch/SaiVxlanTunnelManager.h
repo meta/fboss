@@ -29,14 +29,16 @@ using SaiVniToVrTunnelMapEntry = SaiObject<SaiVniToVrTunnelMapEntryTraits>;
 struct SaiVxlanTunnelHandle {
   std::shared_ptr<SaiTunnelMap> encapMap;
   std::shared_ptr<SaiTunnelMap> decapMap;
+  std::shared_ptr<SaiVxlanTunnel> tunnel;
+  std::shared_ptr<SaiVxlanTunnelTerm> tunnelTerm;
+  // Declared after the tunnel so they are destroyed first: Chenab removes the
+  // internal objects of a VRF<->VNI entry only while the tunnel is bound.
   // Keyed by VRF
   folly::F14FastMap<int64_t, std::shared_ptr<SaiVrToVniTunnelMapEntry>>
       encapEntries;
   // Keyed by VNI
   folly::F14FastMap<int64_t, std::shared_ptr<SaiVniToVrTunnelMapEntry>>
       decapEntries;
-  std::shared_ptr<SaiVxlanTunnel> tunnel;
-  std::shared_ptr<SaiVxlanTunnelTerm> tunnelTerm;
 };
 
 class SaiVxlanTunnelManager {
