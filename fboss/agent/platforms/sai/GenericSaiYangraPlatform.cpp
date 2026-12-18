@@ -214,6 +214,12 @@ GenericSaiYangraPlatform::getSaiProfileVendorExtensionValues() const {
   kv_map.insert(
       std::make_pair("SAI_KEY_IPINIP_TUNNEL_PERMIT_NON_LOOPBACK_RIF", "1"));
 
+  // VXLAN counterpart of the key above: FBOSS only provides port/VLAN
+  // underlay RIFs, so the SDK must program VXLAN tunnels against
+  // non-loopback RIFs.
+  kv_map.insert(
+      std::make_pair("SAI_KEY_VXLAN_TUNNEL_PERMIT_NON_LOOPBACK_RIF", "1"));
+
   return kv_map;
 }
 
