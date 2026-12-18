@@ -17,7 +17,8 @@ class AgentPrbsTest : public AgentHwTest {
     auto switchId = getSwitchIdUnderTest(ensemble);
     auto asic = ensemble.getSw()->getHwAsicTable()->getHwAsic(switchId);
     if (asic->getAsicType() == cfg::AsicType::ASIC_TYPE_YUBA ||
-        asic->getAsicType() == cfg::AsicType::ASIC_TYPE_G202X) {
+        asic->getAsicType() == cfg::AsicType::ASIC_TYPE_G202X ||
+        asic->getAsicType() == cfg::AsicType::ASIC_TYPE_P200) {
       for (auto& port : *cfg.ports()) {
         port.loopbackMode() = cfg::PortLoopbackMode::PHY;
       }
