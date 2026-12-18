@@ -744,7 +744,14 @@ void AgentArsBase::addAclAndStat(
           std::nullopt);
     } break;
     case AclType::FLOWLET: {
-      utility::addFlowletAcl(*config, isSai, aclName, counterName, false);
+      utility::addFlowletAcl(
+          *config,
+          isSai,
+          aclName,
+          counterName,
+          false,
+          std::nullopt,
+          alternateArsSteering());
     } break;
     case AclType::FLOWLET_WITH_UDF_ACK:
       config->udfConfig() =
@@ -759,7 +766,14 @@ void AgentArsBase::addAclAndStat(
           std::nullopt,
           std::nullopt,
           std::nullopt);
-      utility::addFlowletAcl(*config, isSai, aclName, counterName, false);
+      utility::addFlowletAcl(
+          *config,
+          isSai,
+          aclName,
+          counterName,
+          false,
+          std::nullopt,
+          alternateArsSteering());
       break;
     case AclType::UDF_FLOWLET:
       config->udfConfig() =

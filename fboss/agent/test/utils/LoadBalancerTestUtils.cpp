@@ -218,13 +218,34 @@ cfg::FlowletSwitchingConfig getDefaultFlowletSwitchingConfig(
   return flowletCfg;
 }
 
+// SAI ACL counter labels are capped at 31 bytes.
+std::string flowletAlternateAclName(const std::string& aclName) {
+  return aclName + "_alt";
+}
+
+std::string flowletAlternateAclCounterName(const std::string& aclCounterName) {
+  return aclCounterName + "_alt";
+}
+
+namespace {
+void addFlowletAclCounter(
+    cfg::SwitchConfig& cfg,
+    const std::string& aclCounterName) {
+  auto counter = cfg::TrafficCounter();
+  *counter.name() = aclCounterName;
+  *counter.types() = {cfg::CounterType::PACKETS, cfg::CounterType::BYTES};
+  cfg.trafficCounters()->push_back(counter);
+}
+} // namespace
+
 void addFlowletAcl(
     cfg::SwitchConfig& cfg,
     bool isSai,
     const std::string& aclName,
     const std::string& aclCounterName,
     bool udfFlowlet,
-    const std::optional<std::vector<cfg::AclUdfEntry>>& udfTable) {
+    const std::optional<std::vector<cfg::AclUdfEntry>>& udfTable,
+    const std::optional<FlowletAlternateSteering>& alternateSteering) {
   cfg::AclEntry acl;
   acl.name() = aclName;
   acl.actionType() = cfg::AclActionType::PERMIT;
@@ -252,17 +273,31 @@ void addFlowletAcl(
       }
     }
   }
+  // Added first: ACL priority follows config order.
+  if (alternateSteering.has_value()) {
+    auto alternateAcl = acl;
+    alternateAcl.name() = flowletAlternateAclName(aclName);
+    if (auto hashBit = alternateSteering->hashBit) {
+      alternateAcl.loadBalanceHashValue() = *hashBit;
+      alternateAcl.loadBalanceHashValueMask() = *hashBit;
+    }
+    utility::addAcl(&cfg, alternateAcl, cfg::AclStage::INGRESS);
+
+    auto alternateCounterName = flowletAlternateAclCounterName(aclCounterName);
+    cfg::MatchAction alternateMatchAction = cfg::MatchAction();
+    alternateMatchAction.flowletAction() =
+        cfg::FlowletAction::FORWARD_ALTERNATE;
+    alternateMatchAction.counter() = alternateCounterName;
+    addFlowletAclCounter(cfg, alternateCounterName);
+    utility::addMatcher(&cfg, *alternateAcl.name(), alternateMatchAction);
+  }
+
   utility::addAcl(&cfg, acl, cfg::AclStage::INGRESS);
 
   cfg::MatchAction matchAction = cfg::MatchAction();
   matchAction.flowletAction() = cfg::FlowletAction::FORWARD;
   matchAction.counter() = aclCounterName;
-  std::vector<cfg::CounterType> counterTypes{
-      cfg::CounterType::PACKETS, cfg::CounterType::BYTES};
-  auto counter = cfg::TrafficCounter();
-  *counter.name() = aclCounterName;
-  *counter.types() = counterTypes;
-  cfg.trafficCounters()->push_back(counter);
+  addFlowletAclCounter(cfg, aclCounterName);
   utility::addMatcher(&cfg, aclName, matchAction);
 }
 

@@ -286,6 +286,10 @@ inline const int kScalingFactor(100);
 inline const int kLoadWeight(70);
 inline const int kQueueWeight(30);
 
+struct FlowletAlternateSteering {
+  std::optional<int64_t> hashBit;
+};
+
 cfg::FlowletSwitchingConfig getDefaultFlowletSwitchingConfig(
     bool isSai,
     cfg::SwitchingMode switchingMode = cfg::SwitchingMode::FLOWLET_QUALITY,
@@ -301,8 +305,12 @@ void addFlowletAcl(
     const std::string& aclName = kFlowletAclName,
     const std::string& aclCounterName = kFlowletAclCounterName,
     bool udfFlowlet = true,
-    const std::optional<std::vector<cfg::AclUdfEntry>>& udfTable =
+    const std::optional<std::vector<cfg::AclUdfEntry>>& udfTable = std::nullopt,
+    const std::optional<FlowletAlternateSteering>& alternateSteering =
         std::nullopt);
+
+std::string flowletAlternateAclName(const std::string& aclName);
+std::string flowletAlternateAclCounterName(const std::string& aclCounterName);
 void addFlowletConfigs(
     cfg::SwitchConfig& cfg,
     const std::vector<PortID>& ports,

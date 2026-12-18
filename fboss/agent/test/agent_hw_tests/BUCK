@@ -66,7 +66,6 @@ cpp_library(
         "//fboss/agent/test/utils:agent_test_ecmp_constants",
         "//fboss/agent/test/utils:config_utils",
         "//fboss/agent/test/utils:copp_test_utils",
-        "//fboss/agent/test/utils:load_balancer_test_utils",
         "//fboss/agent/test/utils:mirror_test_utils",
         "//fboss/agent/test/utils:network_ai_qos_utils",
         "//fboss/agent/test/utils:port_test_utils",
@@ -82,6 +81,7 @@ cpp_library(
         "//fboss/agent:agent_features",
         "//fboss/agent/test:agent_hw_test",
         "//fboss/agent/test:ecmp_helper",
+        "//fboss/agent/test/utils:load_balancer_test_utils",
     ],
 )
 

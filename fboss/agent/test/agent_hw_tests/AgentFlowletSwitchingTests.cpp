@@ -73,6 +73,43 @@ class AgentFlowletSwitchingTest : public AgentArsBase {
     FLAGS_enable_ecmp_random_spray = true;
   }
 
+  std::vector<PortID> getSubsidiaryPorts(
+      const AgentEnsemble& ensemble,
+      int portCount) const {
+    auto portsByControllingPort = utility::getSubsidiaryPortIDs(
+        ensemble.getSw()->getPlatformMapping()->getPlatformPorts());
+    const auto& platformPorts =
+        ensemble.getSw()->getPlatformMapping()->getPlatformPorts();
+    std::vector<PortID> ports;
+    const SwitchID currentSwitchId = getCurrentSwitchIdForTesting();
+    for (const auto& [controllingPort, subPorts] : portsByControllingPort) {
+      if (ports.size() >= portCount) {
+        break;
+      }
+      auto ctrlIt = platformPorts.find(static_cast<int32_t>(controllingPort));
+      if (ctrlIt == platformPorts.end() ||
+          *ctrlIt->second.mapping()->portType() !=
+              cfg::PortType::INTERFACE_PORT) {
+        continue;
+      }
+      if (ensemble.scopeResolver().scope(PortID(controllingPort)).switchId() !=
+          currentSwitchId) {
+        continue;
+      }
+      for (auto subPort : subPorts) {
+        auto subIt = platformPorts.find(static_cast<int32_t>(subPort));
+        if (subIt != platformPorts.end() &&
+            *subIt->second.mapping()->portType() ==
+                cfg::PortType::MANAGEMENT_PORT) {
+          continue;
+        }
+        ports.push_back(subPort);
+      }
+    }
+    CHECK_GE(ports.size(), portCount);
+    return ports;
+  }
+
   static EcmpGroupSettingsMap splitHorizonOn(
       const std::vector<cfg::EcmpGroupType>& groupTypes) {
     cfg::EcmpGroupSettings settings;
@@ -2122,44 +2159,9 @@ class AgentFlowletWideArsSwitchingTest : public AgentFlowletSwitchingTest {
   static constexpr int kMinWidthForArsVirtualGroup = 65;
   static constexpr int kMaxVirtualArsGroups = 255;
 
-  std::vector<PortID> getSubsidiaryPorts(const AgentEnsemble& ensemble) const {
-    auto portsByControllingPort = utility::getSubsidiaryPortIDs(
-        ensemble.getSw()->getPlatformMapping()->getPlatformPorts());
-    const auto& platformPorts =
-        ensemble.getSw()->getPlatformMapping()->getPlatformPorts();
-    std::vector<PortID> ports;
-    const SwitchID currentSwitchId = getCurrentSwitchIdForTesting();
-    for (const auto& [controllingPort, subPorts] : portsByControllingPort) {
-      if (ports.size() >= kWideEcmpWidth) {
-        break;
-      }
-      auto ctrlIt = platformPorts.find(static_cast<int32_t>(controllingPort));
-      if (ctrlIt == platformPorts.end() ||
-          *ctrlIt->second.mapping()->portType() !=
-              cfg::PortType::INTERFACE_PORT) {
-        continue;
-      }
-      if (ensemble.scopeResolver().scope(PortID(controllingPort)).switchId() !=
-          currentSwitchId) {
-        continue;
-      }
-      for (auto subPort : subPorts) {
-        auto subIt = platformPorts.find(static_cast<int32_t>(subPort));
-        if (subIt != platformPorts.end() &&
-            *subIt->second.mapping()->portType() ==
-                cfg::PortType::MANAGEMENT_PORT) {
-          continue;
-        }
-        ports.push_back(subPort);
-      }
-    }
-    CHECK_GE(ports.size(), kWideEcmpWidth);
-    return ports;
-  }
-
   cfg::SwitchConfig initialConfig(
       const AgentEnsemble& ensemble) const override {
-    auto ports = getSubsidiaryPorts(ensemble);
+    auto ports = getSubsidiaryPorts(ensemble, kWideEcmpWidth);
     auto cfg = utility::onePortPerInterfaceConfig(
         ensemble.getSw(), ports, true /*interfaceHasSubnet*/);
     const auto& platformPorts =
@@ -2199,7 +2201,7 @@ class AgentFlowletWideArsSwitchingTest : public AgentFlowletSwitchingTest {
   }
 
   std::vector<PortID> getTestPorts() const override {
-    return getSubsidiaryPorts(*getAgentEnsemble());
+    return getSubsidiaryPorts(*getAgentEnsemble(), kWideEcmpWidth);
   }
 
   void verifyTrafficDistribution(int ecmpWidth, int destPort, bool bumpOnHit) {
@@ -2666,6 +2668,386 @@ TEST_F(AgentFlowletArsAlternateMemberTest, VerifyEcmp) {
         sharedMemberTrafficFraction(sendDlbTrafficAndCountPerMember()),
         kAllTrafficOnSharedMembers);
   };
+  verifyAcrossWarmBoots(setup, verify);
+}
+
+class AgentFlowletArsWideGroupTest : public AgentFlowletSwitchingTest {
+ public:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {
+        ProductionFeature::DLB,
+        ProductionFeature::ARS_WIDE_DGM_GROUP,
+        ProductionFeature::UDF_WR_IMMEDIATE_ACL,
+        ProductionFeature::SINGLE_ACL_TABLE};
+  }
+
+  void setCmdLineFlagOverrides() const override {
+    AgentFlowletSwitchingTest::setCmdLineFlagOverrides();
+    FLAGS_dlbResourceCheckEnable = true;
+    FLAGS_enable_route_resource_protection = true;
+    FLAGS_ecmp_width = kArsGroupWidth;
+    FLAGS_ars_resource_percentage = 100;
+  }
+
+ protected:
+  static std::map<int32_t, size_t> getFreeLanesPerPort(
+      const std::map<int32_t, cfg::PlatformPortEntry>& platformPorts,
+      const std::vector<PortID>& ports) {
+    auto firstPin = [&](PortID port) {
+      const auto& pins =
+          *platformPorts.at(static_cast<int32_t>(port)).mapping()->pins();
+      return *std::min_element(
+                  pins.begin(),
+                  pins.end(),
+                  [](const auto& lhs, const auto& rhs) {
+                    return *lhs.a()->lane() < *rhs.a()->lane();
+                  })
+                  ->a();
+    };
+    std::map<std::string, std::map<int32_t, int32_t>> portByStartLaneByCore;
+    for (auto port : ports) {
+      auto pin = firstPin(port);
+      portByStartLaneByCore[*pin.chip()][*pin.lane()] =
+          static_cast<int32_t>(port);
+    }
+    std::map<int32_t, size_t> freeLanes;
+    for (const auto& [core, portByStartLane] : portByStartLaneByCore) {
+      for (auto it = portByStartLane.begin(); it != portByStartLane.end();
+           ++it) {
+        auto next = std::next(it);
+        freeLanes[it->second] = next != portByStartLane.end()
+            ? next->first - it->first
+            : platformPorts.at(it->second).mapping()->pins()->size();
+      }
+    }
+    return freeLanes;
+  }
+
+  cfg::SwitchConfig wideArsConfig(const AgentEnsemble& ensemble, int portCount)
+      const {
+    auto ports = getSubsidiaryPorts(ensemble, portCount);
+    auto cfg = utility::onePortPerInterfaceConfig(
+        ensemble.getSw(), ports, true /*interfaceHasSubnet*/);
+    const auto& platformPorts =
+        ensemble.getSw()->getPlatformMapping()->getPlatformPorts();
+    const auto freeLanes = getFreeLanesPerPort(platformPorts, ports);
+
+    for (auto& port : *cfg.ports()) {
+      // Narrowing ports outside the group would leave their subsidiary ports
+      // unclaimed in the SDK across warm boot.
+      auto freeIt = freeLanes.find(*port.logicalID());
+      if (freeIt == freeLanes.end()) {
+        continue;
+      }
+      auto platIt = platformPorts.find(static_cast<int32_t>(*port.logicalID()));
+      if (platIt == platformPorts.end()) {
+        continue;
+      }
+      const auto& supported = *platIt->second.supportedProfiles();
+      if (*port.speed() > cfg::PortSpeed::TWOHUNDREDG) {
+        for (const auto& [profileID, profileCfg] : supported) {
+          if (utility::getSpeed(profileID) == cfg::PortSpeed::TWOHUNDREDG) {
+            port.profileID() = profileID;
+            port.speed() = cfg::PortSpeed::TWOHUNDREDG;
+            break;
+          }
+        }
+      }
+      if (supported.find(*port.profileID()) == supported.end()) {
+        std::optional<cfg::PortProfileID> fastest;
+        for (const auto& [profileID, profileCfg] : supported) {
+          if (!fastest ||
+              utility::getSpeed(*fastest) < utility::getSpeed(profileID)) {
+            fastest = profileID;
+          }
+        }
+        CHECK(fastest.has_value())
+            << "port " << *port.logicalID() << " supports no profile";
+        port.profileID() = *fastest;
+        port.speed() = utility::getSpeed(*fastest);
+      }
+      // A profile wider than the gap to the next port claims its lanes.
+      if (supported.at(*port.profileID()).pins()->iphy()->size() <=
+          freeIt->second) {
+        continue;
+      }
+      std::optional<cfg::PortProfileID> fitting;
+      for (const auto& [profileID, profileCfg] : supported) {
+        if (profileCfg.pins()->iphy()->size() <= freeIt->second &&
+            (!fitting ||
+             utility::getSpeed(*fitting) < utility::getSpeed(profileID))) {
+          fitting = profileID;
+        }
+      }
+      CHECK(fitting.has_value())
+          << "port " << *port.logicalID() << " supports no profile within "
+          << freeIt->second << " lanes";
+      port.profileID() = *fitting;
+      port.speed() = utility::getSpeed(*fitting);
+    }
+    auto backupSwitchingMode = isChenab(ensemble)
+        ? cfg::SwitchingMode::FIXED_ASSIGNMENT
+        : cfg::SwitchingMode::PER_PACKET_RANDOM;
+    utility::addFlowletConfigs(
+        cfg,
+        ports,
+        ensemble.isSai(),
+        cfg::SwitchingMode::PER_PACKET_QUALITY,
+        backupSwitchingMode);
+    // Without an ECMP hash the hash bit the steering entry matches is constant.
+    utility::addLoadBalancerToConfig(
+        cfg,
+        checkSameAndGetAsicForTesting(ensemble.getL3Asics()),
+        utility::LBHash::FULL_HASH);
+    return cfg;
+  }
+
+  static constexpr int kArsGroupWidth = 128;
+  static constexpr int kSmallestSplitGroup = 33;
+  static constexpr int kReplicatedGroup = 16;
+  static_assert(
+      kReplicatedGroup > kFrontPanelPortForTest,
+      "shrinking must keep the injection port in the group");
+  static constexpr int kTrafficPacketCount = 10000;
+  static constexpr int kDlbDestPort = 4791;
+  static constexpr int kMinAccountedPackets = kTrafficPacketCount * 9 / 10;
+  static constexpr int kMaxDgmSetSkewPct = 10;
+  static constexpr int64_t kAlternateArsHashBit = 0x1;
+  static constexpr int kHashSplitFlows = 1000;
+  static_assert(
+      kTrafficPacketCount % kHashSplitFlows == 0,
+      "burst has to divide evenly across flows");
+
+  enum class Steering { NONE, HASH_BIT, ALL };
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto cfg = wideArsConfig(ensemble, kArsGroupWidth);
+    cfg.flowletSwitchingConfig()->arsGroupWidth() = kArsGroupWidth;
+    return cfg;
+  }
+
+  std::vector<PortID> getTestPorts() const override {
+    return getSubsidiaryPorts(*getAgentEnsemble(), kArsGroupWidth);
+  }
+
+  std::optional<utility::FlowletAlternateSteering> alternateArsSteering()
+      const override {
+    switch (steering_) {
+      case Steering::NONE:
+        return std::nullopt;
+      case Steering::HASH_BIT:
+        return utility::FlowletAlternateSteering{kAlternateArsHashBit};
+      case Steering::ALL:
+        return utility::FlowletAlternateSteering{};
+    }
+    return std::nullopt;
+  }
+
+  void applySteering(Steering steering) {
+    steering_ = steering;
+    generateApplyConfig(AclType::FLOWLET);
+  }
+
+  int64_t flowletAclPackets() const {
+    return utility::getAclInOutPackets(getSw(), flowletAclCounter()) +
+        alternateFlowletAclPackets();
+  }
+
+  int64_t alternateFlowletAclPackets() const {
+    return utility::getAclInOutPackets(
+        getSw(), utility::flowletAlternateAclCounterName(flowletAclCounter()));
+  }
+
+  std::string flowletAclCounter() const {
+    return getCounterName(AclType::FLOWLET);
+  }
+
+  int nativeArsWidth() const {
+    auto maxArsWidth =
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
+            ->getMaxArsWidth();
+    CHECK(maxArsWidth.has_value()) << "ASIC reports no ARS width";
+    return static_cast<int>(*maxArsWidth);
+  }
+
+  // Unresolving neighbors removes members from the existing group, as a link
+  // flap does.
+  void resizeGroup(int from, int to) {
+    std::vector<PortDescriptor> resized;
+    for (int i = std::min(from, to); i < std::max(from, to); ++i) {
+      resized.push_back(helper_->ecmpPortDescriptorAt(i));
+    }
+    boost::container::flat_set<PortDescriptor> ports(
+        resized.begin(), resized.end());
+    applyNewState([&](const std::shared_ptr<SwitchState>& in) {
+      return to < from ? helper_->unresolveNextHops(in, ports)
+                       : helper_->resolveNextHops(in, ports);
+    });
+  }
+
+  struct DlbBurst {
+    std::vector<int64_t> perPort;
+    // Read with the port baseline: a config apply restarts the ACL counters.
+    int64_t aclBefore;
+    int64_t alternateAclBefore;
+  };
+
+  DlbBurst sendDlbTraffic(int flows) {
+    std::vector<PortID> ports;
+    ports.reserve(kArsGroupWidth);
+    for (int i = 0; i < kArsGroupWidth; ++i) {
+      ports.push_back(helper_->ecmpPortDescriptorAt(i).phyPortID());
+    }
+    auto before = getNextUpdatedPortStats(ports);
+    const auto aclBefore = flowletAclPackets();
+    const auto alternateAclBefore = alternateFlowletAclPackets();
+
+    std::vector<uint8_t> rethHdr(16);
+    rethHdr[15] = 0xFF;
+    // The RoCE queue pair in the payload is not part of the hash.
+    for (int flow = 0; flow < flows; ++flow) {
+      sendRoceTraffic(
+          helper_->ecmpPortDescriptorAt(kFrontPanelPortForTest).phyPortID(),
+          utility::kUdfRoceOpcodeWriteImmediate,
+          rethHdr,
+          kTrafficPacketCount / flows,
+          kDlbDestPort,
+          utility::kRoceReserved,
+          folly::IPAddressV6(folly::to<std::string>("1001::", flow + 1)));
+    }
+
+    std::vector<int64_t> perPort(kArsGroupWidth);
+    WITH_RETRIES({
+      auto after = getNextUpdatedPortStats(ports);
+      int64_t totalPkts = 0;
+      for (int i = 0; i < kArsGroupWidth; ++i) {
+        // Injected traffic loops back in on this port.
+        if (i == kFrontPanelPortForTest) {
+          continue;
+        }
+        perPort[i] = *after[ports[i]].outUnicastPkts_() -
+            *before[ports[i]].outUnicastPkts_();
+        totalPkts += perPort[i];
+      }
+      EXPECT_EVENTUALLY_GE(
+          flowletAclPackets(), aclBefore + kTrafficPacketCount);
+      EXPECT_EVENTUALLY_GE(totalPkts, kMinAccountedPackets);
+    });
+    for (int i = 0; i < kArsGroupWidth; ++i) {
+      XLOG(DBG2) << "port " << i << ": " << perPort[i];
+    }
+    return {std::move(perPort), aclBefore, alternateAclBefore};
+  }
+
+  std::vector<bool> carryingPorts(
+      const std::vector<int64_t>& perPort,
+      int memberCount) const {
+    const int64_t minShare = kTrafficPacketCount / memberCount / 10;
+    std::vector<bool> carrying(kArsGroupWidth);
+    for (int i = 0; i < kArsGroupWidth; ++i) {
+      carrying[i] = perPort[i] > minShare;
+    }
+    return carrying;
+  }
+
+  std::vector<bool> verifyDgmSets(int memberCount) {
+    SCOPED_TRACE(folly::to<std::string>(memberCount, " members"));
+    applySteering(Steering::ALL);
+    const auto alternate =
+        carryingPorts(sendDlbTraffic(1).perPort, memberCount);
+    applySteering(Steering::NONE);
+    const auto primary = carryingPorts(sendDlbTraffic(1).perPort, memberCount);
+    applySteering(Steering::HASH_BIT);
+
+    int primaries = 0, alternates = 0;
+    for (int i = 0; i < kArsGroupWidth; ++i) {
+      if (i >= memberCount) {
+        EXPECT_FALSE(primary[i] || alternate[i])
+            << "port " << i << " is out of the group but carried traffic";
+        continue;
+      }
+      primaries += primary[i];
+      alternates += alternate[i];
+    }
+    XLOG(DBG2) << memberCount << " members: primary " << primaries
+               << ", alternate " << alternates;
+
+    // The injection port is unobservable, so allow it in either set.
+    const int observed = memberCount - 1;
+    if (memberCount <= nativeArsWidth() / 2) {
+      EXPECT_EQ(primaries, observed) << "every member should be primary";
+      EXPECT_EQ(alternates, observed) << "every member should be alternate";
+      return alternate;
+    }
+    for (int i = 0; i < memberCount; ++i) {
+      if (i != kFrontPanelPortForTest) {
+        EXPECT_NE(primary[i], alternate[i])
+            << "member " << i << " should be in exactly one set";
+      }
+    }
+    const int expectedPrimaries =
+        std::min((memberCount + 1) / 2, nativeArsWidth());
+    const int expectedAlternates = memberCount - expectedPrimaries;
+    EXPECT_TRUE(
+        (primaries == expectedPrimaries - 1 &&
+         alternates == expectedAlternates) ||
+        (primaries == expectedPrimaries &&
+         alternates == expectedAlternates - 1))
+        << "expected " << expectedPrimaries << " primary and "
+        << expectedAlternates << " alternate";
+    return alternate;
+  }
+
+  void verifyHashSplit(const std::vector<bool>& alternate) {
+    const auto burst = sendDlbTraffic(kHashSplitFlows);
+    const auto& perPort = burst.perPort;
+
+    int64_t primaryPkts = 0, alternatePkts = 0;
+    for (int i = 0; i < kArsGroupWidth; ++i) {
+      (alternate[i] ? alternatePkts : primaryPkts) += perPort[i];
+    }
+    XLOG(DBG2) << "hash split: primary " << primaryPkts << ", alternate "
+               << alternatePkts;
+    const int64_t counted = primaryPkts + alternatePkts;
+    EXPECT_LE(
+        std::abs(primaryPkts - alternatePkts) * 100,
+        counted * kMaxDgmSetSkewPct)
+        << "primary " << primaryPkts << " vs alternate " << alternatePkts;
+
+    // The ACL can evaluate a packet more than once.
+    WITH_RETRIES({
+      const auto alternateHits =
+          alternateFlowletAclPackets() - burst.alternateAclBefore;
+      const auto hits = flowletAclPackets() - burst.aclBefore;
+      XLOG(DBG2) << "alternate steering acl hits: " << alternateHits << "/"
+                 << hits;
+      EXPECT_EVENTUALLY_LE(
+          std::abs(2 * alternateHits - hits) * 100, hits * kMaxDgmSetSkewPct);
+    });
+  }
+
+ private:
+  Steering steering_{Steering::HASH_BIT};
+};
+
+TEST_F(AgentFlowletArsWideGroupTest, VerifyEcmp) {
+  auto setup = [this]() {
+    this->setup(kArsGroupWidth);
+    generateApplyConfig(AclType::FLOWLET);
+  };
+
+  auto verify = [this]() {
+    verifyHashSplit(verifyDgmSets(kArsGroupWidth));
+    resizeGroup(kArsGroupWidth, kSmallestSplitGroup);
+    verifyDgmSets(kSmallestSplitGroup);
+    resizeGroup(kSmallestSplitGroup, kReplicatedGroup);
+    verifyDgmSets(kReplicatedGroup);
+    resizeGroup(kReplicatedGroup, kArsGroupWidth);
+    verifyDgmSets(kArsGroupWidth);
+  };
+
   verifyAcrossWarmBoots(setup, verify);
 }
 

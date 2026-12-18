@@ -167,6 +167,7 @@ enum ProductionFeature {
   MIRROR_SESSION_POLICER = 150,
   CSIG_UPDATE = 151,
   CSIG_STRIP = 152,
+  ARS_WIDE_DGM_GROUP = 153,
   # production feature which is present on all platforms, keep it at the end
   HW_SWITCH = 65536,
 }

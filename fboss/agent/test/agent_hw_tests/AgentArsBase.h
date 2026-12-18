@@ -12,6 +12,7 @@
 
 #include "fboss/agent/test/AgentHwTest.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
+#include "fboss/agent/test/utils/LoadBalancerTestUtils.h"
 
 #include <folly/IPAddress.h>
 #include <optional>
@@ -52,6 +53,10 @@ class AgentArsBase : public AgentHwTest {
       std::vector<std::string>& udfGroups) const;
   void resolveMirror(const std::string& mirrorName, uint8_t dstPort);
   void generateApplyConfig(AclType aclType);
+  virtual std::optional<utility::FlowletAlternateSteering>
+  alternateArsSteering() const {
+    return std::nullopt;
+  }
   void flowletSwitchingAclHitHelper(AclType aclTypePre, AclType aclTypePost);
   void verifyUdfAddDelete(AclType aclTypePre, AclType aclTypePost);
 
