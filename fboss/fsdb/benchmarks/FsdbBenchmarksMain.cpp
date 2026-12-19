@@ -5,9 +5,12 @@
 #include <folly/json/dynamic.h>
 #include <folly/json/json.h>
 #include <folly/logging/Init.h>
+#include <gflags/gflags.h>
 #include <gtest/gtest.h>
 
 #include <sys/resource.h>
+
+#include <iostream>
 
 FOLLY_INIT_LOGGING_CONFIG("fboss=DBG3; default:async=true");
 
@@ -31,6 +34,12 @@ int main(int argc, char* argv[]) {
 
   getrusage(RUSAGE_SELF, &startUsage);
 
+  if (gflags::SetCommandLineOptionWithMode(
+          "bm_mode", "best-of", gflags::SET_FLAG_IF_DEFAULT)
+          .empty()) {
+    std::cerr << "cannot set --bm_mode to best-of" << std::endl;
+    return 1;
+  }
   FLAGS_bm_max_iters = 2;
 
   if (!listBenchmarks(&argc, argv)) {

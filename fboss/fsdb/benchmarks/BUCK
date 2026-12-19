@@ -93,7 +93,7 @@ cpp_benchmark(
         "fbsource//xplat/folly/synchronization:latch",
         ":fsdb_benchmark_helper",
         ":state_generator",
-        "//fboss/agent:switch_state-cpp2-serialization",
+        "//fboss/agent:switch_state-cpp2-types",
         "//fboss/fsdb/client:fsdb_cow_state_sub_manager",
         "//fboss/fsdb/client:fsdb_pub_sub",
         "//fboss/fsdb/if:fsdb_oper-cpp2-types",
