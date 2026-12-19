@@ -74,6 +74,13 @@ void HwTestThriftHandler::getPortVcInfo(
   throw FbossError("getPortVcInfo is not implemented in bcm");
 }
 
+void HwTestThriftHandler::readRxReachAcrossMediaChange(
+    PortRxReachReadback& readback,
+    int32_t /*port*/,
+    std::unique_ptr<std::vector<int32_t>> /*reachModes*/) {
+  readback.supported() = false;
+}
+
 bool HwTestThriftHandler::verifyPortLedStatus(int /*portId*/, bool /*status*/) {
   return true;
 }

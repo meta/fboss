@@ -242,26 +242,7 @@ class AgentPortProfileTest : public AgentHwTest {
         // would recreate the ports, which Chenab does not support.
         return;
       }
-      auto lbMode =
-          getAgentEnsemble()->getL3Asics().front()->desiredLoopbackModes();
-      auto config = utility::oneL3IntfTwoPortConfig(
-          getAgentEnsemble()->getPlatformMapping(),
-          getAgentEnsemble()->getL3Asics().front(),
-          availablePorts[0],
-          availablePorts[1],
-          getAgentEnsemble()->supportsAddRemovePort(),
-          lbMode);
-      for (auto port : {availablePorts[0], availablePorts[1]}) {
-        utility::configurePortProfile(
-            getAgentEnsemble()->getPlatformMapping(),
-            getAgentEnsemble()->supportsAddRemovePort(),
-            config,
-            Profile,
-            utility::getAllPortsInGroup(
-                getAgentEnsemble()->getPlatformMapping(), port),
-            port);
-      }
-      applyNewConfig(config);
+      applyNewConfig(profileConfig(availablePorts[0], availablePorts[1]));
     };
     auto verify = [=, this]() {
       std::vector<PortID> testPorts = {availablePorts[0], availablePorts[1]};
@@ -316,7 +297,67 @@ class AgentPortProfileTest : public AgentHwTest {
     verifyAcrossWarmBoots(setup, verify);
   }
 
+  void verifyMediaTypePreservesRxReach() {
+    const auto& asics = getAgentEnsemble()->getL3Asics();
+    if (asics.empty() ||
+        asics.front()->getAsicType() != cfg::AsicType::ASIC_TYPE_TOMAHAWK5) {
+      GTEST_SKIP() << "Requires Tomahawk5";
+    }
+    const auto ports = findAvailablePorts(*getAgentEnsemble());
+    ASSERT_GE(ports.size(), 2) << "Requires two ports supporting the profile";
+    const auto& portId = ports.front();
+    auto config = profileConfig(portId, ports[1]);
+    for (auto& port : *config.ports()) {
+      if (PortID(*port.logicalID()) == portId) {
+        port.linkTraining() = false;
+      }
+    }
+    applyNewConfig(config);
+
+    auto switchId =
+        getAgentEnsemble()->scopeResolver().scope(portId).switchId();
+    auto client = getAgentEnsemble()->getHwAgentTestClient(switchId);
+    constexpr auto er = static_cast<int32_t>(phy::RxReach::RX_EXTENDED_REACH);
+    constexpr auto nr = static_cast<int32_t>(phy::RxReach::RX_NORMAL_REACH);
+    for (const auto& reachModes :
+         {std::vector<int32_t>{er, er, er, er},
+          std::vector<int32_t>{er, nr, er, nr}}) {
+      SCOPED_TRACE(testing::PrintToString(reachModes));
+      utility::PortRxReachReadback readback;
+      client->sync_readRxReachAcrossMediaChange(
+          readback, static_cast<int32_t>(portId), reachModes);
+      if (!*readback.supported()) {
+        GTEST_SKIP() << "Requires BRCM SAI 13.0 or newer";
+      }
+      ASSERT_EQ(*readback.beforeMediaChange(), reachModes);
+      EXPECT_EQ(*readback.afterMediaChange(), reachModes);
+    }
+  }
+
  private:
+  cfg::SwitchConfig profileConfig(PortID first, PortID second) {
+    const auto& ensemble = *getAgentEnsemble();
+    const auto asic = ensemble.getL3Asics().front();
+    auto mapping = ensemble.getPlatformMapping();
+    auto config = utility::oneL3IntfTwoPortConfig(
+        mapping,
+        asic,
+        first,
+        second,
+        ensemble.supportsAddRemovePort(),
+        asic->desiredLoopbackModes());
+    for (const auto& port : {first, second}) {
+      utility::configurePortProfile(
+          mapping,
+          ensemble.supportsAddRemovePort(),
+          config,
+          Profile,
+          utility::getAllPortsInGroup(mapping, port),
+          port);
+    }
+    return config;
+  }
+
   std::vector<PortID> findAvailablePorts(const AgentEnsemble& ensemble) const {
     std::vector<PortID> availablePorts;
     auto platformMapping = ensemble.getPlatformMapping();
@@ -383,6 +424,26 @@ TEST_PROFILE(PROFILE_200G_2_PAM4_RS544X2N_OPTICAL)
 TEST_PROFILE(PROFILE_400G_8_PAM4_RS544X2N_OPTICAL)
 TEST_PROFILE(PROFILE_400G_8_PAM4_RS544X2N_COPPER)
 TEST_PROFILE(PROFILE_400G_4_PAM4_RS544X2N_OPTICAL)
+
+class AgentPortRxReachTest
+    : public AgentPortProfileTest<
+          cfg::PortProfileID::PROFILE_400G_4_PAM4_RS544X2N_COPPER> {
+ protected:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {ProductionFeature::L3_FORWARDING};
+  }
+
+  void setCmdLineFlagOverrides() const override {
+    AgentPortProfileTest::setCmdLineFlagOverrides();
+    FLAGS_hide_fabric_ports = false;
+  }
+};
+
+TEST_F(AgentPortRxReachTest, MediaTypePreservesRxReach) {
+  verifyMediaTypePreservesRxReach();
+}
+
 TEST_PROFILE(PROFILE_800G_8_PAM4_RS544X2N_OPTICAL)
 TEST_PROFILE(PROFILE_800G_8_PAM4_RS544X2N_COPPER)
 

@@ -1,6 +1,7 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
 #include <fmt/core.h>
+#include <folly/ScopeGuard.h>
 
 #include "fboss/agent/hw/sai/api/QosMapApi.h"
 #include "fboss/agent/hw/sai/api/SaiApiError.h"
@@ -66,6 +67,61 @@ void HwTestThriftHandler::getPortInfo(
     portInfos.push_back(portInfo);
   }
   return;
+}
+
+void HwTestThriftHandler::readRxReachAcrossMediaChange(
+    [[maybe_unused]] PortRxReachReadback& readback,
+    [[maybe_unused]] int32_t port,
+    [[maybe_unused]] std::unique_ptr<std::vector<int32_t>> reachModes) {
+#if defined(BRCM_SAI_SDK_GTE_13_0)
+  using MediaType = SaiPortTraits::Attributes::MediaType;
+  using RxReach = SaiPortSerdesTraits::Attributes::RxReach;
+
+  const auto* saiSwitch = static_cast<const SaiSwitch*>(hwSwitch_);
+  if (saiSwitch->getPlatform()->getAsic()->getAsicType() !=
+      cfg::AsicType::ASIC_TYPE_TOMAHAWK5) {
+    return;
+  }
+
+  const auto* handle =
+      saiSwitch->managerTable()->portManager().getPortHandle(PortID(port));
+  if (!handle || !handle->serdes) {
+    throw FbossError("No SerDes object on port ", port);
+  }
+  auto& api = SaiApiTable::getInstance()->portApi();
+  const auto portId = handle->port->adapterKey();
+  const auto serdesId = handle->serdes->adapterKey();
+  if (api.getAttribute(
+          portId, SaiPortTraits::Attributes::LinkTrainingEnable{})) {
+    throw FbossError("Link training must be disabled on port ", port);
+  }
+  const auto originalMedia = api.getAttribute(portId, MediaType{});
+  const auto originalReach = api.getAttribute(serdesId, RxReach{});
+  if (originalReach.size() != reachModes->size()) {
+    throw FbossError("Unexpected SerDes lane count on port ", port);
+  }
+
+  const auto restore = [&] {
+    api.setAttribute(portId, MediaType{originalMedia});
+    api.setAttribute(serdesId, RxReach{originalReach});
+  };
+  SCOPE_FAIL {
+    try {
+      restore();
+    } catch (const std::exception& ex) {
+      XLOG(ERR) << "Restoring port " << port
+                << " after reach test: " << ex.what();
+    }
+  };
+
+  api.setAttribute(portId, MediaType{SAI_PORT_MEDIA_TYPE_BACKPLANE});
+  api.setAttribute(serdesId, RxReach{*reachModes});
+  readback.beforeMediaChange() = api.getAttribute(serdesId, RxReach{});
+  api.setAttribute(portId, MediaType{SAI_PORT_MEDIA_TYPE_COPPER});
+  readback.afterMediaChange() = api.getAttribute(serdesId, RxReach{});
+  readback.supported() = true;
+  restore();
+#endif
 }
 
 void HwTestThriftHandler::getPortLlrInfo(

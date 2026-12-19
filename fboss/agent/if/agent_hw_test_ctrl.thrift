@@ -94,6 +94,12 @@ struct PortVcInfo {
   9: optional i64 receiverCreditLimit;
 }
 
+struct PortRxReachReadback {
+  1: bool supported = false;
+  2: list<i32> beforeMediaChange;
+  3: list<i32> afterMediaChange;
+}
+
 struct AggPortInfo {
   1: bool isPresent;
   2: i32 numMembers;
@@ -206,6 +212,10 @@ service AgentHwTestCtrl {
   list<PortInfo> getPortInfo(1: list<i32> portIds);
   PortLlrInfo getPortLlrInfo(1: i32 port);
   PortVcInfo getPortVcInfo(1: i32 port);
+  PortRxReachReadback readRxReachAcrossMediaChange(
+    1: i32 port,
+    2: list<i32> reachModes,
+  );
   bool verifyPortLedStatus(1: i32 port, 2: bool status);
   bool verifyPGSettings(1: i32 port, 2: bool pfcEnabled);
 
