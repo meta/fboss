@@ -38,7 +38,10 @@ const std::vector<std::string>& internalBenchNames() {
 }
 
 const std::vector<std::string>& selectedServerBenchNames() {
-  static const std::vector<std::string> names{};
+  static const std::vector<std::string> names{
+      "FsdbSubscribeVoqStats",
+      "FsdbSubscribeSysPortsAndRIFs",
+      "FsdbUpdateSysPortsAndRIFs"};
   return names;
 }
 

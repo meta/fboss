@@ -8,6 +8,7 @@
 #include <folly/logging/xlog.h>
 #include <folly/synchronization/Baton.h>
 #include "fboss/fsdb/benchmarks/FsdbBenchmarkTestHelper.h"
+#include "fboss/fsdb/benchmarks/FsdbInternalBench.h"
 #include "fboss/fsdb/benchmarks/StateGenerator.h"
 
 DEFINE_int32(n_sysports, 16000, "number of SysPorts");
@@ -64,6 +65,7 @@ BENCHMARK(FsdbPublishVoqStats) {
 }
 
 BENCHMARK(FsdbSubscribeVoqStats) {
+  InternalBenchLogGuard logGuard;
   auto n_iterations = FLAGS_n_pubsub_iters;
 
   folly::BenchmarkSuspender suspender;

@@ -17,6 +17,7 @@
 #include <folly/synchronization/Latch.h>
 #include "fboss/agent/gen-cpp2/switch_state_types.h"
 #include "fboss/fsdb/benchmarks/FsdbBenchmarkTestHelper.h"
+#include "fboss/fsdb/benchmarks/FsdbInternalBench.h"
 #include "fboss/fsdb/benchmarks/StateGenerator.h"
 #include "fboss/fsdb/client/FsdbPatchSubscriber.h"
 #include "fboss/fsdb/if/gen-cpp2/fsdb_oper_types.h"
@@ -74,6 +75,7 @@ BENCHMARK(FsdbPublishSysPortsAndRIFs) {
 }
 
 BENCHMARK(FsdbSubscribeSysPortsAndRIFs) {
+  InternalBenchLogGuard logGuard;
   const int numPeerDevices =
       FLAGS_n_cluster_size - 1; // publish to cluster size - 1 devices
   constexpr int64_t kMeasuredStamp = 2;
@@ -241,6 +243,7 @@ void subscriberUpdateHelper(
 }
 
 BENCHMARK(FsdbUpdateSysPortsAndRIFs) {
+  InternalBenchLogGuard logGuard;
   auto sysPortUpdateFn = [](state::SwitchState* state, int32_t numUpdates) {
     StateGenerator::updateSysPorts(state, numUpdates);
   };
