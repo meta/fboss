@@ -1,6 +1,8 @@
 load("@fbcode_macros//build_defs:cpp_benchmark.bzl", "cpp_benchmark")
 load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
 load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+load("@fbcode_macros//build_defs:cpp_unittest.bzl", "cpp_unittest")
+load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
 
 oncall("fboss_agent_push")
 
@@ -172,5 +174,28 @@ cpp_binary(
     ],
     external_deps = [
         "gflags",
+    ],
+)
+
+cpp_library(
+    name = "fsdb_internal_bench_metrics",
+    srcs = ["FsdbInternalBenchMetrics.cpp"],
+    headers = ["FsdbInternalBenchMetrics.h"],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:benchmark",
+        "fbsource//xplat/folly/json:dynamic",
+    ],
+)
+
+cpp_unittest(
+    name = "fsdb_internal_bench_metrics_test",
+    srcs = ["FsdbInternalBenchMetricsTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/json:dynamic",
+        ":fsdb_internal_bench_metrics",
     ],
 )
