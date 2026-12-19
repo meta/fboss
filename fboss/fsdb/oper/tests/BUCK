@@ -169,6 +169,38 @@ cpp_library(
     ],
 )
 
+cpp_library(
+    name = "subscribable_storage_bench_lib",
+    srcs = [
+        "SubscribableStorageBenchLib.cpp",
+    ],
+    headers = [
+        "SubscribableStorageBenchLib.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly/coro:async_scope",
+        "fbsource//xplat/folly/coro:blocking_wait",
+        "fbsource//xplat/folly/coro:task",
+        "fbsource//xplat/folly/executors:cpu_thread_pool_executor",
+        ":subscribable_storage_bench_helper",
+        ":test_helpers",
+        "//fboss/fsdb/if:fsdb_common-cpp2-types",
+        "//fboss/fsdb/oper:extended_path_builder",
+        "//fboss/fsdb/oper:subscription_common",
+        "//fboss/fsdb/oper:subscription_manager",
+        "//fboss/fsdb/tests:thriftpath_test_thrift-cpp2-thriftpath",
+        "//fboss/thrift_cow/storage/tests:data_factory",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:benchmark",
+        "//fboss/fsdb/tests:thriftpath_test_thrift-cpp2-types",
+    ],
+    exported_external_deps = [
+        "gflags",
+    ],
+)
+
 cpp_benchmark(
     name = "subscribable_storage_bench",
     srcs = [
@@ -185,6 +217,7 @@ cpp_benchmark(
         "fbsource//xplat/folly/json:dynamic",
         "fbsource//xplat/folly/synchronization:baton",
         ":subscribable_storage_bench_helper",
+        ":subscribable_storage_bench_lib",
         ":test_helpers",
         "//fboss/fsdb/if:fsdb_model",
         "//fboss/fsdb/oper:extended_path_builder",
