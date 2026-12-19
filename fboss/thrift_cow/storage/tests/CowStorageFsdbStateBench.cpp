@@ -1,18 +1,9 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
 #include "fboss/thrift_cow/storage/tests/CowStorageBenchHelper.h"
+#include "fboss/thrift_cow/storage/tests/CowStorageFsdbBenchLib.h"
 
 namespace facebook::fboss::thrift_cow::test {
-
-void fsdb_state_storage(
-    folly::UserCounters& counters,
-    unsigned iters,
-    test_data::RoleSelector selector,
-    bool enableHybridStorage) {
-  auto factory = test_data::FsdbStateDataFactory(selector);
-  bm_storage_metrics_helper<test_data::FsdbStateDataFactory::RootT>(
-      factory, counters, iters, selector, enableHybridStorage);
-}
 
 void ribmap_state_storage(
     folly::UserCounters& counters,
@@ -32,27 +23,6 @@ void ribmap_state_storage_gtsw(
     bool enableHybridStorage) {
   auto scale =
       test_data::BgpRibMapDataGenerator::makeGtswScale(prefixScale, paths);
-  auto factory =
-      test_data::BgpRibMapDataGenerator(test_data::RoleSelector::GTSW, scale);
-  bm_storage_metrics_helper<test_data::BgpRibMapDataGenerator::RootT>(
-      factory,
-      counters,
-      iters,
-      test_data::RoleSelector::GTSW,
-      enableHybridStorage);
-}
-
-// FPF canonicalRib storage benchmark: exercises the compact, best-path-only
-// bgpData.canonicalRib() payload sized from numPods x numPrefixesPerPod
-// (matching the DNE inject_bgp_prefixes shape) instead of ribMap.
-void canonicalRib_storage(
-    folly::UserCounters& counters,
-    unsigned iters,
-    int numPods,
-    int numPrefixesPerPod,
-    bool enableHybridStorage) {
-  auto scale = test_data::BgpRibMapDataGenerator::makeGtswScale(
-      /*isFPF=*/true, numPods, numPrefixesPerPod);
   auto factory =
       test_data::BgpRibMapDataGenerator(test_data::RoleSelector::GTSW, scale);
   bm_storage_metrics_helper<test_data::BgpRibMapDataGenerator::RootT>(

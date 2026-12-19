@@ -107,6 +107,19 @@ cpp_library(
     ],
 )
 
+cpp_library(
+    name = "cowstorage_fsdb_bench_lib",
+    srcs = ["CowStorageFsdbBenchLib.cpp"],
+    headers = ["CowStorageFsdbBenchLib.h"],
+    deps = [
+        ":benchmark_helper",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:benchmark",
+        ":data_factory",
+    ],
+)
+
 cpp_benchmark(
     name = "cowstorage_fsdb_state_bench",
     srcs = [
@@ -114,6 +127,7 @@ cpp_benchmark(
     ],
     deps = [
         ":benchmark_helper",
+        ":cowstorage_fsdb_bench_lib",
     ],
 )
 
@@ -134,5 +148,6 @@ cpp_benchmark(
     ],
     deps = [
         ":benchmark_helper",
+        ":cowstorage_fsdb_bench_lib",
     ],
 )

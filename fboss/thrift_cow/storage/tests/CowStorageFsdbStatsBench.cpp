@@ -1,18 +1,9 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
 #include "fboss/thrift_cow/storage/tests/CowStorageBenchHelper.h"
+#include "fboss/thrift_cow/storage/tests/CowStorageFsdbBenchLib.h"
 
 namespace facebook::fboss::thrift_cow::test {
-
-void fsdb_stats_storage(
-    folly::UserCounters& counters,
-    unsigned iters,
-    test_data::RoleSelector selector,
-    bool enableHybridStorage) {
-  auto factory = test_data::FsdbStatsDataFactory(selector);
-  bm_storage_metrics_helper<test_data::FsdbStatsDataFactory::RootT>(
-      factory, counters, iters, selector, enableHybridStorage);
-}
 
 BENCHMARK_COUNTERS_NAME_PARAM(
     fsdb_stats_storage,
