@@ -106,22 +106,49 @@ cpp_benchmark(
     ],
 )
 
+cpp_library(
+    name = "subscribable_storage_memory_bench_lib",
+    srcs = [
+        "SubscribableStorageMemoryBenchLib.cpp",
+    ],
+    headers = [
+        "SubscribableStorageMemoryBenchLib.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//third-party/glog:glog",
+        "fbsource//xplat/folly/coro:blocking_wait",
+        "fbsource//xplat/folly/coro:task",
+        "fbsource//xplat/folly/coro:timeout",
+        "fbsource//xplat/folly/logging:logging",
+        "//fboss/fsdb/if:fsdb_common-cpp2-types",
+        "//fboss/fsdb/if:fsdb_oper-cpp2-types",
+        "//fboss/fsdb/oper:subscribable_storage",
+        "//fboss/fsdb/oper:subscription_common",
+        "//fboss/fsdb/oper/instantiations:fsdb_naive_periodic_subscribable_storage",
+        "//fboss/thrift_cow/nodes:serializer",
+        "//fboss/thrift_cow/storage/tests:benchmark_helper",
+        "//thrift/lib/cpp2:field_ref",
+        "//thrift/lib/cpp2:type_class",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:benchmark",
+        "//fboss/thrift_cow/storage/tests:data_factory",
+    ],
+)
+
 cpp_benchmark(
     name = "subscribable_storage_memory_bench",
     srcs = [
         "SubscribableStorageMemoryBench.cpp",
     ],
     deps = [
-        "fbsource//third-party/fmt:fmt",
         "fbsource//third-party/glog:glog",
         "fbsource//xplat/folly:benchmark",
-        "fbsource//xplat/folly/coro:blocking_wait",
-        "fbsource//xplat/folly/coro:task",
-        "fbsource//xplat/folly/coro:timeout",
         "fbsource//xplat/folly/init:init",
         "fbsource//xplat/folly/logging:log_level",
         "fbsource//xplat/folly/logging:logging",
-        "//fboss/fsdb/oper/instantiations:fsdb_naive_periodic_subscribable_storage",
+        ":subscribable_storage_memory_bench_lib",
         "//fboss/thrift_cow/storage/tests:benchmark_helper",
         "//fboss/thrift_cow/storage/tests:data_factory",
     ],
