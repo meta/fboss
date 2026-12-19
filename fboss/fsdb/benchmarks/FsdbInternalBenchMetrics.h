@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,10 @@ namespace facebook::fboss::fsdb::test {
 void registerInternalBenchMetrics(
     const std::string& benchName,
     std::vector<std::string> gatedKeys);
+
+// Snapshot of the registered benchmarks and their gated keys.
+std::map<std::string, std::vector<std::string>>
+registeredInternalBenchMetrics();
 
 struct InternalBenchMetrics {
   // Flat object mapping counter key to int64 or finite double.

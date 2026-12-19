@@ -98,6 +98,7 @@ cpp_benchmark(
         "fbsource//xplat/folly/synchronization:baton",
         "fbsource//xplat/folly/synchronization:latch",
         ":fsdb_benchmark_helper",
+        ":fsdb_internal_bench",
         ":fsdb_internal_bench_metrics",
         ":state_generator",
         "//fboss/agent:switch_state-cpp2-types",
@@ -203,6 +204,40 @@ cpp_unittest(
     network_access = network_access_utils.none(),
     deps = [
         "fbsource//xplat/folly/json:dynamic",
+        ":fsdb_internal_bench_metrics",
+    ],
+)
+
+cpp_library(
+    name = "fsdb_internal_bench",
+    srcs = ["FsdbInternalBench.cpp"],
+    headers = ["FsdbInternalBench.h"],
+    # Keeps the static benchmark registrations in every binary that links it.
+    # @lint-ignore BUCKLINT link_whole
+    link_whole = True,
+    deps = [
+        "fbsource//third-party/glog:glog",
+        "fbsource//xplat/folly:benchmark",
+        "fbsource//xplat/folly:preprocessor",
+        "fbsource//xplat/folly/logging:logging",
+        ":fsdb_internal_bench_metrics",
+        "//fboss/thrift_cow/storage/tests:cowstorage_fsdb_bench_lib",
+        "//fboss/thrift_cow/storage/tests:data_factory",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/logging:log_level",
+    ],
+)
+
+cpp_unittest(
+    name = "fsdb_internal_bench_names_test",
+    srcs = ["FsdbInternalBenchNamesTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/glog:glog",
+        "fbsource//xplat/folly/logging:log_level",
+        "fbsource//xplat/folly/logging:logging",
+        ":fsdb_internal_bench",
         ":fsdb_internal_bench_metrics",
     ],
 )

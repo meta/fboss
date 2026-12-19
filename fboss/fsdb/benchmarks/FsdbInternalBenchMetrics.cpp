@@ -48,6 +48,11 @@ void registerInternalBenchMetrics(
   manifest()[benchName] = std::move(gatedKeys);
 }
 
+std::map<std::string, std::vector<std::string>>
+registeredInternalBenchMetrics() {
+  return manifest();
+}
+
 void clearInternalBenchMetricsForTest() {
   manifest().clear();
 }

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
+#include <map>
 #include <utility>
 #include <variant>
 
@@ -262,6 +263,17 @@ TEST_F(FsdbInternalBenchMetricsTest, duplicateResultIsError) {
   ASSERT_EQ(out.errors.size(), 1);
   EXPECT_TRUE(anyErrorMentions(out, "benchmark A "));
   EXPECT_TRUE(out.metrics.empty());
+}
+
+TEST_F(FsdbInternalBenchMetricsTest, registeredManifestReflectsRegistrations) {
+  EXPECT_TRUE(registeredInternalBenchMetrics().empty());
+  registerInternalBenchMetrics("A", {"k1", "k2"});
+  registerInternalBenchMetrics("B", {});
+  registerInternalBenchMetrics("A", {"k3"});
+  EXPECT_EQ(
+      registeredInternalBenchMetrics(),
+      (std::map<std::string, std::vector<std::string>>{
+          {"A", {"k3"}}, {"B", {}}}));
 }
 
 TEST(FsdbInternalBenchParseTest, roundTripKeepsCounterTypes) {
