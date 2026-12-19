@@ -221,6 +221,7 @@ cpp_library(
         "fbsource//xplat/folly:preprocessor",
         "fbsource//xplat/folly/logging:logging",
         ":fsdb_internal_bench_metrics",
+        "//fboss/fsdb/oper/tests:subscribable_storage_bench_lib",
         "//fboss/thrift_cow/storage/tests:cowstorage_fsdb_bench_lib",
         "//fboss/thrift_cow/storage/tests:data_factory",
     ],

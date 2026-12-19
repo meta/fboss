@@ -12,6 +12,7 @@
 #include <glog/logging.h>
 
 #include "fboss/fsdb/benchmarks/FsdbInternalBenchMetrics.h"
+#include "fboss/fsdb/oper/tests/SubscribableStorageBenchLib.h"
 #include "fboss/thrift_cow/storage/tests/CowStorageFsdbBenchLib.h"
 #include "fboss/thrift_cow/storage/tests/TestDataFactory.h"
 
@@ -110,6 +111,19 @@ FSDB_INTERNAL_BENCHMARK(FsdbInternalStatsStorageRsw, "max_allocated_KB") {
 
 FSDB_INTERNAL_BENCHMARK(FsdbInternalStatsStorageRdsw, "max_allocated_KB") {
   fsdb_stats_storage(counters, iters, RoleSelector::RDSW, false);
+}
+
+FSDB_INTERNAL_BENCHMARK(
+    FsdbInternalCanonicalRibStorageFpf144x240,
+    "max_allocated_KB") {
+  thrift_cow::test::canonicalRib_storage(counters, iters, 144, 240, false);
+}
+
+FSDB_INTERNAL_BENCHMARK(
+    FsdbInternalCanonicalRibPubSubFpf144x240S1,
+    "max_allocated_KB",
+    "max_peak_KB") {
+  bm_canonicalrib_pubsub_mem(counters, iters, 144, 240, 1);
 }
 
 } // namespace facebook::fboss::fsdb::test
