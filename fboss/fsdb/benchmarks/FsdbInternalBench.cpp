@@ -141,4 +141,14 @@ FSDB_INTERNAL_BENCHMARK(
   fsdb_serve_peak(counters, iters, true, 0, RoleSelector::RDSW, 5);
 }
 
+FSDB_INTERNAL_BENCHMARK(FsdbInternalServeUpdateStatePatch) {
+  bm_serve_update_state(iters, 1, 0, 0);
+}
+
+FSDB_INTERNAL_BENCHMARK(
+    FsdbInternalServeWildcardPatch5000Dynamic,
+    "serve_ns_per_iter") {
+  bm_serve_wildcard_patch(counters, iters, 5000, true);
+}
+
 } // namespace facebook::fboss::fsdb::test
