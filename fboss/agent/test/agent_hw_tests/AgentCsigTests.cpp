@@ -137,8 +137,8 @@ class AgentCsigTest : public AgentHwTest {
         bandMaxima = {
             bytesPerSecond / 4,
             bytesPerSecond / 2,
-            bytesPerSecond * 3 / 2,
-            bytesPerSecond * 2};
+            bytesPerSecond * 9 / 8,
+            bytesPerSecond * 5 / 4};
         break;
       }
       case cfg::CsigSignal::DELAY_NSEC:
