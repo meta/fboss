@@ -3,6 +3,10 @@
     "AGENT": [
       {
         "profile": "DEFAULT"
+      },
+      {
+        "profile": "HW_TEST",
+        "asicConfigVariant": "test_fixture"
       }
     ]
   }
