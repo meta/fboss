@@ -126,4 +126,11 @@ FSDB_INTERNAL_BENCHMARK(
   bm_canonicalrib_pubsub_mem(counters, iters, 144, 240, 1);
 }
 
+FSDB_INTERNAL_BENCHMARK(
+    FsdbInternalCanonicalRibPubSubDuplo64x252S72,
+    "max_allocated_KB",
+    "max_peak_KB") {
+  bm_canonicalrib_pubsub_mem(counters, iters, 64, 252, 72);
+}
+
 } // namespace facebook::fboss::fsdb::test
