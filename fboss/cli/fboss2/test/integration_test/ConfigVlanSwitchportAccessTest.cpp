@@ -7,20 +7,17 @@
  * NewVlanAcrossPorts attaches a brand-new VLAN to one port (auto-create
  * path), then the now-existing VLAN to a second port, verifying ingressVlan
  * and the untagged sw.vlanPorts[] membership after each warmboot commit.
- * No manual unwind: the test harness records the config baseline before the
- * suite starts and rolls back to it afterwards (run_test.py suite hooks), so
- * the DUT is left as found even when the test fails mid-way.
+ * SetUp() snapshots the CLI's config and TearDown() restores it in a single
+ * commit, so the DUT is left as found even when the test fails mid-way.
  */
 
 #include <folly/json/dynamic.h>
 #include <folly/json/json.h>
 #include <folly/logging/xlog.h>
 #include <gtest/gtest.h>
-#include <thrift/lib/cpp2/protocol/Serializer.h>
 #include <optional>
 #include <set>
 #include <string>
-#include "fboss/cli/fboss2/session/ConfigSession.h"
 #include "fboss/cli/fboss2/test/integration_test/Fboss2IntegrationTest.h"
 
 using namespace facebook::fboss;
@@ -29,12 +26,18 @@ class ConfigVlanSwitchportAccessTest : public Fboss2IntegrationTest {
  protected:
   void SetUp() override {
     Fboss2IntegrationTest::SetUp();
-    discardSession();
-    // Committed (session-view) config: the agent prunes memberless VLANs from
-    // its running view but sessions still see them, so pick VLAN IDs here.
-    committedSw_ = folly::parseJson(
-        apache::thrift::SimpleJSONSerializer::serialize<std::string>(
-            ConfigSession::getInstance().getAgentConfig()))["sw"];
+    originalConfigJson_ = snapshotConfig();
+  }
+
+  void TearDown() override {
+    // Restoring the snapshot removes the VLAN and interface auto-created
+    // during the test. Warm boot cannot roll back deletions of hardware
+    // objects without hitting unclaimed warmboot handles in SaiStore, so
+    // request a disruptive restart (cold boot) to wipe ASIC state cleanly.
+    restoreConfig(
+        originalConfigJson_,
+        cli::ConfigActionLevel::DISRUPTIVE_SERVICE_RESTART);
+    Fboss2IntegrationTest::TearDown();
   }
 
   std::optional<int> getIngressVlan(const std::string& portName) const {
@@ -141,7 +144,7 @@ class ConfigVlanSwitchportAccessTest : public Fboss2IntegrationTest {
     return result.stdout;
   }
 
-  folly::dynamic committedSw_;
+  std::string originalConfigJson_;
 };
 
 TEST_F(ConfigVlanSwitchportAccessTest, NewVlanAcrossPorts) {
@@ -157,8 +160,9 @@ TEST_F(ConfigVlanSwitchportAccessTest, NewVlanAcrossPorts) {
   ASSERT_TRUE(origVlan2.has_value())
       << "Port " << port2 << " has no ingressVlan in running config";
 
-  // Pick against the committed config, not the running config (see SetUp).
-  int testVlan = findUnusedVlanId(committedSw_);
+  // Pick against the snapshot, not the running config: the agent prunes
+  // memberless VLANs from its running view but sessions still see them.
+  int testVlan = findUnusedVlanId(folly::parseJson(originalConfigJson_)["sw"]);
   ASSERT_GT(testVlan, 0) << "No unused VLAN ID available";
   XLOG(INFO) << "  Ports: " << port1 << ", " << port2
              << "; new VLAN: " << testVlan;
@@ -202,5 +206,5 @@ TEST_F(ConfigVlanSwitchportAccessTest, NewVlanAcrossPorts) {
   checkUntaggedVlanPort(port1, testVlan);
   checkUntaggedVlanPort(port2, testVlan);
 
-  XLOG(INFO) << "TEST PASSED (the harness rolls back to the pre-suite config)";
+  XLOG(INFO) << "TEST PASSED (TearDown restores the original config)";
 }
