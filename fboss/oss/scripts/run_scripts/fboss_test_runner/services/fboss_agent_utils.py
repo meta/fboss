@@ -145,6 +145,7 @@ def _setup_hw_agent_service(
     hw_agent_service_name: str = _HW_AGENT_SERVICE_OSS,
     hw_agent_for_testing: bool = True,
     additional_args: list[str] | None = None,
+    extra_env: dict[str, str] | None = None,
 ) -> None:
     if not hw_agent_service_bin_path:
         hw_agent_service_bin_path = _DEFAULT_OSS_HW_AGENT_SERVICE_BINARY
@@ -216,6 +217,7 @@ def _setup_hw_agent_service(
                 # Route scale tests take the hw agent past 5G, and a capped
                 # unit is OOM-killed on warm boot.
                 memory_max=None,
+                extra_env=extra_env,
             ),
         )
         service_utils.write_rsyslog_conf(service_full_name)
@@ -239,6 +241,7 @@ def setup_and_start_hw_agent_service(
     hw_agent_service_name: str = _HW_AGENT_SERVICE_OSS,
     hw_agent_for_testing: bool = True,
     additional_args: list[str] | None = None,
+    extra_env: dict[str, str] | None = None,
 ) -> None:
     _setup_hw_agent_service(
         switch_indexes,
@@ -251,6 +254,7 @@ def setup_and_start_hw_agent_service(
         hw_agent_service_name=hw_agent_service_name,
         hw_agent_for_testing=hw_agent_for_testing,
         additional_args=additional_args,
+        extra_env=extra_env,
     )
 
     return_codes = (
