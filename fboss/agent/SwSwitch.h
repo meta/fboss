@@ -1012,6 +1012,13 @@ class SwSwitch : public HwSwitchCallback {
       RouterID vrf,
       PortID ingressPort);
 
+  // A remote VTEP is not a neighbor: ARP/NDP the next hop of its underlay route
+  bool resolveNextLevelNeighbors(
+      const std::shared_ptr<SwitchState>& state,
+      const folly::IPAddress& nextHop,
+      RouterID vrf,
+      PortID ingressPort);
+
   TeFlowStats getTeFlowStats();
 
   VlanID getVlanIDHelper(

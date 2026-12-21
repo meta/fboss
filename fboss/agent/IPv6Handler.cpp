@@ -1207,6 +1207,8 @@ void IPv6Handler::resolveDestAndHandlePacket(
     // TODO: send packet too big for next hops resolved in the next level, using
     // the underlay MTU less the tunnel overhead
     if (nexthop.resolvedInNextLevel()) {
+      sw_->resolveNextLevelNeighbors(
+          state, nexthop.addr(), nexthop.vrf().value_or(vrf), ingressPort);
       continue;
     }
     // get interface needed to reach next hop

@@ -439,6 +439,39 @@ class VrfPuntPathTest : public ::testing::Test {
     updater.program();
   }
 
+  // Route to a remote VTEP, resolved in the next level through a route in
+  // VRF 0
+  void addVxlanRoute(
+      const std::string& prefix,
+      const char* vtep,
+      RouterID vrf = kTestVrf,
+      int level = 1) {
+    auto cidr = folly::IPAddress::createNetwork(prefix);
+    RouteNextHopSet nhops{UnresolvedNextHop(
+        folly::IPAddress(vtep),
+        UCMP_DEFAULT_WEIGHT,
+        std::nullopt,
+        std::nullopt,
+        std::nullopt,
+        std::nullopt,
+        {},
+        TunnelType::VXLAN,
+        "vxlantunnel0",
+        std::nullopt,
+        NextHopRole::PRIMARY,
+        RouterID(0))};
+    auto updater = sw_->getRouteUpdater();
+    updater.addRoute(
+        vrf,
+        cidr.first,
+        cidr.second,
+        ClientID::BGPD,
+        RouteNextHopEntry(nhops, AdminDistance::EBGP),
+        std::nullopt,
+        level);
+    updater.program();
+  }
+
   void runProbe(const char* nexthop) {
     auto* evb = sw_->getBackgroundEvb();
     folly::Baton<> done;
@@ -638,6 +671,61 @@ TEST_F(VrfPuntPathPortIntfTest, NeighborRequestsOutOfPort) {
       sw_, intf, folly::IPAddressV6("2601:db00:2110:3001::40"));
   EXPECT_TRUE(requestsFor("100.0.1.40").empty());
   EXPECT_TRUE(requestsFor("2601:db00:2110:3001::40").empty());
+}
+
+// A packet the host sends to an overlay route resolves the VRF 0 next hop of
+// its remote VTEP, or a connected VTEP itself. An unreachable VTEP gets no
+// request; the requests queued after it show it was handled.
+TEST_F(VrfPuntPathTest, HostPacketResolvesUnderlayNeighbor) {
+  addRoute(RouterID(0), "1.1.5.5/32", "10.0.0.40");
+  addRoute(RouterID(0), "1::5/128", "2401:db00:2110:3001::40");
+  addVxlanRoute("2001:db8:500::/64", "1.1.5.5");
+  addVxlanRoute("100.5.5.0/24", "1::5");
+  addVxlanRoute("2001:db8:600::/64", "10.0.0.50");
+  addVxlanRoute("100.8.8.0/24", "1.1.8.8");
+  sendFromHost(kVrfIntf, "100.8.8.1");
+  sendFromHost(kVrfIntf, "2001:db8:500::1");
+  sendFromHost(kVrfIntf, "100.5.5.1");
+  sendFromHost(kVrfIntf, "2001:db8:600::1");
+  expectRequests("10.0.0.40", kDefaultVrfVlan);
+  expectRequests("2401:db00:2110:3001::40", kDefaultVrfVlan);
+  expectRequests("10.0.0.50", kDefaultVrfVlan);
+  EXPECT_TRUE(requestsFor("1.1.8.8").empty());
+}
+
+// A punted packet to an overlay route resolves the underlay neighbor too, in
+// the ARP and NDP glean paths
+TEST_F(VrfPuntPathTest, GleanResolvesUnderlayNeighbor) {
+  addRoute(RouterID(0), "1.1.7.7/32", "10.0.0.70");
+  addRoute(RouterID(0), "1::7/128", "2401:db00:2110:3001::70");
+  addVxlanRoute("100.7.7.0/24", "1.1.7.7");
+  addVxlanRoute("2001:db8:700::/64", "1::7");
+  receiveInVrf("10.0.55.10", "100.7.7.1");
+  receiveInVrf("2401:db00:2110:3055::10", "2001:db8:700::1");
+  expectRequests("10.0.0.70", kDefaultVrfVlan);
+  expectRequests("2401:db00:2110:3001::70", kDefaultVrfVlan);
+}
+
+// Three levels of routes resolve down to the VRF 0 next hop, for host and
+// punted packets. Looping routes get no request; the requests queued after
+// them show they were handled.
+TEST_F(VrfPuntPathTest, ResolvesThroughEveryLevel) {
+  addRoute(RouterID(0), "1.1.9.9/32", "10.0.0.90");
+  addVxlanRoute("2.2.9.9/32", "1.1.9.9", RouterID(0), 1);
+  addVxlanRoute("100.9.9.0/24", "2.2.9.9", kTestVrf, 2);
+  addRoute(RouterID(0), "1::9/128", "2401:db00:2110:3001::90");
+  addVxlanRoute("2::9/128", "1::9", RouterID(0), 1);
+  addVxlanRoute("2001:db8:900::/64", "2::9", kTestVrf, 2);
+  addVxlanRoute("3.3.9.9/32", "4.4.9.9", RouterID(0), 1);
+  addRoute(RouterID(0), "4.4.9.9/32", "3.3.9.9");
+  addVxlanRoute("100.8.9.0/24", "3.3.9.9", kTestVrf, 2);
+  sendFromHost(kVrfIntf, "100.8.9.1");
+  sendFromHost(kVrfIntf, "100.9.9.1");
+  receiveInVrf("2401:db00:2110:3055::10", "2001:db8:900::1");
+  expectRequests("10.0.0.90", kDefaultVrfVlan);
+  expectRequests("2401:db00:2110:3001::90", kDefaultVrfVlan);
+  EXPECT_TRUE(requestsFor("3.3.9.9").empty());
+  EXPECT_TRUE(requestsFor("4.4.9.9").empty());
 }
 
 // The fallback source address of ICMP errors stays in the ingress VRF

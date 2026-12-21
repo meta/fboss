@@ -4500,9 +4500,10 @@ bool SwSwitch::resolveRouteNeighbors(
   auto intfs = state->getInterfaces();
   bool sent = false;
   for (const auto& nh : nhs) {
-    // TODO: resolve the underlay neighbors of next hops resolved in the next
-    // level
     if (nh.resolvedInNextLevel()) {
+      // Routes can have multiple levels: keep resolving in the next level
+      sent |= resolveNextLevelNeighbors(
+          state, nh.addr(), nh.vrf().value_or(vrf), ingressPort);
       continue;
     }
     // A connected route resolves the destination itself, so only next hops of
@@ -4527,6 +4528,17 @@ bool SwSwitch::resolveRouteNeighbors(
     }
   }
   return sent;
+}
+
+bool SwSwitch::resolveNextLevelNeighbors(
+    const std::shared_ptr<SwitchState>& state,
+    const folly::IPAddress& nextHop,
+    RouterID vrf,
+    PortID ingressPort) {
+  if (nextHop.isV4()) {
+    return resolveRouteNeighbors(state, nextHop.asV4(), vrf, ingressPort);
+  }
+  return resolveRouteNeighbors(state, nextHop.asV6(), vrf, ingressPort);
 }
 
 template bool SwSwitch::resolveRouteNeighbors(
