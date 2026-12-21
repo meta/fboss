@@ -137,7 +137,7 @@ The following steps complete the platform.
    settings keyed on `config_gen_type`, and multistage-role settings keyed
    on `multistage_role`, as applicable.
 4. Validate, generate, and compare the output against the platform's
-   reference in `fboss/lib/asic_config_v2/synced_asic_configs/`. The output
+   synced reference in `asic_config/synced/`. The output
    appears beside the input as `generated/<variant>.json`.
 
 ## Adding a variant

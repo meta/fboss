@@ -13,7 +13,10 @@ means no legacy or materialized reference exists, so validation is limited to
 ensuring that freshly generated output matches the checked-in v3 artifact.
 A variant's ``raw_asic_config`` file is compared like a generated file, except
 that a KEY_VALUE_CONFIG file is compared byte for byte with the synced
-reference of the same file name.
+reference of the same variant.
+Synced references are the Configerator ASIC configs synced to each platform's
+``asic_config/synced/<variant><extension>``, or to ``asic_config/synced/facebook/``
+for internal platforms.
 Note that a bare ``python3 -m ...`` invocation does not work: the generators
 import thrift-python modules that only exist once buck or cmake has run
 codegen.
@@ -106,9 +109,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
 
     _FBOSS_ROOT = "fboss"
     _GENERATE_FRESH_OUTPUT = True
-    _SYNCED_ASIC_CONFIG_DIR = os.path.join(
-        "lib", "asic_config_v2", "synced_asic_configs"
-    )
+    _SYNCED_SUBDIR = "synced"
     # Some variants have no standalone synced ASIC config; their source of
     # truth is the YAML embedded in a materialized agent config. Keyed by the
     # variant's effective ``config_gen_type`` so that any platform declaring
@@ -141,9 +142,8 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             type(self)._registry = registry
         return registry
 
-    def _reference_filename(self, platform: str, variant: str, extension: str) -> str:
-        suffix = "" if variant == "default" else f"_{variant}"
-        return f"{platform}{suffix}{extension}"
+    def _synced_dir(self, component_dir: str) -> str:
+        return os.path.join(component_dir, self._SYNCED_SUBDIR)
 
     def _read_materialized_reference(self, path: str) -> str:
         with open(path, encoding="utf-8") as f:
@@ -191,7 +191,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         self,
         paths: AsicConfigPaths,
         materialized_relative_path: Optional[str],
-        platform: str,
+        component_dir: str,
         variant: str,
         output_filename: str,
         internal: bool = False,
@@ -208,14 +208,13 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         reference_extension = os.path.splitext(output_filename)[1]
         if reference_extension == ".json":
             reference_extension = ".materialized_JSON"
-        reference_filename = self._reference_filename(
-            platform, variant, reference_extension
-        )
-        synced_dir = self._SYNCED_ASIC_CONFIG_DIR
+        synced_dir = self._synced_dir(component_dir)
         if internal:
             synced_dir = os.path.join(synced_dir, INTERNAL_SUBDIR)
-        synced_relative_path = os.path.join(synced_dir, reference_filename)
-        synced_path = os.path.join(paths.fboss_root, synced_relative_path)
+        synced_path = os.path.join(
+            synced_dir, get_output_filename(variant, reference_extension)
+        )
+        synced_relative_path = os.path.relpath(synced_path, paths.fboss_root)
         with open(synced_path, encoding="utf-8") as f:
             contents = f.read()
         if json_config:
@@ -472,7 +471,6 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         generated_variant: GeneratedVariant | None = None,
     ) -> VariantVerification:
         display_variant = variant or "<default>"
-        platform_config = discovered.config
         generated_output, generation_error = self._get_generated_output(
             paths, platform, variant, discovered, generated_variant
         )
@@ -502,7 +500,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             paths,
             platform,
             variant,
-            platform_config,
+            discovered,
             common_filename,
             generated_files[common_filename],
             generated_output.internal,
@@ -514,7 +512,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         paths: AsicConfigPaths,
         platform: str,
         variant: str,
-        platform_config: dict[str, Any],
+        discovered: DiscoveredPlatform,
         output_filename: str,
         contents: str,
         internal: bool,
@@ -522,6 +520,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
     ) -> VariantVerification:
         """Compare a variant's complete ASIC config with its reference."""
         display_variant = variant or "<default>"
+        platform_config = discovered.config
         materialized_relative_path = self._materialized_reference_path(
             platform, variant, platform_config
         )
@@ -529,7 +528,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             reference_path, reference = self._read_reference(
                 paths,
                 materialized_relative_path,
-                platform,
+                discovered.component_dir,
                 variant,
                 output_filename,
                 internal,
@@ -623,7 +622,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 paths,
                 platform,
                 variant,
-                discovered.config,
+                discovered,
                 get_output_filename(variant, extension),
                 contents,
                 raw_file.internal or discovered.config_input.internal,
@@ -631,7 +630,12 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             )
 
         return self._compare_with_synced_file(
-            paths, platform, variant, os.path.basename(raw_file.path), contents
+            paths,
+            platform,
+            variant,
+            discovered.component_dir,
+            os.path.splitext(raw_file.path)[1],
+            contents,
         )
 
     def _compare_with_synced_file(
@@ -639,18 +643,22 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         paths: AsicConfigPaths,
         platform: str,
         variant: str,
-        file_name: str,
+        component_dir: str,
+        extension: str,
         contents: str,
     ) -> VariantVerification:
-        """Compare contents byte for byte with the synced file of the same name."""
-        synced_dir = os.path.join(paths.fboss_root, self._SYNCED_ASIC_CONFIG_DIR)
+        """Compare contents byte for byte with the variant's synced file."""
+        synced_dir = self._synced_dir(component_dir)
+        file_name = get_output_filename(variant, extension)
         reference_input = resolve_input(synced_dir, file_name)
         if reference_input is None:
             return VariantVerification(
                 ComparisonRecord(
                     platform,
                     variant,
-                    os.path.join(self._SYNCED_ASIC_CONFIG_DIR, file_name),
+                    os.path.relpath(
+                        os.path.join(synced_dir, file_name), paths.fboss_root
+                    ),
                     ComparisonResult.GENERATED_ONLY.value,
                 )
             )
@@ -772,17 +780,18 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         sdk: dict[str, Any] = {"devices": [{"id": 1, "enabled": True}], "board-rev": 4}
         with tempfile.TemporaryDirectory() as root:
             paths = AsicConfigPaths.from_root(root)
-            synced_dir = os.path.join(root, self._SYNCED_ASIC_CONFIG_DIR, "facebook")
+            component_dir = self._test_component_dir(paths)
+            synced_dir = os.path.join(
+                self._synced_dir(component_dir), INTERNAL_SUBDIR
+            )
             os.makedirs(synced_dir)
-            with open(
-                os.path.join(synced_dir, "platform_rbb.materialized_JSON"), "w"
-            ) as f:
+            with open(os.path.join(synced_dir, "rbb.materialized_JSON"), "w") as f:
                 json.dump({"common": {"jsonConfig": json.dumps(sdk)}}, f)
 
             path, reference = self._read_reference(
                 paths,
                 None,
-                "platform",
+                component_dir,
                 "rbb",
                 "rbb.json",
                 internal=True,
@@ -792,9 +801,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         self.assertEqual(
             path,
             os.path.join(
-                self._SYNCED_ASIC_CONFIG_DIR,
-                "facebook",
-                "platform_rbb.materialized_JSON",
+                self._TEST_SYNCED_RELATIVE_DIR, INTERNAL_SUBDIR, "rbb.materialized_JSON"
             ),
         )
         self.assertEqual(
@@ -891,6 +898,13 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             self.assertEqual(npu0[key][:4], npu1[key][:4])
             self.assertNotEqual(npu0[key][4:], npu1[key][4:])
 
+    _TEST_SYNCED_RELATIVE_DIR = os.path.join(
+        "configs", "platforms", "vendor", "platform", "asic_config", "synced"
+    )
+
+    def _test_component_dir(self, paths: AsicConfigPaths) -> str:
+        return os.path.join(paths.platforms_dir, "vendor", "platform", "asic_config")
+
     def _write_raw_platform(
         self,
         fboss_root: str,
@@ -904,9 +918,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         ``reference`` is a (path relative to the synced directory, contents) pair.
         """
         paths = AsicConfigPaths.from_root(fboss_root)
-        component_dir = os.path.join(
-            paths.platforms_dir, "vendor", "platform", "asic_config"
-        )
+        component_dir = self._test_component_dir(paths)
         os.makedirs(component_dir)
         with open(os.path.join(component_dir, "asic_config.json"), "w") as f:
             json.dump(
@@ -926,7 +938,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
             f.write(contents)
         if reference is not None:
             reference_path = os.path.join(
-                fboss_root, self._SYNCED_ASIC_CONFIG_DIR, reference[0]
+                self._synced_dir(component_dir), reference[0]
             )
             os.makedirs(os.path.dirname(reference_path), exist_ok=True)
             with open(reference_path, "w") as f:
@@ -935,7 +947,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
 
     def test_key_value_raw_config_mismatch_fails(self) -> None:
         signed_header = "/**\n * @generated SignedSource<<0123>>\n */\n"
-        reference_name = os.path.join(INTERNAL_SUBDIR, "platform.xml")
+        reference_name = os.path.join(INTERNAL_SUBDIR, "default.xml")
         with tempfile.TemporaryDirectory() as root:
             paths = self._write_raw_platform(
                 root,
@@ -950,7 +962,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         record = ComparisonRecord(
             "platform",
             "default",
-            os.path.join(self._SYNCED_ASIC_CONFIG_DIR, reference_name),
+            os.path.join(self._TEST_SYNCED_RELATIVE_DIR, reference_name),
             ComparisonResult.CONTENT_MISMATCH.value,
         )
         self.assertEqual(results.records, [record])
@@ -966,7 +978,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 "YAML_CONFIG",
                 "vendor.yml",
                 "first: 1\nsecond: 2\n",
-                ("platform.yml", "second: 2\nfirst: 1\n"),
+                ("default.yml", "second: 2\nfirst: 1\n"),
             )
 
             results = self._collect_verification_results(paths, {"platform": {}})
@@ -977,7 +989,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
                 ComparisonRecord(
                     "platform",
                     "default",
-                    os.path.join(self._SYNCED_ASIC_CONFIG_DIR, "platform.yml"),
+                    os.path.join(self._TEST_SYNCED_RELATIVE_DIR, "default.yml"),
                     ComparisonResult.SEMANTIC_MATCH.value,
                 )
             ],
@@ -1014,7 +1026,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         self.assertIn("Reference: reference.yml", output)
 
     def test_missing_reference_uses_generated_output(self) -> None:
-        missing_reference = "synced_asic_configs/new_platform.yml"
+        missing_reference = "asic_config/synced/default.yml"
         generated_output = GeneratedOutput({"default.yml": "key: generated\n"})
 
         with (
@@ -1055,7 +1067,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         record = ComparisonRecord(
             "new_platform",
             "default",
-            "synced_asic_configs/new_platform.yml",
+            "asic_config/synced/default.yml",
             ComparisonResult.GENERATED_ONLY.value,
         )
         stderr = io.StringIO()
@@ -1073,7 +1085,7 @@ class TestValidateAsicConfigV3Contents(unittest.TestCase):
         record = ComparisonRecord(
             "new_platform",
             "default",
-            "synced_asic_configs/new_platform.yml",
+            "asic_config/synced/default.yml",
             ComparisonResult.GENERATED_ONLY.value,
         )
 

@@ -156,11 +156,10 @@ configurations.
   `fboss/configs/platforms/<system_vendor>/<platform>/asic_config/generated/`
   are the permanent regression references. Regenerating with an unchanged
   input configuration must reproduce them exactly.
-- During the migration from `asic_config_v2`, a platform's output is
-  additionally compared against the v2 references. The output must match the
-  files under `fboss/lib/asic_config_v2/generated_asic_configs/` exactly,
-  and the synced references under
-  `fboss/lib/asic_config_v2/synced_asic_configs/` semantically.
+- Where a platform's ASIC config is still maintained in Configerator, the
+  output is also compared semantically with the synced reference at
+  `fboss/configs/platforms/<system_vendor>/<platform>/asic_config/synced/<variant>.<ext>`,
+  or under `synced/facebook/` for internal platforms.
 
 ## Configuration details
 
