@@ -29,6 +29,7 @@ python_unittest(
     name = "test_package_versions",
     srcs = ["test_package_versions.py"],
     network_access = network_access_utils.none(),
+    resources = {"//fboss/oss/scripts/run_scripts:setup_fboss_env": "setup_fboss_env"},
     deps = [
         "//fboss/oss/scripts:component_version",
         "//fboss/oss/scripts:package_fboss_lib",

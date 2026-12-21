@@ -12,8 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import argparse
+import base64
 import hashlib
+import importlib.resources
 import json
+import os
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -25,6 +30,208 @@ from fboss.oss.scripts import component_version, package, package_fboss
 
 
 class PackageVersionsTest(unittest.TestCase):
+    def test_runtime_libraries_are_discovered_from_one_declaration(self) -> None:
+        plugins = (
+            self.root
+            / "installed"
+            / self._hashed_project("newlib", "test")
+            / "lib64/plugins"
+        )
+        (plugins / "extensions").mkdir(parents=True)
+        (plugins / "extensions/metadata.so.1").write_bytes(b"extension")
+        (plugins / "extensions/metadata.so").symlink_to("metadata.so.1")
+        other = self.root / "installed/otherlib/lib/plugins"
+        other.mkdir(parents=True)
+        (other / "driver.so").write_bytes(b"driver")
+        registry = {
+            "newlib": {"plugins": {"NEW_PLUGIN_DIR": "extensions"}},
+            "otherlib": {"plugins": {}},
+        }
+
+        destination = self._package_runtime_libraries(registry=registry)
+
+        copied = destination / "lib/newlib/plugins/extensions/metadata.so"
+        self.assertEqual(copied.read_bytes(), b"extension")
+        self.assertFalse(copied.is_symlink())
+        self.assertEqual(
+            (destination / "lib/otherlib/plugins/driver.so").read_bytes(), b"driver"
+        )
+        self.assertEqual(
+            (destination / "share/extra_library_environment").read_text(),
+            "NEW_PLUGIN_DIR=newlib/plugins/extensions\n",
+        )
+
+    def test_libyang_discovery_supports_lib_and_lib64(self) -> None:
+        for lib in ("lib", "lib64"):
+            with self.subTest(lib=lib):
+                root = self.root / lib
+                plugins = (
+                    root
+                    / "installed"
+                    / self._hashed_project("libyang", "test")
+                    / lib
+                    / "libyang1"
+                )
+                (plugins / "extensions").mkdir(parents=True)
+                (plugins / "user_types").mkdir()
+                (plugins / "extensions/metadata.so").write_bytes(b"extension")
+
+                destination = self._package_runtime_libraries(root=root)
+
+                self.assertEqual(
+                    (
+                        destination / "lib/libyang/libyang1/extensions/metadata.so"
+                    ).read_bytes(),
+                    b"extension",
+                )
+                self.assertEqual(
+                    (destination / "share/extra_library_environment")
+                    .read_text()
+                    .splitlines(),
+                    [
+                        "LIBYANG_EXTENSIONS_PLUGINS_DIR=libyang/libyang1/extensions",
+                        "LIBYANG_USER_TYPES_PLUGINS_DIR=libyang/libyang1/user_types",
+                    ],
+                )
+
+    def test_runtime_library_paths_work_after_relocation(self) -> None:
+        directory = "plugin's $bundle"
+        plugins = self.root / "installed/newlib/lib" / directory
+        (plugins / "extensions").mkdir(parents=True)
+        (plugins / "extensions/metadata.so").write_bytes(b"extension")
+        registry = {"newlib": {directory: {"NEW_PLUGIN_DIR": "extensions"}}}
+        destination = self._package_runtime_libraries(registry=registry)
+        relocated = self.root / "relocated package"
+        destination.rename(relocated)
+
+        output = subprocess.check_output(
+            [
+                "bash",
+                "-c",
+                'source "$1"; first=$LD_LIBRARY_PATH; source "$1"; test "$first" = "$LD_LIBRARY_PATH" || exit 1; printf "%s\n%s" "$LD_LIBRARY_PATH" "$NEW_PLUGIN_DIR"',
+                "_",
+                str(relocated / "bin/setup_fboss_env"),
+            ],
+            env={"PATH": os.environ["PATH"], "LD_LIBRARY_PATH": "/existing"},
+            text=True,
+        ).splitlines()
+
+        expected = relocated / "lib/newlib" / directory / "extensions"
+        self.assertIn(str(expected), output[0].split(":"))
+        self.assertIn("/existing", output[0].split(":"))
+        self.assertEqual(output[1], str(expected))
+        self.assertNotIn(str(destination), output[0])
+
+    def test_unbuilt_runtime_dependencies_are_skipped(self) -> None:
+        destination = self._package_runtime_libraries()
+        self.assertFalse((destination / "share/extra_library_paths").exists())
+        self.assertFalse((destination / "share/extra_library_environment").exists())
+
+    def test_installed_dependency_requires_declared_runtime_directory(self) -> None:
+        (
+            self.root / "installed" / self._hashed_project("libyang", "test") / "lib"
+        ).mkdir(parents=True)
+
+        with self.assertRaisesRegex(
+            RuntimeError, "Missing runtime library directory 'libyang1'.*'libyang'"
+        ):
+            self._package_runtime_libraries()
+
+    def test_different_dependency_with_same_prefix_is_skipped(self) -> None:
+        for name in (
+            "libyang2",
+            "libyang-cpp",
+            self._hashed_project("libyang-cpp", "test"),
+        ):
+            (self.root / "installed" / name / "lib").mkdir(parents=True)
+
+        destination = self._package_runtime_libraries()
+
+        self.assertFalse((destination / "share/extra_library_paths").exists())
+
+    def test_runtime_library_environment_preserves_caller_override(self) -> None:
+        plugins = self.root / "installed/newlib/lib/plugins"
+        plugins.mkdir(parents=True)
+        destination = self._package_runtime_libraries(
+            registry={"newlib": {"plugins": {"NEW_PLUGIN_DIR": "."}}}
+        )
+
+        value = subprocess.check_output(
+            [
+                "bash",
+                "-c",
+                'source "$1"; printf "%s" "$NEW_PLUGIN_DIR"',
+                "_",
+                str(destination / "bin/setup_fboss_env"),
+            ],
+            env={"PATH": os.environ["PATH"], "NEW_PLUGIN_DIR": "/custom/plugins"},
+            text=True,
+        )
+
+        self.assertEqual(value, "/custom/plugins")
+
+    def test_runtime_library_environment_rejects_missing_directory(self) -> None:
+        (self.root / "installed/newlib/lib/plugins").mkdir(parents=True)
+        with self.assertRaisesRegex(
+            ValueError, "Runtime library directory does not exist"
+        ):
+            self._package_runtime_libraries(
+                registry={"newlib": {"plugins": {"NEW_PLUGIN_DIR": "missing"}}}
+            )
+
+    def test_runtime_library_discovery_uses_newest_installation(self) -> None:
+        for name, timestamp in (("old", 100), ("new", 200)):
+            plugins = (
+                self.root
+                / "installed"
+                / self._hashed_project("newlib", name)
+                / "lib/plugins"
+            )
+            plugins.mkdir(parents=True)
+            (plugins / "plugin.so").write_bytes(name.encode())
+            os.utime(plugins, (timestamp, timestamp))
+
+        destination = self._package_runtime_libraries(
+            registry={"newlib": {"plugins": {}}}
+        )
+
+        self.assertEqual(
+            (destination / "lib/newlib/plugins/plugin.so").read_bytes(), b"new"
+        )
+
+    def _hashed_project(self, project: str, salt: str) -> str:
+        digest = hashlib.sha256(salt.encode()).digest()
+        return project + "-" + base64.urlsafe_b64encode(digest).decode().rstrip("=")
+
+    def _package_runtime_libraries(
+        self, root: Path | None = None, registry: dict | None = None
+    ) -> Path:
+        root = self.root if root is None else root
+        registry = (
+            package_fboss.PackageFboss.RUNTIME_LIBRARIES
+            if registry is None
+            else registry
+        )
+        destination = root / "package"
+        for directory in ("bin", "lib", "share"):
+            (destination / directory).mkdir(parents=True)
+        (destination / "bin/setup_fboss_env").write_bytes(
+            importlib.resources.files("fboss.oss.scripts.tests")
+            .joinpath("setup_fboss_env")
+            .read_bytes()
+        )
+        packager = package_fboss.PackageFboss.__new__(package_fboss.PackageFboss)
+        packager.tmp_dir_name = str(destination)
+        packager.scratch_path = str(root)
+        with (
+            mock.patch.object(packager, "_copy_binaries"),
+            mock.patch.object(
+                package_fboss.PackageFboss, "RUNTIME_LIBRARIES", registry
+            ),
+        ):
+            packager.run(argparse.Namespace(compress=False))
+        return destination
+
     def test_ci_packager_copies_staged_sdk_resources(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

@@ -30,4 +30,20 @@ export PATH=${FBOSS_BIN}${PATH:+:${PATH}}
 export LD_LIBRARY_PATH=${FBOSS_LIB}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
 export LD_LIBRARY_PATH=${FBOSS_LIB64}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
 
+if [[ -f "${FBOSS_DATA}/extra_library_paths" ]]; then
+  while IFS= read -r _FBOSS_EXTRA_LIB; do
+    export LD_LIBRARY_PATH="${FBOSS_LIB}/${_FBOSS_EXTRA_LIB}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+  done < "${FBOSS_DATA}/extra_library_paths"
+  unset _FBOSS_EXTRA_LIB
+fi
+
+if [[ -f "${FBOSS_DATA}/extra_library_environment" ]]; then
+  while IFS='=' read -r _FBOSS_EXTRA_ENV _FBOSS_EXTRA_DIR; do
+    if [[ -z "${!_FBOSS_EXTRA_ENV:-}" ]]; then
+      export "${_FBOSS_EXTRA_ENV}=${FBOSS_LIB}/${_FBOSS_EXTRA_DIR}"
+    fi
+  done < "${FBOSS_DATA}/extra_library_environment"
+  unset _FBOSS_EXTRA_ENV _FBOSS_EXTRA_DIR
+fi
+
 unset _FBOSS_ROOT

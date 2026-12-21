@@ -77,6 +77,21 @@ class PackageFboss:
         FBOSS: [],
     }
 
+    # Structure: dependency -> directory under lib/ or lib64/ -> env var suffixes.
+    # Dependencies resolve from installed/<dependency> or its getdeps hash directory.
+    # The directory is bundled at lib/<dependency>/<directory> in the archive.
+    # Env var suffixes are relative to that bundled directory; "." selects its root.
+    # Example addition: "newlib": {"plugins": {"NEWLIB_PLUGIN_DIR": "."}}.
+    # Add entries for dynamically loaded libraries; linked libraries come from ldd.
+    RUNTIME_LIBRARIES: ClassVar[dict[str, dict[str, dict[str, str]]]] = {
+        "libyang": {
+            "libyang1": {
+                "LIBYANG_EXTENSIONS_PLUGINS_DIR": "extensions",
+                "LIBYANG_USER_TYPES_PLUGINS_DIR": "user_types",
+            },
+        },
+    }
+
     def __init__(self):
         self.scratch_path = args.scratch_path
         self.git_path = os.path.join(
@@ -555,8 +570,68 @@ class PackageFboss:
         )
         print(f"Compressed to {tar_path}")
 
+    def _get_runtime_install_dirs(self, project: str) -> list[str]:
+        installed = os.path.join(self.scratch_path, PackageFboss.INSTALLED, project)
+        # getdeps names hashed installs with an unpadded Base64 SHA-256 (43 chars).
+        hashed_name = re.escape(project) + r"-[A-Za-z0-9_-]{43}"
+        return glob.glob(installed) + [
+            path
+            for path in glob.glob(installed + "-*")
+            if re.fullmatch(hashed_name, pathlib.Path(path).name)
+        ]
+
+    def _copy_runtime_libraries(self, tmp_dir_name: str) -> None:
+        if self.scratch_path is None:
+            return
+        lib_root = pathlib.Path(tmp_dir_name) / PackageFboss.LIB
+        data_root = pathlib.Path(tmp_dir_name) / PackageFboss.DATA
+        search_paths = set()
+        environment_paths = {}
+        for project, directories in PackageFboss.RUNTIME_LIBRARIES.items():
+            installed_dirs = self._get_runtime_install_dirs(project)
+            if not installed_dirs:
+                continue
+            for directory, environment in directories.items():
+                candidates = [
+                    pathlib.Path(installed) / lib / directory
+                    for installed in installed_dirs
+                    for lib in ("lib", "lib64")
+                    if (pathlib.Path(installed) / lib / directory).is_dir()
+                ]
+                if not candidates:
+                    raise RuntimeError(
+                        f"Missing runtime library directory {directory!r} for installed dependency {project!r}"
+                    )
+                source = max(candidates, key=os.path.getmtime)
+                destination = lib_root / project / directory
+                shutil.copytree(source, destination)
+                search_paths.update(
+                    pathlib.Path(path).relative_to(lib_root).as_posix()
+                    for path, _, _ in os.walk(destination)
+                )
+                for name, suffix in environment.items():
+                    if not (destination / suffix).is_dir():
+                        raise ValueError(
+                            f"Runtime library directory does not exist: {destination / suffix}"
+                        )
+                    environment_paths[name] = (
+                        pathlib.Path(project) / directory / suffix
+                    ).as_posix()
+        if search_paths:
+            (data_root / "extra_library_paths").write_text(
+                "\n".join(sorted(search_paths)) + "\n"
+            )
+        if environment_paths:
+            (data_root / "extra_library_environment").write_text(
+                "".join(
+                    f"{name}={directory}\n"
+                    for name, directory in sorted(environment_paths.items())
+                )
+            )
+
     def run(self, args):
         self._copy_binaries(self.tmp_dir_name)
+        self._copy_runtime_libraries(self.tmp_dir_name)
         if args.compress:
             self._compress_binaries()
 

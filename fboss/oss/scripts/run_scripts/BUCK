@@ -1,7 +1,10 @@
+load("@fbcode_macros//build_defs:export_files.bzl", "export_file")
 load("@fbcode_macros//build_defs:native_rules.bzl", "buck_genrule")
 load("@fbcode_macros//build_defs:python_library.bzl", "python_library")
 
 oncall("fboss_oss")
+
+export_file(name = "setup_fboss_env")
 
 # The FBOSS OSS test runner package. Shipped to the switch at /opt/fboss by
 # package-fboss.py and invoked on-device as `run_test.py <test_type>` (a thin
