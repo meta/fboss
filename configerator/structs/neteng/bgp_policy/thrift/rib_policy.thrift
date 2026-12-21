@@ -235,6 +235,11 @@ struct TRouteAttributeUcmpAction {
   // Pruning happens IFF other nexthops with non-0 weight exist. I.e., pruning
   // cannot shrink the nexthop set to empty.
   5: optional bool allow_zero_weight_pruning;
+
+  // Allow nexthops to be pruned from the FIB and weights scaled down to fit
+  // the hardware ECMP width. Fitting happens IFF the weights add up to more
+  // than the width. The bestpath is never pruned.
+  6: optional bool enable_hw_aware_ucmp;
 }
 
 /**
