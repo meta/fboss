@@ -470,54 +470,7 @@ bool IPv4Handler::resolveMac(
     PortID ingressPort,
     IPAddressV4 dest,
     RouterID vrf) {
-  // need to find out our own IP and MAC addresses so that we can send the
-  // ARP request out. Since the request will be broadcast, there is no need to
-  // worry about which port to send the packet out.
-  // The RIB can lead the published state, so ids must resolve from the RIB.
-  auto routeAndNextHops =
-      sw_->getRib()->getRouteAndNextHops(dest, vrf, false /* normalized */);
-
-  if (!routeAndNextHops || !routeAndNextHops->first->isResolved()) {
-    sw_->portStats(ingressPort)->ipv4DstLookupFailure();
-    // No way to reach dest
-    return false;
-  }
-  const auto& [route, nhs] = *routeAndNextHops;
-
-  auto intfs = state->getInterfaces();
-  auto sent = false;
-  for (auto nh : nhs) {
-    // TODO: resolve the underlay neighbors of next hops resolved in the next
-    // level
-    if (nh.resolvedInNextLevel()) {
-      continue;
-    }
-    auto intf = intfs->getNodeIf(nh.intf());
-    if (intf) {
-      if (nh.addr().isV4()) {
-        auto source = intf->getAddressToReach(nh.addr())->first.asV4();
-        auto target = route->isConnected() ? dest : nh.addr().asV4();
-        if (source == target) {
-          // This packet is for us.  Don't send ARP requess for our own IP.
-          continue;
-        }
-
-        sent = sw_->resolveArpHelper(intf, target, ingressPort);
-
-      } else if (nh.addr().isV6() && !route->isConnected()) {
-        auto source = intf->getAddressToReach(nh.addr())->first.asV6();
-        auto target = nh.addr().asV6();
-        if (source == target) {
-          // This packet is for us.  Don't send NDP requests to ourself.
-          continue;
-        }
-
-        sent = sw_->resolveNdpHelper(intf, target, ingressPort);
-      }
-    }
-  }
-
-  return sent;
+  return sw_->resolveRouteNeighbors(state, dest, vrf, ingressPort);
 }
 
 } // namespace facebook::fboss

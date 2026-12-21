@@ -1258,49 +1258,7 @@ void IPv6Handler::sendMulticastNeighborSolicitations(
     return;
   }
 
-  auto state = sw_->getState();
-
-  // The RIB can lead the published state, so ids must resolve from the RIB.
-  auto routeAndNextHops =
-      sw_->getRib()->getRouteAndNextHops(targetIP, vrf, false /* normalized */);
-  if (!routeAndNextHops || !routeAndNextHops->first->isResolved()) {
-    sw_->portStats(ingressPort)->ipv6DstLookupFailure();
-    // No way to reach targetIP
-    return;
-  }
-  const auto& [route, nhs] = *routeAndNextHops;
-
-  auto intfs = state->getInterfaces();
-  for (auto nh : nhs) {
-    // TODO: resolve the underlay neighbors of next hops resolved in the next
-    // level
-    if (nh.resolvedInNextLevel()) {
-      continue;
-    }
-    auto intf = intfs->getNodeIf(nh.intf());
-    if (intf) {
-      if (nh.addr().isV6()) {
-        auto source = intf->getAddressToReach(nh.addr())->first.asV6();
-        auto target = route->isConnected() ? targetIP : nh.addr().asV6();
-        if (source == target) {
-          // This packet is for us.  Don't send NDP requests to ourself.
-          continue;
-        }
-
-        sw_->resolveNdpHelper(intf, target, ingressPort);
-
-      } else if (nh.addr().isV4() && !route->isConnected()) {
-        auto source = intf->getAddressToReach(nh.addr())->first.asV4();
-        auto target = nh.addr().asV4();
-        if (source == target) {
-          // This packet is for us.  Don't send ARP requess for our own IP.
-          continue;
-        }
-
-        sw_->resolveArpHelper(intf, target, ingressPort);
-      }
-    }
-  }
+  sw_->resolveRouteNeighbors(sw_->getState(), targetIP, vrf, ingressPort);
 }
 
 void IPv6Handler::floodNeighborAdvertisements() {

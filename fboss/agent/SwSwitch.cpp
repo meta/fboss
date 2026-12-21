@@ -4479,6 +4479,67 @@ bool SwSwitch::resolveNdpHelper(
   return true;
 }
 
+template <typename AddrT>
+bool SwSwitch::resolveRouteNeighbors(
+    const std::shared_ptr<SwitchState>& state,
+    const AddrT& dest,
+    RouterID vrf,
+    PortID ingressPort) {
+  // The RIB can lead the published state, so ids must resolve from the RIB.
+  auto routeAndNextHops =
+      getRib()->getRouteAndNextHops(dest, vrf, false /* normalized */);
+  if (!routeAndNextHops || !routeAndNextHops->first->isResolved()) {
+    if constexpr (std::is_same_v<AddrT, folly::IPAddressV4>) {
+      portStats(ingressPort)->ipv4DstLookupFailure();
+    } else {
+      portStats(ingressPort)->ipv6DstLookupFailure();
+    }
+    return false;
+  }
+  const auto& [route, nhs] = *routeAndNextHops;
+  auto intfs = state->getInterfaces();
+  bool sent = false;
+  for (const auto& nh : nhs) {
+    // TODO: resolve the underlay neighbors of next hops resolved in the next
+    // level
+    if (nh.resolvedInNextLevel()) {
+      continue;
+    }
+    // A connected route resolves the destination itself, so only next hops of
+    // its address family
+    if (route->isConnected() &&
+        nh.addr().isV4() != std::is_same_v<AddrT, folly::IPAddressV4>) {
+      continue;
+    }
+    auto intf = intfs->getNodeIf(nh.intf());
+    if (!intf) {
+      continue;
+    }
+    auto target = route->isConnected() ? folly::IPAddress(dest) : nh.addr();
+    if (intf->getAddressToReach(nh.addr())->first == target) {
+      // Our own address: no request
+      continue;
+    }
+    if (target.isV4()) {
+      sent |= resolveArpHelper(intf, target.asV4(), ingressPort);
+    } else {
+      sent |= resolveNdpHelper(intf, target.asV6(), ingressPort);
+    }
+  }
+  return sent;
+}
+
+template bool SwSwitch::resolveRouteNeighbors(
+    const std::shared_ptr<SwitchState>& state,
+    const folly::IPAddressV4& dest,
+    RouterID vrf,
+    PortID ingressPort);
+template bool SwSwitch::resolveRouteNeighbors(
+    const std::shared_ptr<SwitchState>& state,
+    const folly::IPAddressV6& dest,
+    RouterID vrf,
+    PortID ingressPort);
+
 VlanID SwSwitch::getVlanIDHelper(
     std::optional<VlanID> vlanID,
     cfg::InterfaceType type) const {

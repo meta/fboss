@@ -1003,6 +1003,15 @@ class SwSwitch : public HwSwitchCallback {
       const folly::IPAddressV6& target,
       PortID ingressPort);
 
+  // Sends ARP or NDP requests for the unresolved neighbors of the route to
+  // dest in vrf. Returns whether any request was sent.
+  template <typename AddrT>
+  bool resolveRouteNeighbors(
+      const std::shared_ptr<SwitchState>& state,
+      const AddrT& dest,
+      RouterID vrf,
+      PortID ingressPort);
+
   TeFlowStats getTeFlowStats();
 
   VlanID getVlanIDHelper(
