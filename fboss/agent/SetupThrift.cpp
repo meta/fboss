@@ -30,6 +30,12 @@ DEFINE_int32(
     thrift_task_expire_timeout,
     30,
     "Thrift task expire timeout in seconds.");
+// Drop clients that stop reading so unsent responses don't pile up in memory
+// and stall the shutdown drain (thrift default is 60s).
+DEFINE_int32(
+    thrift_socket_write_timeout_s,
+    10,
+    "Seconds a client may stop reading before its connection is dropped.");
 
 // TODO: remove after netcastle changes are in place
 DEFINE_bool(
@@ -68,8 +74,6 @@ namespace {
 // our platforms in production. Hence setting the queue timeout to 30s to give
 // small headroom.
 constexpr auto kThriftServerQueueTimeout = std::chrono::seconds(30);
-// Drop clients that stop reading, so that they do not stall the shutdown drain.
-constexpr auto kThriftServerSocketWriteTimeout = std::chrono::seconds(10);
 } // namespace
 
 namespace facebook::fboss {
@@ -122,7 +126,8 @@ std::unique_ptr<apache::thrift::ThriftServer> setupThriftServer(
 
   server->setQueueTimeout(kThriftServerQueueTimeout);
   server->setSocketQueueTimeout(kThriftServerQueueTimeout);
-  server->setSocketWriteTimeout(kThriftServerSocketWriteTimeout);
+  server->setSocketWriteTimeout(
+      std::chrono::seconds(FLAGS_thrift_socket_write_timeout_s));
 
   // Furthermore, if a request is already being processed, thrift expects
   // that to complete within JOIN_TIMEOUT as well or else Thrift server
