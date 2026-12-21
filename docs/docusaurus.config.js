@@ -78,14 +78,13 @@ const darkCodeTheme = require('prism-react-renderer/themes/dracula');
         },
         items: [
           {label: 'Onboard', position: 'left', docId: 'onboarding/platform_onboarding', type: 'doc'},
-          {label: 'Manuals', position: 'left', docId: 'manuals/add_initial_support_for_platform_services', type: 'doc'},
-          {label: 'Build', position: 'left', docId: 'build/building_fboss_on_docker_containers', type: 'doc'},
+          {label: 'Architecture', position: 'left', docId: 'architecture/meta_switch_architecture', type: 'doc'},
           {label: 'Develop', position: 'left', docId: 'developing/platform_mapping', type: 'doc'},
+          {label: 'Build', position: 'left', docId: 'build/building_fboss_on_docker_containers', type: 'doc'},
           {label: 'Test', position: 'left', docId: 'testing/test_categories', type: 'doc'},
           {label: 'Debug', position: 'left', docId: 'debugging/clis_for_l1_debugging', type: 'doc'},
-          {label: 'Lab Distro', position: 'left', docId: 'lab_distro/distro_image_manifest', type: 'doc'},
-          {label: 'Architecture', position: 'left', docId: 'architecture/meta_switch_architecture', type: 'doc'},
-          {label: 'Test Results', position: 'left', docId: 'test_results/test_results', type: 'doc'},
+          {label: 'Lab Distro', position: 'left', docId: 'architecture/lab_distro/distro_image_manifest', type: 'doc'},
+          {label: 'Test Results', position: 'left', docId: 'testing/test_results/test_results', type: 'doc'},
           {
             type: 'dropdown',
             label: 'Changelog',
