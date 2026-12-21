@@ -893,6 +893,8 @@ class TestRunner(abc.ABC):
     def _run_tests(  # noqa: C901, PLR0912, PLR0915
         self, tests_to_run: list[str], conf_file: str, args: Namespace
     ) -> list[GtestResult]:
+        if not tests_to_run:
+            return []
         sai_replayer_logging = getattr(args, "sai_replayer_logging", None)
         sai_replayer_sdk_log_level = getattr(args, "sai_replayer_sdk_log_level", None)
         if sai_replayer_sdk_log_level is not None and not sai_replayer_logging:
@@ -1044,9 +1046,11 @@ class TestRunner(abc.ABC):
                         )
                     )
         finally:
-            if current_suite is not None:
-                self._on_suite_end(current_suite)
-            self._end_run()
+            try:
+                if current_suite is not None:
+                    self._on_suite_end(current_suite)
+            finally:
+                self._end_run()
         return all_results
 
     def _print_output_summary(

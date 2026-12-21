@@ -3,6 +3,7 @@
 # Copyright Meta Platforms, Inc. and affiliates.
 
 import subprocess
+from collections.abc import Sequence
 
 from fboss_test_runner.services import service_utils
 
@@ -25,6 +26,15 @@ FBOSS_WARMBOOT_DIR = f"{FBOSS_AGENT_VOLATILE_STATE_DIR}/warm_boot"
 
 _HW_AGENT_SERVICE_OSS = "fboss_hw_agent_oss@"
 
+HW_AGENT_TEST_SERVICE_PREFIXES = (
+    _HW_AGENT_SERVICE_FOR_TESTING,
+    _HW_AGENT_SERVICE_OSS,
+)
+_ALL_HW_AGENT_SERVICE_PREFIXES = (
+    HW_AGENT_SERVICE_PROD,
+    *HW_AGENT_TEST_SERVICE_PREFIXES,
+)
+
 
 def agent_can_warm_boot_file_path(switch_index: int | None = None) -> str:
     if switch_index is None:
@@ -40,14 +50,11 @@ def _unit_file_path(service_name: str) -> str:
 def cleanup_hw_agent_service(
     switch_indexes: list[int],
     hw_agent_service_name: str = _HW_AGENT_SERVICE_OSS,
+    service_prefixes: Sequence[str] = _ALL_HW_AGENT_SERVICE_PREFIXES,
 ) -> None:
     for switch_index in switch_indexes:
         print(f"Cleaning up FBOSS HW Agent Service for index={switch_index}...")
-        for svc in [
-            HW_AGENT_SERVICE_PROD,
-            _HW_AGENT_SERVICE_FOR_TESTING,
-            _HW_AGENT_SERVICE_OSS,
-        ]:
+        for svc in service_prefixes:
             service_utils.systemctl_stop(f"{svc}{switch_index}")
             service_utils.pkill_service(f"{svc}{switch_index}")
             service_utils.remove_rsyslog_conf(f"{svc}{switch_index}")
@@ -145,6 +152,7 @@ def _setup_hw_agent_service(
     hw_agent_service_name: str = _HW_AGENT_SERVICE_OSS,
     hw_agent_for_testing: bool = True,
     additional_args: list[str] | None = None,
+    cleanup_service_prefixes: Sequence[str] | None = None,
 ) -> None:
     if not hw_agent_service_bin_path:
         hw_agent_service_bin_path = _DEFAULT_OSS_HW_AGENT_SERVICE_BINARY
@@ -153,8 +161,15 @@ def _setup_hw_agent_service(
     )
     service_utils.validate_path(fboss_agent_config_path, "FBOSS Agent config path")
 
+    cleanup_options = (
+        {"service_prefixes": cleanup_service_prefixes}
+        if cleanup_service_prefixes is not None
+        else {}
+    )
     cleanup_hw_agent_service(
-        switch_indexes, hw_agent_service_name=hw_agent_service_name
+        switch_indexes,
+        hw_agent_service_name=hw_agent_service_name,
+        **cleanup_options,
     )
 
     for switch_index in switch_indexes:
@@ -239,6 +254,7 @@ def setup_and_start_hw_agent_service(
     hw_agent_service_name: str = _HW_AGENT_SERVICE_OSS,
     hw_agent_for_testing: bool = True,
     additional_args: list[str] | None = None,
+    cleanup_service_prefixes: Sequence[str] | None = None,
 ) -> None:
     _setup_hw_agent_service(
         switch_indexes,
@@ -251,6 +267,7 @@ def setup_and_start_hw_agent_service(
         hw_agent_service_name=hw_agent_service_name,
         hw_agent_for_testing=hw_agent_for_testing,
         additional_args=additional_args,
+        cleanup_service_prefixes=cleanup_service_prefixes,
     )
 
     return_codes = (

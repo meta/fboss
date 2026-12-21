@@ -27,10 +27,16 @@ from fboss_test_runner.production_features import (
 )
 from fboss_test_runner.runners.test_runner import TestRunner
 from fboss_test_runner.runners.utils import run_script
+from fboss_test_runner.services import service_utils
 from fboss_test_runner.services.fboss_agent_utils import (
     agent_can_warm_boot_file_path,
     cleanup_hw_agent_service,
+    FBOSS_WARMBOOT_DIR,
+    HW_AGENT_SERVICE_PROD,
+    HW_AGENT_TEST_SERVICE_PREFIXES,
+    is_agent_running,
     setup_and_start_hw_agent_service,
+    SW_AGENT_SERVICE_PROD,
 )
 from npu_sdk_utils import (
     load_binary_sdk_version,
@@ -126,6 +132,8 @@ class SaiAgentTestRunner(TestRunner):
     def __init__(self) -> None:
         super().__init__()
         self._horizon = None
+        self._original_agent_services: list[str] = []
+        self._test_phase_started = False
 
     def add_subcommand_arguments(self, sub_parser: ArgumentParser) -> None:
         super().add_subcommand_arguments(sub_parser)
@@ -288,11 +296,57 @@ class SaiAgentTestRunner(TestRunner):
         return args_list
 
     def _setup_run(self, conf_file: str) -> None:
+        switch_indexes = list(range(self.args.num_npus))
+        services = [SW_AGENT_SERVICE_PROD] + [
+            f"{HW_AGENT_SERVICE_PROD}{index}" for index in switch_indexes
+        ]
+        running = is_agent_running(switch_indexes)
+        self._original_agent_services = [
+            service for service, active in zip(services, running) if active
+        ]
+        self._test_phase_started = False
+        for service in self._original_agent_services:
+            if service_utils.systemctl_stop(service) != 0:
+                raise RuntimeError(f"Could not stop existing agent service {service}")
         if horizon is not None:
             self._horizon = horizon.setup_from_args(self.args)
 
+    def _restore_agent_services(self, cold_boot: bool) -> None:
+        services = self._original_agent_services
+        if not services:
+            return
+        if cold_boot:
+            # Tests share warmboot storage; don't boot normal configs from test state.
+            warmboot = Path(FBOSS_WARMBOOT_DIR)
+            warmboot.mkdir(parents=True, exist_ok=True)
+            for service in services:
+                flag = (
+                    "sw_cold_boot_once"
+                    if service == SW_AGENT_SERVICE_PROD
+                    else (
+                        "hw_cold_boot_once_"
+                        + service.removeprefix(HW_AGENT_SERVICE_PROD)
+                    )
+                )
+                (warmboot / flag).touch()
+        failures = {}
+        for service in services:
+            try:
+                status = service_utils.systemctl_start(service)
+                if status != 0:
+                    failures[service] = f"exit status {status}"
+            except OSError as error:
+                failures[service] = str(error)
+        self._original_agent_services = list(failures)
+        if failures:
+            details = "; ".join(
+                f"{service} ({reason})" for service, reason in failures.items()
+            )
+            raise RuntimeError(f"Could not restore agent services: {details}")
+
     def _setup_coldboot_test(self, sai_replayer_log_path: str | None = None) -> None:
         args = self.args
+        self._test_phase_started = True
         if args.setup_for_coldboot:
             run_script(args.setup_for_coldboot)
         if horizon is not None and self._horizon is not None:
@@ -307,6 +361,7 @@ class SaiAgentTestRunner(TestRunner):
                     args, "sai_replayer_sdk_log_level", None
                 ),
                 is_warm_boot=False,
+                cleanup_service_prefixes=HW_AGENT_TEST_SERVICE_PREFIXES,
             )
 
     def _setup_warmboot_test(self, sai_replayer_log_path: str | None = None) -> None:
@@ -323,14 +378,29 @@ class SaiAgentTestRunner(TestRunner):
                     args, "sai_replayer_sdk_log_level", None
                 ),
                 is_warm_boot=True,
+                cleanup_service_prefixes=HW_AGENT_TEST_SERVICE_PREFIXES,
             )
 
     def _end_run(self) -> None:
-        args = self.args
-        if args.agent_run_mode == SUB_ARG_AGENT_RUN_MODE_MULTI:
-            cleanup_hw_agent_service(list(range(args.num_npus)))
-        if horizon is not None and self._horizon is not None:
-            horizon.stop_horizon_services()
+        try:
+            try:
+                if (
+                    self._test_phase_started
+                    and self.args.agent_run_mode == SUB_ARG_AGENT_RUN_MODE_MULTI
+                ):
+                    cleanup_hw_agent_service(
+                        list(range(self.args.num_npus)),
+                        service_prefixes=HW_AGENT_TEST_SERVICE_PREFIXES,
+                    )
+            finally:
+                if horizon is not None and self._horizon is not None:
+                    horizon.stop_horizon_services()
+        finally:
+            self._horizon = None
+            try:
+                self._restore_agent_services(cold_boot=self._test_phase_started)
+            finally:
+                self._test_phase_started = False
 
     def _get_sdk_gated_production_features(
         self, asic: str, asic_production_features: dict

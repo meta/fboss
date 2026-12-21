@@ -5,6 +5,7 @@
 import os
 import shutil
 import subprocess
+from pathlib import Path
 
 _DEFAULT_OSS_LOG_DIR = "/opt/fboss/logs/"
 
@@ -127,6 +128,31 @@ def resolve_binary(binary: str, label: str) -> str:
     return binary_path
 
 
+def _packaged_runtime_environment() -> dict[str, str]:
+    data_root = os.environ.get("FBOSS_DATA")
+    if not data_root:
+        return {}
+    manifest = Path(data_root) / "extra_library_environment"
+    if not manifest.is_file():
+        return {}
+    lib_root = Path(os.environ.get("FBOSS_LIB") or str(Path(data_root).parent / "lib"))
+    environment = {}
+    for line in manifest.read_text().splitlines():
+        name, separator, relative_path = line.partition("=")
+        if not separator or not name or not relative_path:
+            raise ValueError(f"Invalid runtime environment entry: {line!r}")
+        environment[name] = os.environ.get(name) or str(lib_root / relative_path)
+    return environment
+
+
+def _unit_environment_lines(environment: dict[str, str]) -> str:
+    lines = []
+    for name, value in environment.items():
+        assignment = f"{name}={value}".replace("\\", "\\\\").replace('"', '\\"')
+        lines.append(f'Environment="{assignment}"')
+    return "\n".join(lines)
+
+
 def build_unit_file_content(
     description: str,
     exec_start_cmd: str,
@@ -135,17 +161,18 @@ def build_unit_file_content(
     tsan_options: str = "die_after_fork=0",
 ) -> str:
     library_path = os.environ.get("LD_LIBRARY_PATH") or "/opt/fboss/lib"
-    environment = [
-        f"Environment=TSAN_OPTIONS={tsan_options}",
-        f"Environment=LD_LIBRARY_PATH={library_path}",
-    ]
+    environment = {
+        "TSAN_OPTIONS": tsan_options,
+        "LD_LIBRARY_PATH": library_path,
+    }
     # systemd does not inherit the launching shell's env, so vars the SDK needs
     # must be declared here. Silicon One resolves its resource tree as
     # $BASE_OUTPUT_DIR/res and aborts hw_agent init without it. Forwarded only
     # when set, so it is a no-op for SDKs that don't use it.
     if base_output_dir := os.environ.get("BASE_OUTPUT_DIR"):
-        environment.append(f"Environment=BASE_OUTPUT_DIR={base_output_dir}")
-    environment_lines = "\n".join(environment)
+        environment["BASE_OUTPUT_DIR"] = base_output_dir
+    environment.update(_packaged_runtime_environment())
+    environment_lines = _unit_environment_lines(environment)
     memory_max_line = f"MemoryMax={memory_max}\n" if memory_max is not None else ""
 
     return f"""

@@ -3,6 +3,7 @@
 """Tests for fboss_agent_utils HW agent systemd service lifecycle."""
 
 import os
+import shlex
 import sys
 from unittest.mock import ANY, MagicMock, patch
 
@@ -32,12 +33,21 @@ class TestAgentCanWarmBootFilePath:
 
 
 class TestServiceUnitEnvironment:
+    def _environment(self, unit):
+        values = {}
+        for line in unit.splitlines():
+            if line.startswith("Environment="):
+                for assignment in shlex.split(line.removeprefix("Environment=")):
+                    name, value = assignment.split("=", 1)
+                    values[name] = value
+        return values
+
     def test_empty_library_path_uses_packaged_default(self, monkeypatch):
         monkeypatch.setenv("LD_LIBRARY_PATH", "")
 
         unit = service_utils.build_unit_file_content("test", "true", "test")
 
-        assert "Environment=LD_LIBRARY_PATH=/opt/fboss/lib" in unit
+        assert self._environment(unit)["LD_LIBRARY_PATH"] == "/opt/fboss/lib"
 
     def test_base_output_dir_forwarded_into_unit(self, monkeypatch):
         # systemd does not inherit the shell env; the SDK-locating BASE_OUTPUT_DIR
@@ -50,7 +60,7 @@ class TestServiceUnitEnvironment:
         unit = service_utils.build_unit_file_content("test", "true", "test")
 
         lines = unit.splitlines()
-        assert f"Environment=BASE_OUTPUT_DIR={sdk_dir}" in lines
+        assert self._environment(unit)["BASE_OUTPUT_DIR"] == sdk_dir
         assert "ExecStart=true" in lines
 
     def test_base_output_dir_absent_when_unset(self, monkeypatch):
@@ -62,6 +72,51 @@ class TestServiceUnitEnvironment:
 
         assert "BASE_OUTPUT_DIR" not in unit
         assert "ExecStart=true" in unit.splitlines()
+
+    def test_packaged_runtime_variables_forwarded_to_systemd(
+        self, monkeypatch, tmp_path
+    ):
+        data = tmp_path / "share"
+        data.mkdir()
+        (data / "extra_library_environment").write_text(
+            "LIBYANG_EXTENSIONS_PLUGINS_DIR=libyang/libyang1/extensions\n"
+            "LIBYANG_USER_TYPES_PLUGINS_DIR=libyang/libyang1/user_types\n"
+            "THIRD_PARTY_PLUGIN_DIR=newlib/plugins\n"
+        )
+        monkeypatch.setenv("FBOSS_DATA", str(data))
+        monkeypatch.setenv("FBOSS_LIB", str(tmp_path / "lib"))
+        monkeypatch.delenv("LIBYANG_EXTENSIONS_PLUGINS_DIR", raising=False)
+        monkeypatch.delenv("LIBYANG_USER_TYPES_PLUGINS_DIR", raising=False)
+        monkeypatch.delenv("THIRD_PARTY_PLUGIN_DIR", raising=False)
+        monkeypatch.setenv("UNREGISTERED_PLUGIN_DIR", "/custom/plugins")
+
+        unit = service_utils.build_unit_file_content("test", "true", "test")
+
+        environment = self._environment(unit)
+        assert environment["LIBYANG_EXTENSIONS_PLUGINS_DIR"] == str(
+            tmp_path / "lib/libyang/libyang1/extensions"
+        )
+        assert environment["LIBYANG_USER_TYPES_PLUGINS_DIR"] == str(
+            tmp_path / "lib/libyang/libyang1/user_types"
+        )
+        assert environment["THIRD_PARTY_PLUGIN_DIR"] == str(
+            tmp_path / "lib/newlib/plugins"
+        )
+        assert "UNREGISTERED_PLUGIN_DIR" not in environment
+
+    def test_packaged_runtime_override_is_preserved_and_quoted(
+        self, monkeypatch, tmp_path
+    ):
+        (tmp_path / "extra_library_environment").write_text(
+            "THIRD_PARTY_PLUGIN_DIR=newlib/plugins\n"
+        )
+        monkeypatch.setenv("FBOSS_DATA", str(tmp_path))
+        override = '/custom plugin\'s "directory"/$plugins'
+        monkeypatch.setenv("THIRD_PARTY_PLUGIN_DIR", override)
+
+        unit = service_utils.build_unit_file_content("test", "true", "test")
+
+        assert self._environment(unit)["THIRD_PARTY_PLUGIN_DIR"] == override
 
     def test_memory_max_set_by_default(self):
         unit = service_utils.build_unit_file_content("test", "true", "test")
@@ -128,6 +183,49 @@ class TestSetupHwAgentServicePreconditions:
 
 
 class TestSetupAndStartDispatch:
+    def test_test_agent_startup_and_cleanup_preserve_existing_logging(
+        self, monkeypatch, tmp_path
+    ):
+        config_path = tmp_path / "agent.conf"
+        config_path.write_text("{}")
+        existing_log_config = tmp_path / "fboss_hw_agent@0.conf"
+        existing_log_config.write_text("original logging configuration")
+        test_log_config = tmp_path / "fboss_hw_agent_oss@0.conf"
+        monkeypatch.setattr(
+            service_utils,
+            "remove_rsyslog_conf",
+            lambda name: (tmp_path / f"{name}.conf").unlink(missing_ok=True),
+        )
+        monkeypatch.setattr(
+            service_utils,
+            "write_rsyslog_conf",
+            lambda name: (tmp_path / f"{name}.conf").write_text("test logging"),
+        )
+        with (
+            patch.object(service_utils, "write_unit_file"),
+            patch.object(fboss_agent_utils.subprocess, "run") as commands,
+            patch.object(fboss_agent_utils, "cold_boot_hw_agent", return_value=[0]),
+        ):
+            setup_and_start_hw_agent_service(
+                switch_indexes=[0],
+                fboss_agent_config_path=str(config_path),
+                hw_agent_service_bin_path=sys.executable,
+                cleanup_service_prefixes=fboss_agent_utils.HW_AGENT_TEST_SERVICE_PREFIXES,
+            )
+            assert test_log_config.is_file()
+            assert existing_log_config.read_text() == "original logging configuration"
+
+            cleanup_hw_agent_service(
+                [0], service_prefixes=fboss_agent_utils.HW_AGENT_TEST_SERVICE_PREFIXES
+            )
+
+        assert existing_log_config.read_text() == "original logging configuration"
+        assert not test_log_config.exists()
+        assert all(
+            call.args[0] != "systemctl stop fboss_hw_agent@0"
+            for call in commands.call_args_list
+        )
+
     def test_setup_disables_the_service_name_it_will_replace(self, tmp_path):
         config_path = tmp_path / "agent.conf"
         config_path.write_text("")

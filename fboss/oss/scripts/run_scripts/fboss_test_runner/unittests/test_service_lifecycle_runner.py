@@ -8,10 +8,15 @@ from argparse import Namespace
 from unittest.mock import call, MagicMock, patch
 
 import pytest
+from fboss_test_runner.result_types import GtestResult, GtestStatus, RunOutcome
+from fboss_test_runner.runners import sai_agent_test_runner as agents
 from fboss_test_runner.runners.service_lifecycle_runner import (
     _AGENT_CONFIG_PATH,
     ServiceLifecycleRunner,
 )
+
+_SW_AGENT = "fboss_sw_agent"
+_HW_AGENT = "fboss_hw_agent@0"
 
 
 def _start_args(**overrides) -> Namespace:
@@ -28,7 +33,7 @@ def _start_args(**overrides) -> Namespace:
     return Namespace(**values)
 
 
-class StartServicesTest:
+class TestStartServices:
     def test_fsdb_does_not_require_agent_or_qsfp_config(self):
         runner = ServiceLifecycleRunner()
         args = _start_args(
@@ -298,7 +303,7 @@ class StartServicesTest:
         setup_fsdb.assert_not_called()
 
 
-class StopServicesTest:
+class TestStopServices:
     def test_stops_every_service_in_reverse_startup_order(self, monkeypatch):
         calls = []
         cleanup_hw = MagicMock(side_effect=lambda *_args, **_kwargs: calls.append("hw"))
@@ -339,3 +344,265 @@ class StopServicesTest:
             ServiceLifecycleRunner().stop(Namespace(num_npus=2, services=["qsfp"])) == 0
         )
         assert calls == ["qsfp"]
+
+
+class _AgentServiceState:
+    def __init__(self):
+        self.events = []
+        self.active = {_SW_AGENT, _HW_AGENT}
+
+    def is_running(self, indexes):
+        return [_SW_AGENT in self.active] + [
+            f"fboss_hw_agent@{index}" in self.active for index in indexes
+        ]
+
+    def stop(self, service):
+        self.events.append(("stop", service))
+        self.active.discard(service)
+        if service == _SW_AGENT:
+            self.active.difference_update(
+                name for name in list(self.active) if name.startswith("fboss_hw_agent@")
+            )
+        return 0
+
+    def start(self, service):
+        self.events.append(("start", service))
+        self.active.add(service)
+        return 0
+
+    def start_test_hw(self, **kwargs):
+        self.events.append(
+            ("start", "test-hw-warm" if kwargs["is_warm_boot"] else "test-hw")
+        )
+
+    def cleanup_test_hw(self, *_, **__):
+        self.events.append(("cleanup", "test-hw"))
+
+    def execute(self, _config, prefix, test, *_):
+        assert not self.active
+        self.events.append(("test", prefix))
+        return RunOutcome("passed", [GtestResult(prefix + test, GtestStatus.OK, 1)])
+
+
+@pytest.fixture
+def sai_agent_lifecycle(monkeypatch, tmp_path):
+    config = tmp_path / "agent.conf"
+    config.write_text("{}")
+    args = Namespace(
+        command="sai_agent",
+        config=str(config),
+        agent_run_mode="multi_switch",
+        num_npus=1,
+        coldboot_only=True,
+        setup_for_coldboot=None,
+        setup_for_warmboot=None,
+        platform_mapping_override_path=None,
+        simulator=None,
+        sai_replayer_logging=None,
+        sai_replayer_sdk_log_level=None,
+        results_json=None,
+        num_warmboot_iterations=1,
+    )
+    runner = agents.SaiAgentTestRunner()
+    runner.args = args
+    services = _AgentServiceState()
+    warmboot = tmp_path / "warmboot"
+    monkeypatch.setattr(agents, "FBOSS_WARMBOOT_DIR", str(warmboot))
+    # Discovery/config preparation need device binaries and SDK metadata.
+    monkeypatch.setattr(runner, "_prepare_tests", lambda _: ["Example.Pass"])
+    monkeypatch.setattr(runner, "_prepare_config_for_run", lambda: str(config))
+    monkeypatch.setattr(runner, "_print_output_summary", lambda *_: None)
+    monkeypatch.setattr(agents, "is_agent_running", services.is_running)
+    monkeypatch.setattr(agents.service_utils, "systemctl_stop", services.stop)
+    monkeypatch.setattr(agents.service_utils, "systemctl_start", services.start)
+    monkeypatch.setattr(
+        agents, "setup_and_start_hw_agent_service", services.start_test_hw
+    )
+    monkeypatch.setattr(agents, "cleanup_hw_agent_service", services.cleanup_test_hw)
+    monkeypatch.setattr(runner, "_run_test_guarded", services.execute)
+    return runner, args, services.events, services.active, warmboot
+
+
+class TestSaiAgentLifecycle:
+    @pytest.mark.parametrize("num_npus", [1, 2])
+    def test_active_agents_are_handed_off_and_restored(
+        self, sai_agent_lifecycle, num_npus
+    ):
+        runner, args, events, active, warmboot = sai_agent_lifecycle
+        args.num_npus = num_npus
+        hardware = [f"fboss_hw_agent@{index}" for index in range(num_npus)]
+        active.update(hardware)
+
+        assert runner.run_test(args) == 0
+
+        assert events == [("stop", service) for service in [_SW_AGENT, *hardware]] + [
+            ("start", "test-hw"),
+            ("test", "cold_boot."),
+            ("cleanup", "test-hw"),
+        ] + [("start", service) for service in [_SW_AGENT, *hardware]]
+        assert active == {_SW_AGENT, *hardware}
+        assert (warmboot / "sw_cold_boot_once").is_file()
+        assert all(
+            (warmboot / f"hw_cold_boot_once_{index}").is_file()
+            for index in range(num_npus)
+        )
+
+    @pytest.mark.parametrize("initially_active", [(), (_SW_AGENT,), (_HW_AGENT,)])
+    def test_restores_only_initially_active_services(
+        self, sai_agent_lifecycle, initially_active
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        active.clear()
+        active.update(initially_active)
+
+        assert runner.run_test(args) == 0
+
+        assert active == set(initially_active)
+        assert [
+            service
+            for action, service in events
+            if action == "start" and service in {_SW_AGENT, _HW_AGENT}
+        ] == list(initially_active)
+
+    def test_mono_uses_the_test_binary_without_an_external_hw_service(
+        self, sai_agent_lifecycle
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        args.agent_run_mode = "mono"
+
+        assert runner.run_test(args) == 0
+
+        assert ("start", "test-hw") not in events
+        assert ("cleanup", "test-hw") not in events
+        assert active == {_SW_AGENT, _HW_AGENT}
+
+    @pytest.mark.parametrize("failure_stage", ["hw_setup", "suite_cleanup"])
+    def test_failure_still_cleans_up_and_restores(
+        self, monkeypatch, sai_agent_lifecycle, failure_stage
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        owner, method = (
+            (agents, "setup_and_start_hw_agent_service")
+            if failure_stage == "hw_setup"
+            else (runner, "_on_suite_end")
+        )
+
+        def fail(*_, **__):
+            raise RuntimeError("test lifecycle failed")
+
+        monkeypatch.setattr(owner, method, fail)
+        with pytest.raises(RuntimeError, match="test lifecycle failed"):
+            runner.run_test(args)
+
+        assert ("cleanup", "test-hw") in events
+        assert events[-2:] == [("start", _SW_AGENT), ("start", _HW_AGENT)]
+        assert active == {_SW_AGENT, _HW_AGENT}
+
+    def test_run_setup_failure_restores_without_starting_test_hw(
+        self, monkeypatch, sai_agent_lifecycle
+    ):
+        runner, args, events, active, warmboot = sai_agent_lifecycle
+        setup_run = runner._setup_run
+
+        def fail(config):
+            setup_run(config)
+            raise RuntimeError("Run setup failed")
+
+        monkeypatch.setattr(runner, "_setup_run", fail)
+        with pytest.raises(RuntimeError, match="Run setup failed"):
+            runner.run_test(args)
+
+        assert ("start", "test-hw") not in events
+        assert ("cleanup", "test-hw") not in events
+        assert active == {_SW_AGENT, _HW_AGENT}
+        assert not warmboot.exists()
+
+    def test_empty_selection_does_not_change_services(
+        self, monkeypatch, sai_agent_lifecycle
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        monkeypatch.setattr(runner, "_prepare_tests", lambda _: [])
+
+        runner.run_test(args)
+
+        assert events == []
+        assert active == {_SW_AGENT, _HW_AGENT}
+
+    def test_partial_handoff_failure_restores_original_services(
+        self, monkeypatch, sai_agent_lifecycle
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        stop = agents.service_utils.systemctl_stop
+        monkeypatch.setattr(
+            agents.service_utils,
+            "systemctl_stop",
+            lambda name: 1 if name == _HW_AGENT else stop(name),
+        )
+
+        with pytest.raises(RuntimeError, match="Could not stop existing agent service"):
+            runner.run_test(args)
+
+        assert ("start", "test-hw") not in events
+        assert active == {_SW_AGENT, _HW_AGENT}
+
+    @pytest.mark.parametrize(
+        "failed_services,raise_start_error",
+        [((_HW_AGENT,), False), ((_SW_AGENT, _HW_AGENT), False), ((_HW_AGENT,), True)],
+    )
+    def test_restore_attempts_all_services_and_retries_only_failures(
+        self, monkeypatch, sai_agent_lifecycle, failed_services, raise_start_error
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        args.num_npus = 2
+        hardware_one = "fboss_hw_agent@1"
+        active.add(hardware_one)
+        original_services = {_SW_AGENT, _HW_AGENT, hardware_one}
+        start = agents.service_utils.systemctl_start
+
+        def restore(service):
+            if service in failed_services:
+                events.append(("start", service))
+                if raise_start_error:
+                    raise OSError("service start unavailable")
+                return 1
+            return start(service)
+
+        monkeypatch.setattr(agents.service_utils, "systemctl_start", restore)
+        with pytest.raises(
+            RuntimeError, match="Could not restore agent services"
+        ) as error:
+            runner.run_test(args)
+
+        assert events[-3:] == [
+            ("start", _SW_AGENT),
+            ("start", _HW_AGENT),
+            ("start", hardware_one),
+        ]
+        assert active == original_services - set(failed_services)
+        for service in failed_services:
+            assert service in str(error.value)
+
+        monkeypatch.setattr(agents.service_utils, "systemctl_start", start)
+        previous_attempts = len(events)
+        runner._restore_agent_services(cold_boot=True)
+
+        assert events[previous_attempts:] == [
+            ("start", service) for service in failed_services
+        ]
+        assert active == original_services
+
+    def test_warm_boot_keeps_existing_services_stopped_until_end(
+        self, monkeypatch, tmp_path, sai_agent_lifecycle
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        args.coldboot_only = False
+        marker = tmp_path / "can_warm_boot"
+        marker.touch()
+        monkeypatch.setattr(runner, "_get_warmboot_check_file", lambda: str(marker))
+
+        assert runner.run_test(args) == 0
+
+        assert events.count(("stop", _SW_AGENT)) == 1
+        assert ("start", "test-hw-warm") in events
+        assert events[-2:] == [("start", _SW_AGENT), ("start", _HW_AGENT)]
+        assert active == {_SW_AGENT, _HW_AGENT}
