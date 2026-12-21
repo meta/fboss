@@ -1,0 +1,31 @@
+%%{init: {"flowchart": {"nodeSpacing": 25, "rankSpacing": 40}}}%%
+flowchart LR
+  subgraph B1["Platform stack"]
+    M1["<b>M1 Platform stack</b><br/>platform_manager.json,<br/>BSP, firmware spec<br/>platform services HW tests"]
+  end
+
+  subgraph B2["Config inputs"]
+    direction TB
+    M2["<b>M2 Platform mapping</b><br/>CSVs + platform descriptor<br/><i>platform_mapping_v2</i>"]
+    M3["<b>M3 ASIC config</b><br/>asic_config.json + variants<br/><i>asic_config_v3</i>"]
+    M2 --> M3
+  end
+
+  subgraph S1["Service bring-up"]
+    direction TB
+    M4["<b>M4 Agent bring-up</b><br/>sw_agent + hw_agent<br/>hw_test.conf<br/>T0 Agent HW + SAI tests"]
+    M5["<b>M5 QSFP bring-up</b><br/>qsfp_service<br/>QSFP test config<br/>T0 QSFP tests"]
+    M6["<b>M6 LED bring-up</b><br/>led_service<br/>LED HW tests"]
+    M4 ~~~ M5 ~~~ M6
+  end
+
+  subgraph S2["Integration Validation"]
+    direction TB
+    M7["<b>M7 Link</b><br/>link_topology CSV<br/>link_test.conf<br/>T0 Link tests"]
+    M8["<b>M8 System bring-up</b><br/>default.conf<br/>two-switch ping"]
+    M7 ~~~ M8
+  end
+
+  M9(["<b>M9 100% pass</b><br/>benchmark.conf<br/>all test suites"])
+
+  B1 --> B2 --> S1 --> S2 --> M9
