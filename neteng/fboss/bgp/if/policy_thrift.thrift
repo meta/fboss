@@ -39,7 +39,7 @@ struct TPolicyTermStats {
 */
 struct TPolicyStatementStats {
   1: string name = "";
-  @thrift.AllowUnsafeOptionalCustomDefaultValue
+  @thrift.AllowUnsafeOptionalCustomDefaultValue{honor_deprecated_py3_custom_default = true}
   2: optional string description = "";
   3: i64 prefix_hit_count; // Total number of prefixes executed for this policy
   4: i64 avg_time; // Avg time (us) spent on policy
