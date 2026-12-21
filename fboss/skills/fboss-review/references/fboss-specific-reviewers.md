@@ -41,6 +41,10 @@ When adding telemetry or counters, prefer per-port stats over device-level aggre
 portIDs (globally unique across MNPU switches) to avoid dependency on switch state. Consider
 splitting counters for better observability (e.g., activePortsWithoutReachability vs
 inactivePortsWithReachability instead of a single inconsistency counter).
+Per-port counters are multiplied by every port on every switch in ODS, so create them only
+on the roles, ASICs or features that need them (gated creation, as in D116694056). The
+`fboss-fb303-counters` Argus skill reviews fb303 counter creation, gating and export; don't
+repeat its findings.
 - **Example**: "Don't we want a per port stat?" (D74778889). "Can we break this into 2 counters" (D72295344)
 - **Github PR**: https://github.com/search?q=repo%3Afacebook%2Ffboss+%22Differential+Revision%3A+D74778889%22&type=commits , https://github.com/search?q=repo%3Afacebook%2Ffboss+%22Differential+Revision%3A+D72295344%22&type=commits
 - **Severity**: LOW

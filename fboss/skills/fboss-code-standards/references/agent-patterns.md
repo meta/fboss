@@ -53,9 +53,9 @@ Patterns for code under `fboss/agent/`, including SwSwitch, HwSwitch, and state 
 **Confidence**: MEDIUM (requires judgment on whether the platform is still relevant)
 
 ### 11. Use ODS Counters for Production Debugging
-**Check**: Add ODS counters (not just logs) for events that need production debugging — packet drops, errors, resource exhaustion. Add follow-up configerator diffs to permit export of new counters to ODS.
-**Why**: Logs are ephemeral and hard to aggregate. ODS counters provide exact counts, time-series trending, and alerting. Without counters, production packet drops require log scraping to debug.
-**Confidence**: HIGH (always add ODS counters for drop/error events)
+**Check**: Add ODS counters (not just logs) for events that need production debugging — packet drops, errors, resource exhaustion. Create a counter only on the roles, ASICs or features that need it (gated creation, as in D116694056), and permit export in configerator only for those keys. The `fboss-fb303-counters` Argus skill reviews counter creation, gating and export.
+**Why**: Logs are ephemeral and hard to aggregate. ODS counters provide exact counts, time-series trending, and alerting. Without counters, production packet drops require log scraping to debug. A counter created on every port of every switch costs tens of millions of ODS time series.
+**Confidence**: HIGH (add gated ODS counters for drop/error events)
 
 ### 12. Validate External Configuration Limits
 **Check**: Validate externally configurable limits (thrift config, gflags, configerator) to prevent values that could destabilize the system. Reject unreasonable values (e.g., 1M pkts/ms rate limit) that would undo built-in protections like thrift overload guards.
