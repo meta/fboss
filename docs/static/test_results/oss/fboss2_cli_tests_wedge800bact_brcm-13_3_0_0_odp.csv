@@ -237,4 +237,3 @@
 "ConfigAclRuleTest.DeleteRuleWithAction","wedge800bact","13.3.0.0_odp","PASSED","2026-12-15T20:22:21Z"
 "ConfigAclRuleTest.DeleteRule","wedge800bact","13.3.0.0_odp","PASSED","2026-12-15T20:22:13Z"
 "AgentMemoryReclamationTest.ReclaimsRssAfterRouteStateSerialization","wedge800bact","13.3.0.0_odp","PASSED","2026-12-15T20:22:04Z"
-"ShowConfigRunningBgpTest.MatchesShowBgpConfigRunningAlias","wedge800bact","13.3.0.0_odp","SKIPPED","2026-11-18T19:14:52Z"

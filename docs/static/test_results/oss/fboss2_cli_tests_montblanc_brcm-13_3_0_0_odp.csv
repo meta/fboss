@@ -238,4 +238,3 @@
 "ConfigAclRuleTest.DeleteRuleWithAction","montblanc","13.3.0.0_odp","PASSED","2026-12-17T18:22:07Z"
 "ConfigAclRuleTest.DeleteRule","montblanc","13.3.0.0_odp","PASSED","2026-12-17T18:21:59Z"
 "AgentMemoryReclamationTest.ReclaimsRssAfterRouteStateSerialization","montblanc","13.3.0.0_odp","PASSED","2026-12-17T18:21:51Z"
-"ShowConfigRunningBgpTest.MatchesShowBgpConfigRunningAlias","montblanc","13.3.0.0_odp","SKIPPED","2026-11-18T19:20:20Z"
