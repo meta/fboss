@@ -1,0 +1,246 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+#include <fb303/ThreadCachedServiceData.h>
+#include <folly/String.h>
+#include <folly/logging/xlog.h>
+#include <gflags/gflags.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <future>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "fboss/agent/FbossError.h"
+#include "fboss/agent/SwSwitch.h"
+#include "fboss/agent/SwitchStats.h"
+#include "fboss/agent/rib/RoutingInformationBase.h"
+#include "fboss/agent/state/SwitchState.h"
+#include "fboss/agent/test/AgentHwTest.h"
+
+DEFINE_int32(
+    concurrency_test_duration,
+    120,
+    "Seconds to run concurrency test workers");
+DEFINE_string(
+    concurrency_workers,
+    "",
+    "Comma separated concurrency test workers to run, empty runs all");
+
+DECLARE_int32(thread_heartbeat_ms);
+
+namespace facebook::fboss {
+
+namespace {
+constexpr int kMaxConsecutiveMisses = 3;
+constexpr int kSettleIntervals = 3;
+constexpr auto kProbeTimeout = std::chrono::seconds(60);
+constexpr auto kStepTimeout = std::chrono::seconds(120);
+
+std::chrono::milliseconds sampleInterval() {
+  // Matches the SwSwitch heartbeat watchdog check interval
+  return std::chrono::milliseconds(10 * FLAGS_thread_heartbeat_ms);
+}
+} // namespace
+
+struct ConcurrencyWorker {
+  std::string name;
+  std::function<void()> step;
+  std::function<void()> setup{};
+  std::function<void()> teardown{};
+};
+
+class AgentConcurrencyTest : public AgentHwTest {
+ protected:
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {ProductionFeature::L3_FORWARDING};
+  }
+
+  std::vector<ConcurrencyWorker> makeWorkers() {
+    return {};
+  }
+
+  std::vector<ConcurrencyWorker> selectedWorkers() {
+    auto all = makeWorkers();
+    if (FLAGS_concurrency_workers.empty()) {
+      return all;
+    }
+    std::vector<std::string_view> names;
+    folly::split(',', FLAGS_concurrency_workers, names, true);
+    std::vector<ConcurrencyWorker> selected;
+    for (const auto& name : names) {
+      auto it = std::find_if(all.begin(), all.end(), [&](const auto& w) {
+        return w.name == name;
+      });
+      if (it == all.end()) {
+        throw FbossError("Unknown concurrency worker: ", name);
+      }
+      selected.push_back(*it);
+    }
+    return selected;
+  }
+
+  void runConcurrencyTest(std::vector<ConcurrencyWorker> workers) {
+    XLOG(INFO) << "Concurrency test running " << workers.size()
+               << " workers for " << FLAGS_concurrency_test_duration << "s";
+    for (auto& worker : workers) {
+      XLOG(INFO) << "Concurrency worker: " << worker.name;
+      if (worker.setup) {
+        worker.setup();
+      }
+    }
+
+    std::vector<WorkerProgress> progress(workers.size());
+    startMonitor(workers, progress);
+    SCOPE_EXIT {
+      stopMonitor();
+    };
+
+    std::atomic<bool> stopWorkers{false};
+    std::mutex errorMutex;
+    std::optional<std::string> error;
+    auto deadline = std::chrono::steady_clock::now() +
+        std::chrono::seconds(FLAGS_concurrency_test_duration);
+    std::vector<std::thread> threads;
+    threads.reserve(workers.size());
+    for (size_t i = 0; i < workers.size(); ++i) {
+      threads.emplace_back([&, i]() {
+        auto& worker = workers[i];
+        while (!stopWorkers && std::chrono::steady_clock::now() < deadline) {
+          progress[i].stepStart = std::chrono::steady_clock::now();
+          try {
+            worker.step();
+          } catch (const std::exception& ex) {
+            std::lock_guard<std::mutex> g(errorMutex);
+            if (!error) {
+              error = worker.name + ": " + ex.what();
+            }
+            stopWorkers = true;
+          }
+          progress[i].stepStart = std::chrono::steady_clock::time_point::max();
+          ++progress[i].steps;
+        }
+      });
+    }
+    if (workers.empty()) {
+      std::this_thread::sleep_until(deadline);
+    }
+    for (auto& thread : threads) {
+      thread.join();
+    }
+    for (size_t i = 0; i < workers.size(); ++i) {
+      XLOG(INFO) << "Concurrency worker " << workers[i].name << " ran "
+                 << progress[i].steps << " steps";
+    }
+
+    std::this_thread::sleep_for(kSettleIntervals * sampleInterval());
+    runProbe("switch state update", [this]() {
+      getSw()->updateStateBlocking(
+          "concurrency test probe", [](const std::shared_ptr<SwitchState>&) {
+            return std::shared_ptr<SwitchState>();
+          });
+    });
+    runProbe(
+        "rib update", [this]() { getSw()->getRib()->waitForRibUpdates(); });
+    stopMonitor();
+
+    for (auto& worker : workers) {
+      if (worker.teardown) {
+        worker.teardown();
+      }
+    }
+    if (error) {
+      FAIL() << "Concurrency worker failed: " << *error;
+    }
+  }
+
+ private:
+  struct WorkerProgress {
+    std::atomic<std::chrono::steady_clock::time_point> stepStart{
+        std::chrono::steady_clock::time_point::max()};
+    std::atomic<uint64_t> steps{0};
+  };
+
+  int64_t heartbeatMissCount() {
+    fb303::ThreadCachedServiceData::get()->publishStats();
+    AgentStats stats;
+    getSw()->stats()->fillAgentStats(stats);
+    return *stats.threadHeartBeatMiss();
+  }
+
+  void startMonitor(
+      const std::vector<ConcurrencyWorker>& workers,
+      const std::vector<WorkerProgress>& progress) {
+    stopMonitor_ = false;
+    monitor_ = std::thread([this, &workers, &progress]() {
+      auto lastCount = heartbeatMissCount();
+      int consecutive = 0;
+      std::unique_lock<std::mutex> lock(monitorMutex_);
+      while (!monitorCv_.wait_for(
+          lock, sampleInterval(), [this]() { return stopMonitor_; })) {
+        auto count = heartbeatMissCount();
+        consecutive = count > lastCount ? consecutive + 1 : 0;
+        if (consecutive > 0) {
+          XLOG(WARN) << "Thread heartbeat miss count " << count << ", "
+                     << consecutive << " consecutive intervals";
+        }
+        if (consecutive >= kMaxConsecutiveMisses) {
+          XLOG(FATAL) << "Concurrency test: continuous thread heartbeat misses"
+                      << " for " << consecutive << " intervals";
+        }
+        lastCount = count;
+        auto now = std::chrono::steady_clock::now();
+        for (size_t i = 0; i < workers.size(); ++i) {
+          auto start = progress[i].stepStart.load();
+          if (start != std::chrono::steady_clock::time_point::max() &&
+              now - start > kStepTimeout) {
+            XLOG(FATAL) << "Concurrency test: worker " << workers[i].name
+                        << " step did not complete within "
+                        << kStepTimeout.count() << "s";
+          }
+        }
+      }
+    });
+  }
+
+  void stopMonitor() {
+    if (!monitor_.joinable()) {
+      return;
+    }
+    {
+      std::lock_guard<std::mutex> g(monitorMutex_);
+      stopMonitor_ = true;
+    }
+    monitorCv_.notify_all();
+    monitor_.join();
+  }
+
+  template <typename Fn>
+  void runProbe(const std::string& name, Fn fn) {
+    auto future = std::async(std::launch::async, fn);
+    if (future.wait_for(kProbeTimeout) != std::future_status::ready) {
+      XLOG(FATAL) << "Concurrency test: " << name << " probe did not complete"
+                  << " within " << kProbeTimeout.count() << "s";
+    }
+    future.get();
+  }
+
+  std::thread monitor_;
+  std::mutex monitorMutex_;
+  std::condition_variable monitorCv_;
+  bool stopMonitor_{false};
+};
+
+TEST_F(AgentConcurrencyTest, idle) {
+  verifyAcrossWarmBoots([]() {}, [this]() { runConcurrencyTest({}); });
+}
+
+} // namespace facebook::fboss

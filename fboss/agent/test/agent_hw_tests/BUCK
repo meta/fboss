@@ -228,6 +228,7 @@ cpp_library(
         "AgentAqmTests.cpp",
         "AgentAsicDefaultProgrammingTests.cpp",
         "AgentCableLengthMeasurementTests.cpp",
+        "AgentConcurrencyTests.cpp",
         "AgentConfigSetupTest.cpp",
         "AgentConfigVerifyQosTests.cpp",
         "AgentCoppTests.cpp",
