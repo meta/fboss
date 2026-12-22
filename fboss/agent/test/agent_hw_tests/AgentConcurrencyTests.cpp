@@ -100,7 +100,26 @@ class AgentConcurrencyTest : public AgentHwTest {
     if (auto puntPort = nonEcmpPort(1)) {
       workers.push_back(makePacketPuntWorker(*puntPort));
     }
+    auto drainPort = nonEcmpPort(2);
+    if (drainPort &&
+        !isSupportedOnAllAsics(HwAsic::Feature::PORT_FABRIC_ISOLATE) &&
+        getProgrammedState()
+                ->getPorts()
+                ->getNodeIf(*drainPort)
+                ->getPortType() == cfg::PortType::INTERFACE_PORT) {
+      workers.push_back(makeDrainWorker(*drainPort));
+    }
     return workers;
+  }
+
+  ConcurrencyWorker makeDrainWorker(PortID portId) {
+    auto apply = [this, portId](bool drain) {
+      editPortConfig(portId, [&](cfg::Port& port) {
+        port.drainState() = drain ? cfg::PortDrainState::DRAINED
+                                  : cfg::PortDrainState::UNDRAINED;
+      });
+    };
+    return makeToggleWorker("drain", apply);
   }
 
   ConcurrencyWorker makePacketPuntWorker(PortID portId) {
