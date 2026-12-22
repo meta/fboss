@@ -14,6 +14,7 @@
 #include <condition_variable>
 #include <functional>
 #include <future>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -80,7 +81,35 @@ class AgentConcurrencyTest : public AgentHwTest {
     std::vector<ConcurrencyWorker> workers;
     workers.push_back(makeConfigReloadWorker());
     workers.push_back(makeRouteWorker());
+    workers.push_back(makeThriftReadWorker());
     return workers;
+  }
+
+  ConcurrencyWorker makeThriftReadWorker() {
+    auto step = [this]() {
+      ThriftHandler handler(getSw());
+      std::map<int32_t, PortInfoThrift> portInfo;
+      handler.getAllPortInfo(portInfo);
+      std::vector<UnicastRoute> routeTable;
+      handler.getRouteTable(routeTable);
+      std::string runningConfig;
+      handler.getRunningConfig(runningConfig);
+      std::map<int32_t, InterfaceDetail> interfaces;
+      handler.getAllInterfaces(interfaces);
+      std::vector<ArpEntryThrift> arpTable;
+      handler.getArpTable(arpTable);
+      std::vector<NdpEntryThrift> ndpTable;
+      handler.getNdpTable(ndpTable);
+      if (!getSw()->getSwitchInfoTable().haveVoqSwitches()) {
+        std::vector<L2EntryThrift> l2Table;
+        handler.getL2Table(l2Table);
+      }
+      std::vector<AclEntryThrift> aclTable;
+      handler.getAclTable(aclTable);
+      std::map<std::string, HwPortStats> hwPortStats;
+      handler.getHwPortStats(hwPortStats);
+    };
+    return ConcurrencyWorker{"thrift_reads", step};
   }
 
   utility::EcmpSetupAnyNPorts6& ecmpHelper() {
