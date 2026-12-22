@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime
 from typing import Any, Dict
 
-from ..parser import NodeRun, Release
+from ..parser import NodeRun, parse_timestamp, Release
 
 
 class ReleaseGetStatusCountsTest(unittest.TestCase):
@@ -409,7 +409,6 @@ class ParseTimestampTest(unittest.TestCase):
     def test_parse_timestamp_with_valid_timestamp(self) -> None:
         """Test parse_timestamp converts valid timestamp dict to datetime."""
         # Setup: Create a valid timestamp dict
-        from ..parser import parse_timestamp
 
         time_dict = {"secs": 1700000000}
 
@@ -423,7 +422,6 @@ class ParseTimestampTest(unittest.TestCase):
     def test_parse_timestamp_with_none_input(self) -> None:
         """Test parse_timestamp returns None when given None input."""
         # Setup: None input
-        from ..parser import parse_timestamp
 
         # Execute: Call parse_timestamp with None
         result = parse_timestamp(None)
@@ -434,7 +432,6 @@ class ParseTimestampTest(unittest.TestCase):
     def test_parse_timestamp_with_missing_secs_key(self) -> None:
         """Test parse_timestamp returns None when 'secs' key is missing."""
         # Setup: Create timestamp dict without 'secs' key
-        from ..parser import parse_timestamp
 
         time_dict = {"other_key": 12345}
 
@@ -447,7 +444,6 @@ class ParseTimestampTest(unittest.TestCase):
     def test_parse_timestamp_with_zero_secs(self) -> None:
         """Test parse_timestamp returns None when secs is 0."""
         # Setup: Create timestamp dict with secs = 0
-        from ..parser import parse_timestamp
 
         time_dict = {"secs": 0}
 
@@ -460,7 +456,6 @@ class ParseTimestampTest(unittest.TestCase):
     def test_parse_timestamp_with_empty_dict(self) -> None:
         """Test parse_timestamp returns None when given empty dict."""
         # Setup: Empty dict
-        from ..parser import parse_timestamp
 
         time_dict: Dict[str, Any] = {}
 
@@ -473,7 +468,6 @@ class ParseTimestampTest(unittest.TestCase):
     def test_parse_timestamp_with_negative_timestamp(self) -> None:
         """Test parse_timestamp handles negative timestamps correctly."""
         # Setup: Create timestamp dict with negative secs (pre-epoch)
-        from ..parser import parse_timestamp
 
         time_dict = {"secs": -100000}
 
@@ -487,7 +481,6 @@ class ParseTimestampTest(unittest.TestCase):
     def test_parse_timestamp_with_future_timestamp(self) -> None:
         """Test parse_timestamp handles future timestamps correctly."""
         # Setup: Create timestamp dict with future secs
-        from ..parser import parse_timestamp
 
         time_dict = {"secs": 2000000000}
 
