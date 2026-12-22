@@ -77,7 +77,7 @@ inline constexpr folly::StringPiece kSysPortShelState{"sysPortShelState"};
 using VrfId = int32_t;
 
 inline constexpr VrfId kDefaultVrf{0};
-inline constexpr VrfId kQuarantineVrfId{1};
+inline constexpr VrfId kQuarantineVrfId{11};
 constexpr auto kSingleStageInbandPortId = 1;
 
 } // namespace facebook::fboss

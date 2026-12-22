@@ -3151,7 +3151,7 @@ VRF 0
   Established peers: 2
     2001:db8:e11e:1062::4e
     2001:db8:e11e:1062::5f
-VRF 1
+VRF 11
   RIB: no routing table
   RIB version: 0
   Update groups: --
@@ -3175,7 +3175,7 @@ Displays one row per VRF (routing table) known to BGP++: the loc-RIB prefix coun
  VRF  IPv4 Prefixes  IPv6 Prefixes  RIB Version  Established Peers  Update Groups
 -----------------------------------------------------------------------------------------
  0    1200           3400           52817        2                  2
- 1    --             --             0            0                  0
+ 11   --             --             0            0                  0
 ```
 
 ### fboss2 show config running bgp

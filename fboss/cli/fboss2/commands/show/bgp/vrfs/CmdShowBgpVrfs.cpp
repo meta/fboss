@@ -16,6 +16,7 @@
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 
+#include "fboss/agent/Constants.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
 #include "neteng/fboss/bgp/if/gen-cpp2/TBgpService.h"
 
@@ -49,7 +50,7 @@ TGetVrfsResponse sampleBgpVrfs() {
   response.vrfs()->push_back(std::move(defaultVrf));
 
   TVrfInfo quarantineVrf;
-  quarantineVrf.vrf_id() = 1;
+  quarantineVrf.vrf_id() = kQuarantineVrfId;
   quarantineVrf.peers().ensure();
   response.vrfs()->push_back(std::move(quarantineVrf));
   return response;

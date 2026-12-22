@@ -31,7 +31,7 @@ TEST(CmdShowBgpVrfsTest, PrintsPeersUpdateGroupsAndRibVersionPerVrf) {
   EXPECT_THAT(output, HasSubstr("Prefixes: IPv4 1200, IPv6 3400"));
   EXPECT_THAT(output, HasSubstr("Update groups: 1, 2"));
   EXPECT_THAT(output, HasSubstr("2001:db8:e11e:1062::4e"));
-  EXPECT_THAT(output, HasSubstr("VRF 1"));
+  EXPECT_THAT(output, HasSubstr("VRF 11"));
   EXPECT_THAT(output, HasSubstr("RIB: no routing table"));
 }
 
