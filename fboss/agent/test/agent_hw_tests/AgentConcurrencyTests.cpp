@@ -59,6 +59,7 @@ constexpr auto kProbeTimeout = std::chrono::seconds(60);
 constexpr auto kStepTimeout = std::chrono::seconds(120);
 constexpr int kEcmpWidth = 4;
 constexpr int kNumRoutes = 64;
+constexpr int kPacketsPerStep = 16;
 constexpr auto kPacketStepInterval = std::chrono::milliseconds(10);
 constexpr uint64_t kMacBase = 0x020000000000;
 // Leaba reports a learn per packet until a MAC is programmed; keep the burst
@@ -96,7 +97,26 @@ class AgentConcurrencyTest : public AgentHwTest {
     if (macPort && !getSw()->getSwitchInfoTable().haveVoqSwitches()) {
       workers.push_back(makeMacLearningWorker(*macPort));
     }
+    if (auto puntPort = nonEcmpPort(1)) {
+      workers.push_back(makePacketPuntWorker(*puntPort));
+    }
     return workers;
+  }
+
+  ConcurrencyWorker makePacketPuntWorker(PortID portId) {
+    auto step = [this, portId]() {
+      for (int i = 0; i < kPacketsPerStep; ++i) {
+        auto pkt = utility::makeEthTxPacket(
+            getSw(),
+            getVlanIDForTx(),
+            folly::MacAddress::fromHBO(kMacBase + kNumMacs),
+            folly::MacAddress("01:80:c2:00:00:0e"),
+            ETHERTYPE::ETHERTYPE_LLDP);
+        getSw()->sendPacketOutOfPortAsync(std::move(pkt), portId);
+      }
+      std::this_thread::sleep_for(kPacketStepInterval);
+    };
+    return ConcurrencyWorker{"packet_punt", step};
   }
 
   std::optional<PortID> nonEcmpPort(size_t index) {
