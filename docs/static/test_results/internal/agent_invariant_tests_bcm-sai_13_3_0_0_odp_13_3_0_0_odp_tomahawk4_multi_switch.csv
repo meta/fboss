@@ -1,6 +1,6 @@
 "Test Case","Hardware","Vendor","SDK Version","ASIC","Switch Mode","Role","Status","Result Time"
-"warm_boot.ProdInvariantTest.verifyInvariants","elbert","Broadcom","13.3.0.0_odp","tomahawk4","multi switch","","PASSED","2026-12-21T08:43:57Z"
-"cold_boot.ProdInvariantTest.verifyInvariants","elbert","Broadcom","13.3.0.0_odp","tomahawk4","multi switch","","PASSED","2026-12-21T08:43:51Z"
+"warm_boot.ProdInvariantTest.verifyInvariants","elbert","Broadcom","13.3.0.0_odp","tomahawk4","multi switch","","PASSED","2026-12-22T08:32:58Z"
+"cold_boot.ProdInvariantTest.verifyInvariants","elbert","Broadcom","13.3.0.0_odp","tomahawk4","multi switch","","PASSED","2026-12-22T08:32:51Z"
 "warm_boot.ProdInvariantFtswTest.verifyInvariants","fuji","Broadcom","13.3.0.0_odp","tomahawk4","multi switch","","PASSED","2026-12-21T07:28:16Z"
 "warm_boot.ProdInvariantRtswTest.verifyInvariants","fuji","Broadcom","13.3.0.0_odp","tomahawk4","multi switch","","PASSED","2026-12-21T07:28:01Z"
 "cold_boot.ProdInvariantFtswTest.verifyInvariants","fuji","Broadcom","13.3.0.0_odp","tomahawk4","multi switch","","PASSED","2026-12-21T07:27:58Z"

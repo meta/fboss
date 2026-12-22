@@ -1,4 +1,4 @@
 "Test Case","Platform","Status","Result Time"
-"FanSensorFsdbIntegrationTests.sensorUpdate","darwin","PASSED","2026-12-21T16:31:04Z"
-"FanSensorFsdbIntegrationTests.qsfpSync","darwin","PASSED","2026-12-21T16:30:32Z"
-"FanSensorFsdbIntegrationTests.fsdbRestart","darwin","PASSED","2026-12-21T16:29:30Z"
+"FanSensorFsdbIntegrationTests.sensorUpdate","darwin","PASSED","2026-12-22T16:07:48Z"
+"FanSensorFsdbIntegrationTests.qsfpSync","darwin","PASSED","2026-12-22T16:07:15Z"
+"FanSensorFsdbIntegrationTests.fsdbRestart","darwin","PASSED","2026-12-22T16:06:12Z"
