@@ -224,8 +224,9 @@ TEST_F(AgentMplsTtlAclTest, VerifyMplsTtlAclCounter) {
     getNextUpdatedPortStats(ingressPort());
     auto pktsBefore = getAclPacketCounter();
     auto bytesBefore = getAclByteCounter();
-    auto ttlExceededBefore =
-        fb303::fbData->getCounterIfExists(kMplsTtlExceededCounter).value_or(0);
+    auto ttlExceededBefore = fb303::fbData.ref()
+                                 .getCounterIfExists(kMplsTtlExceededCounter)
+                                 .value_or(0);
     auto switchId = switchIdForPort(ingressPort());
     auto cpuBefore = utility::getQueueOutPacketsWithRetry(
         getSw(), switchId, utility::kCoppLowPriQueueId, 0 /* retryTimes */, 0);
