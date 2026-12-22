@@ -30,6 +30,8 @@
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwitchStats.h"
 #include "fboss/agent/ThriftHandler.h"
+#include "fboss/agent/TxPacket.h"
+#include "fboss/agent/packet/PktFactory.h"
 #include "fboss/agent/rib/RoutingInformationBase.h"
 #include "fboss/agent/state/RouteNextHop.h"
 #include "fboss/agent/state/RouteNextHopEntry.h"
@@ -57,6 +59,12 @@ constexpr auto kProbeTimeout = std::chrono::seconds(60);
 constexpr auto kStepTimeout = std::chrono::seconds(120);
 constexpr int kEcmpWidth = 4;
 constexpr int kNumRoutes = 64;
+constexpr auto kPacketStepInterval = std::chrono::milliseconds(10);
+constexpr uint64_t kMacBase = 0x020000000000;
+// Leaba reports a learn per packet until a MAC is programmed; keep the burst
+// well under the update thread's event base queue limit.
+constexpr uint64_t kNumMacs = 32;
+constexpr int kMacLearnPacketsPerStep = 2;
 
 std::chrono::milliseconds sampleInterval() {
   // Matches the SwSwitch heartbeat watchdog check interval
@@ -84,7 +92,58 @@ class AgentConcurrencyTest : public AgentHwTest {
     workers.push_back(makeRouteWorker());
     workers.push_back(makeThriftReadWorker());
     workers.push_back(makeLinkFlapWorker());
+    auto macPort = nonEcmpPort(0);
+    if (macPort && !getSw()->getSwitchInfoTable().haveVoqSwitches()) {
+      workers.push_back(makeMacLearningWorker(*macPort));
+    }
     return workers;
+  }
+
+  std::optional<PortID> nonEcmpPort(size_t index) {
+    auto ecmp = ecmpPorts();
+    std::vector<PortID> others;
+    for (const auto& port : masterLogicalInterfaceOrHyperPortIds()) {
+      if (std::find(ecmp.begin(), ecmp.end(), port) == ecmp.end()) {
+        others.push_back(port);
+      }
+    }
+    if (index >= others.size()) {
+      XLOG(WARN) << "Concurrency test: no spare port " << index;
+      return std::nullopt;
+    }
+    return others[index];
+  }
+
+  ConcurrencyWorker makeMacLearningWorker(PortID portId) {
+    auto originalMode = std::make_shared<cfg::L2LearningMode>();
+    auto next = std::make_shared<uint64_t>(0);
+    auto setup = [this, originalMode]() {
+      reloadSharedConfig([&](cfg::SwitchConfig& config) {
+        *originalMode = *config.switchSettings()->l2LearningMode();
+        config.switchSettings()->l2LearningMode() =
+            cfg::L2LearningMode::SOFTWARE;
+      });
+    };
+    auto step = [this, portId, next]() {
+      for (int i = 0; i < kMacLearnPacketsPerStep; ++i) {
+        auto srcMac =
+            folly::MacAddress::fromHBO(kMacBase + (*next)++ % kNumMacs);
+        auto pkt = utility::makeEthTxPacket(
+            getSw(),
+            getVlanIDForTx(),
+            srcMac,
+            folly::MacAddress::BROADCAST,
+            ETHERTYPE::ETHERTYPE_LLDP);
+        getSw()->sendPacketOutOfPortAsync(std::move(pkt), portId);
+      }
+      std::this_thread::sleep_for(kPacketStepInterval);
+    };
+    auto teardown = [this, originalMode]() {
+      reloadSharedConfig([&](cfg::SwitchConfig& config) {
+        config.switchSettings()->l2LearningMode() = *originalMode;
+      });
+    };
+    return ConcurrencyWorker{"mac_learning", step, setup, teardown};
   }
 
   std::vector<PortID> ecmpPorts() {
