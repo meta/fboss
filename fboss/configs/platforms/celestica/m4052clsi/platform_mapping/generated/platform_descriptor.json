@@ -1,0 +1,15 @@
+{
+  "platformType": 61,
+  "productNamePrefixes": [
+    "M4052clsi",
+    "M4052CLSI",
+    "M4052clsm",
+    "M4052CLSM"
+  ],
+  "modeNames": [
+    "M4052clsi",
+    "m4052clsm"
+  ],
+  "asicType": 13,
+  "numSwitchAsics": 1
+}
