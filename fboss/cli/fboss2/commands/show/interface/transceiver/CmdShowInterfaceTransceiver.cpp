@@ -7,15 +7,20 @@
 #include <fmt/format.h>
 #include <folly/String.h>
 #include <thrift/lib/cpp/util/EnumUtils.h>
+#include <unistd.h>
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 #include <functional>
+#include <iostream>
 #include <set>
 #include <string>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "fboss/cli/fboss2/CmdGlobalOptions.h"
 #include "fboss/cli/fboss2/utils/TransceiverUtils.h"
 #include "fboss/qsfp_service/if/gen-cpp2/QsfpService.h"
 
@@ -29,6 +34,104 @@ using apache::thrift::util::enumNameSafe;
 constexpr int kLaneLabelWidth = 22;
 constexpr int kLaneValueWidth = 12;
 
+enum class Severity { NONE, GOOD, BAD };
+
+struct Cell {
+  /* implicit */ Cell(std::string text, Severity severity = Severity::NONE)
+      : text{std::move(text)}, severity{severity} {}
+
+  std::string text;
+  Severity severity;
+};
+
+struct Range {
+  std::optional<double> min;
+  std::optional<double> max;
+
+  Severity check(double value) const {
+    if (!min && !max) {
+      return Severity::NONE;
+    }
+    if ((min && value < *min) || (max && value > *max)) {
+      return Severity::BAD;
+    }
+    return Severity::GOOD;
+  }
+
+  Range toMilliwatts() const {
+    auto convert = [](std::optional<double> dbm) -> std::optional<double> {
+      if (!dbm) {
+        return std::nullopt;
+      }
+      return std::pow(10.0, *dbm / 10.0);
+    };
+    return {convert(min), convert(max)};
+  }
+};
+
+struct DomRanges {
+  Range txPwrDbm;
+  Range rxPwrDbm;
+  Range txBias;
+  Range rxSnr;
+  Range temp;
+  Range vcc;
+};
+
+DomRanges domRanges(const std::optional<cli::TransceiverLimits>& limits) {
+  if (!limits) {
+    return {};
+  }
+  return {
+      .txPwrDbm =
+          {limits->txPowerMinDbm().to_optional(),
+           limits->txPowerMaxDbm().to_optional()},
+      .rxPwrDbm =
+          {limits->rxPowerMinDbm().to_optional(),
+           limits->rxPowerMaxDbm().to_optional()},
+      .txBias = {limits->txBiasMinMa().to_optional(), std::nullopt},
+      .rxSnr = {limits->mediaSnrMinDb().to_optional(), std::nullopt},
+      .temp =
+          {limits->temperatureMinC().to_optional(),
+           limits->temperatureMaxC().to_optional()},
+      .vcc = {limits->vccMinV().to_optional(), limits->vccMaxV().to_optional()},
+  };
+}
+
+class Painter {
+ public:
+  Painter(bool color, DomRanges ranges)
+      : color_{color}, ranges_{std::move(ranges)} {}
+
+  std::string paint(const Cell& cell) const {
+    if (!color_ || cell.severity == Severity::NONE) {
+      return cell.text;
+    }
+    constexpr auto kGreen = "\033[32m";
+    constexpr auto kBoldRed = "\033[1;31m";
+    constexpr auto kReset = "\033[0m";
+    return fmt::format(
+        "{}{}{}",
+        cell.severity == Severity::GOOD ? kGreen : kBoldRed,
+        cell.text,
+        kReset);
+  }
+
+  std::string paintPadded(const Cell& cell, size_t width) const {
+    const auto padding =
+        cell.text.size() < width ? width - cell.text.size() : 0;
+    return paint(cell) + std::string(padding, ' ');
+  }
+
+  const DomRanges& ranges() const {
+    return ranges_;
+  }
+
+ private:
+  bool color_;
+  DomRanges ranges_;
+};
+
 void printLine(std::ostream& out, const std::string& line) {
   out << folly::rtrimWhitespace(line) << "\n";
 }
@@ -37,9 +140,25 @@ std::string flag(bool value) {
   return value ? "1" : "0";
 }
 
+Cell alarmFlag(bool raised) {
+  return raised ? Cell{"1", Severity::BAD} : Cell{"0", Severity::GOOD};
+}
+
+Cell statusCell(std::string text, bool healthy) {
+  return Cell{std::move(text), healthy ? Severity::GOOD : Severity::BAD};
+}
+
+std::string powerControl(
+    const Painter& painter,
+    const TransceiverSettings& settings) {
+  const auto state = *settings.powerControl();
+  return painter.paint(statusCell(
+      enumNameSafe(state), state == PowerControlState::HIGH_POWER_OVERRIDE));
+}
+
 template <typename T, typename Getter>
-std::vector<std::string> laneValues(const std::vector<T>& lanes, Getter get) {
-  std::vector<std::string> values;
+auto laneValues(const std::vector<T>& lanes, Getter get) {
+  std::vector<std::invoke_result_t<Getter, const T&>> values;
   values.reserve(lanes.size());
   for (const auto& lane : lanes) {
     values.push_back(get(lane));
@@ -58,11 +177,15 @@ class LaneTable {
     }
   }
 
-  void addRow(std::string label, std::vector<std::string> values) {
+  void addRow(std::string label, std::vector<Cell> values) {
     rows_.emplace_back(std::move(label), std::move(values));
   }
 
-  void print(std::ostream& out) const {
+  void addRow(std::string label, std::vector<std::string> values) {
+    addRow(std::move(label), std::vector<Cell>(values.begin(), values.end()));
+  }
+
+  void print(std::ostream& out, const Painter& painter) const {
     if (columns_.empty() || rows_.empty()) {
       return;
     }
@@ -74,7 +197,7 @@ class LaneTable {
     for (const auto& [label, values] : rows_) {
       line = fmt::format("    {:<{}}", label, kLaneLabelWidth);
       for (const auto& value : values) {
-        line += fmt::format(" {:<{}}", value, kLaneValueWidth);
+        line += " " + painter.paintPadded(value, kLaneValueWidth);
       }
       printLine(out, line);
     }
@@ -83,7 +206,7 @@ class LaneTable {
  private:
   std::string title_;
   std::vector<std::string> columns_;
-  std::vector<std::pair<std::string, std::vector<std::string>>> rows_;
+  std::vector<std::pair<std::string, std::vector<Cell>>> rows_;
 };
 
 // Adds a row only if the first lane reports the signal, assuming every lane
@@ -93,12 +216,14 @@ void addOptionalFlagRow(
     LaneTable& table,
     const std::vector<T>& lanes,
     const std::string& label,
-    Field field) {
+    Field field,
+    bool alarm = false) {
   if (!field(lanes.front()).has_value()) {
     return;
   }
   table.addRow(label, laneValues(lanes, [&](const T& lane) {
-                 return flag(field(lane).value_or(false));
+                 const bool value = field(lane).value_or(false);
+                 return alarm ? alarmFlag(value) : Cell{flag(value)};
                }));
 }
 
@@ -165,61 +290,93 @@ void printStateMachineState(std::ostream& out, const TcvrState& tcvrState) {
 
 void printHostLaneSignals(
     std::ostream& out,
+    const Painter& painter,
     const std::vector<HostLaneSignals>& signals) {
   if (signals.empty()) {
     return;
   }
   LaneTable table("Host Lane Signals:", signals.size());
-  addOptionalFlagRow(table, signals, "Tx LOS", [](const auto& s) {
-    return s.txLos().to_optional();
-  });
-  addOptionalFlagRow(table, signals, "Tx LOL", [](const auto& s) {
-    return s.txLol().to_optional();
-  });
-  addOptionalFlagRow(table, signals, "Tx Adaptive Eq Fault", [](const auto& s) {
-    return s.txAdaptEqFault().to_optional();
-  });
-  addOptionalFlagRow(table, signals, "Datapath de-init", [](const auto& s) {
-    return s.dataPathDeInit().to_optional();
-  });
-  addOptionalFlagRow(table, signals, "Mode Mismatch", [](const auto& s) {
-    return s.modeMismatch().to_optional();
-  });
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Tx LOS",
+      [](const auto& s) { return s.txLos().to_optional(); },
+      /*alarm=*/true);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Tx LOL",
+      [](const auto& s) { return s.txLol().to_optional(); },
+      /*alarm=*/true);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Tx Adaptive Eq Fault",
+      [](const auto& s) { return s.txAdaptEqFault().to_optional(); },
+      /*alarm=*/true);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Datapath de-init",
+      [](const auto& s) { return s.dataPathDeInit().to_optional(); },
+      /*alarm=*/true);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Mode Mismatch",
+      [](const auto& s) { return s.modeMismatch().to_optional(); },
+      /*alarm=*/true);
   if (signals.front().cmisLaneState()) {
     table.addRow("Lane state", laneValues(signals, [](const auto& s) {
                    if (auto state = s.cmisLaneState()) {
-                     return enumNameSafe(*state).substr(0, kLaneValueWidth);
+                     return statusCell(
+                         enumNameSafe(*state).substr(0, kLaneValueWidth),
+                         *state == CmisLaneState::ACTIVATED);
                    }
-                   return std::string("-");
+                   return Cell{"-"};
                  }));
   }
-  table.print(out);
+  table.print(out, painter);
 }
 
 void printMediaLaneSignals(
     std::ostream& out,
+    const Painter& painter,
     const std::vector<MediaLaneSignals>& signals) {
   if (signals.empty()) {
     return;
   }
   LaneTable table("Media Lane Signals:", signals.size());
-  addOptionalFlagRow(table, signals, "Rx LOS", [](const auto& s) {
-    return s.rxLos().to_optional();
-  });
-  addOptionalFlagRow(table, signals, "Rx LOL", [](const auto& s) {
-    return s.rxLol().to_optional();
-  });
-  addOptionalFlagRow(table, signals, "Tx Fault", [](const auto& s) {
-    return s.txFault().to_optional();
-  });
-  addOptionalFlagRow(table, signals, "Mode Mismatch", [](const auto& s) {
-    return s.modeMismatch().to_optional();
-  });
-  table.print(out);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Rx LOS",
+      [](const auto& s) { return s.rxLos().to_optional(); },
+      /*alarm=*/true);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Rx LOL",
+      [](const auto& s) { return s.rxLol().to_optional(); },
+      /*alarm=*/true);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Tx Fault",
+      [](const auto& s) { return s.txFault().to_optional(); },
+      /*alarm=*/true);
+  addOptionalFlagRow(
+      table,
+      signals,
+      "Mode Mismatch",
+      [](const auto& s) { return s.modeMismatch().to_optional(); },
+      /*alarm=*/true);
+  table.print(out, painter);
 }
 
 void printHostLaneSettings(
     std::ostream& out,
+    const Painter& painter,
     const std::vector<HostLaneSettings>& settings) {
   if (settings.empty()) {
     return;
@@ -255,96 +412,125 @@ void printHostLaneSettings(
   addOptionalIntRow(table, settings, "Current AppSel", [](const auto& s) {
     return s.currentAppSel().to_optional();
   });
-  table.print(out);
+  table.print(out, painter);
 }
 
 void printMediaLaneSettings(
     std::ostream& out,
+    const Painter& painter,
     const std::vector<MediaLaneSettings>& settings) {
   if (settings.empty()) {
     return;
   }
   LaneTable table("Media Lane Settings:", settings.size());
-  addOptionalFlagRow(table, settings, "Tx Disable", [](const auto& s) {
-    return s.txDisable().to_optional();
-  });
+  addOptionalFlagRow(
+      table,
+      settings,
+      "Tx Disable",
+      [](const auto& s) { return s.txDisable().to_optional(); },
+      /*alarm=*/true);
   addOptionalFlagRow(table, settings, "Tx Squelch Disable", [](const auto& s) {
     return s.txSquelch().to_optional();
   });
   addOptionalFlagRow(table, settings, "Tx Adaptive Eq Ctrl", [](const auto& s) {
     return s.txAdaptiveEqControl().to_optional();
   });
-  addOptionalFlagRow(table, settings, "Tx Forced Squelch", [](const auto& s) {
-    return s.txSquelchForce().to_optional();
-  });
-  table.print(out);
+  addOptionalFlagRow(
+      table,
+      settings,
+      "Tx Forced Squelch",
+      [](const auto& s) { return s.txSquelchForce().to_optional(); },
+      /*alarm=*/true);
+  table.print(out, painter);
 }
 
-void printSignalsAndSettings(std::ostream& out, const TcvrState& tcvrState) {
+void printSignalsAndSettings(
+    std::ostream& out,
+    const Painter& painter,
+    const TcvrState& tcvrState) {
   if (auto hostSignals = tcvrState.hostLaneSignals()) {
-    printHostLaneSignals(out, *hostSignals);
+    printHostLaneSignals(out, painter, *hostSignals);
   }
   if (auto mediaSignals = tcvrState.mediaLaneSignals()) {
-    printMediaLaneSignals(out, *mediaSignals);
+    printMediaLaneSignals(out, painter, *mediaSignals);
   }
   if (auto settings = tcvrState.settings()) {
     if (auto hostSettings = settings->hostLaneSettings()) {
-      printHostLaneSettings(out, *hostSettings);
+      printHostLaneSettings(out, painter, *hostSettings);
     }
     if (auto mediaSettings = settings->mediaLaneSettings()) {
-      printMediaLaneSettings(out, *mediaSettings);
+      printMediaLaneSettings(out, painter, *mediaSettings);
     }
   }
 }
 
-void printDomMonitors(std::ostream& out, const TcvrStats& tcvrStats) {
+Cell checkedValue(double value, const Range& range) {
+  return Cell{fmt::format("{:.2f}", value), range.check(value)};
+}
+
+void printDomMonitors(
+    std::ostream& out,
+    const Painter& painter,
+    const TcvrStats& tcvrStats) {
+  const auto& ranges = painter.ranges();
   const auto& channels = *tcvrStats.channels();
   if (!channels.empty()) {
     LaneTable table("Lane Dom Monitors:", channels.size());
-    auto addSensorRow = [&](const std::string& label, auto sensor) {
-      table.addRow(label, laneValues(channels, [&](const Channel& channel) {
-                     if (auto value = sensor(*channel.sensors())) {
-                       return fmt::format("{:.2f}", *value);
-                     }
-                     return std::string("-");
-                   }));
-    };
+    auto addSensorRow =
+        [&](const std::string& label, const Range& range, auto sensor) {
+          table.addRow(label, laneValues(channels, [&](const Channel& channel) {
+                         if (auto value = sensor(*channel.sensors())) {
+                           return checkedValue(*value, range);
+                         }
+                         return Cell{"-"};
+                       }));
+        };
     const auto& first = *channels.front().sensors();
-    addSensorRow("Tx Pwr (mW)", [](const ChannelSensors& s) {
-      return std::optional<double>(*s.txPwr()->value());
-    });
+    addSensorRow(
+        "Tx Pwr (mW)",
+        ranges.txPwrDbm.toMilliwatts(),
+        [](const ChannelSensors& s) {
+          return std::optional<double>(*s.txPwr()->value());
+        });
     if (first.txPwrdBm()) {
-      addSensorRow("Tx Pwr (dBm)", [](const ChannelSensors& s) {
-        return s.txPwrdBm() ? std::optional<double>(*s.txPwrdBm()->value())
-                            : std::nullopt;
-      });
+      addSensorRow(
+          "Tx Pwr (dBm)", ranges.txPwrDbm, [](const ChannelSensors& s) {
+            return s.txPwrdBm() ? std::optional<double>(*s.txPwrdBm()->value())
+                                : std::nullopt;
+          });
     }
-    addSensorRow("Rx Pwr (mW)", [](const ChannelSensors& s) {
-      return std::optional<double>(*s.rxPwr()->value());
-    });
+    addSensorRow(
+        "Rx Pwr (mW)",
+        ranges.rxPwrDbm.toMilliwatts(),
+        [](const ChannelSensors& s) {
+          return std::optional<double>(*s.rxPwr()->value());
+        });
     if (first.rxPwrdBm()) {
-      addSensorRow("Rx Pwr (dBm)", [](const ChannelSensors& s) {
-        return s.rxPwrdBm() ? std::optional<double>(*s.rxPwrdBm()->value())
-                            : std::nullopt;
-      });
+      addSensorRow(
+          "Rx Pwr (dBm)", ranges.rxPwrDbm, [](const ChannelSensors& s) {
+            return s.rxPwrdBm() ? std::optional<double>(*s.rxPwrdBm()->value())
+                                : std::nullopt;
+          });
     }
-    addSensorRow("Tx Bias (mA)", [](const ChannelSensors& s) {
+    addSensorRow("Tx Bias (mA)", ranges.txBias, [](const ChannelSensors& s) {
       return std::optional<double>(*s.txBias()->value());
     });
     if (first.rxSnr()) {
-      addSensorRow("Rx SNR", [](const ChannelSensors& s) {
+      addSensorRow("Rx SNR", ranges.rxSnr, [](const ChannelSensors& s) {
         return s.rxSnr() ? std::optional<double>(*s.rxSnr()->value())
                          : std::nullopt;
       });
     }
-    table.print(out);
+    table.print(out, painter);
   }
   if (auto sensors = tcvrStats.sensor()) {
     out << "  Global DOM Monitors:\n";
-    out << fmt::format(
-        "    Temperature: {:.2f} C\n", *sensors->temp()->value());
-    out << fmt::format(
-        "    Supply Voltage: {:.2f} V\n", *sensors->vcc()->value());
+    out << "    Temperature: "
+        << painter.paint(checkedValue(*sensors->temp()->value(), ranges.temp))
+        << " C\n";
+    out << "    Supply Voltage: "
+        << painter.paint(checkedValue(*sensors->vcc()->value(), ranges.vcc))
+        << " V\n";
   }
   if (auto margin = tcvrStats.dspTempMargin()) {
     out << fmt::format("    DSP Temperature Margin: {:.2f} C\n", *margin);
@@ -354,13 +540,16 @@ void printDomMonitors(std::ostream& out, const TcvrStats& tcvrStats) {
   }
 }
 
-std::string latchedValue(const std::optional<bool>& latched) {
-  return latched.has_value() ? flag(*latched) : "-";
+Cell latchedValue(const std::optional<bool>& latched) {
+  return latched.has_value() ? alarmFlag(*latched) : Cell{"-"};
 }
 
 // Datapath latches are per port rather than per lane, so the columns are the
 // transceiver's ports. A port shows "-" for an alarm it doesn't support.
-void printDatapathLatchedAlarms(std::ostream& out, const TcvrState& tcvrState) {
+void printDatapathLatchedAlarms(
+    std::ostream& out,
+    const Painter& painter,
+    const TcvrState& tcvrState) {
   const auto& flagsByPort = tcvrState.portNameToDatapathLatchedFlags();
   if (!flagsByPort || flagsByPort->empty()) {
     return;
@@ -404,7 +593,7 @@ void printDatapathLatchedAlarms(std::ostream& out, const TcvrState& tcvrState) {
   addRow("Rx PCS Alarm", [](const auto& f) {
     return f.rxPcsAlarmLatched().to_optional();
   });
-  table.print(out);
+  table.print(out, painter);
 }
 
 void printVendorInfo(std::ostream& out, const TcvrState& tcvrState) {
@@ -440,9 +629,13 @@ void printCableInfo(std::ostream& out, const Cable& cable) {
   }
 }
 
-void printEepromChecksum(std::ostream& out, const TcvrState& tcvrState) {
+void printEepromChecksum(
+    std::ostream& out,
+    const Painter& painter,
+    const TcvrState& tcvrState) {
+  const bool valid = *tcvrState.eepromCsumValid();
   out << "  EEPROM Checksum: "
-      << (*tcvrState.eepromCsumValid() ? "Valid" : "Invalid") << "\n";
+      << painter.paint(statusCell(valid ? "Valid" : "Invalid", valid)) << "\n";
 }
 
 void printTimeCollected(std::ostream& out, const TcvrState& tcvrState) {
@@ -453,6 +646,7 @@ void printTimeCollected(std::ostream& out, const TcvrState& tcvrState) {
 
 void printGlobalInterruptFlags(
     std::ostream& out,
+    const Painter& painter,
     const GlobalSensors& sensors) {
   auto monitors = [](const Sensor& sensor) {
     int value = 0;
@@ -462,13 +656,21 @@ void printGlobalInterruptFlags(
     }
     return value;
   };
+  auto flags = [&](const Sensor& sensor) {
+    const auto value = monitors(sensor);
+    return painter.paint(
+        Cell{
+            fmt::format("{:#04x}", value),
+            value != 0 ? Severity::BAD : Severity::GOOD});
+  };
   out << "  Global Interrupt Flags:\n";
-  out << fmt::format("    Temp: {:#04x}\n", monitors(*sensors.temp()));
-  out << fmt::format("    Vcc: {:#04x}\n", monitors(*sensors.vcc()));
+  out << "    Temp: " << flags(*sensors.temp()) << "\n";
+  out << "    Vcc: " << flags(*sensors.vcc()) << "\n";
 }
 
 void printLaneInterruptFlags(
     std::ostream& out,
+    const Painter& painter,
     const std::vector<Channel>& channels) {
   if (channels.empty()) {
     return;
@@ -496,11 +698,11 @@ void printLaneInterruptFlags(
           fmt::format("{} {}", sensorName, levelName),
           laneValues(channels, [&](const Channel& channel) {
             const auto& flags = sensor(*channel.sensors()).flags();
-            return flags ? flag(level(*flags)) : std::string("-");
+            return flags ? alarmFlag(level(*flags)) : Cell{"-"};
           }));
     }
   }
-  table.print(out);
+  table.print(out, painter);
 }
 
 void printThresholds(std::ostream& out, const AlarmThreshold& thresholds) {
@@ -525,23 +727,31 @@ void printThresholds(std::ostream& out, const AlarmThreshold& thresholds) {
 
 void printVerboseInfo(
     std::ostream& out,
+    const Painter& painter,
     const TcvrState& tcvrState,
     const TcvrStats& tcvrStats) {
   if (auto sensors = tcvrStats.sensor()) {
-    printGlobalInterruptFlags(out, *sensors);
+    printGlobalInterruptFlags(out, painter, *sensors);
   }
-  printLaneInterruptFlags(out, *tcvrStats.channels());
+  printLaneInterruptFlags(out, painter, *tcvrStats.channels());
   if (auto thresholds = tcvrState.thresholds()) {
     printThresholds(out, *thresholds);
   }
 }
 
-void printTunableLaserStatus(std::ostream& out, const TcvrState& tcvrState) {
+void printTunableLaserStatus(
+    std::ostream& out,
+    const Painter& painter,
+    const TcvrState& tcvrState) {
   if (auto laser = tcvrState.tunableLaserStatus()) {
     out << "  Laser Tuning Status: " << enumNameSafe(*laser->tuningStatus())
         << "\n";
+    const auto lock = *laser->wavelengthLockingStatus();
     out << "  Laser Wavelength Lock Status: "
-        << enumNameSafe(*laser->wavelengthLockingStatus()) << "\n";
+        << painter.paint(statusCell(
+               enumNameSafe(lock),
+               lock == LaserStatusBitMask::WAVELENGTH_LOCKED))
+        << "\n";
     out << fmt::format(
         "  Laser Status Flags Byte: {:#04x}\n", *laser->laserStatusFlagsByte());
     out << fmt::format(
@@ -549,7 +759,10 @@ void printTunableLaserStatus(std::ostream& out, const TcvrState& tcvrState) {
   }
 }
 
-void printLanePrecoding(std::ostream& out, const TcvrState& tcvrState) {
+void printLanePrecoding(
+    std::ostream& out,
+    const Painter& painter,
+    const TcvrState& tcvrState) {
   const auto& support = *tcvrState.diagCapability()->precodingSupport();
   if (!*support.line() && !*support.system()) {
     return;
@@ -599,11 +812,12 @@ void printLanePrecoding(std::ostream& out, const TcvrState& tcvrState) {
       "Host Rx (from ASIC)",
       [](const auto& state) { return *state.systemTx(); },
       [](const auto& state) { return *state.systemRx(); });
-  table.print(out);
+  table.print(out, painter);
 }
 
 void printCmisDetail(
     std::ostream& out,
+    const Painter& painter,
     const TcvrState& tcvrState,
     const TcvrStats& tcvrStats,
     bool verbose) {
@@ -611,15 +825,17 @@ void printCmisDetail(
 
   printManagementInterface(out, tcvrState, "  ");
   if (moduleStatus && moduleStatus->cmisModuleState()) {
-    out << "  Module State: " << enumNameSafe(*moduleStatus->cmisModuleState())
+    const auto state = *moduleStatus->cmisModuleState();
+    out << "  Module State: "
+        << painter.paint(
+               statusCell(enumNameSafe(state), state == CmisModuleState::READY))
         << "\n";
   }
   printStateMachineState(out, tcvrState);
   printModuleMediaInterface(out, tcvrState, "  ");
   printCurrentMediaInterface(out, tcvrState);
   if (auto settings = tcvrState.settings()) {
-    out << "  Power Control: " << enumNameSafe(*settings->powerControl())
-        << "\n";
+    out << "  Power Control: " << powerControl(painter, *settings) << "\n";
   }
 
   if (moduleStatus) {
@@ -631,36 +847,42 @@ void printCmisDetail(
         out << "  FW Build Number: " << *buildNumber << "\n";
       }
       if (auto fwFault = fwStatus->fwFault()) {
-        out << fmt::format("  Firmware fault: {:#x}\n", *fwFault);
+        out << "  Firmware fault: "
+            << painter.paint(
+                   statusCell(fmt::format("{:#x}", *fwFault), *fwFault == 0))
+            << "\n";
       }
     }
     if (auto modeMismatch = moduleStatus->modeMismatchFlag()) {
-      out << "  Mode Mismatch Flag: " << flag(*modeMismatch) << "\n";
+      out << "  Mode Mismatch Flag: " << painter.paint(alarmFlag(*modeMismatch))
+          << "\n";
     }
     if (auto dspMargin = moduleStatus->dspTempNegativeMarginFlag()) {
-      out << "  DSP Temp Negative Margin Flag: " << flag(*dspMargin) << "\n";
+      out << "  DSP Temp Negative Margin Flag: "
+          << painter.paint(alarmFlag(*dspMargin)) << "\n";
     }
     if (auto laserMargin = moduleStatus->laserTempNegativeMarginFlag()) {
-      out << "  Laser Temp Negative Margin Flag: " << flag(*laserMargin)
-          << "\n";
+      out << "  Laser Temp Negative Margin Flag: "
+          << painter.paint(alarmFlag(*laserMargin)) << "\n";
     }
   }
 
   if (verbose) {
-    printVerboseInfo(out, tcvrState, tcvrStats);
+    printVerboseInfo(out, painter, tcvrState, tcvrStats);
   }
-  printEepromChecksum(out, tcvrState);
-  printSignalsAndSettings(out, tcvrState);
-  printLanePrecoding(out, tcvrState);
-  printDomMonitors(out, tcvrStats);
-  printDatapathLatchedAlarms(out, tcvrState);
+  printEepromChecksum(out, painter, tcvrState);
+  printSignalsAndSettings(out, painter, tcvrState);
+  printLanePrecoding(out, painter, tcvrState);
+  printDomMonitors(out, painter, tcvrStats);
+  printDatapathLatchedAlarms(out, painter, tcvrState);
   printVendorInfo(out, tcvrState);
-  printTunableLaserStatus(out, tcvrState);
+  printTunableLaserStatus(out, painter, tcvrState);
   printTimeCollected(out, tcvrState);
 }
 
 void printSffDetail(
     std::ostream& out,
+    const Painter& painter,
     const TcvrState& tcvrState,
     const TcvrStats& tcvrStats,
     bool verbose) {
@@ -681,16 +903,16 @@ void printSffDetail(
   }
   printStateMachineState(out, tcvrState);
   printManagementInterface(out, tcvrState, "    ");
-  printSignalsAndSettings(out, tcvrState);
-  printDomMonitors(out, tcvrStats);
+  printSignalsAndSettings(out, painter, tcvrState);
+  printDomMonitors(out, painter, tcvrStats);
   if (verbose) {
-    printVerboseInfo(out, tcvrState, tcvrStats);
+    printVerboseInfo(out, painter, tcvrState, tcvrStats);
   }
   printVendorInfo(out, tcvrState);
   if (auto cable = tcvrState.cable()) {
     printCableInfo(out, *cable);
   }
-  printEepromChecksum(out, tcvrState);
+  printEepromChecksum(out, painter, tcvrState);
   if (auto settings = tcvrState.settings()) {
     out << "  Module Control:\n";
     out << "    Rate Select: " << enumNameSafe(*settings->rateSelect()) << "\n";
@@ -700,14 +922,14 @@ void printSffDetail(
         << "\tRX: " << enumNameSafe(*settings->cdrRx()) << "\n";
     out << "    Power Measurement: "
         << enumNameSafe(*settings->powerMeasurement()) << "\n";
-    out << "    Power Control: " << enumNameSafe(*settings->powerControl())
-        << "\n";
+    out << "    Power Control: " << powerControl(painter, *settings) << "\n";
   }
   printTimeCollected(out, tcvrState);
 }
 
 void printSff8472Detail(
     std::ostream& out,
+    const Painter& painter,
     const TcvrState& tcvrState,
     const TcvrStats& tcvrStats) {
   out << "  Module Status:\n";
@@ -718,10 +940,15 @@ void printSff8472Detail(
   printManagementInterface(out, tcvrState, "    ");
   printModuleMediaInterface(out, tcvrState, "    ");
   printCurrentMediaInterface(out, tcvrState);
-  printSignalsAndSettings(out, tcvrState);
-  printDomMonitors(out, tcvrStats);
+  printSignalsAndSettings(out, painter, tcvrState);
+  printDomMonitors(out, painter, tcvrStats);
   printVendorInfo(out, tcvrState);
   printTimeCollected(out, tcvrState);
+}
+
+bool isColorTerminal(const std::ostream& out) {
+  return CmdGlobalOptions::getInstance()->getColor() == "yes" &&
+      &out == &std::cout && isatty(STDOUT_FILENO);
 }
 
 } // namespace
@@ -733,13 +960,20 @@ std::string_view CmdShowInterfaceTransceiverTraits::description() {
          "alarms cover the interval since the previous qsfp_service refresh, and \"-\" means the module doesn't "
          "support that alarm. With no interfaces given, it shows every present transceiver; with interfaces, it shows "
          "the transceivers they belong to. Use \"show interface transceiver verbose\" to add interrupt flags and alarm "
-         "thresholds.";
+         "thresholds. On a color terminal, alarm and latched flags, and the Datapath de-init, Tx Disable and Tx Forced "
+         "Squelch lane flags that can hold a link down, are red when set and green when clear. Lane state, module state, firmware "
+         "fault, EEPROM checksum, power control and laser wavelength lock are green when healthy (ACTIVATED, READY, "
+         "0, valid, HIGH_POWER_OVERRIDE, locked) and red otherwise. DOM monitors are green or red "
+         "depending on whether they are within the NGT link parameter thresholds for the module's media "
+         "interface. fboss2 carries a copy of those thresholds, synced from the configerator config "
+         "neteng/ngt/link/link_parameter_thresholds.";
 }
 
 CmdShowInterfaceTransceiver::RetType CmdShowInterfaceTransceiver::createModel(
     const std::map<int, TransceiverInfo>& transceiverInfo,
     const std::vector<std::string>& queriedIfs,
-    bool verbose) {
+    bool verbose,
+    const TransceiverLimitsLookup& limitsLookup) {
   const std::unordered_set<std::string> queriedIfSet(
       queriedIfs.begin(), queriedIfs.end());
 
@@ -767,6 +1001,9 @@ CmdShowInterfaceTransceiver::RetType CmdShowInterfaceTransceiver::createModel(
     entry.interfaces() = std::move(ports);
     entry.tcvrState() = tcvrState;
     entry.tcvrStats() = *tcvrInfo.tcvrStats();
+    if (limitsLookup) {
+      entry.limits().from_optional(limitsLookup(tcvrState));
+    }
     model.entries()->push_back(std::move(entry));
   }
   return model;
@@ -781,7 +1018,8 @@ CmdShowInterfaceTransceiver::queryTransceivers(
   auto qsfpClient =
       utils::createClient<apache::thrift::Client<QsfpService>>(hostInfo);
   qsfpClient->sync_getTransceiverInfo(transceiverInfo, {});
-  return createModel(transceiverInfo, queriedIfs.data(), verbose);
+  return createModel(
+      transceiverInfo, queriedIfs.data(), verbose, loadTransceiverLimits());
 }
 
 CmdShowInterfaceTransceiver::RetType CmdShowInterfaceTransceiver::queryClient(
@@ -793,6 +1031,13 @@ CmdShowInterfaceTransceiver::RetType CmdShowInterfaceTransceiver::queryClient(
 void CmdShowInterfaceTransceiver::printModel(
     const RetType& model,
     std::ostream& out) {
+  printModel(model, out, isColorTerminal(out));
+}
+
+void CmdShowInterfaceTransceiver::printModel(
+    const RetType& model,
+    std::ostream& out,
+    bool color) {
   if (model.entries()->empty()) {
     out << "No transceivers found\n";
     return;
@@ -810,6 +1055,7 @@ void CmdShowInterfaceTransceiver::printModel(
 
     const auto& tcvrState = *entry.tcvrState();
     const auto& tcvrStats = *entry.tcvrStats();
+    const Painter painter(color, domRanges(entry.limits().to_optional()));
     auto mgmtInterface = tcvrState.transceiverManagementInterface();
     if (!mgmtInterface) {
       out << "  Management interface unknown\n";
@@ -817,13 +1063,13 @@ void CmdShowInterfaceTransceiver::printModel(
     }
     switch (*mgmtInterface) {
       case TransceiverManagementInterface::SFF:
-        printSffDetail(out, tcvrState, tcvrStats, *model.verbose());
+        printSffDetail(out, painter, tcvrState, tcvrStats, *model.verbose());
         break;
       case TransceiverManagementInterface::SFF8472:
-        printSff8472Detail(out, tcvrState, tcvrStats);
+        printSff8472Detail(out, painter, tcvrState, tcvrStats);
         break;
       default:
-        printCmisDetail(out, tcvrState, tcvrStats, *model.verbose());
+        printCmisDetail(out, painter, tcvrState, tcvrStats, *model.verbose());
         break;
     }
   }

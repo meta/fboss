@@ -1060,6 +1060,7 @@ cpp_library(
         "//fboss/cli/fboss2/commands/show/interface/status:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/traffic:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/transceiver:model-cpp2-types",
+        "//fboss/cli/fboss2/commands/show/interface/transceiver:transceiver_limits",
         "//fboss/cli/fboss2/commands/show/interface/transceiver/capabilities:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/interface/transceiver/performancemonitoring:model-cpp2-types",
         "//fboss/cli/fboss2/commands/show/lldp:model-cpp2-types",

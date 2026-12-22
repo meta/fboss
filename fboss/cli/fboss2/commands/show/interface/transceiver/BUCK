@@ -16,6 +16,24 @@ thrift_library(
 )
 
 cpp_library(
+    name = "transceiver_limits",
+    srcs = [
+        "TransceiverLimits.cpp",
+        "facebook/TransceiverLimitsLoader.cpp",
+    ],
+    headers = ["TransceiverLimits.h"],
+    deps = [
+        "fbsource//xplat/folly:cpp_attributes",
+        "//neteng/fboss/ngt/link:link_parameter_thresholds_json",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/json:dynamic",
+        ":model-cpp2-types",
+        "//fboss/qsfp_service/if:transceiver-cpp2-types",
+    ],
+)
+
+cpp_library(
     name = "CmdShowInterfaceTransceiver",
     srcs = ["CmdShowInterfaceTransceiver.cpp"],
     headers = [
@@ -25,11 +43,13 @@ cpp_library(
     deps = [
         "fbsource//third-party/fmt:fmt",
         "fbsource//xplat/folly:string",
+        "//fboss/cli/fboss2:cmd-global-options",
         "//fboss/qsfp_service/if:qsfp-cpp2-services",
         "//thrift/lib/cpp/util:enum_utils",
     ],
     exported_deps = [
         ":model-cpp2-types",
+        ":transceiver_limits",
         "//fboss/cli/fboss2:cmd-handler",
         "//fboss/cli/fboss2:fboss2-lib-core",
         "//fboss/qsfp_service/if:transceiver-cpp2-types",

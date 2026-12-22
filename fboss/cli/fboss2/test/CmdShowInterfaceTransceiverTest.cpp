@@ -3,8 +3,12 @@
 #include <gtest/gtest.h>
 
 #include <sstream>
+#include <string>
+
+#include <folly/json/dynamic.h>
 
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/CmdShowInterfaceTransceiver.h"
+#include "fboss/cli/fboss2/commands/show/interface/transceiver/TransceiverLimits.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/verbose/CmdShowInterfaceTransceiverVerbose.h"
 #include "fboss/cli/fboss2/test/CmdHandlerTestBase.h"
 
@@ -122,6 +126,57 @@ cli::TransceiverDetailEntry makeCmisEntry() {
   entry.tcvrState() = state;
   entry.tcvrStats() = stats;
   return entry;
+}
+
+std::string key(auto enumValue) {
+  return std::to_string(static_cast<int>(enumValue));
+}
+
+folly::dynamic thresholds(double rxPowerMinDbm) {
+  return folly::dynamic::object("rx_power_min_dbm", rxPowerMinDbm)(
+      "rx_power_max_dbm", 4.0);
+}
+
+// FR4_200G has a pluggable and an on-board entry, and MINIPHOTON_OBO modules
+// are on board.
+folly::dynamic linkParametersMap() {
+  return folly::dynamic::object(
+      "module_connections",
+      folly::dynamic::object(
+          key(TransceiverModuleIdentifier::MINIPHOTON_OBO), 2))(
+      "thresholds",
+      folly::dynamic::object(
+          key(MediaInterfaceCode::FR4_200G),
+          folly::dynamic::object("1", thresholds(-7.0))(
+              "2", thresholds(-8.0))));
+}
+
+TcvrState tcvrState(
+    MediaInterfaceCode media,
+    TransceiverModuleIdentifier identifier) {
+  TcvrState state;
+  state.moduleMediaInterface() = media;
+  state.identifier() = identifier;
+  return state;
+}
+
+cli::TransceiverLimits rxPowerLimits(double minDbm, double maxDbm) {
+  cli::TransceiverLimits limits;
+  limits.rxPowerMinDbm() = minDbm;
+  limits.rxPowerMaxDbm() = maxDbm;
+  return limits;
+}
+
+constexpr auto kRed = "\033[1;31m";
+constexpr auto kGreen = "\033[32m";
+constexpr auto kReset = "\033[0m";
+
+std::string red(const std::string& text) {
+  return kRed + text + kReset;
+}
+
+std::string green(const std::string& text) {
+  return kGreen + text + kReset;
 }
 
 } // namespace
@@ -319,6 +374,122 @@ TEST_F(CmdShowInterfaceTransceiverTestFixture, printEmpty) {
   std::stringstream ss;
   CmdShowInterfaceTransceiver::printModel({}, ss);
   EXPECT_EQ(ss.str(), "No transceivers found\n");
+}
+
+TEST(TransceiverLimitsTest, pluggableByDefault) {
+  const auto limits = selectTransceiverLimits(
+      linkParametersMap(),
+      tcvrState(
+          MediaInterfaceCode::FR4_200G, TransceiverModuleIdentifier::QSFP_DD));
+  EXPECT_EQ(limits, rxPowerLimits(-7.0, 4.0));
+}
+
+TEST(TransceiverLimitsTest, onBoardModule) {
+  const auto limits = selectTransceiverLimits(
+      linkParametersMap(),
+      tcvrState(
+          MediaInterfaceCode::FR4_200G,
+          TransceiverModuleIdentifier::MINIPHOTON_OBO));
+  EXPECT_EQ(limits, rxPowerLimits(-8.0, 4.0));
+}
+
+TEST(TransceiverLimitsTest, lowestConnectionWhenPluggableUnlisted) {
+  const folly::dynamic config = folly::dynamic::object(
+      "thresholds",
+      folly::dynamic::object(
+          key(MediaInterfaceCode::FR4_400G),
+          folly::dynamic::object("3", thresholds(-9.0))(
+              "2", thresholds(-8.0))));
+  const auto limits = selectTransceiverLimits(
+      config,
+      tcvrState(
+          MediaInterfaceCode::FR4_400G, TransceiverModuleIdentifier::QSFP_DD));
+  EXPECT_EQ(limits, rxPowerLimits(-8.0, 4.0));
+}
+
+TEST(TransceiverLimitsTest, unlistedMediaHasNoLimits) {
+  const auto limits = selectTransceiverLimits(
+      linkParametersMap(),
+      tcvrState(
+          MediaInterfaceCode::CR8_400G, TransceiverModuleIdentifier::QSFP_DD));
+  EXPECT_EQ(limits, std::nullopt);
+}
+
+TEST(TransceiverLimitsTest, unreadableConfigHasNoLimits) {
+  const auto limits = selectTransceiverLimits(
+      nullptr,
+      tcvrState(
+          MediaInterfaceCode::FR4_200G, TransceiverModuleIdentifier::QSFP_DD));
+  EXPECT_EQ(limits, std::nullopt);
+}
+
+TEST(TransceiverLimitsTest, compiledInThresholds) {
+  const auto lookup = loadTransceiverLimits();
+  EXPECT_NE(
+      lookup(tcvrState(
+          MediaInterfaceCode::FR4_200G, TransceiverModuleIdentifier::QSFP_DD)),
+      std::nullopt);
+}
+
+TEST_F(CmdShowInterfaceTransceiverTestFixture, createModelAddsLimits) {
+  const auto limits = rxPowerLimits(-7.0, 4.0);
+  auto model = CmdShowInterfaceTransceiver::createModel(
+      transceiverInfo_,
+      {"eth1/9/1"},
+      /*verbose=*/false,
+      [&](const TcvrState&) { return limits; });
+  ASSERT_EQ(model.entries()->size(), 1);
+  EXPECT_EQ(model.entries()->front().limits(), limits);
+}
+
+TEST_F(CmdShowInterfaceTransceiverTestFixture, printCmisColor) {
+  auto entry = makeCmisEntry();
+  // 0.61 mW is -2.1 dBm, below the minimum.
+  entry.limits() = rxPowerLimits(-2.0, 4.0);
+  entry.limits()->temperatureMaxC() = 75.0;
+  entry.tcvrState()->hostLaneSignals()->at(1).cmisLaneState() =
+      CmisLaneState::DEACTIVATED;
+  entry.tcvrState()->hostLaneSignals()->at(0).dataPathDeInit() = false;
+  entry.tcvrState()->hostLaneSignals()->at(1).dataPathDeInit() = true;
+  MediaLaneSettings mediaSettings;
+  mediaSettings.lane() = 0;
+  mediaSettings.txDisable() = true;
+  entry.tcvrState()->settings()->mediaLaneSettings() = {mediaSettings};
+  entry.tcvrState()->status()->cmisModuleState() = CmisModuleState::LOW_POWER;
+  entry.tcvrState()->status()->fwStatus()->fwFault() = 2;
+  entry.tcvrState()->eepromCsumValid() = false;
+  entry.tcvrState()->tunableLaserStatus()->wavelengthLockingStatus() =
+      LaserStatusBitMask::WAVELENGTH_UNLOCKED;
+  cli::ShowInterfaceTransceiverModel model;
+  model.entries() = {entry};
+
+  std::stringstream ss;
+  CmdShowInterfaceTransceiver::printModel(model, ss, /*color=*/true);
+
+  const auto output = ss.str();
+  for (const auto& line : std::vector<std::string>{
+           "    Tx LOS                 " + green("0") + "            " +
+               red("1") + "\n",
+           "    Datapath de-init       " + green("0") + "            " +
+               red("1") + "\n",
+           "    Lane state             " + green("ACTIVATED") + "    " +
+               red("DEACTIVATED") + "\n",
+           "    Tx Disable             " + red("1") + "\n",
+           "  Module State: " + red("LOW_POWER") + "\n",
+           "  Power Control: " + green("HIGH_POWER_OVERRIDE") + "\n",
+           "  Firmware fault: " + red("0x2") + "\n",
+           "  EEPROM Checksum: " + red("Invalid") + "\n",
+           "  Laser Wavelength Lock Status: " + red("WAVELENGTH_UNLOCKED") +
+               "\n",
+           "    Tx Pwr (mW)            0.64\n",
+           "    Rx Pwr (mW)            " + red("0.61") + "\n",
+           "    Temperature: " + green("53.79") + " C\n",
+           "    Supply Voltage: 3.24 V\n",
+           "    Tx Remote Fault        " + green("0") + "\n",
+           "    Rx Local Fault         " + red("1") + "\n",
+       }) {
+    EXPECT_NE(output.find(line), std::string::npos) << line;
+  }
 }
 
 } // namespace facebook::fboss

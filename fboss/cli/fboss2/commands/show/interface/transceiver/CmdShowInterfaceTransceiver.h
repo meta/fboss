@@ -6,6 +6,7 @@
 
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/interface/CmdShowInterface.h"
+#include "fboss/cli/fboss2/commands/show/interface/transceiver/TransceiverLimits.h"
 #include "fboss/cli/fboss2/commands/show/interface/transceiver/gen-cpp2/model_types.h"
 #include "fboss/cli/fboss2/utils/CmdUtils.h"
 #include "fboss/qsfp_service/if/gen-cpp2/transceiver_types.h"
@@ -37,18 +38,25 @@ class CmdShowInterfaceTransceiver : public CmdHandler<
       const utils::PortList& queriedIfs);
 
   // Builds the model from qsfp_service transceiver info: one entry per present
-  // transceiver, limited to the transceivers of the queried interfaces if any.
+  // transceiver, limited to the transceivers of the queried interfaces if any,
+  // each with the limits the lookup finds for it.
   static RetType createModel(
       const std::map<int, TransceiverInfo>& transceiverInfo,
       const std::vector<std::string>& queriedIfs,
-      bool verbose);
+      bool verbose,
+      const TransceiverLimitsLookup& limitsLookup = {});
 
   static RetType queryTransceivers(
       const HostInfo& hostInfo,
       const utils::PortList& queriedIfs,
       bool verbose);
 
+  // Colors only when --color is "yes" and out is a terminal.
   static void printModel(const RetType& model, std::ostream& out);
+
+  // With color, values outside their limits and raised alarm flags are red,
+  // and values within their limits are green.
+  static void printModel(const RetType& model, std::ostream& out, bool color);
 
   void printOutput(const RetType& model, std::ostream& out = std::cout);
 
