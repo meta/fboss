@@ -100,8 +100,10 @@ std::string FwUtilImpl::detectFlashromChip(
       return chip;
     }
   }
-  // If no chip is found, throw an exception or perform further actions
-  XLOG(ERR) << "No chip found";
+  XLOG(ERR) << "No supported chip found for " << fpd
+            << " (flashrom exit status " << exitStatus
+            << "). flashrom output:\n"
+            << standardOut;
   return "";
 }
 
@@ -162,6 +164,11 @@ void FwUtilImpl::setProgrammerAndChip(
   if (flashromConfig.chip().has_value()) {
     spiChip_[fpd] = *flashromConfig.chip();
     std::string chip = detectFlashromChip(flashromConfig, fpd);
+    if (chip.empty()) {
+      throw std::runtime_error(
+          "No supported flash chip detected for " + fpd +
+          " (expected one of: " + folly::join(", ", spiChip_[fpd]) + ")");
+    }
     flashromCmd.emplace_back("-c");
     flashromCmd.push_back(chip);
   }

@@ -293,11 +293,13 @@ TEST_F(FwUtilFlashromTest, SetProgrammerAndChipDetected) {
   std::string fpd = "test_fpd";
   std::vector<std::string> flashromCmd;
 
-  // Test method handles chip detection (will fail in test environment)
-  fwUtil.setProgrammerAndChip(flashromConfig, fpd, flashromCmd);
+  // Chip detection fails in the test environment
+  EXPECT_THROW(
+      fwUtil.setProgrammerAndChip(flashromConfig, fpd, flashromCmd),
+      std::runtime_error);
 
-  // Verify programmer arguments were added
-  ASSERT_GE(flashromCmd.size(), 2);
+  // Programmer arguments are added before detection
+  ASSERT_EQ(flashromCmd.size(), 2);
   EXPECT_EQ(flashromCmd[0], "-p");
   EXPECT_EQ(flashromCmd[1], "internal");
 }
