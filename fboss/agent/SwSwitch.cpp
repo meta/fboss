@@ -258,7 +258,6 @@ void updateTunnelVnis(
     std::shared_ptr<SwitchState>* state,
     const std::vector<VrfEntry>& toAdd,
     const std::vector<RouterID>& toDelete) {
-  constexpr int32_t kMaxVni = (1 << 24) - 1;
   std::shared_ptr<VxlanTunnel> tunnel;
   std::string matcher;
   for (const auto& [tunnelsMatcher, tunnels] :
@@ -290,7 +289,7 @@ void updateTunnelVnis(
     }
     auto vrf = *vrfEntry.vrfId();
     auto vni = *vrfEntry.vni();
-    if (vni <= 0 || vni > kMaxVni) {
+    if (!isValidVni(vni)) {
       throw FbossHwUpdateError(
           in, in, "VRF ", vrf, " VNI ", vni, " is out of range");
     }

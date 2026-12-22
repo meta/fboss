@@ -80,4 +80,19 @@ inline constexpr VrfId kDefaultVrf{0};
 inline constexpr VrfId kQuarantineVrfId{11};
 constexpr auto kSingleStageInbandPortId = 1;
 
+// FBOSS accepts nonzero VXLAN network identifiers (RFC 7348, section 5).
+inline constexpr int32_t kVniBits{24};
+inline constexpr int32_t kMinVni{1};
+inline constexpr int32_t kMaxVni{(1 << kVniBits) - 1};
+
+constexpr bool isValidVni(int64_t vni) noexcept {
+  return vni >= kMinVni && vni <= kMaxVni;
+}
+
+// The DC Controller uses the VRF ID as the VNI for quarantine and tenant
+// routes.
+constexpr bool isValidVxlanRouteVrfId(int64_t vrfId) noexcept {
+  return vrfId >= kQuarantineVrfId && isValidVni(vrfId);
+}
+
 } // namespace facebook::fboss
