@@ -197,6 +197,7 @@ and `hw_agent`, which programs the ASIC through the vendor SAI SDK.
 **Work Items:**
 
 - [ ] Add the platform to the Agent: the `PlatformType` entry, and ASIC support only if the ASIC is new
+  - No `XXXPlatformMapping.cpp` is needed: with the platform descriptor from M2, the Agent detects the platform and loads its generated platform mapping at runtime. See [Platform Descriptor](../developing/platform_mapping.md#platform-descriptor-config-driven-platform-detection).
 - [ ] Build the `sw_agent`, `hw_agent`, Agent HW test and SAI test binaries
 - [ ] Add `forwarding_stack/config_generation.json` with a `HW_TEST` entry
 - [ ] Generate `hw_test.conf` with `fboss2 config gen agent` and check it with `--verify`
@@ -211,8 +212,8 @@ and `hw_agent`, which programs the ASIC through the vendor SAI SDK.
 
 ## M5: QSFP bring-up {#m5-qsfp-bring-up}
 
-Add `qsfp_service` support for the platform, build a test setup that covers
-every port, and pass the T0 QSFP tests.
+Add `qsfp_service` support for the platform, build a test setup with the QSFP
+team approved topology, and pass the T0 QSFP tests.
 
 **Supporting pages:**
 
@@ -231,7 +232,7 @@ every port, and pass the T0 QSFP tests.
 
 - [ ] Add the BSP mapping and the per-platform `qsfp_service` support
 - [ ] Build QSFP Service and the QSFP HW test binaries
-- [ ] [Build a QSFP/Link test setup with 100% port coverage](../testing/qsfp_and_link_test_topology.md)
+- [ ] [Build a QSFP/Link test setup with the QSFP team approved topology](../testing/qsfp_and_link_test_topology.md)
 - [ ] [Write the QSFP HW test config](../developing/qsfp_test_config.md)
 - [ ] Pass the T0 QSFP tests
 - [ ] Onboard a new transceiver or PHY [optional: contact the FBOSS OSS and QSFP teams]
@@ -241,7 +242,7 @@ every port, and pass the T0 QSFP tests.
 - [ ] Generate BSP mapping JSON files and the corresponding C++ files
 - [ ] Add all necessary FBOSS QSFP C++ files
 - [ ] QSFP Service and QSFP HW test binaries can be built
-- [ ] The test setup uses Meta-recommended transceivers and covers 100% of ports
+- [ ] The test setup uses Meta-recommended transceivers and matches the QSFP team approved topology
 - [ ] The BSP mapping, QSFP code changes and QSFP test config are submitted to the FBOSS OSS repository
 - [ ] 100% Pass T0 QSFP tests
 
@@ -266,7 +267,7 @@ Add `led_service` support for the platform and pass the LED HW tests.
 
 ## M7: Link {#m7-link}
 
-Describe the cabling of your QSFP team recommended setup in a link topology
+Describe the cabling of your QSFP team approved topology in a link topology
 CSV, generate `link_test.conf`, and pass the T0 link tests with it. When the
 cabling changes, edit the CSV and regenerate.
 
@@ -280,7 +281,7 @@ cabling changes, edit the CSV and regenerate.
 **Work Items:**
 
 - [ ] Build the Link test binary
-- [ ] Add `forwarding_stack/link_topology/<name>.csv` for the QSFP team recommended setup
+- [ ] Add `forwarding_stack/link_topology/<name>.csv` for the QSFP team approved topology
 - [ ] Add a `LINK_TEST` entry to `config_generation.json` that references the CSV as `linkTopologyVariant`
 - [ ] Generate `link_test.conf` with `fboss2 config gen agent` and check it with `--verify`
 - [ ] Pass the T0 Link tests with the generated `link_test.conf`
