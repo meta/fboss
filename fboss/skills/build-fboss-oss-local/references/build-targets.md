@@ -67,7 +67,7 @@ Omitting `--cmake-target` entirely builds everything (the default target is
 Utility binaries include `wedge_qsfp_util`, `diag_shell_client`,
 `fboss_pai_diag_shell_client`, `sensor_service_client`, `sai_replayer-*`, and
 several Python zipapps such as `fboss-platform-mapping-gen` and
-`fboss-asic-config-gen`.
+`fboss-asic-config-v3-gen`.
 
 ## <a id="binary-naming"></a>Binary naming
 
