@@ -51,12 +51,11 @@ fboss/configs/platforms/<vendor>/<platform>/
 ├── asic_config/asic_config.json                  M3  → asic_config/generated/<variant>.yml
 └── forwarding_stack/
     ├── config_generation.json                    M4, M7, M8, M9
-    ├── link_topology/<variant>.csv               M7
+    ├── link_topology/<name>.csv                  M7
     └── generated/agent/<profile>.conf            ← fboss2 config gen agent
 ```
 
-Three tools produce the forwarding-stack configuration, and each change lands
-as its own pull request:
+Three tools produce the forwarding-stack configuration:
 
 | Step | You write | Tool | Output |
 |---|---|---|---|
@@ -143,17 +142,18 @@ platform on a supported ASIC needs no per-platform mapping code.
 
 **Outcomes:**
 
-- [ ] The CSV files and `platform_mapping/generated/` are submitted together to the FBOSS OSS repository (PR 1)
+- [ ] The CSV files and `platform_mapping/generated/` are submitted together to the FBOSS OSS repository
 - [ ] Re-running the generator produces no changes
 - [ ] SI settings are updated to tuned values that meet signal integrity expectations
 
 ## M3: ASIC config {#m3-asic-config}
 
 Write one `asic_config.json` for the platform. It names the ASIC family
-defaults to start from, the platform overrides, and one variant per Agent
-profile (for example `hw_test`, `benchmark` and `default`). `asic_config_v3`
-generates one ASIC configuration file per variant, and `fboss2 config gen agent`
-embeds the matching file into each Agent configuration.
+defaults to start from, the platform overrides, and the variants the Agent
+profiles use (typically `default`, `hw_test` and `benchmark`; link tests reuse
+`hw_test`). `asic_config_v3` generates one ASIC configuration file per
+variant, and `fboss2 config gen agent` embeds the matching file into each
+Agent configuration.
 
 **Supporting pages:**
 
@@ -166,21 +166,21 @@ embeds the matching file into each Agent configuration.
 
 **Work Items:**
 
-- [ ] Add `asic_config/asic_config.json` with a variant for each Agent profile the platform needs
+- [ ] Add `asic_config/asic_config.json` with the variants the Agent profiles use (typically `default`, `hw_test` and `benchmark`; link tests reuse `hw_test`)
 - [ ] Generate the ASIC configuration
 - [ ] Onboard a new NPU [optional: only if the ASIC family is not supported yet; contact the FBOSS OSS and Agent teams]
 
 **Outcomes:**
 
-- [ ] `asic_config.json` and `asic_config/generated/` are submitted together to the FBOSS OSS repository (PR 2)
+- [ ] `asic_config.json` and `asic_config/generated/` are submitted together to the FBOSS OSS repository
 - [ ] Re-running the generator produces no changes
 
 ## M4: Agent bring-up {#m4-agent-bring-up}
 
 Add the Agent support for the platform, generate `hw_test.conf`, and pass the
-T0 Agent HW and SAI tests with it. FBOSS Agent runs as two services:
-`sw_agent`, the control plane, and `hw_agent`, which programs the ASIC through
-the vendor SAI SDK.
+T0 Agent HW and SAI tests with it. Bring up FBOSS Agent in split-agent mode,
+the recommended mode, which runs two services: `sw_agent`, the control plane,
+and `hw_agent`, which programs the ASIC through the vendor SAI SDK.
 
 **Supporting pages:**
 
@@ -200,12 +200,12 @@ the vendor SAI SDK.
 - [ ] Build the `sw_agent`, `hw_agent`, Agent HW test and SAI test binaries
 - [ ] Add `forwarding_stack/config_generation.json` with a `HW_TEST` entry
 - [ ] Generate `hw_test.conf` with `fboss2 config gen agent` and check it with `--verify`
-- [ ] Run the T0 Agent HW tests and T0 SAI tests with the generated `hw_test.conf`
+- [ ] Pass the T0 Agent HW tests and T0 SAI tests with the generated `hw_test.conf`
 
 **Outcomes:**
 
 - [ ] `sw_agent`, `hw_agent`, Agent HW test and SAI test binaries can be built, with `hw_agent` and the test binaries linking to the appropriate vendor SDK
-- [ ] `config_generation.json` and `generated/agent/hw_test.conf` are submitted to the FBOSS OSS repository (PR 3)
+- [ ] `config_generation.json` and `generated/agent/hw_test.conf` are submitted to the FBOSS OSS repository
 - [ ] 100% Pass T0 Agent HW tests (include multi-switch binary)
 - [ ] 100% Pass T0 SAI tests
 
@@ -233,10 +233,13 @@ every port, and pass the T0 QSFP tests.
 - [ ] Build QSFP Service and the QSFP HW test binaries
 - [ ] [Build a QSFP/Link test setup with 100% port coverage](../testing/qsfp_and_link_test_topology.md)
 - [ ] [Write the QSFP HW test config](../developing/qsfp_test_config.md)
+- [ ] Pass the T0 QSFP tests
 - [ ] Onboard a new transceiver or PHY [optional: contact the FBOSS OSS and QSFP teams]
 
 **Outcomes:**
 
+- [ ] Generate BSP mapping JSON files and the corresponding C++ files
+- [ ] Add all necessary FBOSS QSFP C++ files
 - [ ] QSFP Service and QSFP HW test binaries can be built
 - [ ] The test setup uses Meta-recommended transceivers and covers 100% of ports
 - [ ] The BSP mapping, QSFP code changes and QSFP test config are submitted to the FBOSS OSS repository
@@ -253,18 +256,19 @@ Add `led_service` support for the platform and pass the LED HW tests.
 **Work Items:**
 
 - [ ] Add the per-platform `led_service` support
-- [ ] Run the LED HW tests
+- [ ] Pass the LED HW tests
 
 **Outcomes:**
 
+- [ ] Add all necessary FBOSS LED C++ files
 - [ ] The LED code changes are submitted to the FBOSS OSS repository
 - [ ] 100% Pass LED HW tests
 
 ## M7: Link {#m7-link}
 
-Describe the cabling of your 100% port coverage setup in a link topology CSV,
-generate `link_test.conf`, and pass the T0 link tests with it. When the cabling
-changes, edit the CSV and regenerate.
+Describe the cabling of your QSFP team recommended setup in a link topology
+CSV, generate `link_test.conf`, and pass the T0 link tests with it. When the
+cabling changes, edit the CSV and regenerate.
 
 **Supporting pages:**
 
@@ -276,10 +280,10 @@ changes, edit the CSV and regenerate.
 **Work Items:**
 
 - [ ] Build the Link test binary
-- [ ] Add `forwarding_stack/link_topology/<variant>.csv` for the 100% port coverage setup
-- [ ] Add a `LINK_TEST` entry to `config_generation.json`
+- [ ] Add `forwarding_stack/link_topology/<name>.csv` for the QSFP team recommended setup
+- [ ] Add a `LINK_TEST` entry to `config_generation.json` that references the CSV as `linkTopologyVariant`
 - [ ] Generate `link_test.conf` with `fboss2 config gen agent` and check it with `--verify`
-- [ ] Run the T0 link tests with the generated `link_test.conf`
+- [ ] Pass the T0 Link tests with the generated `link_test.conf`
 
 **Outcomes:**
 
