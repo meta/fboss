@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 #include <fb303/ThreadCachedServiceData.h>
+#include <fmt/format.h>
 #include <folly/ScopeGuard.h>
 #include <folly/String.h>
 #include <folly/Synchronized.h>
@@ -21,13 +22,18 @@
 #include <thread>
 #include <vector>
 
+#include "fboss/agent/AddressUtil.h"
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwitchStats.h"
 #include "fboss/agent/ThriftHandler.h"
 #include "fboss/agent/rib/RoutingInformationBase.h"
+#include "fboss/agent/state/RouteNextHop.h"
+#include "fboss/agent/state/RouteNextHopEntry.h"
 #include "fboss/agent/state/SwitchState.h"
 #include "fboss/agent/test/AgentHwTest.h"
+#include "fboss/agent/test/EcmpSetupHelper.h"
 
 DEFINE_int32(
     concurrency_test_duration,
@@ -47,6 +53,8 @@ constexpr int kMaxConsecutiveMisses = 3;
 constexpr int kSettleIntervals = 3;
 constexpr auto kProbeTimeout = std::chrono::seconds(60);
 constexpr auto kStepTimeout = std::chrono::seconds(120);
+constexpr int kEcmpWidth = 4;
+constexpr int kNumRoutes = 64;
 
 std::chrono::milliseconds sampleInterval() {
   // Matches the SwSwitch heartbeat watchdog check interval
@@ -71,7 +79,59 @@ class AgentConcurrencyTest : public AgentHwTest {
   std::vector<ConcurrencyWorker> makeWorkers() {
     std::vector<ConcurrencyWorker> workers;
     workers.push_back(makeConfigReloadWorker());
+    workers.push_back(makeRouteWorker());
     return workers;
+  }
+
+  utility::EcmpSetupAnyNPorts6& ecmpHelper() {
+    if (!ecmpHelper_) {
+      ecmpHelper_ =
+          std::make_unique<utility::EcmpSetupAnyNPorts6>(getProgrammedState());
+    }
+    return *ecmpHelper_;
+  }
+
+  ConcurrencyWorker makeRouteWorker() {
+    std::vector<NextHop> hops;
+    hops.reserve(kEcmpWidth);
+    for (int i = 0; i < kEcmpWidth; ++i) {
+      hops.emplace_back(UnresolvedNextHop(
+          folly::IPAddress(ecmpHelper().nhop(i).ip), ECMP_WEIGHT));
+    }
+    const RouteNextHopSet nhops(hops.begin(), hops.end());
+    auto routes = std::make_shared<std::vector<UnicastRoute>>();
+    auto prefixes = std::make_shared<std::vector<IpPrefix>>();
+    for (int i = 0; i < kNumRoutes; ++i) {
+      IpPrefix prefix;
+      prefix.ip() = facebook::network::toBinaryAddress(
+          folly::IPAddressV6(fmt::format("2401:db00:e112:{:x}::", i)));
+      prefix.prefixLength() = 64;
+      UnicastRoute route;
+      route.dest() = prefix;
+      route.nextHops() = util::fromRouteNextHopSet(nhops);
+      routes->push_back(std::move(route));
+      prefixes->push_back(std::move(prefix));
+    }
+    auto apply = [this, routes, prefixes](bool add) {
+      ThriftHandler handler(getSw());
+      if (add) {
+        handler.addUnicastRoutes(
+            static_cast<int16_t>(ClientID::BGPD),
+            std::make_unique<std::vector<UnicastRoute>>(*routes));
+      } else {
+        handler.deleteUnicastRoutes(
+            static_cast<int16_t>(ClientID::BGPD),
+            std::make_unique<std::vector<IpPrefix>>(*prefixes));
+      }
+    };
+    auto setup = [this]() {
+      applyNewState(
+          [this](const std::shared_ptr<SwitchState>& in) {
+            return ecmpHelper().resolveNextHops(in, kEcmpWidth);
+          },
+          "concurrency test resolve next hops");
+    };
+    return makeToggleWorker("routes", apply, setup);
   }
 
   ConcurrencyWorker makeToggleWorker(
@@ -332,6 +392,15 @@ class AgentConcurrencyTest : public AgentHwTest {
   std::condition_variable configTurnCv_;
   uint64_t nextConfigTicket_{0};
   uint64_t servedConfigTicket_{0};
+  std::unique_ptr<utility::EcmpSetupAnyNPorts6> ecmpHelper_;
+};
+
+class AgentConcurrencyErmTest : public AgentConcurrencyTest {
+ protected:
+  void setCmdLineFlagOverrides() const override {
+    AgentConcurrencyTest::setCmdLineFlagOverrides();
+    FLAGS_enable_ecmp_resource_manager = true;
+  }
 };
 
 TEST_F(AgentConcurrencyTest, idle) {
@@ -339,6 +408,11 @@ TEST_F(AgentConcurrencyTest, idle) {
 }
 
 TEST_F(AgentConcurrencyTest, allWorkers) {
+  verifyAcrossWarmBoots(
+      []() {}, [this]() { runConcurrencyTest(selectedWorkers()); });
+}
+
+TEST_F(AgentConcurrencyErmTest, allWorkers) {
   verifyAcrossWarmBoots(
       []() {}, [this]() { runConcurrencyTest(selectedWorkers()); });
 }
