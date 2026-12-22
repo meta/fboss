@@ -23,6 +23,7 @@
 #include "fboss/agent/test/ResourceLibUtil.h"
 #include "fboss/agent/test/TestEnsembleIf.h"
 #include "fboss/agent/test/TestUtils.h"
+#include "fboss/agent/test/utils/AclTestUtils.h"
 #include "fboss/agent/test/utils/AgentTestAddressConstants.h"
 #include "fboss/agent/test/utils/AqmTestUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
@@ -746,9 +747,40 @@ class AgentAqmTest : public AgentHwTest {
         std::move(verifyWredDroppedPacketCount));
   }
 
+  /*
+   * Packets egressing the loopback port come back in and are bridged to the
+   * same port. On G200/G202X they are queued on the egress VOQ before the
+   * same-interface drop, so they add ECN marks but no out packets. Drop
+   * them at ingress. Matches on source port since GR2 strips DST_MAC from
+   * IPv6 ingress ACL keys.
+   */
+  static void addDropLoopedBackPacketsAcl(
+      cfg::SwitchConfig& config,
+      const PortID& egressPort) {
+    cfg::AclEntry acl;
+    acl.name() = "aqm-drop-looped-back-pkts";
+    acl.actionType() = cfg::AclActionType::DENY;
+    acl.etherType() = cfg::EtherType::IPv6;
+    acl.srcPort() = egressPort;
+    utility::addAcl(&config, acl, cfg::AclStage::INGRESS);
+  }
+
   void runEcnThresholdTest() {
     constexpr auto kMarkedPackets{50};
-    constexpr auto kThresholdBytes{utility::kQueueConfigAqmsEcnThresholdMinMax};
+    int thresholdBytes{utility::kQueueConfigAqmsEcnThresholdMinMax};
+    auto asic = checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+    const bool dropLoopedBackPkts =
+        asic->getAsicType() == cfg::AsicType::ASIC_TYPE_YUBA ||
+        asic->getAsicType() == cfg::AsicType::ASIC_TYPE_G202X;
+    if (dropLoopedBackPkts) {
+      /*
+       * From SDK 25.5, G200/G202X start marking up to ~32 buffers past the
+       * configured threshold and count marks in steps of 32 packets. Assume
+       * marking starts 64 buffers later so the queue builds deep enough for
+       * kMarkedPackets.
+       */
+      thresholdBytes += 64 * asic->getPacketBufferUnitSize();
+    }
     /*
      * Broadcom platforms does ECN marking at the egress and not in
      * MMU. ECN mark/no-mark decision is refreshed periodically, like
@@ -772,10 +804,13 @@ class AgentAqmTest : public AgentHwTest {
           maxQueueShaperKbps,
           utility::kQueueConfigBurstSizeMinKb,
           utility::kQueueConfigBurstSizeMaxKb);
+      if (dropLoopedBackPkts) {
+        addDropLoopedBackPacketsAcl(config, masterLogicalInterfacePortIds()[0]);
+      }
     };
     validateAqmThresholds(
         kECT0,
-        kThresholdBytes,
+        thresholdBytes,
         kMarkedPackets,
         AqmThresholdsConfig{.enableEcn = true},
         verifyEcnMarkedPacketCount,
