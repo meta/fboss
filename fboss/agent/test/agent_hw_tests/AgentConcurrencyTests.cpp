@@ -109,7 +109,54 @@ class AgentConcurrencyTest : public AgentHwTest {
                 ->getPortType() == cfg::PortType::INTERFACE_PORT) {
       workers.push_back(makeDrainWorker(*drainPort));
     }
+    if (auto prbsPort = nonEcmpPort(3)) {
+      // TH6 (SDK 6.5.37) rejects polynomials below 31 on PAM4 ports. Leaba is
+      // verified with PRBS9 in PHY loopback.
+      const auto polynomial = isLeabaKodiak() ? prbs::PrbsPolynomial::PRBS9
+                                              : prbs::PrbsPolynomial::PRBS31;
+      auto supported = getSw()->getPortPrbsPolynomials(*prbsPort);
+      if (std::find(supported.begin(), supported.end(), polynomial) !=
+          supported.end()) {
+        workers.push_back(makePrbsWorker(*prbsPort, polynomial));
+      }
+    }
     return workers;
+  }
+
+  bool isLeabaKodiak() const {
+    const auto asicType =
+        hwAsicForSwitch(getCurrentSwitchIdForTesting())->getAsicType();
+    return asicType == cfg::AsicType::ASIC_TYPE_YUBA ||
+        asicType == cfg::AsicType::ASIC_TYPE_G202X;
+  }
+
+  ConcurrencyWorker makePrbsWorker(
+      PortID portId,
+      prbs::PrbsPolynomial polynomial) {
+    auto apply = [this, portId, polynomial](bool enable) {
+      ThriftHandler(getSw()).setPortPrbs(
+          portId,
+          phy::PortComponent::ASIC,
+          enable,
+          static_cast<int32_t>(polynomial));
+    };
+    // Leaba Yuba/G202x reject PRBS config unless the port is in PHY loopback.
+    if (!isLeabaKodiak()) {
+      return makeToggleWorker("prbs", apply);
+    }
+    auto originalLoopback = std::make_shared<cfg::PortLoopbackMode>();
+    auto setup = [this, portId, originalLoopback]() {
+      editPortConfig(portId, [&](cfg::Port& port) {
+        *originalLoopback = *port.loopbackMode();
+        port.loopbackMode() = cfg::PortLoopbackMode::PHY;
+      });
+    };
+    auto teardown = [this, portId, originalLoopback]() {
+      editPortConfig(portId, [&](cfg::Port& port) {
+        port.loopbackMode() = *originalLoopback;
+      });
+    };
+    return makeToggleWorker("prbs", apply, setup, teardown);
   }
 
   ConcurrencyWorker makeDrainWorker(PortID portId) {
