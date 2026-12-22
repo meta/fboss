@@ -101,22 +101,26 @@ Changing platform inputs doesn't require rebuilding `fboss2`. Build the latest
      fboss
    ```
 
-3. Put the binary on your `PATH` and run it from the repository root:
+3. Put the binary on your `PATH` and go to the repository root:
 
    ```bash
    export PATH=/var/FBOSS/tmp_bld_dir/build/fboss:$PATH
    cd /var/FBOSS/fboss
-   fboss2 config gen agent --fboss-root fboss --platform wedge800bact
+   ```
+
+4. Generate and verify a platform's configurations, with `FBOSS_DIR_PATH` set
+   to `fboss` (the checkout's `fboss/` directory, relative to the repository
+   root):
+
+   ```bash file=./static/code_snips/gen_agent_config_oss.sh
    ```
 
 ### Internal (Meta)
 
-From an fbsource checkout:
+From an internal checkout, where `FBOSS_DIR_PATH` is the path to its `fboss/`
+directory:
 
-```bash
-cd ~/fbsource/fbcode
-buck2 run fbcode//fboss/cli/fboss2:fboss2 -- \
-  config gen agent --fboss-root ~/fbsource/fbcode/fboss --platform wedge800bact
+```bash file=./static/code_snips/gen_agent_config_internal.sh
 ```
 
 The rest of this section's examples use `fboss2 config gen agent ...`. With
@@ -154,3 +158,7 @@ A pull request with stale generated configurations fails this check.
 
 See the [command-line reference](./agent.md#cli-reference) for every option,
 including the single-profile mode used while developing.
+
+For step-by-step recipes for the most common changes after bring-up (platform
+mapping variants, ASIC features, command-line arguments and link topologies),
+see [Common Changes](./common_changes.md).

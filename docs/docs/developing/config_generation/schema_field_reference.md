@@ -208,5 +208,5 @@ feature whose `asicTypes.included` list contains a similar ASIC, and add the
 new type where the feature applies. For example, to enable
 `sai_user_defined_trap` for a new ASIC, add its `ASIC_TYPE_*` name to that
 feature's `asicTypes.included` list. Then regenerate every affected platform
-(`fboss2 config gen agent --fboss-root fboss` without `--platform`) and commit
+(`fboss2 config gen agent --fboss-root FBOSS_DIR_PATH` without `--platform`) and commit
 the changed outputs with the edit.

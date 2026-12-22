@@ -130,10 +130,10 @@ must agree on ASIC type and number of switch ASICs.
 ## CLI reference
 
 ```shell
-fboss2 config gen agent --fboss-root fboss [options]
+fboss2 config gen agent --fboss-root FBOSS_DIR_PATH [options]
 ```
 
-Run commands from the root of the FBOSS repository. See
+`FBOSS_DIR_PATH` is the path to the `fboss/` directory of your checkout. See
 [Running fboss2](./overview.md#running-fboss2) for how to build `fboss2`, or
 how to run it with Buck at Meta.
 
@@ -169,7 +169,7 @@ Use single-profile mode to iterate before changing the manifest, for example
 to try an ASIC config file that isn't checked in yet:
 
 ```shell
-fboss2 config gen agent --fboss-root fboss --platform wedge800bact \
+fboss2 config gen agent --fboss-root FBOSS_DIR_PATH --platform wedge800bact \
   --profile hw_test --asic-config-file /tmp/hw_test.yml --asic-config-type yaml \
   --output-dir /tmp/wedge800bact-hw-test
 ```

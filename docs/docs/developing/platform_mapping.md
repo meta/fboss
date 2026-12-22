@@ -1,5 +1,8 @@
 # Platform Mapping Config Generation
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
 ## Introduction
 This document gives an overview of the vendor-provided configuration files needed to run FBOSS binaries on new platforms. The platform mapping generator turns these files into a "Platform Mapping" JSON (used by `wedge_agent` and `qsfp_service`) and a platform descriptor. The Platform Mapping JSON encompasses all lane mappings for connections between NPUs, external phys, and transceivers. It is used for programming the ports with the appropriate settings and includes all system ports with their possible speeds, lane configurations, and signal integrity settings.
 
@@ -88,6 +91,7 @@ The CSV has a single data row with the following columns:
 | **Product_Name_Prefixes** | One or more product/model name prefixes (from FRUID) used to detect this platform. Separate multiple values with the list delimiter. | e.g. `Wedge800BACT` |
 | **Mode_Names** | One or more `--mode` flag values that map to this platform. | e.g. `wedge800bact` |
 | **Asic_Type** | The `AsicType` enum name. The SAI backend (BCM vs Tajo) is derived from this. | [enum names](https://github.com/meta/fboss/blob/main/fboss/agent/switch_config.thrift) |
+| **Variant_Attributes** | Optional. For a platform mapping variant: boolean Agent flags that select this variant at runtime. The Agent uses this descriptor only when every listed flag has the listed value; otherwise it uses the base platform's descriptor, which leaves this column empty. | `flag=value` pairs separated by `;`, e.g. `test_fixture=true` |
 
 ### CSV Column Definitions
 
@@ -202,13 +206,28 @@ sudo dnf install python3
 ```
 
 #### Instructions
-Platform mapping config generation is done via running the helper script below from the root of the FBOSS repository.
 
-```shell
-$ ./fboss/lib/platform_mapping_v2/run-helper.sh --platform-name XXX
+Run the generator from the root of the FBOSS repository, with `PLATFORM_NAME`
+set to the platform or variant name. External (OSS) checkouts use the helper
+script; internal (Meta) checkouts run the same generator with Buck, where
+`FBOSS_DIR_PATH` is the path to the checkout's `fboss/` directory.
+
+<Tabs groupId="fboss-checkout">
+<TabItem value="oss" label="External (OSS)">
+
+```bash file=./static/code_snips/gen_platform_mapping_oss.sh
 ```
 
-Below are the command line arguments that are relevant to this script.
+</TabItem>
+<TabItem value="internal" label="Internal (Meta)">
+
+```bash file=./static/code_snips/gen_platform_mapping_internal.sh
+```
+
+</TabItem>
+</Tabs>
+
+Both commands take these arguments:
 
 | Argument                    | Description                                          |
 |------------------------------------|-------------------------------------------------------------|
@@ -218,8 +237,7 @@ Below are the command line arguments that are relevant to this script.
 | --output-dir  | Optional common directory for generated platform mappings. When omitted, output is written beside the inputs under `platform_mapping/generated/`. |
 | --multi-npu  | Generates multi-NPU platform mapping config (default: `False`).   |
 
-
-To use this command, place base platform inputs under
+Both commands read the same inputs. Place base platform inputs under
 `<system_vendor>/<platform>/platform_mapping/`. Place variant-specific
 overrides under
 `<system_vendor>/<platform>/variants/<variant>/platform_mapping/`; omitted
@@ -298,5 +316,5 @@ When you add a platform or variant, add its name to:
 
 Commit the generated files together with the inputs and the `gen.py` change.
 
-### Updating FBOSS Code to Use New Platform Mapping
-Please refer to [New Platform Support](./new_platform_support.md) for instructions on how to incorporate this new Platform Mapping file within the FBOSS codebase.
+### Next steps
+With a platform descriptor, the Agent loads the generated platform mapping at runtime, so no per-platform platform mapping C++ code is needed. Continue with [M3: ASIC config](../onboarding/platform_onboarding.md#m3-asic-config) and [M4: Agent bring-up](../onboarding/platform_onboarding.md#m4-agent-bring-up) of the platform onboarding guide.

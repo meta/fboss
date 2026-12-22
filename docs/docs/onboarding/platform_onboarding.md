@@ -354,4 +354,6 @@ recabled test setups, new test variants. Make each change in the inputs, rerun
 the generator, and commit inputs and outputs together. Pull requests run the
 **Verify Generated Agent Configs** check, which fails if a generated Agent
 configuration is missing or out of date. See
-[Generate and verify](../developing/config_generation/overview.md#generate-and-verify).
+[Generate and verify](../developing/config_generation/overview.md#generate-and-verify),
+and [Common Changes](../developing/config_generation/common_changes.md) for
+recipes for the most common changes.

@@ -4,6 +4,9 @@ sidebar_position: 1
 
 # Overview
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
 The `asic_config_v3` tool, located at `fboss/lib/asic_config_v3/`, reads inputs
 from `fboss/configs/` and generates the per-platform ASIC configuration that a
 switch ASIC needs at SDK and SAI initialization time. It is the data-driven
@@ -129,11 +132,24 @@ generated output.
 
 ### Running the generator
 
-Run the helper script from the root of the repository:
+Run the generator from the root of the repository. External (OSS) checkouts
+use the helper script; internal (Meta) checkouts run the same generator with
+Buck, where `FBOSS_DIR_PATH` is the path to the checkout's `fboss/` directory.
 
-```shell
-./fboss/lib/asic_config_v3/run-helper.sh
+<Tabs groupId="fboss-checkout">
+<TabItem value="oss" label="External (OSS)">
+
+```bash file=./static/code_snips/gen_asic_config_oss.sh
 ```
+
+</TabItem>
+<TabItem value="internal" label="Internal (Meta)">
+
+```bash file=./static/code_snips/gen_asic_config_internal.sh
+```
+
+</TabItem>
+</Tabs>
 
 Output files are written beside each platform input under
 `fboss/configs/platforms/<system_vendor>/<platform>/asic_config/generated/`,
@@ -144,8 +160,8 @@ has both shared and per-NPU payloads, the shared payload is named
 `<variant>_common.<extension>`. NPU indices are contiguous and start at zero.
 The file extension is determined by the family, `.yml` for XGS and `.json`
 for DNX, matching the output formats in the family table at the top of this
-[page](#overview). To generate a single platform, pass the `--platform <name>`
-argument.
+[page](#overview). `--platform PLATFORM_NAME` generates a single platform;
+without it, both commands generate every platform.
 
 ### Verifying generated output
 
@@ -160,6 +176,22 @@ configurations.
   output is also compared semantically with the synced reference at
   `fboss/configs/platforms/<system_vendor>/<platform>/asic_config/synced/<variant>.<ext>`,
   or under `synced/facebook/` for internal platforms.
+
+### What uses this output
+
+[`fboss2 config gen agent`](../config_generation/overview.md) embeds a
+generated ASIC config in each Agent configuration it builds. Each entry in a
+platform's `config_generation.json` selects a variant with
+`asicConfigVariant`, which defaults to the lowercase profile name (`default`,
+`hw_test`, `benchmark` or `link_test`), and reads
+`asic_config/generated/<variant>.<extension>`. Name the variants after the
+Agent profiles that use them, or set `asicConfigVariant` explicitly. See
+[How inputs are resolved](../config_generation/agent.md#how-inputs-are-resolved),
+and [Common Changes](../config_generation/common_changes.md) for adding a
+variant end to end.
+
+After changing `asic_config.json`, regenerate both the ASIC config and the
+Agent configurations, and commit them together.
 
 ## Configuration details
 
