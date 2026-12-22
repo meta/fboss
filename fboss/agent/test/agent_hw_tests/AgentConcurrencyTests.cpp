@@ -1,7 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 #include <fb303/ThreadCachedServiceData.h>
+#include <folly/ScopeGuard.h>
 #include <folly/String.h>
+#include <folly/Synchronized.h>
 #include <folly/logging/xlog.h>
 #include <gflags/gflags.h>
 
@@ -9,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -21,6 +24,7 @@
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/SwSwitch.h"
 #include "fboss/agent/SwitchStats.h"
+#include "fboss/agent/ThriftHandler.h"
 #include "fboss/agent/rib/RoutingInformationBase.h"
 #include "fboss/agent/state/SwitchState.h"
 #include "fboss/agent/test/AgentHwTest.h"
@@ -65,7 +69,92 @@ class AgentConcurrencyTest : public AgentHwTest {
   }
 
   std::vector<ConcurrencyWorker> makeWorkers() {
-    return {};
+    std::vector<ConcurrencyWorker> workers;
+    workers.push_back(makeConfigReloadWorker());
+    return workers;
+  }
+
+  ConcurrencyWorker makeToggleWorker(
+      std::string name,
+      std::function<void(bool)> apply,
+      std::function<void()> setup = {},
+      std::function<void()> teardown = {}) {
+    auto on = std::make_shared<bool>(false);
+    auto step = [apply, on]() {
+      *on = !*on;
+      apply(*on);
+    };
+    auto toggleTeardown =
+        [apply = std::move(apply), on, teardown = std::move(teardown)]() {
+          if (*on) {
+            apply(false);
+            *on = false;
+          }
+          if (teardown) {
+            teardown();
+          }
+        };
+    return ConcurrencyWorker{
+        std::move(name),
+        std::move(step),
+        std::move(setup),
+        std::move(toggleTeardown)};
+  }
+
+  void editPortConfig(
+      PortID portId,
+      const std::function<void(cfg::Port&)>& edit) {
+    reloadSharedConfig([&](cfg::SwitchConfig& config) {
+      for (auto& port : *config.ports()) {
+        if (PortID(*port.logicalID()) == portId) {
+          edit(port);
+        }
+      }
+    });
+  }
+
+  void reloadSharedConfig(const std::function<void(cfg::SwitchConfig&)>& edit) {
+    // FIFO turns so a config writer looping back to back cannot starve others
+    std::unique_lock<std::mutex> turn(configTurnMutex_);
+    auto ticket = nextConfigTicket_++;
+    configTurnCv_.wait(turn, [&]() { return servedConfigTicket_ == ticket; });
+    turn.unlock();
+    SCOPE_EXIT {
+      {
+        std::lock_guard<std::mutex> g(configTurnMutex_);
+        ++servedConfigTicket_;
+      }
+      configTurnCv_.notify_all();
+    };
+    auto config = sharedConfig_.lock();
+    edit(*config);
+    getAgentEnsemble()->applyNewConfig(*config, false);
+    ThriftHandler(getSw()).reloadConfig();
+  }
+
+  ConcurrencyWorker makeConfigReloadWorker() {
+    auto portId = masterLogicalInterfaceOrHyperPortIds()[0];
+    auto original = std::make_shared<std::optional<std::string>>();
+    auto setup = [this, portId, original]() {
+      auto config = sharedConfig_.lock();
+      for (const auto& port : *config->ports()) {
+        if (PortID(*port.logicalID()) == portId) {
+          *original = port.description().to_optional();
+        }
+      }
+    };
+    auto apply = [this, portId, original](bool on) {
+      editPortConfig(portId, [&](cfg::Port& port) {
+        if (on) {
+          port.description() = "concurrency_test";
+        } else if (*original) {
+          port.description() = **original;
+        } else {
+          port.description().reset();
+        }
+      });
+    };
+    return makeToggleWorker("config_reload", apply, setup);
   }
 
   std::vector<ConcurrencyWorker> selectedWorkers() {
@@ -91,6 +180,7 @@ class AgentConcurrencyTest : public AgentHwTest {
   void runConcurrencyTest(std::vector<ConcurrencyWorker> workers) {
     XLOG(INFO) << "Concurrency test running " << workers.size()
                << " workers for " << FLAGS_concurrency_test_duration << "s";
+    *sharedConfig_.lock() = getAgentEnsemble()->getCurrentConfig();
     for (auto& worker : workers) {
       XLOG(INFO) << "Concurrency worker: " << worker.name;
       if (worker.setup) {
@@ -237,10 +327,20 @@ class AgentConcurrencyTest : public AgentHwTest {
   std::mutex monitorMutex_;
   std::condition_variable monitorCv_;
   bool stopMonitor_{false};
+  folly::Synchronized<cfg::SwitchConfig, std::mutex> sharedConfig_;
+  std::mutex configTurnMutex_;
+  std::condition_variable configTurnCv_;
+  uint64_t nextConfigTicket_{0};
+  uint64_t servedConfigTicket_{0};
 };
 
 TEST_F(AgentConcurrencyTest, idle) {
   verifyAcrossWarmBoots([]() {}, [this]() { runConcurrencyTest({}); });
+}
+
+TEST_F(AgentConcurrencyTest, allWorkers) {
+  verifyAcrossWarmBoots(
+      []() {}, [this]() { runConcurrencyTest(selectedWorkers()); });
 }
 
 } // namespace facebook::fboss
