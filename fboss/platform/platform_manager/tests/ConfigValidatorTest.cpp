@@ -1063,8 +1063,8 @@ TEST(ConfigValidatorTest, LedCtrlBlockConfig) {
   EXPECT_FALSE(validator.isValidLedCtrlBlockConfig(config));
   config.lanesPerPort() = 8;
 
-  // Test case: lanesPerPort > 8
-  config.lanesPerPort() = 9;
+  // Test case: lanesPerPort > 32
+  config.lanesPerPort() = 33;
   EXPECT_FALSE(validator.isValidLedCtrlBlockConfig(config));
   config.lanesPerPort() = 8;
 
