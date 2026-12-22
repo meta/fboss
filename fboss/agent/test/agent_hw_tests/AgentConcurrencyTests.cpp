@@ -18,6 +18,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -82,7 +83,57 @@ class AgentConcurrencyTest : public AgentHwTest {
     workers.push_back(makeConfigReloadWorker());
     workers.push_back(makeRouteWorker());
     workers.push_back(makeThriftReadWorker());
+    workers.push_back(makeLinkFlapWorker());
     return workers;
+  }
+
+  std::vector<PortID> ecmpPorts() {
+    std::vector<PortID> ports;
+    ports.reserve(kEcmpWidth);
+    for (int i = 0; i < kEcmpWidth; ++i) {
+      ports.push_back(ecmpHelper().ecmpPortDescriptorAt(i).phyPortID());
+    }
+    return ports;
+  }
+
+  // Through the shared config, so config_reload does not revert it.
+  void setLoopbackMode(PortID portId, cfg::PortLoopbackMode mode) {
+    editPortConfig(
+        portId, [mode](cfg::Port& port) { port.loopbackMode() = mode; });
+  }
+
+  ConcurrencyWorker makeLinkFlapWorker() {
+    auto ports = ecmpPorts();
+    auto upModes = std::make_shared<std::map<PortID, cfg::PortLoopbackMode>>();
+    auto down = std::make_shared<std::set<PortID>>();
+    auto next = std::make_shared<size_t>(0);
+    auto setup = [this, ports, upModes]() {
+      auto asic = hwAsicForSwitch(getCurrentSwitchIdForTesting());
+      for (const auto& portId : ports) {
+        auto port = getProgrammedState()->getPorts()->getNodeIf(portId);
+        auto mode = port->getLoopbackMode();
+        if (mode == cfg::PortLoopbackMode::NONE) {
+          mode = asic->getDesiredLoopbackMode(port->getPortType());
+        }
+        (*upModes)[portId] = mode;
+      }
+    };
+    auto step = [this, ports, upModes, down, next]() {
+      const auto& portId = ports[(*next)++ % ports.size()];
+      if (down->erase(portId)) {
+        setLoopbackMode(portId, upModes->at(portId));
+      } else {
+        down->insert(portId);
+        setLoopbackMode(portId, cfg::PortLoopbackMode::NONE);
+      }
+    };
+    auto teardown = [this, upModes, down]() {
+      for (const auto& portId : *down) {
+        setLoopbackMode(portId, upModes->at(portId));
+      }
+      down->clear();
+    };
+    return ConcurrencyWorker{"link_flap", step, setup, teardown};
   }
 
   ConcurrencyWorker makeThriftReadWorker() {
