@@ -1,0 +1,19 @@
+load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+
+oncall("fboss_optics_phy")
+
+cpp_library(
+    # @autodeps-skip The other owner of BspPlatformMapping.h, :bsp_core,
+    # depends on this target. Use :bsp_platform_mapping_lib to avoid a cycle.
+    name = "m4052clsi_bsp",
+    srcs = [
+        "M4052CLSIBspPlatformMapping.cpp",
+    ],
+    headers = [
+        "M4052CLSIBspPlatformMapping.h",
+    ],
+    deps = ["//thrift/lib/cpp2/protocol:protocol"],
+    exported_deps = [
+        "//fboss/lib/bsp:bsp_platform_mapping_lib",
+    ],
+)
