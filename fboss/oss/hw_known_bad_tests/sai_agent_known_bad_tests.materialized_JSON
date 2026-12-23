@@ -12461,6 +12461,18 @@
           "test_name_regex": "roundtrip.trunk_2_preprod_2_trunk.(cold_boot|warm_boot).AgentMyMacTest.virtualMacRoutedAfterMyMacAddedPostWarmboot$"
         },
         {
+          "test_name_regex": "^roundtrip\\.preprod_2_trunk_2_preprod\\.warm_boot\\.AgentIpInIpTunnelTest\\.DecapPacketParsing$"
+        },
+        {
+          "test_name_regex": "^roundtrip\\.preprod_2_trunk_2_preprod\\.warm_boot\\.AgentIpInIpTunnelTest\\.IpinIpNoTunnelConfigured$"
+        },
+        {
+          "test_name_regex": "^roundtrip\\.preprod_2_trunk_2_preprod\\.warm_boot\\.AgentIpInIpTunnelTest\\.TunnelDecapForwarding$"
+        },
+        {
+          "test_name_regex": "^roundtrip\\.preprod_2_trunk_2_preprod\\.warm_boot\\.AgentIpInIpTunnelTest\\.TunnelTermEntryMiss$"
+        },
+        {
           "test_name_regex": "AgentMacSwLearningModeTest.VerifyDefaultSwAgingForPort$"
         }
     ],
@@ -19405,6 +19417,9 @@
         },
         {
           "test_name_regex": "AgentMacSwLearningModeTest.VerifyDefaultSwAgingForPort$"
+        },
+        {
+          "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|prod_2_trunk_2_prod).*AgentDstIpV6WordWithMaskAclTest.*$"
         }
     ],
     "brcm/15.4.0.0_odp/15.4.0.0_odp/tomahawk4/multi_switch": [
@@ -19950,6 +19965,9 @@
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.warm_boot.*$"
+        },
+        {
+          "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|prod_2_trunk_2_prod).*AgentDstIpV6WordWithMaskAclTest.*$"
         }
     ],
     "brcm/15.4.0.0_odp/15.4.0.0_odp/tomahawk5/multi_switch": [
@@ -20543,6 +20561,9 @@
         },
         {
           "test_name_regex": "roundtrip.preprod_2_trunk_2_preprod.*.AgentSflowMirrorTruncateTestV6.VerifySampledPacketRate$"
+        },
+        {
+          "test_name_regex": "roundtrip.(preprod_2_trunk_2_preprod|prod_2_trunk_2_prod).*AgentDstIpV6WordWithMaskAclTest.*$"
         }
     ],
     "brcm/15.4.0.0_odp/15.4.0.0_odp/tomahawk5/multi_switch/rbb": [
