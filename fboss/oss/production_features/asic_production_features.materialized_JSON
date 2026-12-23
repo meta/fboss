@@ -55,7 +55,10 @@
         79,
         9,
         14,
-        139
+        139,
+        54,
+        126,
+        127
     ],
     "chenab2": [
         2,
@@ -112,7 +115,10 @@
         79,
         9,
         14,
-        139
+        139,
+        54,
+        126,
+        127
     ],
     "ebro": [
         2,
@@ -220,6 +226,7 @@
         112,
         113,
         128,
+        144,
         133,
         151,
         152,
@@ -607,7 +614,9 @@
         133,
         139,
         147,
-        148
+        148,
+        136,
+        137
     ],
     "tomahawk5": [
         2,
@@ -672,6 +681,7 @@
         88,
         89,
         90,
+        153,
         94,
         93,
         49,
@@ -693,7 +703,9 @@
         146,
         135,
         147,
-        148
+        148,
+        136,
+        137
     ],
     "tomahawk6": [
         2,
@@ -780,7 +792,10 @@
         147,
         148,
         151,
-        152
+        152,
+        122,
+        119,
+        118
     ],
     "tomahawkultra1": [
         2,
@@ -894,6 +909,7 @@
         112,
         113,
         128,
+        144,
         49,
         111,
         134,
@@ -902,7 +918,8 @@
         143,
         135,
         151,
-        152
+        152,
+        133
     ]
   },
   "asicToFeatureNames": {
@@ -961,7 +978,10 @@
         "PTP_TC_PROVISIONING_TIME_HW_VALIDATION",
         "LAG",
         "LAG_LOAD_BALANCER",
-        "MULTI_VRF"
+        "MULTI_VRF",
+        "IP_IN_IP_DECAP",
+        "ACL_DENY_DATA_AND_CONTROL_PLANE",
+        "PORT_USER_METADATA"
     ],
     "chenab2": [
         "CPU_RX_TX",
@@ -1018,7 +1038,10 @@
         "PTP_TC_PROVISIONING_TIME_HW_VALIDATION",
         "LAG",
         "LAG_LOAD_BALANCER",
-        "MULTI_VRF"
+        "MULTI_VRF",
+        "IP_IN_IP_DECAP",
+        "ACL_DENY_DATA_AND_CONTROL_PLANE",
+        "PORT_USER_METADATA"
     ],
     "ebro": [
         "CPU_RX_TX",
@@ -1126,6 +1149,7 @@
         "PORT_DEBOUNCE",
         "SRV6_BINDING_SID",
         "MYSID_ADJACENCY_FRR",
+        "MIXED_IP_SRV6_NEXT_HOP_GROUPS",
         "MY_MAC",
         "CSIG_UPDATE",
         "CSIG_STRIP",
@@ -1513,7 +1537,9 @@
         "MY_MAC",
         "MULTI_VRF",
         "STATIC_FDB_EVICT_DYNAMIC",
-        "CSIG_PASSTHROUGH_SUPPORT"
+        "CSIG_PASSTHROUGH_SUPPORT",
+        "VXLAN_ENCAP",
+        "VXLAN_DECAP"
     ],
     "tomahawk5": [
         "CPU_RX_TX",
@@ -1578,6 +1604,7 @@
         "INTER_PACKET_GAP",
         "AM_IDLES",
         "ALTERNATE_ARS_MEMBERS",
+        "ARS_WIDE_DGM_GROUP",
         "L2_QOS",
         "PFC_TX_DURATION",
         "MIRROR_ON_DROP",
@@ -1599,7 +1626,9 @@
         "ACL_COUNTERS_EXTENDED_LABEL",
         "PBR_ACL",
         "STATIC_FDB_EVICT_DYNAMIC",
-        "CSIG_PASSTHROUGH_SUPPORT"
+        "CSIG_PASSTHROUGH_SUPPORT",
+        "VXLAN_ENCAP",
+        "VXLAN_DECAP"
     ],
     "tomahawk6": [
         "CPU_RX_TX",
@@ -1686,7 +1715,10 @@
         "STATIC_FDB_EVICT_DYNAMIC",
         "CSIG_PASSTHROUGH_SUPPORT",
         "CSIG_UPDATE",
-        "CSIG_STRIP"
+        "CSIG_STRIP",
+        "ARS_SOURCE_PORT_PRUNE",
+        "ADJACENCY_FRR",
+        "LINK_LAYER_RETRANSMISSION"
     ],
     "tomahawkultra1": [
         "CPU_RX_TX",
@@ -1800,6 +1832,7 @@
         "PORT_DEBOUNCE",
         "SRV6_BINDING_SID",
         "MYSID_ADJACENCY_FRR",
+        "MIXED_IP_SRV6_NEXT_HOP_GROUPS",
         "MIRROR_ON_DROP",
         "MIRROR_ON_DROP_STATELESS",
         "MIRROR_ON_DROP_AGGREGATE_RATE_LIMIT",
@@ -1808,7 +1841,8 @@
         "DROP_REASON_REPORTING",
         "PBR_ACL",
         "CSIG_UPDATE",
-        "CSIG_STRIP"
+        "CSIG_STRIP",
+        "MY_MAC"
     ]
   },
   "featureSupportSpecs": [
@@ -1876,11 +1910,12 @@
         },
         {
           "asics": [
-            "g202x"
+            "g202x",
+            "yuba"
           ],
           "sdk": 2,
           "minSdkVersion": "25.11.4210",
-          "note": "VLAN-qualified MY_MAC (MT-992) needs Leaba 25.11.4210.12; patch level is not expressible here"
+          "note": "MY_MAC verified by AgentMyMacTest"
         }
       ]
     },
@@ -1971,6 +2006,20 @@
           "requiredTestConfigOptions": [
             "rbb"
           ]
+        }
+      ]
+    },
+    {
+      "feature": 144,
+      "supportedFrom": [
+        {
+          "asics": [
+            "yuba",
+            "g202x"
+          ],
+          "sdk": 2,
+          "minSdkVersion": "26.5.4210",
+          "note": "Mixed IP/SRv6 next hop groups supported on Leaba ASICs starting SDK 26.5.4210"
         }
       ]
     },
@@ -2273,6 +2322,13 @@
           "sdk": 2,
           "minSdkVersion": "25.11.4210",
           "note": "IPinIP encap is only supported after 25.11.4210"
+        },
+        {
+          "asics": [
+            "tomahawk3"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "15.4.0.0_odp"
         }
       ]
     },
@@ -2328,6 +2384,19 @@
           "sdk": 1,
           "minSdkVersion": "13.3.0.0_odp",
           "note": "AlternateArsEcmpObjects (AgentFlowletSwitchingEnhancedScaleTest) requires SAI attributes added in 13.3"
+        }
+      ]
+    },
+    {
+      "feature": 153,
+      "supportedFrom": [
+        {
+          "asics": [
+            "tomahawk5"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.2.0.0_odp",
+          "note": "ARS groups past the native width split members evenly between the DGM primary and alternate sets from SAI 16.2 (CS00012482809)"
         }
       ]
     },
@@ -2404,6 +2473,14 @@
           "sdk": 1,
           "minSdkVersion": "13.3.0.0_odp",
           "note": "FRR support added in 13.3 and above"
+        },
+        {
+          "asics": [
+            "tomahawk6"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.2.0.0_odp",
+          "note": "FRR protection groups are supported on Tomahawk6 from brcm-sai 16.2"
         }
       ]
     },
@@ -2417,6 +2494,14 @@
           "sdk": 1,
           "minSdkVersion": "13.3.0.0_odp",
           "note": "SPLIT_HORIZON_ENABLE is an ext attribute from 13.3 onward"
+        },
+        {
+          "asics": [
+            "tomahawk6"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.2.0.0_odp",
+          "note": "SPLIT_HORIZON_ENABLE and ARS source port prune are supported on Tomahawk6 from brcm-sai 16.2"
         }
       ]
     },
@@ -2643,6 +2728,60 @@
           ],
           "sdk": 2,
           "minSdkVersion": "26.5.4210"
+        }
+      ]
+    },
+    {
+      "feature": 118,
+      "supportedFrom": [
+        {
+          "asics": [
+            "tomahawk6"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.0_ea_odp",
+          "note": "LLR is experimental on TH6 from the 16.0 early access drop and requires B1 silicon. TU1 LLR stays ungated as before.",
+          "requiredTestConfigOptions": [
+            "asic_rev=B1"
+          ]
+        }
+      ]
+    },
+    {
+      "feature": 136,
+      "supportedFrom": [
+        {
+          "asics": [
+            "tomahawk4"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "15.4.0.0_odp"
+        },
+        {
+          "asics": [
+            "tomahawk5"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.2.0.0_odp"
+        }
+      ]
+    },
+    {
+      "feature": 137,
+      "supportedFrom": [
+        {
+          "asics": [
+            "tomahawk4"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "15.4.0.0_odp"
+        },
+        {
+          "asics": [
+            "tomahawk5"
+          ],
+          "sdk": 1,
+          "minSdkVersion": "16.2.0.0_odp"
         }
       ]
     }
