@@ -499,6 +499,12 @@ DEFINE_bool(
     "its probes and enters slow retries, instead of keeping it programmed as "
     "reachable; requires ndp_static_neighbor");
 
+DEFINE_bool(
+    ndp_fast_gpu_neighbor_probing,
+    false,
+    "Use 100ms probes and 1s slow retries for desiredPeerAddressIPv6; "
+    "requires ndp_static_neighbor");
+
 DEFINE_uint32(
     max_punt_neighbor_probes,
     3,
