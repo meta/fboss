@@ -12,14 +12,20 @@
 
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
+#include <algorithm>
+#include <map>
 #include <optional>
+#include <stdexcept>
 
+#include "fboss/cli/fboss2/commands/show/bgp/CanonicalRibResolver.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
 
 namespace facebook::fboss {
 
 namespace {
+constexpr auto kCmdName = "show_bgp_nexthopinfo";
+
 // Render an age in seconds as a compact "…ago" string.
 std::string humanizeAge(int64_t seconds) {
   if (seconds < 0) {
@@ -68,6 +74,9 @@ void printDetailEntry(const TNexthopInfo& entry, std::ostream& out) {
   utils::Table table;
   table.setHeader({"Field", "Value"});
   table.addRow({"Nexthop", nexthopIpStr(entry)});
+  if (const auto vrfId = entry.resolution_vrf_id().to_optional()) {
+    table.addRow({"Resolution VRF", folly::to<std::string>(*vrfId)});
+  }
   table.addRow({"Reachable", *entry.is_reachable() ? "Yes" : "No"});
   table.addRow(
       {"IGP Cost",
@@ -95,31 +104,70 @@ void printDetailEntry(const TNexthopInfo& entry, std::ostream& out) {
 CmdShowBgpNexthopInfo::RetType CmdShowBgpNexthopInfo::queryClient(
     const HostInfo& hostInfo,
     const ObjectArgType& queriedIps) {
-  RetType result;
+  using neteng::fboss::bgp::thrift::TGetNexthopInfosRequest;
+  using neteng::fboss::bgp::thrift::TGetNexthopInfosResponse;
 
-  // Specific IP(s) => detailed per-nexthop view; no arg => compact list of all.
-  result.detailed() = !queriedIps.empty();
-
+  // Without --vrf, show every nexthop; with --vrf, those used by that VRF.
+  const auto vrfId = getVrfOption(kCmdName);
   auto client = utils::createClient<apache::thrift::Client<
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 
-  if (queriedIps.empty()) {
-    // No IP specified: list every entry in the nexthop cache.
-    std::vector<TNexthopInfo> entries;
-    client->sync_getNexthopInfos(entries, std::vector<std::string>{});
-    result.entries() = std::move(entries);
-    return result;
-  }
+  return runMethodWithLegacyFallback(
+      [&] {
+        TGetNexthopInfosRequest request;
+        if (vrfId) {
+          request.vrf_id() = *vrfId;
+        }
+        request.nexthops() = queriedIps;
+        TGetNexthopInfosResponse response;
+        client->sync_getNexthopInfosInVrf(response, request);
 
-  // Specific IP(s): keep the existing per-nexthop detailed lookup. Record the
-  // queried address index-parallel to each entry so a cache miss can be named.
-  for (const auto& ip : queriedIps) {
-    TNexthopInfo nexthopInfo;
-    client->sync_getNexthopInfoForNexthop(nexthopInfo, ip);
-    result.entries()->push_back(std::move(nexthopInfo));
-    result.queried_nexthops()->push_back(ip);
-  }
-  return result;
+        RetType result;
+        result.detailed() = !queriedIps.empty();
+        if (queriedIps.empty()) {
+          result.entries() = std::move(*response.entries());
+          return result;
+        }
+
+        std::map<std::string, std::vector<const TNexthopInfo*>> entriesByIp;
+        for (const auto& entry : *response.entries()) {
+          entriesByIp[nexthopIpStr(entry)].push_back(&entry);
+        }
+        for (const auto& ip : queriedIps) {
+          const auto entry = folly::IPAddress::validate(ip)
+              ? entriesByIp.find(folly::IPAddress(ip).str())
+              : entriesByIp.end();
+          if (entry == entriesByIp.end()) {
+            result.entries()->emplace_back();
+            result.queried_nexthops()->push_back(ip);
+            continue;
+          }
+          for (const auto* info : entry->second) {
+            result.entries()->push_back(*info);
+            result.queried_nexthops()->push_back(ip);
+          }
+        }
+        return result;
+      },
+      [&] {
+        if (vrfId.value_or(0) != 0) {
+          throw std::runtime_error(
+              "Target BGP daemon does not support next-hop queries in VRF " +
+              std::to_string(*vrfId));
+        }
+        RetType result;
+        result.detailed() = !queriedIps.empty();
+        if (queriedIps.empty()) {
+          client->sync_getNexthopInfos(*result.entries(), queriedIps);
+          return result;
+        }
+        for (const auto& ip : queriedIps) {
+          client->sync_getNexthopInfoForNexthop(
+              result.entries()->emplace_back(), ip);
+          result.queried_nexthops()->push_back(ip);
+        }
+        return result;
+      });
 }
 
 void CmdShowBgpNexthopInfo::printOutput(
@@ -143,12 +191,20 @@ void CmdShowBgpNexthopInfo::printOutput(
   }
 
   utils::Table table;
-  table.setHeader(
-      {"Nexthop",
-       "Reachable",
-       "IGP Cost",
-       "Resolved For Selection",
-       "Dependent Routes"});
+  const bool showResolutionVrf = std::any_of(
+      data.entries()->begin(), data.entries()->end(), [](const auto& entry) {
+        return entry.resolution_vrf_id().has_value();
+      });
+  std::vector<utils::Table::RowData> header = {
+      "Nexthop",
+      "Reachable",
+      "IGP Cost",
+      "Resolved For Selection",
+      "Dependent Routes"};
+  if (showResolutionVrf) {
+    header.emplace_back("Resolution VRF");
+  }
+  table.setHeader(header);
 
   size_t rows = 0;
   for (const auto& entry : *data.entries()) {
@@ -162,12 +218,17 @@ void CmdShowBgpNexthopInfo::printOutput(
         ? folly::to<std::string>(*entry.igp_cost())
         : "N/A";
 
-    table.addRow(
-        {nexthopIpStr(entry),
-         reachable,
-         igpCost,
-         *entry.is_resolved_for_selection() ? "Yes" : "No",
-         folly::to<std::string>(*entry.route_count())});
+    std::vector<utils::Table::RowData> row = {
+        nexthopIpStr(entry),
+        reachable,
+        igpCost,
+        *entry.is_resolved_for_selection() ? "Yes" : "No",
+        folly::to<std::string>(*entry.route_count())};
+    if (showResolutionVrf) {
+      const auto vrfId = entry.resolution_vrf_id().to_optional();
+      row.emplace_back(vrfId ? folly::to<std::string>(*vrfId) : "-");
+    }
+    table.addRow(row);
     ++rows;
   }
 
@@ -180,7 +241,7 @@ void CmdShowBgpNexthopInfo::printOutput(
 }
 
 std::string_view CmdShowBgpNexthopInfoTraits::description() {
-  return "Displays the next hops tracked by the BGP RIB. Reachable is the status reported by the resolver. Resolved for selection also requires an IGP cost unless the platform allows selection without one. With no argument it lists every tracked next hop with its reachability, IGP cost, selection state, and number of dependent BGP paths. Pass one or more addresses for a per-next-hop view that adds whether the next hop is directly connected and how long ago its reachability and IGP cost last changed; an address that is not tracked is reported by name rather than silently skipped. A next hop that is reachable but not resolved for selection is the case to look for when a path is present in 'show bgp table' yet never becomes best. If the RIB is tracking no next hops, the command prints 'No nexthop cache entries found', which is a normal state rather than an error.";
+  return "Displays the next hops tracked by the BGP RIB. Without --vrf it lists every tracked next hop in all VRFs, and the number of dependent BGP paths covers all VRFs. With --vrf it lists only the next hops used by paths in that route VRF, and the number of dependent BGP paths covers only that VRF. Each next hop shows its resolution VRF when the daemon supplies it. Reachable is the status reported by the resolver. Resolved for selection also requires an IGP cost unless the platform allows selection without one. With no argument it lists every tracked next hop with its reachability, IGP cost, selection state, and number of dependent BGP paths. Pass one or more addresses for a per-next-hop view that adds whether the next hop is directly connected and how long ago its reachability and IGP cost last changed; an address that is not tracked is reported by name rather than silently skipped. A next hop that is reachable but not resolved for selection is the case to look for when a path is present in 'show bgp table' yet never becomes best. If the RIB is tracking no next hops, the command prints 'No nexthop cache entries found', which is a normal state rather than an error.";
 }
 
 CmdShowBgpNexthopInfo::RetType CmdShowBgpNexthopInfo::sampleModel() {

@@ -767,13 +767,17 @@ struct TNexthopInfo {
   // is_reachable: a reachable nexthop without an IGP cost can still be
   // selectable under FBOSS semantics).
   5: bool is_resolved_for_selection;
-  // Number of BGP paths currently using this nexthop.
+  // Number of BGP paths currently using this nexthop. getNexthopInfosInVrf()
+  // with a vrf_id counts only the paths of that route VRF.
   6: i64 route_count;
   // Seconds since source reachability last changed; unset if the source has
   // never reported the nexthop as reachable.
   7: optional i64 last_reachability_change_age_s;
   // Seconds since the IGP cost last changed; unset if no cost was received.
   8: optional i64 last_igp_cost_change_age_s;
+  // VRF in which the nexthop is resolved, e.g. 0 for a VXLAN VTEP of a
+  // tenant route. Unset if the daemon does not report it.
+  9: optional i32 resolution_vrf_id;
 }
 
 /**
@@ -1746,6 +1750,20 @@ struct TGetFibNexthopDatabaseRequest {
 /** Response for getFibNexthopDatabaseInVrf(). */
 struct TGetFibNexthopDatabaseResponse {
   1: bgp_route_types.TFibNexthopDatabase database;
+}
+
+/**
+ * Request for getNexthopInfosInVrf(). An unset vrf_id selects every nexthop in
+ * the nexthop map; a set vrf_id selects the nexthops used by that route VRF's
+ * paths. An empty address list selects all addresses.
+ */
+struct TGetNexthopInfosRequest {
+  1: optional i32 vrf_id;
+  2: list<string> nexthops;
+}
+
+struct TGetNexthopInfosResponse {
+  1: list<TNexthopInfo> entries;
 }
 
 /** Request for getOriginatedRoutesInVrf(). */
@@ -3042,6 +3060,15 @@ service TBgpService extends fb303.FacebookService {
 
   TGetFibNexthopDatabaseResponse getFibNexthopDatabaseInVrf(
     1: TGetFibNexthopDatabaseRequest request,
+  ) throws (1: TVrfError error);
+
+  /**
+   * Show tracked next hops. Without vrf_id, returns every next hop in the RIB
+   * next-hop map. With vrf_id, returns the next hops used by paths in that
+   * route VRF.
+   */
+  TGetNexthopInfosResponse getNexthopInfosInVrf(
+    1: TGetNexthopInfosRequest request,
   ) throws (1: TVrfError error);
 
   TGetOriginatedRoutesResponse getOriginatedRoutesInVrf(

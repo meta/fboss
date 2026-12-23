@@ -348,7 +348,8 @@ const CommandTree& kCommandTree() {
         {"nexthopinfo",
          "Show nexthop information for a given IP",
          commandHandler<CmdShowBgpNexthopInfo>,
-         argTypeHandler<CmdShowBgpNexthopInfoTraits>},
+         argTypeHandler<CmdShowBgpNexthopInfoTraits>,
+         localOptionsHandler<CmdShowBgpNexthopInfoTraits>},
 
         {"originated-routes",
          "Show BGP originated routes",

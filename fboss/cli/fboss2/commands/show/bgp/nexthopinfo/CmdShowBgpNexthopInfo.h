@@ -14,6 +14,7 @@
 #include <string_view>
 
 #include "fboss/cli/fboss2/CmdHandler.h"
+#include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/Table.h"
 #include "neteng/fboss/bgp/if/gen-cpp2/TBgpService.h"
@@ -23,6 +24,9 @@ namespace facebook::fboss {
 
 using facebook::neteng::fboss::bgp::thrift::TNexthopInfo;
 using facebook::neteng::fboss::bgp::thrift::TNexthopInfoQueryResult;
+
+inline constexpr auto kBgpNexthopInfoVrfOptionHelp =
+    "Route VRF ID. Without it, the command shows the next hops of all VRFs";
 
 struct CmdShowBgpNexthopInfoTraits : public ReadCommandTraits {
   using Tags = CliTags<CliTag::Bgp>;
@@ -34,6 +38,9 @@ struct CmdShowBgpNexthopInfoTraits : public ReadCommandTraits {
   // carried in the result itself, so printOutput is a pure function of its
   // input rather than depending on out-of-band state on the command object.
   using RetType = TNexthopInfoQueryResult;
+
+  std::vector<utils::LocalOption> LocalOptions = {
+      {kBgpVrfOption, kBgpNexthopInfoVrfOptionHelp}};
 
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.
