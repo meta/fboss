@@ -414,10 +414,11 @@ class TestRunTestsWarmboot:
         args.num_warmboot_iterations = iterations
         runner.args = args
         conf = self._make_conf(tmp_path)
+        marker_states = []
 
         def run(cmd, **_kwargs):
+            marker_states.append(check_file.exists())
             if runner.WARMBOOT_SETUP_OPTION in cmd:
-                assert not check_file.exists()
                 check_file.touch()
                 return b"[ RUN ] HwT.t\n"
             return verification
@@ -431,6 +432,7 @@ class TestRunTestsWarmboot:
             results = runner._run_tests(["HwT.t"], conf, args)
         assert execute.call_count == iterations + 1
         assert warm_setup.call_count == iterations
+        assert marker_states == [False] + [True] * iterations
         assert len(results) == 1
         assert results[0].test_name == (
             "warm_boot.HwT.t" if iterations == 1 else "warm_boot.2.HwT.t"

@@ -619,8 +619,10 @@ class TestRunner(abc.ABC):
 
         start_time = time.time()
         try:
-            if setup_warmboot:
-                Path(self._get_warmboot_check_file()).unlink(missing_ok=True)
+            if test_prefix == self.COLDBOOT_PREFIX and (
+                warmboot_check_file := self._get_warmboot_check_file()
+            ):
+                Path(warmboot_check_file).unlink(missing_ok=True)
             test_run_cmd = self._get_test_run_cmd(conf_file, test_to_run, flags)
             print(f"Running command {test_run_cmd}", flush=True)
 

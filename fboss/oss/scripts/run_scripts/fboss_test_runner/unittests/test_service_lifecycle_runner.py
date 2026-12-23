@@ -424,6 +424,49 @@ def sai_agent_lifecycle(monkeypatch, tmp_path):
 
 
 class TestSaiAgentLifecycle:
+    @pytest.mark.parametrize("coldboot_only", [True, False])
+    def test_cold_phase_clears_state_saved_by_handoff(
+        self, monkeypatch, tmp_path, sai_agent_lifecycle, coldboot_only
+    ):
+        runner, args, events, active, _ = sai_agent_lifecycle
+        args.coldboot_only = coldboot_only
+        args.fboss_logging = "WARN"
+        args.test_run_timeout = 300
+        marker = tmp_path / "can_warm_boot"
+        stop = agents.service_utils.systemctl_stop
+
+        def stop_existing(service):
+            status = stop(service)
+            if service == _SW_AGENT:
+                marker.write_text("previous config")
+            return status
+
+        marker_states = []
+
+        def execute(*_, **__):
+            assert not active
+            marker_states.append(marker.exists())
+            if len(marker_states) == 1:
+                assert not marker.exists()
+                if not coldboot_only:
+                    marker.write_text("prepared config")
+                    return b"[ RUN ] Example.Pass\n"
+            else:
+                assert marker.read_text() == "prepared config"
+            return b"[ OK ] Example.Pass (1 ms)\n"
+
+        monkeypatch.setattr(agents.service_utils, "systemctl_stop", stop_existing)
+        monkeypatch.setattr(runner, "_get_warmboot_check_file", lambda: str(marker))
+        monkeypatch.setattr(runner, "_run_test_guarded", runner._run_test)
+        monkeypatch.setattr(runner, "_get_test_run_cmd", lambda *_: ["test-binary"])
+        monkeypatch.setattr(agents.subprocess, "check_output", execute)
+
+        assert runner.run_test(args) == 0
+
+        assert marker_states == ([False] if coldboot_only else [False, True])
+        assert events[-2:] == [("start", _SW_AGENT), ("start", _HW_AGENT)]
+        assert active == {_SW_AGENT, _HW_AGENT}
+
     @pytest.mark.parametrize("num_npus", [1, 2])
     def test_active_agents_are_handed_off_and_restored(
         self, sai_agent_lifecycle, num_npus
