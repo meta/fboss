@@ -38,15 +38,15 @@ Please refer to these two links for more information:
 
 
 1. Write a simple coroutine function
-Any function that returns a `folly::coro::Task` and has at least one use of `co_await` or `co_return` is a coroutine.
+Any function that returns a `folly::coro::movable_task` and has at least one use of `co_await` or `co_return` is a coroutine.
 ```
 #include <folly/coro/Task.h>
 
-folly::coro::Task<int> task42() {
+folly::coro::movable_task<int> task42() {
   co_return 42;
 }
 
-folly::coro::Task<int> task43() {
+folly::coro::movable_task<int> task43() {
   auto value = co_await task42();
   co_return value + 1;
 }
@@ -57,12 +57,12 @@ folly::coro::Task<int> task43() {
 
 int value = 0;
 
-folly::coro::Task<void> asyncSetValue(int newValue) {
+folly::coro::movable_task<void> asyncSetValue(int newValue) {
   value = newValue;
   co_return;
 }
 
-folly::coro::Task<void>  example() {
+folly::coro::movable_task<void>  example() {
   auto task = asyncSetValue(42);
 
   // Coroutine has not yet started executing
@@ -79,7 +79,7 @@ folly::coro::Task<void>  example() {
 #include <folly/coro/BlockingWait.h>
 #include <folly/coro/Task.h>
 
-folly::coro::Task<int> doSomething() {
+folly::coro::movable_task<int> doSomething() {
   co_await folly::coro::sleep(1s);
   co_return 42;
 }
@@ -188,7 +188,7 @@ Here is a simplified implementation for understanding:
 
 ```
 template <typename CmdTypeT>
-folly::coro::Task<void> printJsonStream(
+folly::coro::movable_task<void> printJsonStream(
     CmdTypeT& cmd,
     typename CmdTypeT::StreamRetType& data,
     std::ostream& out,
