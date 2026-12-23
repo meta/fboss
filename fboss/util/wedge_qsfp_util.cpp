@@ -4145,7 +4145,8 @@ void getModulePrbsStatsDirectCmis(TransceiverI2CApi* bus, int module) {
   bus->moduleWrite(
       module, {TransceiverAccessParameter::ADDR_QSFP, 128, 1}, &diagSelect);
   // Some modules take 1.8s to populate BER
-  usleep(2 * 1000 * 1000); // @lint-ignore CLANGTIDY
+  // @lint-ignore CLANGTIDY
+  usleep(2 * 1000 * 1000);
 
   std::array<uint8_t, 16> berData;
   bus->moduleRead(
@@ -4164,7 +4165,8 @@ void getModulePrbsStatsDirectCmis(TransceiverI2CApi* bus, int module) {
   diagSelect = 6;
   bus->moduleWrite(
       module, {TransceiverAccessParameter::ADDR_QSFP, 128, 1}, &diagSelect);
-  usleep(2 * 1000 * 1000); // @lint-ignore CLANGTIDY
+  // @lint-ignore CLANGTIDY
+  usleep(2 * 1000 * 1000);
 
   std::array<uint8_t, 16> snrData;
   bus->moduleRead(
