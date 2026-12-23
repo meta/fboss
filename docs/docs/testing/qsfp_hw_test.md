@@ -1,3 +1,7 @@
+---
+sidebar_position: 7
+---
+
 # QSFP Hardware Tests
 
 ## Overview

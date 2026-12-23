@@ -12,6 +12,10 @@ keywords:
 oncall: fboss_oss
 ---
 
+import TestConfigs from '../testing/_test_configs.md';
+
+<TestConfigs />
+
 ## Requirements
  - FBOSS OSS binaries built per the instructions in the [build guide](/docs/build/building_fboss_on_docker_containers/)
  - HW switch running CentOS 9

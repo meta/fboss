@@ -1,3 +1,7 @@
+---
+sidebar_position: 2
+---
+
 # FBOSS Platform BSP Tests
 
 This test suite is intended to be a comprehensive test suite for the

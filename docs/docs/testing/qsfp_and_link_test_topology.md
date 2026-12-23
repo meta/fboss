@@ -1,3 +1,7 @@
+---
+sidebar_position: 6
+---
+
 # QSFP / Link Test Topology
 
 Both QSFP and Link Tests run on a switch, with ports connected back on the same switch in a snake configuration. These are both single switch tests.

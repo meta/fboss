@@ -1,3 +1,7 @@
+---
+sidebar_position: 3
+---
+
 # fan_service_hw_test
 
 

@@ -1,4 +1,5 @@
 ---
+sidebar_position: 1
 id: test_categories
 title: T0/T1/T2 Tests
 description: Tests listed by priority and category
@@ -12,6 +13,10 @@ keywords:
     - T2
 oncall: fboss_oss
 ---
+
+import TestConfigs from './_test_configs.md';
+
+<TestConfigs />
 
 ## Overview
 

@@ -1,3 +1,7 @@
+---
+sidebar_position: 8
+---
+
 # Running QSFP HAL Tests
 
 ## Overview

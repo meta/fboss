@@ -1,4 +1,12 @@
+---
+sidebar_position: 14
+---
+
 # Agent Invariant Test
+
+import TestConfigs from './_test_configs.md';
+
+<TestConfigs />
 
 ## Overview
 
@@ -8,7 +16,7 @@ Several role-specific variants exist (RSW, RTSW, FTSW, STSW), each applying the 
 
 ## Setup
 
-Invariant tests run on a standalone DUT using the per-platform agent config under `fboss/oss/hw_test_configs`. Some role variants expect role-appropriate settings (for example the RTSW variant enables MMU lossless mode), so use a config that matches the role you are exercising.
+Invariant tests run on a standalone DUT using the platform's HW test config (see "Which test config to use" above). Some role variants expect role-appropriate settings (for example the RTSW variant enables MMU lossless mode), so use a config that matches the role you are exercising.
 
 ## Test Cases
 

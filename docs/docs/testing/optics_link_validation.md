@@ -1,3 +1,7 @@
+---
+sidebar_position: 11
+---
+
 # Validating Optics and Links on FBOSS Distro
 
 ## Overview

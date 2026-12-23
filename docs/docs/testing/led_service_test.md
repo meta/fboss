@@ -1,3 +1,7 @@
+---
+sidebar_position: 9
+---
+
 # LED Service Hw Test
 
 LED tests help verify that the LEDs on the switch are working correctly. Our LED tests trigger different sequences of LED blinking / color changes based on the test, config, and BSP mapping.

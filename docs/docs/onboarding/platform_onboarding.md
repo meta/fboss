@@ -301,14 +301,13 @@ show that they can ping each other.
 **Supporting pages:**
 
 - Develop: [Agent profiles](../developing/config_generation/agent.md#profiles)
-- Test: [Ping Test](../testing/ping_test.md),
-  [Perform a Ping Test](../testing/perform_a_ping_test.md)
+- Test: [Ping Test](../testing/ping_test.md)
 
 **Work Items:**
 
 - [ ] Add a `DEFAULT` entry to `config_generation.json`
 - [ ] Generate `default.conf` with `fboss2 config gen agent` and check it with `--verify`
-- [ ] [Build a ping test setup](../testing/perform_a_ping_test.md)
+- [ ] [Build a ping test setup](../testing/ping_test.md)
 - [ ] Pass the ping test
 
 **Outcomes:**
@@ -323,9 +322,8 @@ Generate `benchmark.conf` and stabilize every remaining test suite.
 
 **Supporting pages:**
 
-- Test: [T0/T1/T2 Tests](../testing/test_categories.md),
-  [Benchmark Test](../testing/benchmark_test.md),
-  [Run Agent Benchmark Tests](../testing/run_agent_benchmarks.md)
+- Test: [T0/T1/T2 Tests](../testing/test_categories.md) and
+  [Benchmark Test](../testing/benchmark_test.md)
 
 **Work Items:**
 

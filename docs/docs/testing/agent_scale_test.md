@@ -1,4 +1,12 @@
+---
+sidebar_position: 15
+---
+
 # Agent Scale Test
+
+import TestConfigs from './_test_configs.md';
+
+<TestConfigs />
 
 ## Overview
 
@@ -6,7 +14,7 @@ Agent Scale Tests stress FBOSS features at production-like scale — for example
 
 ## Setup
 
-Like agent hw tests, scale tests run on a standalone DUT with no cabling required; dataplane traffic is exercised via front-panel ports in loopback. They use the same per-platform agent config under `fboss/oss/hw_test_configs`.
+Like agent hw tests, scale tests run on a standalone DUT with no cabling required; dataplane traffic is exercised via front-panel ports in loopback. They use the same HW test config (see "Which test config to use" above).
 
 ## Test Cases
 
