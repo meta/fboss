@@ -3,7 +3,9 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -28,9 +30,7 @@ constexpr double kTolerance = 0.10;
 constexpr int kNumDownSamples = 5;
 
 constexpr int32_t kUpHoldoffMs = 500;
-// Bounds on the measured up hold, as fractions of the configured hold.
-constexpr double kUpLoBoundFraction = 0.5;
-constexpr double kUpHiBoundFraction = 1.5;
+constexpr int64_t kUpMinMarginMs = 250;
 
 constexpr int kNumUpSamples = 5;
 // qsfp_service resets every transceiver to DISCOVERED once it polls a newer
@@ -42,6 +42,18 @@ constexpr auto kQsfpConfigPickup = std::chrono::seconds(10);
 int64_t median(std::vector<int64_t> samples) {
   std::sort(samples.begin(), samples.end());
   return samples[samples.size() / 2];
+}
+
+// Largest first, so each smaller hold also shows the previous one was undone.
+std::vector<int32_t> upHoldoffsToTestMs(const HwAsic& asic) {
+  const auto accepted = asic.getAcceptedLinkUpHoldoffTimeMs();
+  if (!accepted.has_value()) {
+    return {kUpHoldoffMs};
+  }
+  const auto& [minMs, maxMs] = accepted->asRange();
+  const std::set<int32_t, std::greater<>> holdsMs{
+      static_cast<int32_t>(maxMs), kUpHoldoffMs, static_cast<int32_t>(minMs)};
+  return {holdsMs.begin(), holdsMs.end()};
 }
 } // namespace
 
@@ -367,30 +379,33 @@ TEST_F(AgentEnsembleLinkDebounceTest, LinkUpDebounceTimerWithinTolerance) {
     applyUpHoldoff(portA, std::nullopt);
     const auto [baselineUpMs, baselineLagMs] = medianUpLatencyMs("baseline");
 
-    XLOG(INFO) << "Measuring debounced up latency";
-    applyUpHoldoff(portA, kUpHoldoffMs);
-    const auto [upMs, lagMs] = medianUpLatencyMs("debounced");
+    for (const auto holdMs : upHoldoffsToTestMs(*l3Asics[0])) {
+      XLOG(INFO) << "Measuring debounced up latency, hold " << holdMs << "ms";
+      applyUpHoldoff(portA, holdMs);
+      const auto [upMs, lagMs] =
+          medianUpLatencyMs("debounced " + std::to_string(holdMs) + "ms");
 
-    XLOG(INFO) << "Link up latency baseline=" << baselineUpMs << "ms debounce("
-               << kUpHoldoffMs << "ms)=" << upMs
-               << "ms; portA-portB baseline=" << baselineLagMs
-               << "ms debounce=" << lagMs << "ms";
+      XLOG(INFO) << "Link up latency baseline=" << baselineUpMs
+                 << "ms debounce(" << holdMs << "ms)=" << upMs
+                 << "ms; portA-portB baseline=" << baselineLagMs
+                 << "ms debounce=" << lagMs << "ms";
 
-    const auto upHoldoff =
-        switchWideUp ? upMs - baselineUpMs : lagMs - baselineLagMs;
-    XLOG(INFO) << "Measured up holdoff " << upHoldoff << "ms ("
-               << (switchWideUp ? "portA latency" : "portA-portB lag")
-               << ", configured " << kUpHoldoffMs << "ms)";
-    const auto loBound =
-        static_cast<int64_t>(kUpHoldoffMs * kUpLoBoundFraction);
-    const auto hiBound =
-        static_cast<int64_t>(kUpHoldoffMs * kUpHiBoundFraction);
-    EXPECT_GE(upHoldoff, loBound)
-        << "up holdoff " << upHoldoff << "ms below " << loBound
-        << "ms (configured " << kUpHoldoffMs << "ms)";
-    EXPECT_LE(upHoldoff, hiBound)
-        << "up holdoff " << upHoldoff << "ms above " << hiBound
-        << "ms (configured " << kUpHoldoffMs << "ms)";
+      const auto upHoldoff =
+          switchWideUp ? upMs - baselineUpMs : lagMs - baselineLagMs;
+      XLOG(INFO) << "Measured up holdoff " << upHoldoff << "ms ("
+                 << (switchWideUp ? "portA latency" : "portA-portB lag")
+                 << ", configured " << holdMs << "ms)";
+      const auto marginMs =
+          std::max(kUpMinMarginMs, static_cast<int64_t>(holdMs * kTolerance));
+      const auto loBound = holdMs - marginMs;
+      const auto hiBound = holdMs + marginMs;
+      EXPECT_GE(upHoldoff, loBound)
+          << "up holdoff " << upHoldoff << "ms below " << loBound
+          << "ms (configured " << holdMs << "ms)";
+      EXPECT_LE(upHoldoff, hiBound)
+          << "up holdoff " << upHoldoff << "ms above " << hiBound
+          << "ms (configured " << holdMs << "ms)";
+    }
 
     // Leave the switch undebounced for whatever runs next.
     applyUpHoldoff(portA, std::nullopt);
