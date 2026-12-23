@@ -116,7 +116,7 @@ class Tomahawk6Asic : public BroadcomXgsAsic {
   }
   std::optional<AcceptedValues> getAcceptedLinkUpHoldoffTimeMs()
       const override {
-    return AcceptedValues::range(2, 500);
+    return AcceptedValues::range(2, saiSdkAtLeast("16.0_ea_odp") ? 10000 : 500);
   }
   uint32_t getStaticQueueLimitBytes() const override {
     return getMMUSizeBytes();
