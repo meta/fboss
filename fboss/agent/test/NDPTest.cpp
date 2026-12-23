@@ -350,6 +350,51 @@ TxMatchFn checkNeighborSolicitation(
 }
 
 using PrefixVector = std::vector<std::pair<IPAddressV6, uint8_t>>;
+
+struct RaPrefix {
+  IPAddressV6 prefix;
+  uint8_t length;
+  uint8_t flags;
+  uint32_t validLifetime;
+  uint32_t preferredLifetime;
+
+  bool operator==(const RaPrefix&) const = default;
+};
+using RaPrefixVector = std::vector<RaPrefix>;
+
+constexpr uint8_t kOnLinkAutonomous =
+    ND_OPT_PI_FLAG_ONLINK | ND_OPT_PI_FLAG_AUTO;
+
+uint8_t expectedRaFlags(const cfg::NdpConfig& ndp) {
+  uint8_t flags = 0;
+  if (*ndp.routerAdvertisementManagedBit()) {
+    flags |= ND_RA_FLAG_MANAGED;
+  }
+  if (*ndp.routerAdvertisementOtherBit()) {
+    flags |= ND_RA_FLAG_OTHER;
+  }
+  return flags;
+}
+
+RaPrefixVector withInterfaceDefaults(
+    const PrefixVector& prefixes,
+    const cfg::NdpConfig& ndp) {
+  RaPrefixVector raPrefixes;
+  for (const auto& [prefix, length] : prefixes) {
+    raPrefixes.push_back(
+        RaPrefix{
+            .prefix = prefix,
+            .length = length,
+            .flags = kOnLinkAutonomous,
+            .validLifetime =
+                static_cast<uint32_t>(*ndp.prefixValidLifetimeSeconds()),
+            .preferredLifetime =
+                static_cast<uint32_t>(*ndp.prefixPreferredLifetimeSeconds()),
+        });
+  }
+  return raPrefixes;
+}
+
 TxMatchFn checkRouterAdvert(
     MacAddress srcMac,
     IPAddressV6 srcIP,
@@ -358,14 +403,14 @@ TxMatchFn checkRouterAdvert(
     VlanID vlan,
     const cfg::NdpConfig& ndp,
     uint32_t mtu,
-    PrefixVector expectedPrefixes) {
+    RaPrefixVector expectedPrefixes) {
   auto checkPayload = [=](Cursor* cursor, uint32_t length) {
     Cursor start(*cursor);
     Cursor end = start + length;
     auto parsedHopLimit = cursor->read<uint8_t>();
     checkField(*ndp.curHopLimit(), parsedHopLimit, "cur hop limit");
     auto parsedFlags = cursor->read<uint8_t>();
-    checkField(0, parsedFlags, "NDP RA flags");
+    checkField(expectedRaFlags(ndp), parsedFlags, "NDP RA flags");
     auto parsedLifetime = cursor->readBE<uint16_t>();
     checkField(*ndp.routerLifetime(), parsedLifetime, "router lifetime");
     auto parsedReachableTime = cursor->readBE<uint32_t>();
@@ -375,7 +420,7 @@ TxMatchFn checkRouterAdvert(
 
     bool srcMacSeen = false;
     bool mtuSeen = false;
-    PrefixVector prefixes;
+    RaPrefixVector prefixes;
     while (*cursor != end) {
       auto optionType = cursor->read<uint8_t>();
       auto optionLength = cursor->read<uint8_t>();
@@ -397,21 +442,19 @@ TxMatchFn checkRouterAdvert(
           checkField(4, optionLength, "prefix option length");
           auto prefixLength = cursor->read<uint8_t>();
           auto prefixFlags = cursor->read<uint8_t>();
-          checkField(0xc0, prefixFlags, "prefix flags");
           auto prefixValidLifetime = cursor->readBE<uint32_t>();
-          checkField(
-              *ndp.prefixValidLifetimeSeconds(),
-              prefixValidLifetime,
-              "prefix valid lifetime");
           auto prefixPreferredLifetime = cursor->readBE<uint32_t>();
-          checkField(
-              *ndp.prefixPreferredLifetimeSeconds(),
-              prefixPreferredLifetime,
-              "prefix preferred lifetime");
           auto reserved2 = cursor->readBE<uint32_t>();
           checkField(0, reserved2, "prefix option reserved2");
           auto prefix = PktUtil::readIPv6(cursor);
-          prefixes.emplace_back(prefix, prefixLength);
+          prefixes.push_back(
+              RaPrefix{
+                  .prefix = prefix,
+                  .length = prefixLength,
+                  .flags = prefixFlags,
+                  .validLifetime = prefixValidLifetime,
+                  .preferredLifetime = prefixPreferredLifetime,
+              });
           break;
         }
         case 5: {
@@ -458,6 +501,26 @@ TxMatchFn checkRouterAdvert(
       vlan,
       ICMPv6Type::ICMPV6_TYPE_NDP_ROUTER_ADVERTISEMENT,
       checkPayload);
+}
+
+TxMatchFn checkRouterAdvert(
+    MacAddress srcMac,
+    IPAddressV6 srcIP,
+    MacAddress dstMac,
+    IPAddressV6 dstIP,
+    VlanID vlan,
+    const cfg::NdpConfig& ndp,
+    uint32_t mtu,
+    const PrefixVector& expectedPrefixes) {
+  return checkRouterAdvert(
+      srcMac,
+      srcIP,
+      dstMac,
+      dstIP,
+      vlan,
+      ndp,
+      mtu,
+      withInterfaceDefaults(expectedPrefixes, ndp));
 }
 
 void sendNeighborAdvertisement(
@@ -1357,6 +1420,126 @@ TEST_F(NdpTest, RouterAdvConfigWithRouterAddress) {
 
 TEST_F(NdpTest, RouterAdvConfigWithRouterAddressPortRif) {
   this->validateRouterAdvForPortRif("fe80::face:b00c");
+}
+
+namespace {
+
+void expectPeriodicRouterAdvert(
+    SwSwitch* sw,
+    const RaPrefixVector& expectedPrefixes) {
+  auto intf = sw->getState()->getInterfaces()->getNode(InterfaceID(5));
+  EXPECT_MANY_SWITCHED_PKTS(
+      sw,
+      "router advertisement",
+      checkRouterAdvert(
+          MockPlatform::getMockLocalMac(),
+          MockPlatform::getMockLinkLocalIp6(),
+          MacAddress("33:33:00:00:00:01"),
+          IPAddressV6("ff02::1"),
+          VlanID(5),
+          intf->getNdpConfig()->toThrift(),
+          9000,
+          expectedPrefixes));
+  std::promise<bool> done;
+  auto* evb = sw->getBackgroundEvb();
+  evb->runInFbossEventBaseThread([&]() {
+    evb->tryRunAfterDelay([&]() { done.set_value(true); }, 1010 /*ms*/);
+  });
+  done.get_future().wait();
+}
+
+} // namespace
+
+TEST_F(NdpTest, RouterAdvertisementUsesConfiguredHeaderAndLifetimes) {
+  auto config = createSwitchConfig(seconds(1), seconds(0));
+  auto& ndp = *config.interfaces()[0].ndp();
+  ndp.routerAdvertisementManagedBit() = true;
+  ndp.routerAdvertisementOtherBit() = true;
+  ndp.curHopLimit() = 64;
+  ndp.routerLifetime() = 900;
+  ndp.prefixValidLifetimeSeconds() = 7200;
+  ndp.prefixPreferredLifetimeSeconds() = 3600;
+  auto handle = createTestHandle(&config);
+  auto sw = handle->getSw();
+  sw->initialConfigApplied(std::chrono::steady_clock::now());
+
+  const RaPrefixVector expected{
+      {IPAddressV6("2401:db00:2110:3004::"), 64, kOnLinkAutonomous, 7200, 3600},
+      {IPAddressV6("fe80::"), 64, kOnLinkAutonomous, 7200, 3600},
+  };
+  expectPeriodicRouterAdvert(sw, expected);
+}
+
+TEST_F(NdpTest, RouterAdvertisementAdvertisesEveryNon128Subnet) {
+  auto config = createSwitchConfig(seconds(1), seconds(0));
+  auto& addresses = *config.interfaces()[0].ipAddresses();
+  addresses.emplace_back("2401:db00:2110:3005::a/64");
+  addresses.emplace_back("2401:db04:40e8:9a00::a/55");
+  addresses.emplace_back("2401:db00:2000:1234:1::/128");
+  auto handle = createTestHandle(&config);
+  auto sw = handle->getSw();
+  sw->initialConfigApplied(std::chrono::steady_clock::now());
+
+  // IPv4 and /128 addresses are left out; each remaining subnet is sent once,
+  // in address order, on-link and autonomous with the interface lifetimes.
+  const RaPrefixVector expected{
+      {IPAddressV6("2401:db00:2110:3004::"),
+       64,
+       kOnLinkAutonomous,
+       2592000,
+       604800},
+      {IPAddressV6("2401:db00:2110:3005::"),
+       64,
+       kOnLinkAutonomous,
+       2592000,
+       604800},
+      {IPAddressV6("2401:db04:40e8:9a00::"),
+       55,
+       kOnLinkAutonomous,
+       2592000,
+       604800},
+      {IPAddressV6("fe80::"), 64, kOnLinkAutonomous, 2592000, 604800},
+  };
+  expectPeriodicRouterAdvert(sw, expected);
+}
+
+TEST_F(NdpTest, RouterAdvertisementFollowsInterfaceAddressChange) {
+  auto config = createSwitchConfig(seconds(1), seconds(0));
+  auto handle = createTestHandle(&config);
+  auto sw = handle->getSw();
+  sw->initialConfigApplied(std::chrono::steady_clock::now());
+
+  config.interfaces()[0].ipAddresses()->emplace_back(
+      "2401:db00:2110:3005::a/64");
+  sw->applyConfig("Add an IPv6 subnet", config);
+
+  const RaPrefixVector expected{
+      {IPAddressV6("2401:db00:2110:3004::"),
+       64,
+       kOnLinkAutonomous,
+       2592000,
+       604800},
+      {IPAddressV6("2401:db00:2110:3005::"),
+       64,
+       kOnLinkAutonomous,
+       2592000,
+       604800},
+      {IPAddressV6("fe80::"), 64, kOnLinkAutonomous, 2592000, 604800},
+  };
+  expectPeriodicRouterAdvert(sw, expected);
+}
+
+TEST_F(NdpTest, RouterAdvertisementDisabledWithZeroInterval) {
+  auto config = createSwitchConfig(seconds(0), seconds(0));
+  auto handle = createTestHandle(&config);
+  auto sw = handle->getSw();
+  sw->initialConfigApplied(std::chrono::steady_clock::now());
+  CounterCache counters(sw);
+
+  std::this_thread::sleep_for(seconds(2));
+  waitForBackgroundThread(sw);
+  counters.update();
+  counters.checkDelta("PrimaryInterface.router_advertisements.sum", 0);
 }
 
 TEST_F(NdpTest, RouterAdvertiserMoveAssignStopsReplacedAdvertiser) {
