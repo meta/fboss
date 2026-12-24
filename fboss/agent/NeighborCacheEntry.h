@@ -20,6 +20,7 @@
 #include <folly/MacAddress.h>
 #include <folly/Random.h>
 #include <chrono>
+#include <type_traits>
 
 /**
  * This class implements much of the neighbor resolution and unreachable
@@ -298,6 +299,14 @@ class NeighborCacheEntry : private folly::AsyncTimeout {
     }
   }
 
+  bool useFastGpuNeighborProbing() const {
+    if constexpr (std::is_same_v<AddressType, folly::IPAddressV6>) {
+      return FLAGS_ndp_fast_gpu_neighbor_probing && FLAGS_ndp_static_neighbor &&
+          cache_->sw_->hasQualifiedConfiguredDesiredPeer(getIntfID(), getIP());
+    }
+    return false;
+  }
+
   /*
    * Calculates the lifetime of a REACHABLE entry. The lifetime is
    * calculated as a uniform distribution between 0.5 * timeout & 1.5 * timeout.
@@ -380,6 +389,10 @@ class NeighborCacheEntry : private folly::AsyncTimeout {
 
   void probeStaleEntryIfHit() {
     DCHECK(state_ == NeighborEntryState::STALE);
+    if (useFastGpuNeighborProbing()) {
+      constexpr uint32_t kMaxInitialUnicastProbes = 5;
+      probesLeft_ = std::min(probesLeft_, kMaxInitialUnicastProbes);
+    }
     state_ = NeighborEntryState::PROBE;
     probeIfProbesLeft();
   }

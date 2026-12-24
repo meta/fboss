@@ -288,6 +288,56 @@ class NdpResolvedDesiredPeerTest : public PortUpdateHandlerNDPTest {
   gflags::FlagSaver flagSaver_;
 };
 
+TEST_F(NdpResolvedDesiredPeerTest, FastProbingPreservesLinkUpDiscoveryBudget) {
+  FLAGS_ndp_fast_gpu_neighbor_probing = true;
+  FLAGS_ndp_demote_unresponsive_desired_peer = true;
+  constexpr int kConfiguredBudget = 8;
+  auto config = createVlanInterfaceConfig();
+  config.maxNeighborProbes() = kConfiguredBudget;
+  auto handle = setupTestHandle(config);
+  sw_->linkStateChanged(PortID(PORT_ID), true, cfg::PortType::INTERFACE_PORT);
+  waitForStateUpdates(sw_);
+  waitForNeighborCacheThread(sw_);
+  ASSERT_TRUE(sw_->hasQualifiedConfiguredDesiredPeer(
+      InterfaceID(INTERFACE_ID), peer()));
+
+  WITH_RETRIES_N_TIMED(100, std::chrono::milliseconds(100), {
+    auto entry = cachedPeer();
+    ASSERT_EVENTUALLY_TRUE(entry.has_value());
+    EXPECT_EVENTUALLY_EQ(*entry->state(), "INCOMPLETE");
+    EXPECT_EVENTUALLY_EQ(*entry->maxNeighborProbes(), kConfiguredBudget);
+    EXPECT_EVENTUALLY_LE(*entry->probesLeft(), kConfiguredBudget - 6);
+  });
+}
+
+TEST_F(NdpResolvedDesiredPeerTest, FastProbingCapsBudgetWithOrWithoutDemotion) {
+  FLAGS_ndp_fast_gpu_neighbor_probing = true;
+  constexpr int kConfiguredBudget = 8;
+  constexpr int kExpectedProbesAfterFirstProbe = 4;
+  for (bool demotionEnabled : {false, true}) {
+    SCOPED_TRACE(demotionEnabled);
+    FLAGS_ndp_demote_unresponsive_desired_peer = demotionEnabled;
+    auto config = createVlanInterfaceConfig();
+    config.maxNeighborProbes() = kConfiguredBudget;
+    config.arpTimeoutSeconds() = 1;
+    auto handle = setupTestHandle(config);
+    sw_->linkStateChanged(PortID(PORT_ID), true, cfg::PortType::INTERFACE_PORT);
+    waitForStateUpdates(sw_);
+    waitForNeighborCacheThread(sw_);
+    ASSERT_TRUE(sw_->hasQualifiedConfiguredDesiredPeer(
+        InterfaceID(INTERFACE_ID), peer()));
+    receiveAdvertisement();
+
+    WITH_RETRIES_N_TIMED(60, std::chrono::milliseconds(50), {
+      auto entry = cachedPeer();
+      ASSERT_EVENTUALLY_TRUE(entry.has_value());
+      EXPECT_EVENTUALLY_EQ(*entry->state(), "PROBE");
+      EXPECT_EVENTUALLY_EQ(
+          *entry->probesLeft(), kExpectedProbesAfterFirstProbe);
+    });
+  }
+}
+
 TEST_F(NdpResolvedDesiredPeerTest, ReachableAfterFirstUnansweredProbe) {
   FLAGS_ndp_demote_unresponsive_desired_peer = true;
   auto handle = setupResolvedPeer();

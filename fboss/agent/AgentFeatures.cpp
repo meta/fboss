@@ -502,8 +502,8 @@ DEFINE_bool(
 DEFINE_bool(
     ndp_fast_gpu_neighbor_probing,
     false,
-    "Use 100ms probes and 1s slow retries for desiredPeerAddressIPv6; "
-    "requires ndp_static_neighbor");
+    "Cap unicast probes at five for qualified desiredPeerAddressIPv6 "
+    "neighbors; requires ndp_static_neighbor");
 
 DEFINE_uint32(
     max_punt_neighbor_probes,
