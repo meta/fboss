@@ -31,8 +31,9 @@
 #include "fboss/agent/state/LoadBalancer.h"
 
 // TODO: Relax the P200 exclusion once its SDK supports drop-reason collection.
-#if defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)
-#include "fboss/agent/hw/sai/switch/npu/tajo/facebook/DropReasonUtils.h"
+#if defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200) && \
+    !defined(TAJO_SDK_VERSION_26_11_5210)
+#include "fboss/agent/hw/sai/switch/npu/tajo/facebook/DropReasonUtils.h" // @manual
 #endif
 
 #include <folly/logging/xlog.h>
@@ -1038,7 +1039,8 @@ void SaiSwitchManager::updateDropReasonStats() {
           std::vector<sai_int32_t>{}});
 
   logDropReasons(ingressDropReasons, egressDropReasons);
-#elif defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)
+#elif defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200) && \
+    !defined(TAJO_SDK_VERSION_26_11_5210)
   // TODO: Relax the P200 exclusion once its SDK supports drop-reason
   // collection.
 

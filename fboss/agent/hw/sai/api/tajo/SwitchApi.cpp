@@ -470,7 +470,8 @@ SaiSwitchTraits::Attributes::AttributePacketDropTypeEgressList::operator()() {
 std::optional<sai_attr_id_t>
 SaiSwitchTraits::Attributes::AttributeDropReasonList::operator()() {
 // TODO: Relax the P200 exclusion once its SDK supports drop-reason collection.
-#if defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200)
+#if defined(TAJO_SDK_GTE_26_5) && !defined(TAJO_SDK_P200) && \
+    !defined(TAJO_SDK_VERSION_26_11_5210)
   return SAI_SWITCH_ATTR_DROP_REASON_LIST;
 #else
   return std::nullopt;
