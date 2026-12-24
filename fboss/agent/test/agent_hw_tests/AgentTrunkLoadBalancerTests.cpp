@@ -25,6 +25,7 @@
 #include "fboss/agent/test/utils/ConfigUtils.h"
 #include "fboss/agent/test/utils/LoadBalancerTestUtils.h"
 #include "fboss/agent/test/utils/Srv6TestUtils.h"
+#include "fboss/lib/CommonUtils.h"
 #include "folly/IPAddressV4.h"
 
 #include "fboss/agent/state/SwitchState.h"
@@ -299,6 +300,22 @@ class AgentTrunkLoadBalancerTest : public AgentHwTest {
     getSw()->clearPortStats(ports);
   }
 
+  // Ports may still be coming back up after unlinkPortsForLagIfNeeded(),
+  // so wait for them before sending traffic.
+  void verifyPortsUp(AggPortInfo aggInfo, bool loopThroughFrontPanel) const {
+    auto numPorts =
+        aggInfo.numPhysicalPorts() + (loopThroughFrontPanel ? 1 : 0);
+    WITH_RETRIES({
+      auto state = getProgrammedState();
+      for (uint i = 0; i < numPorts; ++i) {
+        auto portId = PortID(masterLogicalPortIds()[i]);
+        auto port = state->getPorts()->getNodeIf(portId);
+        EXPECT_EVENTUALLY_TRUE(port && port->isUp())
+            << "Port " << portId << " not up";
+      }
+    });
+  }
+
   // A trunk of weight w spreads w evenly across its members, so with a constant
   // trunk width the relative per-physical-port expectation is just the owning
   // trunk's weight. Empty in means empty out, i.e. plain ECMP.
@@ -475,6 +492,7 @@ class AgentTrunkLoadBalancerTest : public AgentHwTest {
       setupLoadBalanceTest(testType, loadBalancers, aggInfo);
     };
     auto verify = [=, this]() {
+      verifyPortsUp(aggInfo, loopThroughFrontPanel);
       {
         SCOPED_TRACE("v4");
         verifyLoadBalanceTest(
