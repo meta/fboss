@@ -1243,6 +1243,454 @@
   },
   "transceiverFirmwareVersions": {
     "versionsMap": {
+      "2253611201": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611202": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611206": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611207": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611208": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611209": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611210": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611211": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611212": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611213": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611214": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611215": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611216": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611217": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611218": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611219": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611220": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611221": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611222": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611223": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611224": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611225": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611226": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611227": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611228": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611229": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611230": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611231": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611232": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611233": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611234": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611235": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611236": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611237": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611238": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611239": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611240": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611241": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611242": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611243": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611244": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611245": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611246": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611247": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611248": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611249": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611250": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611251": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611252": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611253": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611254": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611255": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611256": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611257": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2253611258": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "2.7"
+            }
+          ]
+      },
+      "2590520-1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1.2"
+            }
+          ]
+      },
       "C-OS08CERNC-MT": {
           "versions": [
             {
@@ -1659,6 +2107,22 @@
             }
           ]
       },
+      "FTCE2717E2PCBFB1": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1"
+            }
+          ]
+      },
+      "FTCE2717E2PCBFB3": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "1.1"
+            }
+          ]
+      },
       "FTCE4717E1PCB-FB": {
           "versions": [
             {
@@ -1772,6 +2236,22 @@
             {
               "fwType": 2,
               "version": "209.7"
+            }
+          ]
+      },
+      "SPQ18E88DOCOA": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "0.4"
+            }
+          ]
+      },
+      "SPQ18E88DOCOC": {
+          "versions": [
+            {
+              "fwType": 1,
+              "version": "0.2"
             }
           ]
       },
