@@ -105,11 +105,11 @@ TEST(SaiSdkVersionTest, aclMplsLabel0TtlFollowsEaBoundary) {
 // SAI_MPLS_TTL_1_TRAP, which they do support, so a case appended there would
 // silently inherit a true verdict.
 TEST(SaiSdkVersionTest, aclMplsLabel0TtlOffOnAsicsThatNeighbourTheTtlTrap) {
-  EbroAsic ebro{0, npuSwitchInfo(), saiSdk("26.7.5211")};
+  EbroAsic ebro{0, npuSwitchInfo(), saiSdk("26.11.5210")};
   EXPECT_TRUE(ebro.isSupported(HwAsic::Feature::SAI_MPLS_TTL_1_TRAP));
   EXPECT_FALSE(ebro.isSupported(HwAsic::Feature::SAI_ACL_MPLS_LABEL0_TTL));
 
-  P200Asic p200{0, npuSwitchInfo(), saiSdk("26.7.5211")};
+  P200Asic p200{0, npuSwitchInfo(), saiSdk("26.11.5210")};
   EXPECT_TRUE(p200.isSupported(HwAsic::Feature::SAI_MPLS_TTL_1_TRAP));
   EXPECT_FALSE(p200.isSupported(HwAsic::Feature::SAI_ACL_MPLS_LABEL0_TTL));
 }
@@ -264,6 +264,6 @@ TEST(HwAsicFeatureTest, yubaDropReasonListRequiresMinimumSdk) {
 TEST(HwAsicFeatureTest, p200DropReasonListUnsupported) {
   const auto feature = HwAsic::Feature::SWITCH_DROP_REASON_LIST_SUPPORT;
   cfg::SdkVersion sdkVersion;
-  sdkVersion.asicSdk() = "26.7.5211";
+  sdkVersion.asicSdk() = "26.11.5210";
   EXPECT_FALSE(P200Asic(0, npuSwitchInfo(), sdkVersion).isSupported(feature));
 }
