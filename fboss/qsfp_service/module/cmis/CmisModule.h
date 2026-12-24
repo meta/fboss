@@ -1259,6 +1259,12 @@ class CmisModule : public QsfpModule {
       const std::vector<CmisLaneState>& states,
       uint8_t bank = 0);
 
+  /*
+   * Whether the module implements the datapath state machine that a datapath
+   * reset waits on. Inferred from the memory model and the media type.
+   */
+  bool hasDatapathStateMachine() const;
+
   void resetDataPathWithFunc(
       const std::string& portName,
       std::optional<std::function<void()>> afterDataPathDeinitFunc =
