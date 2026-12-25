@@ -13,6 +13,7 @@
 
 #include <folly/io/async/EventBase.h>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 
 DECLARE_bool(publish_use_id_paths);
@@ -136,6 +137,8 @@ class FsdbSyncManager {
           readyForPublishing_.store(false);
           stopInternal(gracefulStop);
         });
+    // Let any state change queued during the stop run before we return.
+    storage_.getEventBase()->runInEventBaseThreadAndWait([]() {});
   }
 
   //  update internal storage of SyncManager which will then automatically be
@@ -182,15 +185,28 @@ class FsdbSyncManager {
   void publisherStateChanged(
       FsdbStreamClient::State /* oldState */,
       FsdbStreamClient::State newState) {
-    if (newState == FsdbStreamClient::State::CONNECTED) {
-      storage_.getEventBase()->runInEventBaseThreadAndWait([this]() {
-        doInitialSync();
-        readyForPublishing_.store(true);
-      });
-    } else {
-      // TODO: sync b/w here and processDelta?
+    // Runs on the publisher's thread.
+    const auto generation = ++publisherStateGeneration_;
+    if (newState != FsdbStreamClient::State::CONNECTED) {
+      // The publisher drops its queue as soon as this returns, so stop
+      // publishing right away.
       readyForPublishing_.store(false);
+      return;
     }
+    // Don't wait for the storage thread here: stop() runs on the storage
+    // thread and waits for the publisher's thread.
+    storage_.getEventBase()->runInEventBaseThread([this, generation]() {
+      // Skip if we were stopped, or the publisher changed state again since.
+      if (!pubSubMgr_ || generation != publisherStateGeneration_.load()) {
+        return;
+      }
+      doInitialSync();
+      readyForPublishing_.store(true);
+      // A disconnect may have come in during the sync.
+      if (generation != publisherStateGeneration_.load()) {
+        readyForPublishing_.store(false);
+      }
+    });
   }
 
   void doInitialSync() {
@@ -301,6 +317,7 @@ class FsdbSyncManager {
   PubSubType pubType_;
   CowStorageManager storage_;
   std::atomic_bool readyForPublishing_ = false;
+  std::atomic<uint64_t> publisherStateGeneration_{0};
   bool useIdPaths_ = false;
 };
 
