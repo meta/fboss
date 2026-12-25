@@ -227,6 +227,55 @@ class Cmis800GZr3x200GTransceiver : public Cmis800GZrTransceiver {
   explicit Cmis800GZr3x200GTransceiver(int module, TransceiverManager* mgr);
 };
 
+// ZR module whose page 20h lists every host BER and errored frame type lane by
+// lane. Lanes on which no datapath starts hold 0xB805 (0.5) and 0xFFFF.
+class Cmis800GZrVdmByLaneTransceiver : public Cmis800GZr3x200GTransceiver {
+ public:
+  explicit Cmis800GZrVdmByLaneTransceiver(int module, TransceiverManager* mgr);
+
+ protected:
+  // Sets the host samples of the lane listed at this position: raw F16 pre-FEC
+  // BER and errored frames, the same for min, max, average and current
+  void setHostSamples(uint8_t position, uint16_t ber, uint16_t erroredFrames);
+};
+
+// Same module, listing lane 7 first and lane 0 last
+class Cmis800GZrVdmLanesDescendingTransceiver
+    : public Cmis800GZrVdmByLaneTransceiver {
+ public:
+  explicit Cmis800GZrVdmLanesDescendingTransceiver(
+      int module,
+      TransceiverManager* mgr);
+};
+
+// ZR module with host SNR split over pages 20h and 21h, eight media SNR
+// descriptors marked module-wide and ten media LTP descriptors that name lane 0
+class Cmis800GZrVdmOddDescriptorsTransceiver : public Cmis800GZrTransceiver {
+ public:
+  explicit Cmis800GZrVdmOddDescriptorsTransceiver(
+      int module,
+      TransceiverManager* mgr);
+};
+
+// Same layout with three 2 lane datapaths, on host lanes 0, 2 and 4. The input
+// of the last one is dead: the module measures a BER of 0.5 on it.
+class Cmis800GZr3x200GVdmByLaneTransceiver
+    : public Cmis800GZrVdmByLaneTransceiver {
+ public:
+  explicit Cmis800GZr3x200GVdmByLaneTransceiver(
+      int module,
+      TransceiverManager* mgr);
+};
+
+// 2x400G module with the page 20h of an 800G active electrical cable: every BER
+// and errored frame type of the datapath on lane 0, then of the one on lane 4.
+class Cmis2x400GVdmByDatapathTransceiver : public Cmis2x400GFr4Transceiver {
+ public:
+  explicit Cmis2x400GVdmByDatapathTransceiver(
+      int module,
+      TransceiverManager* mgr);
+};
+
 // Cmis800GZr3x200G variant whose Page 44h advertises host Rx Remote and Local
 // Fault but not host Rx Loss of Alignment, as some ZR modules do.
 class Cmis800GZr3x200GNoRxLoaTransceiver : public Cmis800GZr3x200GTransceiver {
