@@ -622,14 +622,13 @@ TEST_F(AgentEnsembleLinkTest, testOpticsRemediation) {
     for (auto portPair : connectedPairPortIds) {
       auto port = portPair.first;
       auto peerPort = portPair.second;
-      // Get port names
-      auto portName = getPortName(port);
-      auto peerPortName = getPortName(peerPort);
 
       disabledPorts.push_back(port);
-      disabledPorts.push_back(peerPort);
-      disabledPortNames += " " + portName;
-      disabledPortNames += " " + peerPortName;
+      disabledPortNames += " " + getPortName(port);
+      if (peerPort != port) {
+        disabledPorts.push_back(peerPort);
+        disabledPortNames += " " + getPortName(peerPort);
+      }
     }
     addTestedPorts(disabledPorts);
 

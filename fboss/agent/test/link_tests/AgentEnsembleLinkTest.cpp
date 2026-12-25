@@ -631,45 +631,29 @@ AgentEnsembleLinkTest::getConnectedOpticalAndActivePortPairWithFeature(
 
     auto tcvrInfo = transceiverInfos.find(tcvrId);
     if (tcvrInfo != transceiverInfos.end()) {
-      auto tcvrState = *tcvrInfo->second.tcvrState();
-      if (tcvrState.diagCapability().value().diagnostics().value()) {
-        if (feature == TransceiverFeature::TX_DISABLE &&
-            side == phy::Side::LINE) {
-          bool txDisCapable =
-              tcvrState.diagCapability().value().txOutputControl().value();
-          if (txDisCapable) {
-            connectedOpticalFeaturedPorts.insert(portPair);
-          }
-        } else if (
-            feature == TransceiverFeature::TX_DISABLE &&
-            side == phy::Side::SYSTEM) {
-          bool rxDisCapable =
-              tcvrState.diagCapability().value().rxOutputControl().value();
-          if (rxDisCapable) {
-            connectedOpticalFeaturedPorts.insert(portPair);
-          }
-        } else if (
-            feature == TransceiverFeature::LOOPBACK &&
-            side == phy::Side::LINE) {
-          bool lineLoopCapable =
-              tcvrState.diagCapability().value().loopbackLine().value();
-          if (lineLoopCapable) {
-            connectedOpticalFeaturedPorts.insert(portPair);
-          }
-        } else if (
-            feature == TransceiverFeature::LOOPBACK &&
-            side == phy::Side::SYSTEM) {
-          bool sysLoopCapable =
-              tcvrState.diagCapability().value().loopbackSystem().value();
-          if (sysLoopCapable) {
-            connectedOpticalFeaturedPorts.insert(portPair);
-          }
-        } else if (feature == TransceiverFeature::VDM) {
-          bool vdmCapable = tcvrState.diagCapability().value().vdm().value();
-          if (vdmCapable) {
-            connectedOpticalFeaturedPorts.insert(portPair);
-          }
-        }
+      const auto& diagCap = *tcvrInfo->second.tcvrState()->diagCapability();
+      bool featureSupported = false;
+      switch (feature) {
+        case TransceiverFeature::TX_DISABLE:
+          featureSupported =
+              (side == phy::Side::LINE && *diagCap.txOutputControl()) ||
+              (side == phy::Side::SYSTEM && *diagCap.rxOutputControl());
+          break;
+        case TransceiverFeature::VDM:
+          featureSupported = *diagCap.vdm();
+          break;
+        case TransceiverFeature::LOOPBACK:
+          featureSupported = *diagCap.diagnostics() &&
+              ((side == phy::Side::LINE && *diagCap.loopbackLine()) ||
+               (side == phy::Side::SYSTEM && *diagCap.loopbackSystem()));
+          break;
+        case TransceiverFeature::NONE:
+        case TransceiverFeature::CDB:
+        case TransceiverFeature::PRBS:
+          break;
+      }
+      if (featureSupported) {
+        connectedOpticalFeaturedPorts.insert(portPair);
       }
     }
   }
