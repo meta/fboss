@@ -153,15 +153,8 @@ std::string applyCpuQueueConfig(
 std::string applyReasonConfig(
     cfg::SwitchConfig& swConfig,
     const CoppReasonArgs& args) {
-  if (!swConfig.cpuTrafficPolicy().has_value()) {
-    swConfig.cpuTrafficPolicy() = cfg::CPUTrafficPolicyConfig{};
-  }
-  auto& policy = *swConfig.cpuTrafficPolicy();
-  if (!policy.rxReasonToQueueOrderedList().has_value()) {
-    policy.rxReasonToQueueOrderedList() =
-        std::vector<cfg::PacketRxReasonToQueue>{};
-  }
-  auto& list = *policy.rxReasonToQueueOrderedList();
+  auto& policy = swConfig.cpuTrafficPolicy().ensure();
+  auto& list = policy.rxReasonToQueueOrderedList().ensure();
   const auto reasonName = apache::thrift::util::enumNameSafe(args.getReason());
 
   auto it = std::find_if(

@@ -51,10 +51,7 @@ bool isKnownNdpAttr(const std::string& s) {
 
 // Ensure the optional NDP config is present on the interface; return a ref.
 cfg::NdpConfig& ensureNdp(cfg::Interface& iface) {
-  if (!iface.ndp().has_value()) {
-    iface.ndp() = cfg::NdpConfig{};
-  }
-  return *iface.ndp();
+  return iface.ndp().ensure();
 }
 
 int32_t parseIntInRange(
