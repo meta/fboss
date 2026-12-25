@@ -339,13 +339,17 @@ class AgentPortProfileTest : public AgentHwTest {
     const auto& ensemble = *getAgentEnsemble();
     const auto asic = ensemble.getL3Asics().front();
     auto mapping = ensemble.getPlatformMapping();
-    auto config = utility::oneL3IntfTwoPortConfig(
-        mapping,
-        asic,
-        first,
-        second,
-        ensemble.supportsAddRemovePort(),
-        asic->desiredLoopbackModes());
+    // oneL3IntfTwoPortConfig() builds a VLAN interface, and VOQ switches
+    // have no VLANs; start from the per-port interface config instead.
+    auto config = asic->getSwitchType() == cfg::SwitchType::VOQ
+        ? initialConfig(ensemble)
+        : utility::oneL3IntfTwoPortConfig(
+              mapping,
+              asic,
+              first,
+              second,
+              ensemble.supportsAddRemovePort(),
+              asic->desiredLoopbackModes());
     for (const auto& port : {first, second}) {
       utility::configurePortProfile(
           mapping,
