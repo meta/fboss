@@ -4536,6 +4536,12 @@ void CmisModule::remediateFlakyTransceiver(
           const uint8_t bank = laneToBank(*lanes.begin());
           auto portLaneMask =
               laneMask(laneInBank(*lanes.begin()), lanes.size());
+          if (!hasDatapathStateMachine()) {
+            QSFP_LOG(INFO, this)
+                << "Module has no datapath state machine. Skipping datapath "
+                << "reinit for " << port;
+            continue;
+          }
           QSFP_LOG(INFO, this)
               << "Doing datapath reinit for " << port << " with lane mask "
               << static_cast<int>(portLaneMask);
@@ -6304,8 +6310,14 @@ bool CmisModule::isCpoTxDisabled(uint8_t laneMask, uint8_t bank) {
   return txDisable & laneMask;
 }
 
+bool CmisModule::hasDatapathStateMachine() const {
+  // Passive copper modules can have paged memory but no datapath state
+  // machine. Polling them holds the module lock through both reset timeouts.
+  return !flatMem_ && getMediaTypeEncoding() != MediaTypeEncodings::PASSIVE_CU;
+}
+
 void CmisModule::resetDataPath(const std::string& portName) {
-  if (flatMem_) {
+  if (!hasDatapathStateMachine()) {
     return;
   }
   // Only reset lanes that are part of an active application. Lanes left unused
@@ -6528,7 +6540,7 @@ void CmisModule::resetDataPathWithFunc(
     uint8_t hostLaneMask,
     uint8_t bank,
     std::optional<uint8_t> initLaneMask) {
-  if (flatMem_) {
+  if (!hasDatapathStateMachine()) {
     return;
   }
 
