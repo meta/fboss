@@ -307,6 +307,10 @@
                         "enable_vxlan": {
                             "type": "boolean",
                             "description": "When true, includes the VXLAN tunnel SOC properties from the ASIC vxlan_defaults block. HW_TEST variants always include them."
+                        },
+                        "enable_srv6": {
+                            "type": "boolean",
+                            "description": "When true, enables SRv6 and IP-in-IP tunnel support."
                         }
                     }
                 },

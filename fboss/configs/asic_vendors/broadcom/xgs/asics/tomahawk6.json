@@ -165,6 +165,17 @@
       "description": "Emits the PHB_CONTROL priority-mapping settings.",
       "condition": {"source": "features", "param": "generate_phb_control", "equals": true},
       "apply_from": {"source": "phb_control_defaults", "target_table": "PHB_CONTROL"}
+    },
+    {
+      "name": "srv6",
+      "description": "Enables SRv6 and IP-in-IP tunnel support.",
+      "condition": {"source": "features", "param": "enable_srv6", "equals": true},
+      "apply": {
+        "global": {
+          "sai_tunnel_support": "0x12",
+          "shared_srv6_tunnel": 1
+        }
+      }
     }
   ]
 }
