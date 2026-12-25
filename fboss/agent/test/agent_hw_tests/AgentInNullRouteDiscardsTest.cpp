@@ -70,9 +70,9 @@ TEST_F(AgentInNullRouteDiscardsCounterTest, nullRouteHit) {
   };
   PortID portId = masterLogicalInterfaceOrHyperPortIds()[0];
   auto verify = [=, this]() {
-    auto isVoqSwitch =
-        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-            ->getSwitchType() == cfg::SwitchType::VOQ;
+    auto asic = checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+    auto checkSwitchDrops = asic->getSwitchType() == cfg::SwitchType::VOQ &&
+        asic->isSupported(HwAsic::Feature::SWITCH_DROP_STATS);
     learnL2EntryIfPending(
         getMacForFirstInterfaceWithPortsForTesting(getProgrammedState()),
         portId);
@@ -98,7 +98,7 @@ TEST_F(AgentInNullRouteDiscardsCounterTest, nullRouteHit) {
       EXPECT_EQ(
           *portStatsAfter.inCongestionDiscards_(),
           *portStatsBefore.inCongestionDiscards_());
-      if (isVoqSwitch) {
+      if (checkSwitchDrops) {
         EXPECT_EVENTUALLY_EQ(
             *switchDropStatsAfter.ingressPacketPipelineRejectDrops() -
                 *switchDropStatsBefore.ingressPacketPipelineRejectDrops(),
@@ -124,7 +124,7 @@ TEST_F(AgentInNullRouteDiscardsCounterTest, nullRouteHit) {
         2,
         *portStatsAfter.inDstNullDiscards_() -
             *portStatsBefore.inDstNullDiscards_());
-    if (isVoqSwitch) {
+    if (checkSwitchDrops) {
       EXPECT_EQ(
           *switchDropStatsAfter.ingressPacketPipelineRejectDrops() -
               *switchDropStatsBefore.ingressPacketPipelineRejectDrops(),
