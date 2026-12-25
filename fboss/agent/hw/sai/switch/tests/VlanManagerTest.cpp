@@ -165,6 +165,23 @@ TEST_F(VlanManagerTest, changeVlanAddRemoveMembers) {
   checkVlanMembers(saiId, {1, 2, 3});
 }
 
+TEST_F(VlanManagerTest, removeChangedVlanMembersOnlyRemoves) {
+  TestInterface intf{0, 3};
+  intf.remoteHosts[2].port.id = 3;
+  std::shared_ptr<Vlan> oldVlan = makeVlan(intf);
+  intf.remoteHosts[0].port.id = 1;
+  intf.remoteHosts[1].port.id = 2;
+  intf.remoteHosts[2].port.id = 3;
+  std::shared_ptr<Vlan> newVlan = makeVlan(intf);
+  auto& vlanManager = saiManagerTable->vlanManager();
+  auto saiId = vlanManager.addVlan(oldVlan);
+  checkVlanMembers(saiId, {0, 1, 3});
+  vlanManager.removeChangedVlanMembers(oldVlan, newVlan);
+  checkVlanMembers(saiId, {1, 3});
+  vlanManager.changeVlan(oldVlan, newVlan);
+  checkVlanMembers(saiId, {1, 2, 3});
+}
+
 TEST_F(VlanManagerTest, removeVlanWithMembers) {
   std::shared_ptr<Vlan> swVlan = makeVlan(intf0);
   auto saiId = saiManagerTable->vlanManager().addVlan(swVlan);
