@@ -61,7 +61,8 @@ class AgentQueuePerHostL2Test : public AgentHwTest {
     }
     // Read after getLatestPortStats(), which waits for hardware stats to
     // reach SwSwitch, so a warm boot baseline is not 0.
-    auto statBefore = utility::getAclInOutPackets(getSw(), ttlCounterName);
+    auto statBefore =
+        utility::waitForAndGetAclInOutPackets(getSw(), ttlCounterName);
 
     auto txPacket = createL3Pkt(64 /* ttl < 128 */, useFrontPanel);
     auto txPacket2 = createL3Pkt(128 /* ttl >= 128 */, useFrontPanel);
