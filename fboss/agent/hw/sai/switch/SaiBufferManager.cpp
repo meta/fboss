@@ -22,6 +22,7 @@
 #include "fboss/agent/hw/sai/switch/SaiSwitch.h"
 #include "fboss/agent/hw/sai/switch/SaiSwitchManager.h"
 #include "fboss/agent/hw/switch_asics/HwAsic.h"
+#include "fboss/agent/hw/switch_asics/RubiconAsic.h"
 #include "fboss/agent/hw/switch_asics/Tomahawk3Asic.h"
 #include "fboss/agent/hw/switch_asics/Tomahawk4Asic.h"
 #include "fboss/agent/hw/switch_asics/Tomahawk5Asic.h"
@@ -84,6 +85,9 @@ void assertMaxBufferPoolSize(const SaiPlatform* platform) {
   if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     return;
   }
+  if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_UPSCALE) {
+    return;
+  }
   auto availableBuffer = getSwitchEgressPoolAvailableSize(platform);
   auto maxEgressPoolSize = SaiBufferManager::getMaxEgressPoolBytes(platform);
   switch (asic->getAsicType()) {
@@ -100,6 +104,7 @@ void assertMaxBufferPoolSize(const SaiPlatform* platform) {
     case cfg::AsicType::ASIC_TYPE_CHENAB:
     case cfg::AsicType::ASIC_TYPE_G202X:
     case cfg::AsicType::ASIC_TYPE_CHENAB2:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
       XLOG(FATAL) << " Not supported";
       break;
     case cfg::AsicType::ASIC_TYPE_FAKE:
@@ -162,6 +167,10 @@ uint64_t SaiBufferManager::getMaxEgressPoolBytes(const SaiPlatform* platform) {
     case cfg::AsicType::ASIC_TYPE_CHENAB2:
       /* TODO(pshaikh): Chenab, define pool size */
       return asic->getMMUSizeBytes();
+    case cfg::AsicType::ASIC_TYPE_RUBICON: {
+      return getNumCellsAvailable(platform) *
+          static_cast<const RubiconAsic*>(asic)->getMMUCellSize();
+    }
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK: {
       return getNumCellsAvailable(platform) *
           static_cast<const TomahawkAsic*>(asic)->getMMUCellSize();
