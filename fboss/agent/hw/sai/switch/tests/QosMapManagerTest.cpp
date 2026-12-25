@@ -334,6 +334,31 @@ TEST_F(QosMapManagerTest, expMap) {
       StateDelta(std::make_shared<SwitchState>(), newState)));
 }
 
+TEST_F(QosMapManagerTest, expMapBuiltWhenConfigured) {
+  TestQosPolicy testQosPolicy{{10, 0, 2}, {42, 1, 4}};
+  auto qosPolicy = makeQosPolicy("default", testQosPolicy);
+  ExpMap exp;
+  exp.addFromEntry(TrafficClass{1}, EXP{2});
+  exp.addToEntry(TrafficClass{1}, EXP{2});
+  qosPolicy->setExpMap(exp);
+  saiManagerTable->qosMapManager().addQosMap(qosPolicy, true);
+  auto handle = saiManagerTable->qosMapManager().getQosMap("default");
+  ASSERT_TRUE(handle);
+  EXPECT_TRUE(handle->expToTcMap);
+  EXPECT_TRUE(handle->tcToExpMap);
+}
+
+TEST_F(QosMapManagerTest, noExpMapsWhenExpMapEmpty) {
+  TestQosPolicy testQosPolicy{{10, 0, 2}, {42, 1, 4}};
+  auto qosPolicy = makeQosPolicy("default", testQosPolicy);
+  qosPolicy->setExpMap(ExpMap{});
+  saiManagerTable->qosMapManager().addQosMap(qosPolicy, true);
+  auto handle = saiManagerTable->qosMapManager().getQosMap("default");
+  ASSERT_TRUE(handle);
+  EXPECT_FALSE(handle->expToTcMap);
+  EXPECT_FALSE(handle->tcToExpMap);
+}
+
 TEST_F(QosMapManagerTest, addPortQos) {
   auto switchState = std::make_shared<SwitchState>();
   auto qosPolicies = std::make_shared<MultiSwitchQosPolicyMap>();
