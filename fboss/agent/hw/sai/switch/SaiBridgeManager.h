@@ -46,6 +46,11 @@ class SaiBridgeManager {
   void setL2LearningMode(std::optional<cfg::L2LearningMode> l2LearningMode);
 
   cfg::L2LearningMode getL2LearningMode() const;
+
+  // Cisco Silicon One (Tajo vendor: Ebro, Yuba, G200, P200) installs the
+  // learned FDB entry in hardware learning mode and still delivers the
+  // learn/age notification. Those events have to update switch state.
+  bool hardwareLearningNotifiesSwSwitch() const;
   void createBridgeHandle();
 
  private:

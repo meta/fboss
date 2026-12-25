@@ -466,7 +466,10 @@ std::shared_ptr<SaiFdbEntry> SaiFdbManager::createSaiObject(
   // fdb entry only when it does not exist in the adapter. This is to avoid the
   // l2 churn of the creation of existing l2 entry would trigger another age &
   // learn, which then triggers another learn event (and the cycle continues).
-  if (!platform_->getAsic()->isSupported(HwAsic::Feature::PENDING_L2_ENTRY)) {
+  // Cisco hardware learning has the same shape: SAI already called
+  // set_mac_entry before the notification reached FBOSS.
+  if (!platform_->getAsic()->isSupported(HwAsic::Feature::PENDING_L2_ENTRY) ||
+      managerTable_->bridgeManager().hardwareLearningNotifiesSwSwitch()) {
     auto& fdbApi = SaiApiTable::getInstance()->fdbApi();
     try {
       fdbApi.getAttribute(key, SaiFdbTraits::Attributes::Type());
@@ -493,8 +496,10 @@ std::shared_ptr<SaiFdbEntry> SaiFdbManager::createSaiObject(
 
 void SaiFdbManager::removeUnclaimedDynanicEntries() {
   // in hardware learning, switch state will not hold corresponding
-  // mac table entry for dynamic entries. because learning events are
-  // not dispatched to software switch.
+  // mac table entry for dynamic entries, because learning events are
+  // not dispatched to software switch. Cisco Silicon One is the
+  // exception: those events are dispatched and the resulting entries
+  // are claimed from switch state.
   // in software learning, switch state still misses dynamic entries the sdk
   // learnt before the switch was configured (those learn events are dropped),
   // e.g. on the sdk default vlan during create_switch. left in the store they
