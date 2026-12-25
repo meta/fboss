@@ -6308,29 +6308,37 @@ void CmisModule::resetDataPath(const std::string& portName) {
   if (flatMem_) {
     return;
   }
-  // Only reset lanes that are part of an active application. Lanes left unused
-  // by the current application (e.g. lanes 6-7 in 3x200G ZR) never reach
-  // DPActivated, so including them would make datapath init never complete.
-  uint8_t hostLaneMask = getActiveAppSelLaneMask(/*bank=*/0);
-  if (hostLaneMask == 0) {
-    hostLaneMask = 0xFF;
-  }
-  const uint8_t skippedLaneMask =
-      hostLaneMask & datapathInitDoneInProgramMask_[0];
-  hostLaneMask &= ~skippedLaneMask;
-  if (hostLaneMask == 0) {
+  const uint8_t numBanks = getMaxNumBanks();
+  for (uint8_t bank = 0; bank < numBanks; ++bank) {
+    // Only reset lanes that are part of an active application. Lanes left
+    // unused by the current application (e.g. lanes 6-7 in 3x200G ZR) never
+    // reach DPActivated, so including them would make datapath init never
+    // complete.
+    uint8_t hostLaneMask = getActiveAppSelLaneMask(bank);
+    if (hostLaneMask == 0) {
+      hostLaneMask = 0xFF;
+    }
+
+    const uint8_t skippedLaneMask =
+        hostLaneMask & datapathInitDoneInProgramMask_[bank];
+    hostLaneMask &= ~skippedLaneMask;
+    if (hostLaneMask == 0) {
+      QSFP_LOG(INFO, this) << fmt::format(
+          "Port {} bank {} skipping datapath reset, lanes {:#x} were initialized in this programming cycle",
+          portName,
+          bank,
+          skippedLaneMask);
+      continue;
+    }
+
     QSFP_LOG(INFO, this) << fmt::format(
-        "Port {} skipping datapath reset, lanes {:#x} were initialized in this programming cycle",
+        "Port {} bank {} resetting datapath on host lane mask {:#x}, skipping lanes {:#x} initialized in this programming cycle",
         portName,
+        bank,
+        hostLaneMask,
         skippedLaneMask);
-    return;
+    resetDataPathWithFunc(portName, std::nullopt, hostLaneMask, bank);
   }
-  QSFP_LOG(INFO, this) << fmt::format(
-      "Port {} resetting datapath on host lane mask {:#x}, skipping lanes {:#x} initialized in this programming cycle",
-      portName,
-      hostLaneMask,
-      skippedLaneMask);
-  resetDataPathWithFunc(portName, std::nullopt, hostLaneMask);
 }
 
 void CmisModule::resetDatapathProgrammingStateLocked() {
@@ -6517,7 +6525,7 @@ void CmisModule::resetDataPathForTunableOptics(
   // Step 5: Update last reset time for affected lanes
   for (int lane = 0; lane < CmisModule::kMaxOsfpNumLanes; lane++) {
     if ((1 << lane) & hostLaneMask) {
-      lastDatapathResetTimes_[lane] = std::time(nullptr);
+      lastDatapathResetTimes_[globalLane(bank, lane)] = std::time(nullptr);
     }
   }
 }
@@ -6613,7 +6621,7 @@ void CmisModule::resetDataPathWithFunc(
     // Update the last datapath reset time for all the lanes in hostLaneMask
     for (int lane = 0; lane < CmisModule::kMaxOsfpNumLanes; lane++) {
       if ((1 << lane) & hostLaneMask) {
-        lastDatapathResetTimes_[lane] = std::time(nullptr);
+        lastDatapathResetTimes_[globalLane(bank, lane)] = std::time(nullptr);
       }
     }
   }
