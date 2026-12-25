@@ -4303,6 +4303,8 @@ void SwSwitch::applyConfigImpl(
       });
 
   if (rib_) {
+    // Waits for the RIB thread, hence here and not in the state update above.
+    // Must be done before routeUpdater.program() resolves the config's routes.
     rib_->setEcmpWidth(getEcmpWidth(getState()));
   }
   // Since we're using blocking state update, once we reach here, the new
