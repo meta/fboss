@@ -1939,6 +1939,8 @@ bcm_device:
       global_flexctr_egr_pool_num_reserved: 5
       global_flexctr_egr_op_profile_num_reserved: 10
       global_flexctr_egr_group_num_reserved: 1
+      sai_tunnel_support: 0x12
+      shared_srv6_tunnel: 1
 ...
 ---
 device:

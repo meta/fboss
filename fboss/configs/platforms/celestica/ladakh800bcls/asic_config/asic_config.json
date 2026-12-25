@@ -47,7 +47,8 @@
       "generate_autoload_board_settings": true,
       "generate_dlb_config": true,
       "generate_dlb_ecmp_config": true,
-      "generate_phb_control": true
+      "generate_phb_control": true,
+      "enable_srv6": true
     }
   },
   "variants": {
