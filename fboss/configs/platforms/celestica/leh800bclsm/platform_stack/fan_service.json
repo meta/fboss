@@ -5,7 +5,7 @@
   "pwmBoostValue": 70,
   "pwmTransitionValue": 45,
   "pwmLowerThreshold": 30,
-  "pwmUpperThreshold": 80,
+  "pwmUpperThreshold": 100,
   "watchdog": {
     "sysfsPath": "/run/devmap/watchdogs/FAN_WATCHDOG",
     "value": 0
@@ -22,7 +22,7 @@
         "kp": 2,
         "ki": 0.6,
         "kd": 0,
-        "setPoint": 90.0,
+        "setPoint": 83.0,
         "posHysteresis": 3.0,
         "negHysteresis": 3.0
       }
@@ -31,36 +31,34 @@
       "sensorName": "MCB_U165_LM75_INLET_TEMP",
       "pwmCalcType": "SENSOR_PWM_CALC_TYPE_FOUR_LINEAR_TABLE",
       "normalUpTable": {
-        "31": 35,
-        "34": 40,
-        "37": 45,
+        "30": 35,
+        "35": 40,
         "40": 50,
-        "43": 60,
-        "46": 70
+        "45": 60,
+        "50": 70,
+        "55": 80
       },
       "normalDownTable": {
+        "54": 80,
+        "49": 70,
         "44": 60,
-        "41": 50,
-        "38": 45,
-        "35": 40,
-        "32": 35,
-        "29": 30
+        "39": 50,
+        "34": 40,
+        "29": 35
       },
       "failUpTable": {
-        "31": 40,
-        "34": 45,
-        "37": 50,
-        "40": 60,
-        "43": 70,
-        "46": 80
+        "32": 50,
+        "37": 60,
+        "42": 80,
+        "47": 90,
+        "51": 100
       },
       "failDownTable": {
-        "44": 70,
-        "41": 60,
-        "38": 50,
-        "35": 45,
-        "32": 40,
-        "29": 35
+        "50": 100,
+        "46": 90,
+        "41": 80,
+        "36": 60,
+        "30": 50
       }
     }
   ],
