@@ -47,6 +47,7 @@
 #include "fboss/agent/rib/FibUpdateHelpers.h"
 #include "fboss/agent/rib/RoutingInformationBase.h"
 #include "fboss/agent/state/StateUtils.h"
+#include "fboss/lib/CommonFileUtils.h"
 #include "fboss/lib/phy/gen-cpp2/prbs_types.h"
 #if FOLLY_HAS_COROUTINES
 #include "fboss/agent/MKAServiceManager.h"
@@ -132,6 +133,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <exception>
+#include <thread>
 #include <tuple>
 
 using folly::EventBase;
@@ -1780,6 +1782,9 @@ void SwSwitch::init(const HwWriteBehavior& hwWriteBehavior, SwitchFlags flags) {
   emptyState->publish();
   if (!getHwSwitchHandler()->waitUntilHwSwitchConnected()) {
     throw FbossError("Waiting for HwSwitch to be connected cancelled");
+  }
+  if (bootType_ == BootType::WARM_BOOT) {
+    exitIfConnectedHwSwitchColdBooted();
   }
   initialState = syncNextHopIDsToFIB(initialState);
   auto origInitialState = initialState;
@@ -3446,6 +3451,56 @@ void SwSwitch::initializeTunManager(bool useBlocking) {
       tunMgr_->startObservingUpdates();
       // Perform initial sync of interfaces
       tunMgr_->forceInitialSync();
+    }
+  }
+}
+
+void SwSwitch::setHwSwitchThriftClientTableForTesting(
+    std::unique_ptr<HwSwitchThriftClientTable> table) {
+  hwSwitchThriftClientTable_ = std::move(table);
+}
+
+void SwSwitch::exitIfConnectedHwSwitchColdBooted() {
+  // A HwSwitch connects before its thrift server is up, so retry briefly.
+  constexpr int kBootTypeQueryAttempts = 5;
+  for (auto switchId : getSwitchInfoTable().getSwitchIDs()) {
+    if (!getHwSwitchHandler()->isHwSwitchConnected(switchId)) {
+      continue;
+    }
+    std::optional<BootType> hwBootType;
+    std::optional<SwitchRunState> hwRunState;
+    std::string lastError;
+    for (int attempt = 0; attempt < kBootTypeQueryAttempts && !hwRunState;
+         ++attempt) {
+      try {
+        hwBootType =
+            getHwSwitchThriftClientTable()->getHwSwitchBootType(switchId);
+        hwRunState =
+            getHwSwitchThriftClientTable()->getHwSwitchRunState(switchId);
+      } catch (const std::exception& ex) {
+        lastError = ex.what();
+        if (attempt + 1 < kBootTypeQueryAttempts) {
+          std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+      }
+    }
+    if (!hwRunState) {
+      XLOG(ERR) << "Could not get boot type of HwSwitch " << switchId
+                << " after " << kBootTypeQueryAttempts
+                << " attempts, continuing with SwSwitch warm boot: "
+                << lastError;
+      continue;
+    }
+    // A HwSwitch that cold booted earlier and has been programmed since is
+    // CONFIGURED; only one still waiting for its first sync is empty.
+    if (*hwBootType == BootType::COLD_BOOT &&
+        *hwRunState == SwitchRunState::INITIALIZED) {
+      touchFile(agentDirUtil_->getSwColdBootOnceFile());
+      throw SwSwitchColdBootRequiredError(
+          "HwSwitch ",
+          switchId,
+          " cold booted while SwSwitch warm booted. Exiting to cold boot "
+          "SwSwitch");
     }
   }
 }
