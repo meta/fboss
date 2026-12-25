@@ -68,7 +68,6 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::MAC_AGING:
     case HwAsic::Feature::SAI_PORT_SPEED_CHANGE: // CS00011784917
     case HwAsic::Feature::EGRESS_MIRRORING:
-    case HwAsic::Feature::EGRESS_SFLOW:
     case HwAsic::Feature::DEFAULT_VLAN:
     case HwAsic::Feature::CPU_PORT:
     case HwAsic::Feature::CPU_QUEUES:
@@ -93,6 +92,7 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::MANAGEMENT_PORT:
     case HwAsic::Feature::ANY_ACL_DROP_COUNTER:
     case HwAsic::Feature::EGRESS_FORWARDING_DROP_COUNTER:
+    case HwAsic::Feature::ANY_TRAP_DROP_COUNTER:
     case HwAsic::Feature::ACL_COUNTER_LABEL:
     case HwAsic::Feature::SWITCH_ATTR_INGRESS_ACL:
     case HwAsic::Feature::ACL_TABLE_GROUP:
@@ -223,6 +223,7 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::ECMP_DLB_OFFSET:
     case HwAsic::Feature::SPAN:
     case HwAsic::Feature::SFLOWv4:
+    case HwAsic::Feature::EGRESS_SFLOW:
     case HwAsic::Feature::RX_SNR:
     case HwAsic::Feature::FEC_CORRECTED_BITS:
     case HwAsic::Feature::ROUTE_COUNTERS:
@@ -271,11 +272,6 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
     case HwAsic::Feature::ARS_FUTURE_PORT_LOAD:
     case HwAsic::Feature::ARS_CURRENT_PORT_LOAD:
     case HwAsic::Feature::SWITCH_DROP_DEBUG_COUNTER:
-    // Disabling ANY_TRAP_DROP_COUNTER for the time being.
-    // This will result in an early return in
-    // SaiDebugCounterManager::setupTrapDropCounter(), which is currently
-    // failing with SAI 14.x
-    case HwAsic::Feature::ANY_TRAP_DROP_COUNTER:
     case HwAsic::Feature::SAI_FEC_CODEWORDS_STATS:
     case HwAsic::Feature::SAI_FEC_SYMBOL_ERRORS:
     case HwAsic::Feature::LINK_INACTIVE_BASED_ISOLATE:
