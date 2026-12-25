@@ -217,6 +217,16 @@ void SaiVxlanTunnelManager::changeVxlanTunnel(
   addVxlanTunnel(newTunnel);
 }
 
+void SaiVxlanTunnelManager::clearVniMapEntries(
+    const std::shared_ptr<VxlanTunnel>& vxlanTunnel) {
+  auto* handle = getVxlanTunnelHandleImpl(vxlanTunnel->getID());
+  if (!handle) {
+    return;
+  }
+  handle->encapEntries.clear();
+  handle->decapEntries.clear();
+}
+
 void SaiVxlanTunnelManager::removeVniMapEntries(
     const std::shared_ptr<VxlanTunnel>& oldTunnel,
     const std::shared_ptr<VxlanTunnel>& newTunnel) {
