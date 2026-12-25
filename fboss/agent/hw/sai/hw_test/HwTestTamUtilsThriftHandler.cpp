@@ -208,6 +208,7 @@ void HwTestThriftHandler::triggerParityError() {
 
   switch (asic) {
     case cfg::AsicType::ASIC_TYPE_TRIDENT2:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
       XLOG(FATAL) << "Unsupported HwAsic: "
                   << hwSwitch_->getPlatform()->getAsic()->getAsicTypeStr();
       break;
