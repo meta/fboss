@@ -52,6 +52,9 @@ class AgentMirrorOnDropTestBase : public AgentHwTest {
   // MOD/collector addresses
   inline static const folly::MacAddress kCollectorNextHopMac_{
       "02:88:88:88:88:88"};
+  // P200 (26.7.5210): RIF my_mac so collector loopback terminates.
+  // G200 (26.2 / 26.5): neighbor MAC kCollectorNextHopMac_.
+  folly::MacAddress collectorNextHopMac() const;
   inline static const folly::IPAddressV6 kCollectorIp_{
       "2401:9999:9999:9999:9999:9999:9999:9999"};
   inline static const folly::IPAddressV6 kSwitchIp_{"2401:face:b00c::01"};
@@ -86,7 +89,9 @@ class AgentMirrorOnDropTestBase : public AgentHwTest {
   void applyMirrorOnDropConfig(
       cfg::SwitchConfig& config,
       cfg::MirrorOnDropReport report,
-      const PortID& collectorPort);
+      const PortID& collectorPort,
+      bool trapCollectorToCpu = true,
+      std::optional<folly::MacAddress> collectorNextHopMac = std::nullopt);
 
   void resetMirrorOnDropFlows();
 
