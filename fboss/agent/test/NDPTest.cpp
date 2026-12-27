@@ -2807,7 +2807,7 @@ TEST_F(NdpTest, FlushEntryWithConcurrentUpdate) {
           vlanID,
           false);
       index = (index + 1) % targetIPs.size();
-      usleep(1000);
+      waitForStateUpdates(handle->getSw());
     }
   });
 
