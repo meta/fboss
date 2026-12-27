@@ -3,6 +3,16 @@ load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
 oncall("fboss_agent_push")
 
 cpp_library(
+    name = "stat_publish_flags",
+    srcs = [
+        "StatPublishFlags.cpp",
+    ],
+    exported_external_deps = [
+        "gflags",
+    ],
+)
+
+cpp_library(
     name = "radix_tree",
     headers = [
         "RadixTree.h",

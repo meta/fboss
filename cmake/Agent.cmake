@@ -1026,7 +1026,17 @@ add_library(agent_features
   fboss/agent/AgentFeatures.cpp
 )
 
-target_link_libraries(agent_features)
+target_link_libraries(agent_features
+  stat_publish_flags
+)
+
+add_library(stat_publish_flags
+  fboss/lib/StatPublishFlags.cpp
+)
+
+target_link_libraries(stat_publish_flags
+  ${GFLAGS}
+)
 
 add_library(loadbalancer_utils
   fboss/agent/LoadBalancerUtils.cpp
