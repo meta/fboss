@@ -337,6 +337,8 @@ cpp_library(
         "facebook/AgentAccessPolicyAclGreMirrorTests.cpp",
         "facebook/AgentAccessPolicyAclSflowMirrorTests.cpp",
         "facebook/AgentAccessPolicyAclTests.cpp",
+        "facebook/AgentAlpmRouteTestBase.cpp",
+        "facebook/AgentAlpmTemplate2RouteTests.cpp",
         "facebook/AgentDropReasonTests.cpp",
     ],
     headers = [
@@ -353,6 +355,7 @@ cpp_library(
         "AgentVoqSwitchFabricLinkMonitoringTests.h",
         "facebook/AgentAccessPolicyAclMirrorTest.h",
         "facebook/AgentAccessPolicyAclTestBase.h",
+        "facebook/AgentAlpmRouteTestBase.h",
     ],
     link_whole = True,
     undefined_symbols = True,
