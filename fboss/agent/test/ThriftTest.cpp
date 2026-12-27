@@ -45,6 +45,7 @@
 #include "fboss/lib/CommonUtils.h"
 
 #include <folly/IPAddress.h>
+#include <folly/Portability.h>
 #include <gtest/gtest.h>
 #include <map>
 
@@ -3202,6 +3203,15 @@ TEST_F(ThriftTest, routeUpdatesWithConcurrentReads) {
   auto thriftHgridRoutes =
       utility::HgridDuRouteScaleGenerator(sw_->getState(), 100000)
           .getThriftRoutes()[0];
+  if constexpr (folly::kIsSanitizeThread) {
+    // Each route takes several milliseconds under TSAN. Taking every 8th route
+    // keeps the mix of address families and prefix lengths.
+    std::vector<UnicastRoute> sampledRoutes;
+    for (size_t i = 0; i < thriftHgridRoutes.size(); i += 8) {
+      sampledRoutes.push_back(std::move(thriftHgridRoutes[i]));
+    }
+    thriftHgridRoutes = std::move(sampledRoutes);
+  }
   auto thriftRswRoutes = utility::RSWRouteScaleGenerator(sw_->getState(), 10000)
                              .getThriftRoutes()[0];
   std::atomic<bool> done{false};

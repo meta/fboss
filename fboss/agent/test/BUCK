@@ -135,6 +135,7 @@ cpp_unittest(
         "fbsource//xplat/folly:memory",
         "fbsource//xplat/folly:move_wrapper",
         "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly:portability",
         "fbsource//xplat/folly:range",
         "fbsource//xplat/folly:scope_guard",
         "fbsource//xplat/folly:string",
