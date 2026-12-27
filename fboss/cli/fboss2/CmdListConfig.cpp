@@ -36,6 +36,7 @@
 #include "fboss/cli/fboss2/commands/config/interface/switchport/CmdConfigInterfaceSwitchport.h"
 #include "fboss/cli/fboss2/commands/config/interface/switchport/access/CmdConfigInterfaceSwitchportAccess.h"
 #include "fboss/cli/fboss2/commands/config/interface/switchport/access/vlan/CmdConfigInterfaceSwitchportAccessVlan.h"
+#include "fboss/cli/fboss2/commands/config/json_patch/CmdConfigJsonPatch.h"
 #include "fboss/cli/fboss2/commands/config/l2/CmdConfigL2.h"
 #include "fboss/cli/fboss2/commands/config/l2/learning_mode/CmdConfigL2LearningMode.h"
 #include "fboss/cli/fboss2/commands/config/load_balancing/CmdConfigLoadBalancing.h"
@@ -385,6 +386,13 @@ const CommandTree& kConfigCommandTree() {
                }},
            }},
       },
+
+      {"config",
+       "json-patch",
+       "Merge a JSON merge patch (RFC 7396) file into a service config: "
+       "agent <patch-file> [hitless|warmboot|coldboot]",
+       commandHandler<CmdConfigJsonPatch>,
+       argRegistrar<CmdConfigJsonPatchTraits>},
 
       {
           "config",
