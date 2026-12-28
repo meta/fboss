@@ -182,6 +182,10 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
       (std::vector<NextHopGroup>&,
        std::unique_ptr<std::vector<std::string>>,
        bool));
+  MOCK_METHOD(
+      void,
+      getActualSwitchDrainState,
+      ((std::map<int64_t, cfg::SwitchDrainState>&)));
 };
 
 class MockFbossHwCtrlAgent
@@ -193,6 +197,10 @@ class MockFbossHwCtrlAgent
   MOCK_METHOD(void, getProgrammedState, (SwitchState));
   MOCK_METHOD(BootType, getBootType, ());
   MOCK_METHOD(void, triggerCableLengthMeasurement, (Ports));
+  MOCK_METHOD(
+      void,
+      getHwFabricConnectivity,
+      ((std::map<std::string, FabricEndpoint>&)));
 };
 
 class MockFbossQsfpService

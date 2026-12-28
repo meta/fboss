@@ -875,6 +875,202 @@ std::vector<std::vector<std::string>> rows(const std::string& output) {
 }
 } // namespace
 
+namespace {
+PortInfoThrift makeFabricPort(
+    int32_t portId,
+    const std::string& name,
+    PortOperState operState,
+    PortActiveState activeState) {
+  PortInfoThrift port;
+  port.portId() = portId;
+  port.name() = name;
+  port.adminState() = PortAdminState::ENABLED;
+  port.operState() = operState;
+  port.activeState() = activeState;
+  port.speedMbps() = 800000;
+  return port;
+}
+
+FabricEndpoint makeAttachedEndpoint(const std::string& peerPort) {
+  FabricEndpoint endpoint;
+  endpoint.isAttached() = true;
+  endpoint.switchName() = "::1";
+  endpoint.portName() = peerPort;
+  return endpoint;
+}
+
+cli::PortEntry makeFabricPortEntry(
+    int32_t id,
+    const std::string& name,
+    const std::string& linkState,
+    const std::string& activeState) {
+  cli::PortEntry entry;
+  entry.id() = id;
+  entry.name() = name;
+  entry.adminState() = "Enabled";
+  entry.linkState() = linkState;
+  entry.activeState() = activeState;
+  entry.speed() = "800G";
+  entry.pause() = "";
+  entry.isDrained() = "No";
+  entry.activeErrors() = "--";
+  entry.coreId() = "--";
+  entry.virtualDeviceId() = "--";
+  entry.userMetaData() = "--";
+  entry.ingressAclTable() = "--";
+  return entry;
+}
+
+// The peer at ::1 is served by the same mock agent, so fab1/1/1 and fab1/1/2
+// are cabled to each other. fab1/1/2 is drained; fab1/1/3 is not attached.
+std::map<int32_t, PortInfoThrift> createVoqFabricPorts() {
+  auto port1 =
+      makeFabricPort(1, "fab1/1/1", PortOperState::UP, PortActiveState::ACTIVE);
+  auto port2 = makeFabricPort(
+      2, "fab1/1/2", PortOperState::UP, PortActiveState::INACTIVE);
+  port2.isDrained() = true;
+  port2.cableLengthMeters() = 3;
+  auto port3 = makeFabricPort(
+      3, "fab1/1/3", PortOperState::DOWN, PortActiveState::INACTIVE);
+  return {{1, port1}, {2, port2}, {3, port3}};
+}
+
+std::map<std::string, FabricEndpoint> createVoqFabricEndpoints() {
+  FabricEndpoint detached;
+  detached.expectedSwitchName() = "fdsw002";
+  return {
+      {"fab1/1/1", makeAttachedEndpoint("fab1/1/2")},
+      {"fab1/1/2", makeAttachedEndpoint("fab1/1/1")},
+      {"fab1/1/3", detached},
+  };
+}
+
+// fab1/1/1 is active while its peer port is drained, so it is flagged, and it
+// shows its peer port's cable length because it has none of its own.
+cli::ShowPortModel createVoqFabricPortModel() {
+  auto entry1 = makeFabricPortEntry(1, "fab1/1/1", "Up", "Active");
+  entry1.activeStateMismatch() = true;
+  entry1.peerSwitchDrained() = "No";
+  entry1.peerPortDrainedOrDown() = "Yes";
+  entry1.cableLengthMeters() = "3";
+  auto entry2 = makeFabricPortEntry(2, "fab1/1/2", "Up", "Inactive");
+  entry2.isDrained() = "Yes";
+  entry2.peerSwitchDrained() = "No";
+  entry2.peerPortDrainedOrDown() = "No";
+  entry2.cableLengthMeters() = "3";
+  auto entry3 = makeFabricPortEntry(3, "fab1/1/3", "Down", "Inactive");
+  entry3.peerSwitchDrained() = "--";
+  entry3.peerPortDrainedOrDown() = "--";
+  entry3.cableLengthMeters() = "--";
+  cli::ShowPortModel model;
+  model.portEntries() = {entry1, entry2, entry3};
+  return model;
+}
+} // namespace
+
+TEST_F(CmdShowPortTestFixture, queryClientOnVoqSwitchReportsPeerState) {
+  setupMockedAgentServer();
+  setupMockedHwAgentServer();
+  setupMockedBgpServer();
+  const auto ports = createVoqFabricPorts();
+  // Once for this switch and once for the peer.
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_))
+      .Times(2)
+      .WillRepeatedly([&](auto& entries) { entries = ports; });
+  EXPECT_CALL(getMockAgent(), getSwitchIdToSwitchInfo(_))
+      .WillOnce([](auto& entries) {
+        cfg::SwitchInfo switchInfo;
+        switchInfo.switchType() = cfg::SwitchType::VOQ;
+        entries = {{0, switchInfo}};
+      });
+  EXPECT_CALL(getMockAgent(), getMultiSwitchRunState(_))
+      .WillOnce([&](auto& runState) { runState = mockMultiSwitchRunState; });
+  EXPECT_CALL(getMockHwAgent(), getHwFabricConnectivity(_))
+      .WillOnce([](auto& entries) { entries = createVoqFabricEndpoints(); });
+  EXPECT_CALL(getMockAgent(), getActualSwitchDrainState(_))
+      .WillOnce([](auto& entries) {
+        entries = {{0, cfg::SwitchDrainState::UNDRAINED}};
+      });
+  EXPECT_CALL(getQsfpService(), getTransceiverInfo(_, _));
+#ifndef IS_OSS
+  EXPECT_CALL(getBgpService(), getRunningConfig(_));
+#endif
+
+  auto model = CmdShowPort().queryClient(localhost(), queriedEntries);
+
+  EXPECT_THRIFT_EQ(createVoqFabricPortModel(), model);
+}
+
+TEST_F(CmdShowPortTestFixture, printOutputFlagsActiveStateMismatch) {
+  setDetailFlag(false);
+  std::stringstream ss;
+  CmdShowPort().printOutput(createVoqFabricPortModel(), ss);
+
+  // Empty cells (transceiver, profile, logical port) drop out of the rows.
+  auto table = rows(ss.str());
+  EXPECT_THAT(
+      table,
+      Contains(
+          std::vector<std::string>{
+              "1",
+              "fab1/1/1",
+              "Enabled",
+              "Up",
+              "Active",
+              "(Mismatch)",
+              "0",
+              "800G",
+              "No",
+              "No",
+              "Yes",
+              "--",
+              "--",
+              "--",
+              "3",
+              "--",
+              "--"}));
+  EXPECT_THAT(
+      table,
+      Contains(
+          std::vector<std::string>{
+              "2",
+              "fab1/1/2",
+              "Enabled",
+              "Up",
+              "Inactive",
+              "0",
+              "800G",
+              "Yes",
+              "No",
+              "No",
+              "--",
+              "--",
+              "--",
+              "3",
+              "--",
+              "--"}));
+  EXPECT_THAT(
+      table,
+      Contains(
+          std::vector<std::string>{
+              "3",
+              "fab1/1/3",
+              "Enabled",
+              "Down",
+              "Inactive",
+              "0",
+              "800G",
+              "No",
+              "--",
+              "--",
+              "--",
+              "--",
+              "--",
+              "--",
+              "--",
+              "--"}));
+}
+
 TEST_F(CmdShowPortTestFixture, queueOutputOmitsAqmWithoutDetail) {
   setDetailFlag(false);
   std::stringstream ss;
