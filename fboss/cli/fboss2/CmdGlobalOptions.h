@@ -526,6 +526,10 @@ class CmdGlobalOptions {
     fsdbThriftPort_ = port;
   }
 
+  void setLocalDrainerThriftPort(int port) {
+    localDrainerThriftPort_ = port;
+  }
+
   void setTeAgentThriftPort(int port) {
     teAgentThriftPort_ = port;
   }
