@@ -438,6 +438,14 @@ std::string getl2EntryTypeStr(L2EntryType l2EntryType);
 // "--" when unset.
 std::string getAclLookupClassPortStr(
     const std::optional<cfg::AclLookupClassPort>& lookupClassPort);
+// Renders a port's ingress class ID like getAclLookupClassPortStr. Internal
+// builds also use the port's VLANs to name the network-isolation quarantine
+// state, which the class ID alone does not identify.
+std::string getPortLookupClassStr(
+    const std::optional<cfg::AclLookupClassPort>& lookupClassPort,
+    const std::vector<int32_t>& vlans);
+// Every name getPortLookupClassStr can return in this build.
+std::vector<std::string> getPortLookupClassNames();
 
 /**
  * Whether the first port name is smaller than or equal to the second port

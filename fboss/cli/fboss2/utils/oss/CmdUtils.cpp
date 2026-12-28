@@ -7,6 +7,7 @@
  *  of patent rights can be found in the PATENTS file in the same directory.
  *
  */
+#include "fboss/cli/fboss2/utils/CmdUtils.h"
 #include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
 
 #include "fboss/cli/fboss2/CmdGlobalOptions.h"
@@ -37,8 +38,19 @@ std::vector<std::string> getBgpDrainedInterafces(const HostInfo& /*hostInfo*/) {
   return {};
 }
 
-std::vector<std::string> getBgpSwitchDrainState(const HostInfo& /*hostInfo*/) {
-  return {};
+std::string getBgpSwitchDrainState(const HostInfo& /*hostInfo*/) {
+  return "UNAVAILABLE";
+}
+
+std::string getPortLookupClassStr(
+    const std::optional<cfg::AclLookupClassPort>& lookupClassPort,
+    const std::vector<int32_t>& /* vlans */) {
+  return getAclLookupClassPortStr(lookupClassPort);
+}
+
+std::vector<std::string> getPortLookupClassNames() {
+  return {
+      "Unconstrained", "Restricted", "Blocked", "Tenant", "Quarantine", "--"};
 }
 
 } // namespace facebook::fboss::utils

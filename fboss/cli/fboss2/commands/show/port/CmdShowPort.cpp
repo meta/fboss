@@ -267,7 +267,7 @@ CmdShowPort::getAcceptedFilterValues() {
       {"adminState", {"Enabled", "Disabled"}},
       {"linkState", {"Up", "Down"}},
       {"activeState", {"Active", "Inactive", "--"}},
-      {"userMetaData", {"Unconstrained", "Restricted", "Blocked", "--"}},
+      {"userMetaData", utils::getPortLookupClassNames()},
   };
 }
 
@@ -578,8 +578,8 @@ RetType CmdShowPort::createModel(
       if (auto cbfc = apache::thrift::get_pointer(portInfo.cbfc())) {
         portDetails.cbfc() = getCbfcStr(*cbfc);
       }
-      portDetails.userMetaData() = utils::getAclLookupClassPortStr(
-          portInfo.userMetaData().to_optional());
+      portDetails.userMetaData() = utils::getPortLookupClassStr(
+          portInfo.userMetaData().to_optional(), *portInfo.vlans());
       portDetails.ingressAclTable() =
           portInfo.ingressAclTableName().to_optional().value_or("--");
       portDetails.speed() =
