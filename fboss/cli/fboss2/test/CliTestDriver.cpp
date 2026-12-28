@@ -11,6 +11,7 @@
 #include <CLI/CLI.hpp>
 #include <CLI/Error.hpp>
 #include <folly/ScopeGuard.h>
+#include <algorithm>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -73,6 +74,12 @@ CliResult runCliInProcess(const std::vector<std::string>& args) {
   utils::initApp(app);
 
   std::vector<std::string> argv{"fboss2"};
+  // A test's commands must not add rows to the production usage table.
+  const bool setsLogUsage = std::ranges::any_of(
+      args, [](const auto& arg) { return arg.starts_with("--log-usage"); });
+  if (!setsLogUsage) {
+    argv.insert(argv.end(), {"--log-usage", "none"});
+  }
   argv.insert(argv.end(), args.begin(), args.end());
 
   // Turns a legacy utils::commandExit() into an exception instead of ending
@@ -105,8 +112,6 @@ CliResult runCli(
       {
           "--fmt",
           fmt == CliOutputFormat::kJson ? "json" : "tabular",
-          "--log-usage",
-          "none",
 #ifndef IS_OSS
           "--ssl-policy",
           "plaintext",

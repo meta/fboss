@@ -13,7 +13,9 @@
 #include <folly/json/dynamic.h>
 #include <folly/json/json.h>
 #include <thrift/lib/cpp2/protocol/Serializer.h>
+#include <cstdlib>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -21,6 +23,7 @@
 
 #include "fboss/agent/if/gen-cpp2/ctrl_types.h"
 #include "fboss/agent/if/gen-cpp2/fboss_types.h"
+#include "fboss/cli/fboss2/CmdGlobalOptions.h"
 #include "fboss/cli/fboss2/commands/show/agent/CmdShowAgentSsl.h"
 #include "fboss/cli/fboss2/commands/show/agent/gen-cpp2/model_types.h"
 #include "fboss/cli/fboss2/test/CliTestDriver.h"
@@ -193,6 +196,60 @@ TEST_F(CmdHandlerRunTest, multiHostErrorsAreCombinedInHostOrder) {
           "::1: Thrift call failed: 'ssl policy unavailable'; "
           "0:0:0:0:0:0:0:1: Thrift call failed: 'ssl policy unavailable'"));
   EXPECT_EQ(result.stdout, hostBanner(hosts[0]) + hostBanner(hosts[1]));
+}
+
+namespace {
+
+// Installs a CmdGlobalOptions built the way a process outside tpx builds it, so
+// its --log-usage default is the production one.
+class ProductionDefaultOptions {
+ public:
+  ProductionDefaultOptions() {
+    constexpr auto kTpx = "TPX_IS_TEST_EXECUTION";
+    std::optional<std::string> tpx;
+    if (const char* value = std::getenv(kTpx)) {
+      tpx = value;
+    }
+    unsetenv(kTpx);
+    options_ = std::make_shared<CmdGlobalOptions>();
+    if (tpx) {
+      setenv(kTpx, tpx->c_str(), 1);
+    }
+    previous_ = CmdGlobalOptions::exchangeInvocationOverride(options_);
+  }
+  ~ProductionDefaultOptions() {
+    CmdGlobalOptions::exchangeInvocationOverride(previous_);
+  }
+  ProductionDefaultOptions(const ProductionDefaultOptions&) = delete;
+  ProductionDefaultOptions& operator=(const ProductionDefaultOptions&) = delete;
+
+  const CmdGlobalOptions& options() const {
+    return *options_;
+  }
+
+ private:
+  std::shared_ptr<CmdGlobalOptions> options_;
+  std::shared_ptr<CmdGlobalOptions> previous_;
+};
+
+} // namespace
+
+TEST(CliTestDriverTest, turnsUsageLoggingOff) {
+  ProductionDefaultOptions defaults;
+
+  EXPECT_EQ(runCliInProcess({"help", "interface"}).exitCode, 0);
+
+  EXPECT_EQ(defaults.options().getLogUsage(), "none");
+}
+
+TEST(CliTestDriverTest, keepsLogUsageTheCallerPasses) {
+  ProductionDefaultOptions defaults;
+
+  EXPECT_EQ(
+      runCliInProcess({"--log-usage", "syslog", "help", "interface"}).exitCode,
+      0);
+
+  EXPECT_EQ(defaults.options().getLogUsage(), "syslog");
 }
 
 } // namespace facebook::fboss

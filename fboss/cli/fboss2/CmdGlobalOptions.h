@@ -591,6 +591,7 @@ class CmdGlobalOptions {
   void initAdditional(CLI::App& app);
   // Sets the defaults that differ between the internal and OSS builds.
   void applyBuildDefaults();
+  static std::string defaultLogUsage();
 
   std::vector<std::string> hosts_;
   std::string smc_;
@@ -600,7 +601,7 @@ class CmdGlobalOptions {
   OutputFormat fmt_;
   bool detail_{false};
   bool tag2name_{false};
-  std::string logUsage_{"scuba"};
+  std::string logUsage_{defaultLogUsage()};
   int fsdbThriftPort_{5908};
   int agentThriftPort_{5909};
   std::vector<int> hwAgentThriftPort_{5931, 5932};

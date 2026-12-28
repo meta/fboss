@@ -14,6 +14,7 @@
 #include <folly/Singleton.h>
 #include <folly/String.h>
 #include <folly/concurrency/AtomicSharedPtr.h>
+#include <cstdlib>
 #include <utility>
 
 namespace {
@@ -40,6 +41,14 @@ std::shared_ptr<CmdGlobalOptions> CmdGlobalOptions::getInstance() {
 }
 
 namespace facebook::fboss {
+
+// Test runs must not add rows to the production usage table. tpx sets
+// TPX_IS_TEST_EXECUTION in every test process it starts, and the processes
+// those tests start inherit it; a test that checks the logging itself passes
+// --log-usage explicitly.
+std::string CmdGlobalOptions::defaultLogUsage() {
+  return std::getenv("TPX_IS_TEST_EXECUTION") ? "none" : "scuba";
+}
 
 void CmdGlobalOptions::init(CLI::App& app) {
   // Only the first registration applies them: registering the options on

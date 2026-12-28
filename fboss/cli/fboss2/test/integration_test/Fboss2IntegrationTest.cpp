@@ -61,7 +61,8 @@ DEFINE_string(
     extra_cli_args,
     "",
     "Space-separated global options added to every CLI command the tests "
-    "run, e.g. '--log-usage none'.");
+    "run, e.g. '--ssl-policy plaintext'. Usage logging is off unless these "
+    "set --log-usage.");
 
 namespace facebook::fboss {
 

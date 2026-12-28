@@ -23,6 +23,8 @@ struct CliResult {
  * does: a fresh CLI::App built by utils::initApp() parses `args` (without the
  * program name) and runs the selected command.
  *
+ * Usage logging is off (--log-usage none) unless `args` sets --log-usage.
+ *
  * std::cout and std::cerr are captured for the duration, so calls must not
  * overlap. Global options other than --filter and --aggregate keep the value
  * a previous call parsed into them; pass every one the command depends on.
@@ -34,8 +36,8 @@ enum class CliOutputFormat { kTabular, kJson };
 /**
  * runCliInProcess() against the servers CmdHandlerTestBase starts: one --host
  * per entry of `hosts` over plaintext Thrift, at the ports the fixture set on
- * CmdGlobalOptions, with usage logging off. Hosts must be IP literals, so
- * nothing is resolved through DNS.
+ * CmdGlobalOptions. Hosts must be IP literals, so nothing is resolved through
+ * DNS.
  */
 CliResult runCli(
     const std::vector<std::string>& args,
