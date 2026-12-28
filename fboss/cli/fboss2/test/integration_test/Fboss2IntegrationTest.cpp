@@ -10,6 +10,7 @@
 #include <folly/json/json.h>
 #include <folly/logging/Init.h>
 #include <folly/logging/xlog.h>
+#include <gflags/gflags.h>
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <array>
@@ -41,6 +42,7 @@
 #include "fboss/agent/if/gen-cpp2/ctrl_types.h"
 #include "fboss/agent/platforms/common/PlatformMapping.h"
 #include "fboss/agent/types.h"
+#include "fboss/cli/fboss2/CmdGlobalOptions.h"
 #include "fboss/cli/fboss2/commands/config/vlan/VlanManager.h"
 #include "fboss/cli/fboss2/session/ConfigSession.h"
 #include "fboss/cli/fboss2/test/CliTestDriver.h"
@@ -49,6 +51,17 @@
 #include "fboss/lib/config/PlatformConfigUtils.h"
 
 namespace fs = std::filesystem;
+
+DEFINE_int32(
+    agent_thrift_port,
+    0,
+    "Agent thrift port the CLI commands and the test helpers connect to. "
+    "0 keeps the CLI default.");
+DEFINE_string(
+    extra_cli_args,
+    "",
+    "Space-separated global options added to every CLI command the tests "
+    "run, e.g. '--log-usage none'.");
 
 namespace facebook::fboss {
 
@@ -125,7 +138,10 @@ void Fboss2IntegrationTest::restoreConfig(
 
 Fboss2IntegrationTest::Result Fboss2IntegrationTest::executeCliCommand(
     const std::vector<std::string>& args) const {
+  std::vector<std::string_view> extraArgs;
+  folly::split(' ', FLAGS_extra_cli_args, extraArgs, /* ignoreEmpty = */ true);
   std::vector<std::string> fullArgs = {"--fmt", "json"};
+  fullArgs.insert(fullArgs.end(), extraArgs.begin(), extraArgs.end());
   fullArgs.insert(fullArgs.end(), args.begin(), args.end());
   return runCliInProcess(fullArgs);
 }
@@ -861,6 +877,11 @@ int main(int argc, char* argv[]) {
 
   // Initialize folly singletons before using CLI components
   folly::Init init(&argc, &argv, /* removeFlags = */ false);
+
+  if (FLAGS_agent_thrift_port > 0) {
+    facebook::fboss::CmdGlobalOptions::getInstance()->setAgentThriftPort(
+        FLAGS_agent_thrift_port);
+  }
 
   return RUN_ALL_TESTS();
 }

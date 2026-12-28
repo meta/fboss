@@ -145,5 +145,6 @@ cpp_binary(
     ],
     external_deps = [
         "CLI11",
+        "gflags",
     ],
 )
