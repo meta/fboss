@@ -41,9 +41,6 @@ constexpr std::string_view kNeedsArgument =
 constexpr std::string_view kLocalOnly = "reads local state only";
 constexpr std::string_view kShellsOut =
     "runs shell commands, over sush2 for any host but \"localhost\"";
-constexpr std::string_view kServiceRouterOnly =
-    "VIP client always goes through ServiceRouter and ignores --ssl-policy; "
-    "hangs when no ServiceRouter proxy is reachable";
 
 // Read commands the sweep does not run, and why.
 const std::map<CommandPath, std::string_view>& sweepExclusions() {
@@ -106,11 +103,6 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
       {{"show", "config", "history", "bgp"}, kShellsOut},
       {{"show", "debugdump", "vendor"}, kShellsOut},
       {{"show", "techsupport"}, kShellsOut},
-
-      {{"show", "vip", "fib"}, kServiceRouterOnly},
-      {{"show", "vip", "injectors"}, kServiceRouterOnly},
-      {{"show", "vip", "prefixes"}, kServiceRouterOnly},
-      {{"show", "vip", "summary"}, kServiceRouterOnly},
 
       // TODO: `help` with no topic calls exit(EINVAL) instead of
       // utils::commandExit(), which ends any process that runs it in-process.
