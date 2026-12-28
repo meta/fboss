@@ -83,6 +83,7 @@ cpp_binary(
         "DeleteQosPolicyTest.cpp",
         "DeleteVlanTest.cpp",
         "Fboss2IntegrationTest.cpp",
+        "ReadCommandSmokeTest.cpp",
         "ShowConfigRunningAgentTest.cpp",
         "ShowConfigRunningBgpTest.cpp",
         "ShowRouteFilterTest.cpp",
@@ -123,6 +124,7 @@ cpp_binary(
         "//fboss/agent/if:ctrl-cpp2-services",
         "//fboss/agent/if:ctrl-cpp2-types",
         "//fboss/agent/platforms/common:platform_mapping",
+        "//fboss/cli/fboss2:cli-parser-utils",
         "//fboss/cli/fboss2:cli_metadata-cpp2-types",
         "//fboss/cli/fboss2:cmd-common-utils",
         "//fboss/cli/fboss2:cmd-global-options",
@@ -132,6 +134,7 @@ cpp_binary(
         "//fboss/cli/fboss2:cmd-subcommands",
         "//fboss/cli/fboss2:fboss2-config-lib",  # @manual
         "//fboss/cli/fboss2:fboss2-lib",  # @manual
+        "//fboss/cli/fboss2:fboss2-lib-core",
         "//fboss/cli/fboss2/test:cli_test_driver",
         "//fboss/lib/config:fboss_config_utils",
         "//neteng/fboss/bgp/if:bgp_thrift-cpp2-services",
