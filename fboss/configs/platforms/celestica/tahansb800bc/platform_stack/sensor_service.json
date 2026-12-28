@@ -21,9 +21,9 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN_CPLD/fan2_input",
           "type": 4,
           "thresholds": {
-            "maxAlarmVal": 38060,
+            "maxAlarmVal": 38500,
             "minAlarmVal": 3105,
-            "upperCriticalVal": 39790,
+            "upperCriticalVal": 40250,
             "lowerCriticalVal": 2932
           }
         },
@@ -43,9 +43,9 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN_CPLD/fan4_input",
           "type": 4,
           "thresholds": {
-            "maxAlarmVal": 38060,
+            "maxAlarmVal": 38500,
             "minAlarmVal": 3105,
-            "upperCriticalVal": 39790,
+            "upperCriticalVal": 40250,
             "lowerCriticalVal": 2932
           }
         },
@@ -65,9 +65,9 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN_CPLD/fan6_input",
           "type": 4,
           "thresholds": {
-            "maxAlarmVal": 38060,
+            "maxAlarmVal": 38500,
             "minAlarmVal": 3105,
-            "upperCriticalVal": 39790,
+            "upperCriticalVal": 40250,
             "lowerCriticalVal": 2932
           }
         },
@@ -87,9 +87,9 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN_CPLD/fan8_input",
           "type": 4,
           "thresholds": {
-            "maxAlarmVal": 38060,
+            "maxAlarmVal": 38500,
             "minAlarmVal": 3105,
-            "upperCriticalVal": 39790,
+            "upperCriticalVal": 40250,
             "lowerCriticalVal": 2932
           }
         },
@@ -218,8 +218,8 @@
           "sysfsPath": "/run/devmap/sensors/MCB_ADC2_MONITOR/in2_input",
           "type": 1,
           "thresholds": {
-            "maxAlarmVal": 1.23,
-            "minAlarmVal": 1.17,
+            "maxAlarmVal": 1.26,
+            "minAlarmVal": 1.14,
             "upperCriticalVal": 1.32,
             "lowerCriticalVal": 1.08
           },
@@ -552,7 +552,7 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN1_SENSOR/curr1_input",
           "type": 2,
           "thresholds": {
-            "maxAlarmVal": 10,
+            "maxAlarmVal": 12.5,
             "upperCriticalVal": 15
           },
           "compute": "0.274*@/1000.0"
@@ -596,7 +596,7 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN2_SENSOR/curr1_input",
           "type": 2,
           "thresholds": {
-            "maxAlarmVal": 10,
+            "maxAlarmVal": 12.5,
             "upperCriticalVal": 15
           },
           "compute": "0.274*@/1000.0"
@@ -640,7 +640,7 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN3_SENSOR/curr1_input",
           "type": 2,
           "thresholds": {
-            "maxAlarmVal": 10,
+            "maxAlarmVal": 12.5,
             "upperCriticalVal": 15
           },
           "compute": "0.274*@/1000.0"
@@ -684,7 +684,7 @@
           "sysfsPath": "/run/devmap/sensors/MCB_FAN4_SENSOR/curr1_input",
           "type": 2,
           "thresholds": {
-            "maxAlarmVal": 10,
+            "maxAlarmVal": 12.5,
             "upperCriticalVal": 15
           },
           "compute": "0.274*@/1000.0"
@@ -1108,6 +1108,45 @@
           ],
           "productionState": 3,
           "productionSubState": 2,
+          "respinVariantIndicator": 10
+        },
+        {
+          "sensors": [
+            {
+              "name": "MCB_PU1497_XP3R3V_OSFP_VOUT",
+              "sysfsPath": "/run/devmap/sensors/OSFP_PWR/in3_input",
+              "type": 1,
+              "thresholds": {
+                "maxAlarmVal": 3.465,
+                "minAlarmVal": 3.135,
+                "upperCriticalVal": 3.5,
+                "lowerCriticalVal": 2.97
+              },
+              "compute": "@/1000.0"
+            },
+            {
+              "name": "MCB_PU1497_XP3R3V_OSFP_IOUT",
+              "sysfsPath": "/run/devmap/sensors/OSFP_PWR/curr3_input",
+              "type": 2,
+              "thresholds": {
+                "maxAlarmVal": 110,
+                "upperCriticalVal": 120
+              },
+              "compute": "@/1000.0"
+            },
+            {
+              "name": "MCB_PU1497_XP3R3V_OSFP_POUT",
+              "sysfsPath": "/run/devmap/sensors/OSFP_PWR/power3_input",
+              "type": 0,
+              "thresholds": {
+                "maxAlarmVal": 280,
+                "upperCriticalVal": 300
+              },
+              "compute": "@/1000000.0"
+            }
+          ],
+          "productionState": 4,
+          "productionSubState": 1,
           "respinVariantIndicator": 10
         },
         {
@@ -4482,6 +4521,88 @@
           ],
           "productionState": 3,
           "productionSubState": 2,
+          "respinVariantIndicator": 10
+        },
+        {
+          "sensors": [
+            {
+              "name": "SMB_PU2978_XP0R8V_TH6_VDDC_POUT",
+              "sysfsPath": "/run/devmap/sensors/SMB_VDDCORE/power2_input",
+              "type": 0,
+              "compute": "@/1000000.0"
+            },
+            {
+              "name": "SMB_PU2978_XP0R8V_TH6_VDDC_VOUT",
+              "sysfsPath": "/run/devmap/sensors/SMB_VDDCORE/in2_input",
+              "type": 1,
+              "thresholds": {
+                "maxAlarmVal": 0.927,
+                "minAlarmVal": 0.582,
+                "upperCriticalVal": 1.035,
+                "lowerCriticalVal": 0
+              },
+              "compute": "@/1000.0"
+            },
+            {
+              "name": "SMB_PU2978_XP0R8V_TH6_VDDC_IOUT",
+              "sysfsPath": "/run/devmap/sensors/SMB_VDDCORE/curr2_input",
+              "type": 2,
+              "thresholds": {
+                "maxAlarmVal": 1300
+              },
+              "compute": "@/1000.0"
+            },
+            {
+              "name": "SMB_PU2203_XP0R72V_PB_TRVDD_0_VOUT",
+              "sysfsPath": "/run/devmap/sensors/SMB_ASIC_VOLTAGE_0/in4_input",
+              "type": 1,
+              "thresholds": {
+                "maxAlarmVal": 0.742,
+                "minAlarmVal": 0.698,
+                "upperCriticalVal": 0.828,
+                "lowerCriticalVal": 0
+              },
+              "compute": "@/1000.0"
+            },
+            {
+              "name": "SMB_PU1745_XP0R72V_PB_TRVDD_2_VOUT",
+              "sysfsPath": "/run/devmap/sensors/SMB_ASIC_VOLTAGE_3/in4_input",
+              "type": 1,
+              "thresholds": {
+                "maxAlarmVal": 0.742,
+                "minAlarmVal": 0.698,
+                "upperCriticalVal": 0.828,
+                "lowerCriticalVal": 0
+              },
+              "compute": "@/1000.0"
+            },
+            {
+              "name": "SMB_PU1497_XP0R72V_PB_TRVDD_1_VOUT",
+              "sysfsPath": "/run/devmap/sensors/SMB_ASIC_VOLTAGE_6/in4_input",
+              "type": 1,
+              "thresholds": {
+                "maxAlarmVal": 0.742,
+                "minAlarmVal": 0.698,
+                "upperCriticalVal": 0.828,
+                "lowerCriticalVal": 0
+              },
+              "compute": "@/1000.0"
+            },
+            {
+              "name": "SMB_PU1746_XP0R72V_PB_TRVDD_3_VOUT",
+              "sysfsPath": "/run/devmap/sensors/SMB_ASIC_VOLTAGE_7/in4_input",
+              "type": 1,
+              "thresholds": {
+                "maxAlarmVal": 0.742,
+                "minAlarmVal": 0.698,
+                "upperCriticalVal": 0.828,
+                "lowerCriticalVal": 0
+              },
+              "compute": "@/1000.0"
+            }
+          ],
+          "productionState": 4,
+          "productionSubState": 1,
           "respinVariantIndicator": 10
         },
         {
