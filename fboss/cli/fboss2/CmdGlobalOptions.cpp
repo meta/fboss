@@ -14,6 +14,7 @@
 #include <folly/Singleton.h>
 #include <folly/String.h>
 #include <folly/concurrency/AtomicSharedPtr.h>
+#include <utility>
 
 namespace {
 struct singleton_tag_type {};
@@ -41,6 +42,12 @@ std::shared_ptr<CmdGlobalOptions> CmdGlobalOptions::getInstance() {
 namespace facebook::fboss {
 
 void CmdGlobalOptions::init(CLI::App& app) {
+  // Only the first registration applies them: registering the options on
+  // another CLI::App (a later in-process parse) keeps the values that an
+  // earlier parse or setter left.
+  if (!std::exchange(buildDefaultsApplied_, true)) {
+    applyBuildDefaults();
+  }
   app.add_option("-H, --host", hosts_, "Hostname(s) to query");
   app.add_option("-l,--loglevel", logLevel_, "Debug log level");
   app.add_option("--file", file_, "filename, queries every host in the file")

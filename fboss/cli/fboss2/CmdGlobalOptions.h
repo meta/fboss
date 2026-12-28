@@ -481,6 +481,7 @@ class CmdGlobalOptions {
   // Setters for testing purposes
   void setSslPolicy(SSLPolicy& sslPolicy) {
     sslPolicy_ = sslPolicy;
+    sslPolicySet_ = true;
   }
 
   void setAgentThriftPort(int port) {
@@ -588,6 +589,8 @@ class CmdGlobalOptions {
 
  private:
   void initAdditional(CLI::App& app);
+  // Sets the defaults that differ between the internal and OSS builds.
+  void applyBuildDefaults();
 
   std::vector<std::string> hosts_;
   std::string smc_;
@@ -623,6 +626,9 @@ class CmdGlobalOptions {
   std::string aggregate_;
   bool aggregateAcrossDevices_{false};
   int localDrainerThriftPort_{10701};
+  bool buildDefaultsApplied_{false};
+  // setSslPolicy() was called, so the build default must not replace it.
+  bool sslPolicySet_{false};
 };
 
 } // namespace facebook::fboss

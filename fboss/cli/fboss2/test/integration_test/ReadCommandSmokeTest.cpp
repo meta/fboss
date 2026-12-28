@@ -317,9 +317,8 @@ std::optional<std::string> lookup(
   return std::nullopt;
 }
 
-// Builds the command tree without utils::initApp(), whose global-option
-// registration would reset options (such as --ssl-policy) that the last
-// parsed command set.
+// Builds the command tree on its own CLI::App and CmdSubcommands, so looking
+// at it registers nothing on the process-wide option singletons.
 bool hasRequiredPositional(const std::vector<std::string>& path) {
   const auto cmds = utils::registeredCommands(/* readOnly = */ true);
   CLI::App app;
