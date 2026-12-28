@@ -538,6 +538,34 @@ class CmdGlobalOptions {
     teSrv6AgentThriftPort_ = port;
   }
 
+  void setLedThriftPort(int port) {
+    ledThriftPort_ = port;
+  }
+
+  void setMkaThriftPort(int port) {
+    mkaThriftPort_ = port;
+  }
+
+  void setRackmonThriftPort(int port) {
+    rackmonThriftPort_ = port;
+  }
+
+  void setSensorServiceThriftPort(int port) {
+    sensorServiceThriftPort_ = port;
+  }
+
+  void setFanServiceThriftPort(int port) {
+    fanServiceThriftPort_ = port;
+  }
+
+  void setDataCorralServiceThriftPort(int port) {
+    dataCorralServiceThriftPort_ = port;
+  }
+
+  void setBmcHttpPort(int port) {
+    bmcHttpPort_ = port;
+  }
+
   void setDetailed(bool detail) {
     detail_ = detail;
   }
