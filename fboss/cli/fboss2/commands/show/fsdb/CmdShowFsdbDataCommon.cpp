@@ -32,15 +32,10 @@ CmdShowFsdbDataCommon::RetType CmdShowFsdbDataCommon::queryClient(
   req.protocol() = fsdb::OperProtocol::SIMPLE_JSON;
 
   RetType result;
-  try {
-    if (isStats()) {
-      client->sync_getOperStats(result, req);
-    } else {
-      client->sync_getOperState(result, req);
-    }
-  } catch (fsdb::FsdbException& ex) {
-    std::cerr << "Error from FSDB Server: " << *ex.message() << std::endl;
-    throw;
+  if (isStats()) {
+    client->sync_getOperStats(result, req);
+  } else {
+    client->sync_getOperState(result, req);
   }
 
   return result;

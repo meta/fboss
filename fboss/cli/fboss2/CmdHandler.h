@@ -15,6 +15,7 @@
 #include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/FilterUtils.h"
 #include "fboss/cli/fboss2/utils/HostInfo.h"
+#include "fboss/fsdb/if/gen-cpp2/fsdb_common_types.h"
 
 #include <CLI/App.hpp>
 #include <ostream>
@@ -22,7 +23,9 @@
 #include <string_view>
 #include <utility>
 
+#include <fmt/format.h>
 #include <folly/logging/xlog.h>
+#include <thrift/lib/cpp/util/EnumUtils.h>
 #include <thrift/lib/thrift/gen-cpp2/metadata_types.h>
 
 namespace facebook::fboss {
@@ -309,6 +312,13 @@ class CmdHandler {
       result = queryClientHelper(hostInfo);
     } catch (std::invalid_argument const& err) {
       errStr = folly::to<std::string>("Invalid argument: ", err.what());
+    } catch (fsdb::FsdbException const& err) {
+      // FsdbException has no @thrift.ExceptionMessage: what() is only the
+      // type name, and the server's text is in its fields.
+      errStr = fmt::format(
+          "Thrift call failed: 'FsdbException {}: {}'",
+          apache::thrift::util::enumNameSafe(*err.errorCode()),
+          *err.message());
     } catch (std::exception const& err) {
       if constexpr (CmdTypeTraits::IS_LOCAL_COMMAND) {
         errStr = err.what();

@@ -167,6 +167,7 @@ cpp_library(
         ":cmd-global-options",
         ":cmd-subcommands",
         ":ops-utils",
+        "//fboss/fsdb/if:fsdb_common-cpp2-types",
         "//thrift/lib/cpp/util:enum_utils",
         "//thrift/lib/cpp2/op:get",
         "//thrift/lib/cpp2/protocol:protocol",

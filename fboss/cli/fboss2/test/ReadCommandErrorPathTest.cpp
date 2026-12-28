@@ -8,6 +8,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <fmt/format.h>
 #include <folly/String.h>
 #include <algorithm>
 #include <cctype>
@@ -293,12 +294,13 @@ TEST_F(ReadCommandThriftErrorTest, showFsdbSubscribers) {
   setupMockedFsdbServer();
   fsdb::FsdbException error;
   error.message() = kInjectedError;
+  error.errorCode() = fsdb::FsdbErrorCode::ID_NOT_FOUND;
   EXPECT_CALL(getMockFsdb(), sync_getAllOperSubscriberInfos(_))
       .WillRepeatedly(Throw(error));
 
-  // TODO: FsdbException has no @thrift.ExceptionMessage, so the CLI prints
-  // only the exception type and drops the server's message.
-  expectFailsWith(runCli({"show", "fsdb", "subscribers"}), "FsdbException");
+  expectFailsWith(
+      runCli({"show", "fsdb", "subscribers"}),
+      fmt::format("FsdbException ID_NOT_FOUND: {}", kInjectedError));
 }
 
 TEST_F(ReadCommandThriftErrorTest, showHardware) {
