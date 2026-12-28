@@ -118,6 +118,7 @@ cpp_library(
         "//fboss/qsfp_service/module:i2c_log_buffer",
         "//fboss/qsfp_service/module:qsfp-module",
         "//thrift/lib/cpp/util:enum_utils",
+        "//thrift/lib/cpp2/async:rpc_options",
     ],
     exported_deps = [
         "fbsource//xplat/folly:singleton",
