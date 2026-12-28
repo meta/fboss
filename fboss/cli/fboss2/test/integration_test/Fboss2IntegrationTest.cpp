@@ -2,8 +2,6 @@
 
 #include "fboss/cli/fboss2/test/integration_test/Fboss2IntegrationTest.h"
 
-#include <CLI/App.hpp>
-#include <CLI/Error.hpp>
 #include <fmt/format.h>
 #include <folly/String.h>
 #include <folly/Subprocess.h>
@@ -21,14 +19,11 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
-#include <iostream>
 #include <map>
 #include <optional>
 #include <random>
 #include <set>
-#include <sstream>
 #include <stdexcept>
-#include <streambuf>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -46,13 +41,10 @@
 #include "fboss/agent/if/gen-cpp2/ctrl_types.h"
 #include "fboss/agent/platforms/common/PlatformMapping.h"
 #include "fboss/agent/types.h"
-#include "fboss/cli/fboss2/CmdArgsLists.h"
-#include "fboss/cli/fboss2/CmdGlobalOptions.h"
-#include "fboss/cli/fboss2/CmdLocalOptions.h"
 #include "fboss/cli/fboss2/commands/config/vlan/VlanManager.h"
 #include "fboss/cli/fboss2/session/ConfigSession.h"
+#include "fboss/cli/fboss2/test/CliTestDriver.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
-#include "fboss/cli/fboss2/utils/CmdInitUtils.h"
 #include "fboss/cli/fboss2/utils/HostInfo.h"
 #include "fboss/lib/config/PlatformConfigUtils.h"
 
@@ -133,60 +125,9 @@ void Fboss2IntegrationTest::restoreConfig(
 
 Fboss2IntegrationTest::Result Fboss2IntegrationTest::executeCliCommand(
     const std::vector<std::string>& args) const {
-  // CLI11 add_option() appends to the vector it's bound to rather than
-  // replacing it. CmdArgsLists is a process-wide singleton, so without this
-  // reset args from a previous executeCliCommand() call would bleed into the
-  // current parse and typically cause nonsensical positional arg values.
-  CmdArgsLists::getInstance()->clear();
-
-  // CmdGlobalOptions and CmdLocalOptions are also process-wide singletons
-  // and CLI11 leaves bound variables untouched when the option isn't passed,
-  // so a --filter / --aggregate or a per-command option (e.g. show route
-  // --clientID) from a previous executeCliCommand() would apply to every
-  // later command. Reset them before each parse.
-  std::string emptyOption;
-  CmdGlobalOptions::getInstance()->setFilterInput(emptyOption);
-  CmdGlobalOptions::getInstance()->setAggregateInput(emptyOption);
-  CmdLocalOptions::getInstance()->clear();
-
-  // Create a new CLI::App for this command
-  CLI::App app{"FBOSS CLI Test"};
-  utils::initApp(app);
-
-  // Build argv-style argument list
-  // Prepend program name and --fmt json
-  std::vector<std::string> fullArgs = {"fboss2", "--fmt", "json"};
+  std::vector<std::string> fullArgs = {"--fmt", "json"};
   fullArgs.insert(fullArgs.end(), args.begin(), args.end());
-
-  // Convert to argc/argv format
-  std::vector<char*> argv;
-  argv.reserve(fullArgs.size());
-  for (auto& arg : fullArgs) {
-    argv.push_back(arg.data());
-  }
-
-  // Redirect stdout and stderr to capture output
-  std::stringstream capturedStdout;
-  std::stringstream capturedStderr;
-  std::streambuf* oldStdout = std::cout.rdbuf(capturedStdout.rdbuf());
-  std::streambuf* oldStderr = std::cerr.rdbuf(capturedStderr.rdbuf());
-
-  int exitCode = 0;
-  try {
-    // Parse and execute the command
-    app.parse(static_cast<int>(argv.size()), argv.data());
-  } catch (const CLI::ParseError& e) {
-    exitCode = app.exit(e);
-  } catch (const std::exception& e) {
-    capturedStderr << "Error: " << e.what() << "\n";
-    exitCode = 1;
-  }
-
-  // Restore original stdout/stderr
-  std::cout.rdbuf(oldStdout);
-  std::cerr.rdbuf(oldStderr);
-
-  return Result{exitCode, capturedStdout.str(), capturedStderr.str()};
+  return runCliInProcess(fullArgs);
 }
 
 Fboss2IntegrationTest::Result Fboss2IntegrationTest::runCli(

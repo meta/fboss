@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "fboss/cli/fboss2/gen-cpp2/cli_metadata_types.h"
+#include "fboss/cli/fboss2/test/CliTestDriver.h"
 
 namespace facebook::fboss {
 
@@ -37,11 +38,7 @@ class Fboss2IntegrationTest : public ::testing::Test {
   /**
    * Represents the result of a CLI command execution.
    */
-  struct Result {
-    int exitCode;
-    std::string stdout;
-    std::string stderr;
-  };
+  using Result = CliResult;
 
   /**
    * Represents a network interface from the output of 'show interface'.
@@ -516,8 +513,7 @@ class Fboss2IntegrationTest : public ::testing::Test {
   Interface parseInterfaceJson(const folly::dynamic& data) const;
 
   /**
-   * Execute a CLI command by parsing args and running the command.
-   * Captures stdout/stderr and returns the result.
+   * Run a CLI command in-process with --fmt json prepended.
    */
   Result executeCliCommand(const std::vector<std::string>& args) const;
 };

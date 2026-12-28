@@ -36,6 +36,26 @@ cpp_library(
 )
 
 cpp_library(
+    name = "cli_test_driver",
+    srcs = ["CliTestDriver.cpp"],
+    headers = ["CliTestDriver.h"],
+    # utils::initApp() resolves the command tree from the CmdListImpl.cpp
+    # that the final test binary links; see cmd-init-utils.
+    preferred_linkage = "static",
+    deps = [
+        "fbsource//xplat/folly:scope_guard",
+        "//fboss/cli/fboss2:cmd-global-options",
+        "//fboss/cli/fboss2:cmd-init-utils",
+        "//fboss/cli/fboss2:cmd-local-options",
+        "//fboss/cli/fboss2:cmd-subcommands",
+        "//fboss/cli/fboss2:ops-utils",
+    ],
+    external_deps = [
+        "CLI11",
+    ],
+)
+
+cpp_library(
     name = "bgp_test_utils",
     srcs = ["CmdBgpTestUtils.cpp"],
     headers = [
@@ -94,6 +114,7 @@ cpp_unittest(
         "AggregationValidationTest.cpp",
         "ArgCompletionTest.cpp",
         "CmdArgsTest.cpp",
+        "CmdHandlerRunTest.cpp",
         "CmdHelpTest.cpp",
         "CmdReadWriteModeTest.cpp",
         "CmdSubCommandsTest.cpp",
@@ -107,7 +128,11 @@ cpp_unittest(
         "fbsource//third-party/fmt:fmt",
         "fbsource//third-party/googletest:gmock",
         "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly/json:dynamic",
+        ":cli_test_driver",
         ":cmd_test_utils",
+        "//fboss/agent/if:ctrl-cpp2-types",
+        "//fboss/agent/if:fboss-cpp2-types",
         "//fboss/cli/fboss2:cli-cpp2-serialization",
         "//fboss/cli/fboss2:cli-cpp2-types",
         "//fboss/cli/fboss2:cli-parser-utils",
@@ -120,6 +145,8 @@ cpp_unittest(
         "//fboss/cli/fboss2:fboss2-lib",
         "//fboss/cli/fboss2:fboss2-lib-core",
         "//fboss/cli/fboss2:ops-utils",
+        "//fboss/cli/fboss2/commands/show/agent:model-cpp2-types",
+        "//thrift/lib/cpp2/protocol:protocol",
         "//thrift/lib/cpp2/reflection:testing",
     ],
     external_deps = [

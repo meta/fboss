@@ -8,11 +8,14 @@
 add_executable(fboss2_framework_test
   fboss/util/oss/TestMain.cpp
   fboss/cli/fboss2/oss/config/CmdListImpl.cpp
+  fboss/cli/fboss2/utils/CmdInitUtils.cpp
   fboss/cli/fboss2/test/AggregationParsingTest.cpp
   # fboss/cli/fboss2/test/AggregationTest.cpp - excluded (requires bundled schema)
   # fboss/cli/fboss2/test/AggregationValidationTest.cpp - excluded (requires bundled schema)
   fboss/cli/fboss2/test/ArgCompletionTest.cpp
+  fboss/cli/fboss2/test/CliTestDriver.cpp
   fboss/cli/fboss2/test/CmdArgsTest.cpp
+  fboss/cli/fboss2/test/CmdHandlerRunTest.cpp
   # fboss/cli/fboss2/test/CmdHelpTest.cpp - excluded (requires bundled schema)
   fboss/cli/fboss2/test/CmdReadWriteModeTest.cpp
   fboss/cli/fboss2/test/CmdSubCommandsTest.cpp
