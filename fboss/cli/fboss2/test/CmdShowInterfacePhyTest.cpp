@@ -4,9 +4,19 @@
 #include <gtest/gtest.h>
 
 #include <folly/String.h>
+#include <thrift/lib/cpp/TApplicationException.h>
+#include <thrift/lib/cpp2/reflection/testing.h>
+#include <thrift/lib/cpp2/util/ScopedServerInterfaceThread.h>
 
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+#include "fboss/cli/fboss2/CmdGlobalOptions.h"
 #include "fboss/cli/fboss2/commands/show/interface/phy/CmdShowInterfacePhy.h"
 #include "fboss/cli/fboss2/test/CmdHandlerTestBase.h"
+#include "fboss/cli/fboss2/test/RefusingPort.h"
 #include "fboss/lib/phy/gen-cpp2/phy_types.h"
 
 using namespace ::testing;
@@ -92,6 +102,17 @@ phy::LaneState makeSerdesLaneState(
   laneState.lane() = lane;
   laneState.serdesParameters() = serdesParams;
   return laneState;
+}
+
+using PhyInfoMap = std::map<std::string, phy::PhyInfo>;
+
+class MockPhyAgent : public MockFbossCtrlAgent {
+ public:
+  MOCK_METHOD(void, getAllInterfacePhyInfo, (PhyInfoMap&));
+};
+
+utils::PhyChipType allPhyChips() {
+  return utils::PhyChipType(std::vector<std::string>{});
 }
 
 } // namespace
@@ -221,6 +242,76 @@ TEST_F(
   ASSERT_GE(rows.size(), expected.size());
   EXPECT_EQ(TableCells(rows.begin(), rows.begin() + expected.size()), expected);
   EXPECT_THAT(rows, Not(Contains(ElementsAre("Line PCS BER Count", _))));
+}
+
+TEST_F(
+    CmdShowInterfacePhyTestFixture,
+    queryClientFailsWhenAgentAndQsfpAreDown) {
+  RefusingPort down;
+  CmdGlobalOptions::getInstance()->setAgentThriftPort(down.port());
+  CmdGlobalOptions::getInstance()->setQsfpThriftPort(down.port());
+
+  try {
+    CmdShowInterfacePhy().queryClient(
+        localhost(), utils::PortList(), allPhyChips());
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& ex) {
+    EXPECT_THAT(
+        ex.what(),
+        AllOf(
+            HasSubstr("Cannot connect to wedge_agent"),
+            HasSubstr("Cannot connect to qsfp_service"),
+            HasSubstr("Connection refused")));
+  }
+}
+
+TEST_F(CmdShowInterfacePhyTestFixture, queryClientKeepsIphyWhenQsfpIsDown) {
+  auto agent = std::make_shared<StrictMock<MockPhyAgent>>();
+  phy::PhyInfo iphy;
+  iphy.state()->phyChip()->type() = phy::DataPlanePhyChipType::IPHY;
+  EXPECT_CALL(*agent, getAllInterfacePhyInfo(_))
+      .WillOnce([&iphy](PhyInfoMap& out) { out = {{"eth1/1/1", iphy}}; });
+  apache::thrift::ScopedServerInterfaceThread agentServer(
+      agent, "::1", 0, createFastMockServerConfig());
+  CmdGlobalOptions::getInstance()->setAgentThriftPort(
+      agentServer.getAddress().getPort());
+  RefusingPort qsfpDown;
+  CmdGlobalOptions::getInstance()->setQsfpThriftPort(qsfpDown.port());
+
+  testing::internal::CaptureStderr();
+  const auto model = CmdShowInterfacePhy().queryClient(
+      localhost(), utils::PortList(), allPhyChips());
+  const auto err = testing::internal::GetCapturedStderr();
+
+  cli::ShowInterfacePhyModel expected;
+  expected.phyInfo()["eth1/1/1"][phy::DataPlanePhyChipType::IPHY] = iphy;
+  EXPECT_THRIFT_EQ(expected, model);
+  EXPECT_THAT(
+      err,
+      AllOf(
+          HasSubstr("Warning: test.host: Cannot connect to qsfp_service: "),
+          HasSubstr("Connection refused")));
+}
+
+TEST_F(
+    CmdShowInterfacePhyTestFixture,
+    queryClientKeepsAgentWarningWhenQsfpErrors) {
+  // The mock qsfp_service does not implement getAllInterfacePhyInfo, so it
+  // answers with an application error rather than a transport failure.
+  setupMockedAgentServer();
+  RefusingPort agentDown;
+  CmdGlobalOptions::getInstance()->setAgentThriftPort(agentDown.port());
+
+  testing::internal::CaptureStderr();
+  EXPECT_THROW(
+      CmdShowInterfacePhy().queryClient(
+          localhost(), utils::PortList(), allPhyChips()),
+      apache::thrift::TApplicationException);
+  EXPECT_THAT(
+      testing::internal::GetCapturedStderr(),
+      AllOf(
+          HasSubstr("Warning: test.host: Cannot connect to wedge_agent: "),
+          HasSubstr("Connection refused")));
 }
 
 TEST_F(CmdShowInterfacePhyTestFixture, wikiDocHooks) {

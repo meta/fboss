@@ -4,7 +4,11 @@
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
 #include <fboss/agent/if/gen-cpp2/ctrl_types.h>
+#include <fmt/format.h>
+#include <folly/ScopeGuard.h>
 #include <folly/String.h>
+#include <iostream>
+#include <stdexcept>
 #include "fboss/cli/fboss2/utils/Table.h"
 #include "thrift/lib/cpp/util/EnumUtils.h"
 
@@ -511,8 +515,19 @@ CmdShowInterfacePhy::RetType CmdShowInterfacePhy::createModel(
     const utils::PortList& queriedIfs,
     const utils::PhyChipType& phyChipType) {
   RetType model;
-  try {
-    if (phyChipType.iphyIncluded) {
+  // One entry per requested source that could not be reached.
+  std::vector<std::string> failures;
+  auto printWarnings = [&] {
+    for (const auto& failure : failures) {
+      std::cerr << "Warning: " << hostInfo.getName() << ": " << failure
+                << std::endl;
+    }
+  };
+  // Any other error still fails the command; keep the connection failures
+  // already recorded visible when it does.
+  auto warnIfQueryThrows = folly::makeGuard(printWarnings);
+  if (phyChipType.iphyIncluded) {
+    try {
       auto agentClient =
           utils::createClient<apache::thrift::Client<FbossCtrl>>(hostInfo);
       std::map<std::string, phy::PhyInfo> phyInfo;
@@ -525,12 +540,13 @@ CmdShowInterfacePhy::RetType CmdShowInterfacePhy::createModel(
         model.phyInfo()[interfacePhyInfo.first].insert(
             {phy::DataPlanePhyChipType::IPHY, interfacePhyInfo.second});
       }
+    } catch (const apache::thrift::transport::TTransportException& ex) {
+      failures.push_back(
+          fmt::format("Cannot connect to wedge_agent: {}", ex.what()));
     }
-  } catch (apache::thrift::transport::TTransportException&) {
-    std::cerr << "Cannot connect to wedge_agent\n";
   }
-  try {
-    if (phyChipType.xphyIncluded) {
+  if (phyChipType.xphyIncluded) {
+    try {
       auto qsfpClient =
           utils::createClient<apache::thrift::Client<QsfpService>>(hostInfo);
       std::map<std::string, phy::PhyInfo> phyInfo;
@@ -543,10 +559,18 @@ CmdShowInterfacePhy::RetType CmdShowInterfacePhy::createModel(
         model.phyInfo()[interfacePhyInfo.first].insert(
             {phy::DataPlanePhyChipType::XPHY, interfacePhyInfo.second});
       }
+    } catch (const apache::thrift::transport::TTransportException& ex) {
+      failures.push_back(
+          fmt::format("Cannot connect to qsfp_service: {}", ex.what()));
     }
-  } catch (apache::thrift::transport::TTransportException&) {
-    std::cerr << "Cannot connect to qsfp_service\n";
   }
+  warnIfQueryThrows.dismiss();
+  const size_t numSources =
+      (phyChipType.iphyIncluded ? 1 : 0) + (phyChipType.xphyIncluded ? 1 : 0);
+  if (!failures.empty() && failures.size() == numSources) {
+    throw std::runtime_error(folly::join("; ", failures));
+  }
+  printWarnings();
   return model;
 }
 
