@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <thrift/lib/cpp2/reflection/testing.h>
 
 #include <folly/IPAddressV4.h>
 
@@ -9,6 +10,7 @@
 
 #include "fboss/cli/fboss2/commands/show/lldp/CmdShowLldp.h"
 #include "fboss/cli/fboss2/commands/show/lldp/gen-cpp2/model_types.h"
+#include "fboss/cli/fboss2/test/CmdHandlerTestBase.h"
 
 using namespace ::testing;
 
@@ -94,7 +96,54 @@ std::map<int32_t, facebook::fboss::PortInfoThrift> createPortInfo() {
   return portEntries;
 }
 
-class CmdShowLldpTestFixture : public testing::Test {
+namespace {
+
+facebook::fboss::PortInfoThrift makeLldpPort(
+    int32_t portId,
+    const std::string& name,
+    facebook::fboss::PortOperState operState,
+    const std::string& description) {
+  facebook::fboss::PortInfoThrift port;
+  port.portId() = portId;
+  port.name() = name;
+  port.operState() = operState;
+  port.description() = description;
+  return port;
+}
+
+facebook::fboss::LinkNeighborThrift makeNeighbor(
+    int32_t localPort,
+    const std::string& localPortName,
+    const std::string& remotePort) {
+  facebook::fboss::LinkNeighborThrift neighbor;
+  neighbor.localPort() = localPort;
+  neighbor.localPortName() = localPortName;
+  neighbor.printablePortId() = remotePort;
+  return neighbor;
+}
+
+cli::LldpEntry makeLldpEntry(
+    const std::string& localPort,
+    const std::string& status,
+    const std::string& expectedPeer,
+    const std::string& systemName,
+    const std::string& remotePort,
+    const std::string& remotePlatform,
+    const std::string& remotePortDescription) {
+  cli::LldpEntry entry;
+  entry.localPort() = localPort;
+  entry.status() = status;
+  entry.expectedPeer() = expectedPeer;
+  entry.systemName() = systemName;
+  entry.remotePort() = remotePort;
+  entry.remotePlatform() = remotePlatform;
+  entry.remotePortDescription() = remotePortDescription;
+  return entry;
+}
+
+} // namespace
+
+class CmdShowLldpTestFixture : public CmdHandlerTestBase {
  public:
   std::vector<fboss::LinkNeighborThrift> lldpEntries;
   std::map<int32_t, facebook::fboss::PortInfoThrift> portEntries;
@@ -102,6 +151,7 @@ class CmdShowLldpTestFixture : public testing::Test {
   folly::IPAddressV4 hostIp;
 
   void SetUp() override {
+    CmdHandlerTestBase::SetUp();
     lldpEntries = createLldpEntries();
     portEntries = createPortInfo();
     hostIp = folly::IPAddressV4::tryFromString("127.0.0.1").value();
@@ -145,6 +195,126 @@ TEST_F(CmdShowLldpTestFixture, printOutput) {
       " eth3/2/1   up      fsw004.p001    fsw004.p001.f01.atn1  Ethernet3/2/1  FBOSS     u-001: fsw004.p001 (F=spine:L=d-051) \n"
       " eth3/10/1  up      fsw005.p001    fsw005.p001.f01.atn1  Ethernet3/2/1  FBOSS     u-001: fsw005.p001 (F=spine:L=d-051) \n\n";
   EXPECT_EQ(output, expectOutput);
+}
+
+TEST_F(CmdShowLldpTestFixture, queryClient) {
+  setupMockedAgentServer();
+  const std::map<int32_t, facebook::fboss::PortInfoThrift> ports{
+      {10,
+       makeLldpPort(
+           10,
+           "eth1/2/1",
+           facebook::fboss::PortOperState::UP,
+           "u-001: ssw001.s001 (F=spine:L=d-050)")},
+      {11,
+       [] {
+         auto port = makeLldpPort(
+             11,
+             "eth1/10/1",
+             facebook::fboss::PortOperState::DOWN,
+             "u-002: ssw099.s001 (F=spine:L=d-050)");
+         port.expectedLLDPeerName() = "ssw002.s001";
+         return port;
+       }()},
+      {12,
+       makeLldpPort(
+           12,
+           "eth1/3/1",
+           facebook::fboss::PortOperState::UP,
+           "fsw001.p062.f01.vll3:eth4/1/1")},
+      {13,
+       makeLldpPort(
+           13,
+           "eth1/4/1",
+           facebook::fboss::PortOperState::UP,
+           "u-004: ssw004.s001 (F=spine:L=d-050)")},
+  };
+  // A neighbor that sends no system name or description is shown by its
+  // chassis ID with no platform.
+  auto anonymousNeighbor = makeNeighbor(11, "eth1/10/1", "Ethernet1/1/1");
+  anonymousNeighbor.printableChassisId() = "02:90:fb:00:00:01";
+  auto spineNeighbor = makeNeighbor(10, "eth1/2/1", "eth3/1/1");
+  spineNeighbor.systemName() = "ssw001.s001.f01.qzd1";
+  spineNeighbor.systemDescription() = "FBOSS";
+  auto fabricNeighbor = makeNeighbor(12, "eth1/3/1", "eth4/1/1");
+  fabricNeighbor.systemName() = "fsw001.p062.f01.vll3";
+  fabricNeighbor.systemDescription() = "FBOSS";
+  auto unqueriedNeighbor = makeNeighbor(13, "eth1/4/1", "eth3/4/1");
+  unqueriedNeighbor.systemName() = "ssw004.s001.f01.qzd1";
+  const std::vector<facebook::fboss::LinkNeighborThrift> neighbors{
+      anonymousNeighbor, spineNeighbor, fabricNeighbor, unqueriedNeighbor};
+  EXPECT_CALL(getMockAgent(), getLldpNeighbors(_)).WillOnce([&](auto& entries) {
+    entries = neighbors;
+  });
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).WillOnce([&](auto& entries) {
+    entries = ports;
+  });
+
+  const std::vector<std::string> queried{"eth1/10/1", "eth1/2/1", "eth1/3/1"};
+  auto model = CmdShowLldp().queryClient(localhost(), queried);
+
+  // The configured expected peer wins over the one in the description.
+  cli::ShowLldpModel expected;
+  expected.lldpEntries() = {
+      makeLldpEntry(
+          "eth1/2/1",
+          "up",
+          "ssw001.s001",
+          "ssw001.s001.f01.qzd1",
+          "eth3/1/1",
+          "FBOSS",
+          "u-001: ssw001.s001 (F=spine:L=d-050)"),
+      makeLldpEntry(
+          "eth1/3/1",
+          "up",
+          "fsw001.p062.f01.vll3",
+          "fsw001.p062.f01.vll3",
+          "eth4/1/1",
+          "FBOSS",
+          "fsw001.p062.f01.vll3:eth4/1/1"),
+      makeLldpEntry(
+          "eth1/10/1",
+          "down",
+          "ssw002.s001",
+          "02:90:fb:00:00:01",
+          "Ethernet1/1/1",
+          "",
+          "u-002: ssw099.s001 (F=spine:L=d-050)"),
+  };
+  EXPECT_THRIFT_EQ(expected, model);
+}
+
+TEST_F(CmdShowLldpTestFixture, printOutputWithoutExpectedPeer) {
+  cli::ShowLldpModel model;
+  model.lldpEntries() = {
+      makeLldpEntry(
+          "eth1/5/1",
+          "down",
+          "",
+          "rsw001.p001.f01.qzd1.tfbnw.net",
+          "Ethernet1/1/1",
+          "Arista",
+          ""),
+      makeLldpEntry(
+          "eth1/6/1",
+          "up",
+          "ssw002.s001",
+          "ssw003.s001.f01.qzd1",
+          "eth3/2/1",
+          "FBOSS",
+          "u-002: ssw002.s001 (F=spine:L=d-050)"),
+  };
+
+  std::stringstream ss;
+  CmdShowLldp().printOutput(model, ss);
+
+  // A missing expected peer reads EMPTY and the peer's FB domain is dropped.
+  std::string expectedOutput =
+      " Local Int  Status  Expected-Peer  LLDP-Peer             Peer-Int       Platform  Peer Description                     \n"
+      "-------------------------------------------------------------------------------------------------------------------------------\n"
+      " eth1/5/1   down    EMPTY          rsw001.p001.f01.qzd1  Ethernet1/1/1  Arista                                         \n"
+      " eth1/6/1   up      ssw002.s001    ssw003.s001.f01.qzd1  eth3/2/1       FBOSS     u-002: ssw002.s001 (F=spine:L=d-050) \n\n";
+  EXPECT_EQ(ss.str(), expectedOutput);
 }
 
 // CLI reference wiki hooks: a human description and a non-empty sample model.

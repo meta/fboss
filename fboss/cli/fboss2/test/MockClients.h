@@ -69,6 +69,10 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
       getArpTable,
       (std::vector<facebook::fboss::ArpEntryThrift>&));
   MOCK_METHOD(
+      void,
+      getLldpNeighbors,
+      (std::vector<facebook::fboss::LinkNeighborThrift>&));
+  MOCK_METHOD(
       int32_t,
       flushNeighborEntries,
       (std::unique_ptr<std::vector<IfAndIP>>));
