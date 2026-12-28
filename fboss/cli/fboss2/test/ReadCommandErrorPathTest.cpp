@@ -115,9 +115,6 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
       // TODO: `help` with no topic calls exit(EINVAL) instead of
       // utils::commandExit(), which ends any process that runs it in-process.
       {{"help"}, "calls exit() directly"},
-      // TODO: exits 0 and reports an empty table when every FSDB and BMC query
-      // fails. The BMC fallback also resolves "<host>-oob" through DNS.
-      {{"show", "environment", "sensor"}, "exits 0 when FSDB and BMC are down"},
       // TODO: exits 0 with an empty output when the agent and qsfp_service
       // are down.
       {{"show", "interface", "phy"}, "exits 0 when the agent is down"},
