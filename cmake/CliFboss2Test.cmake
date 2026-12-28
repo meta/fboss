@@ -72,6 +72,7 @@ add_executable(fboss2_cmd_test
   fboss/cli/fboss2/test/CmdShowFabricReachabilityTest.cpp
   fboss/cli/fboss2/test/CmdShowFabricTest.cpp
   fboss/cli/fboss2/test/CmdShowFabricTopologyTest.cpp
+  fboss/cli/fboss2/test/CmdShowFb303CountersTest.cpp
   fboss/cli/fboss2/test/CmdShowFlowletTest.cpp
   fboss/cli/fboss2/test/CmdShowFsdbTest.cpp
   fboss/cli/fboss2/test/CmdShowHostTest.cpp
