@@ -339,6 +339,7 @@ cpp_library(
         "facebook/AgentAccessPolicyAclTests.cpp",
         "facebook/AgentAlpmRouteTestBase.cpp",
         "facebook/AgentAlpmTemplate2RouteTests.cpp",
+        "facebook/AgentAlpmTemplateWarmBootTests.cpp",
         "facebook/AgentDropReasonTests.cpp",
     ],
     headers = [
@@ -375,7 +376,9 @@ cpp_library(
         "fbsource//xplat/folly/memory:mallctl_helper",
         ":golden_data",
         "//fb303:service_data",
+        "//fb303/thrift:fb303_core-cpp2-clients",
         "//fboss/agent:address_utils",
+        "//fboss/agent:agent_dir_util",
         "//fboss/agent:apply_thrift_config",
         "//fboss/agent:asic_utils",
         "//fboss/agent:fboss-error",
@@ -500,6 +503,7 @@ cpp_library(
     ],
     external_deps = [
         ("boost", None, "boost_container"),
+        ("boost", None, "boost_filesystem"),
         ("boost", None, "boost_range"),
         "gflags",
     ],
