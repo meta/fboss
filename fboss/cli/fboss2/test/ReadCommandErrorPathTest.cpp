@@ -98,15 +98,13 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
       {{"show", "bgp", "rib-policy", "change-history", "crf"}, kLocalOnly},
       {{"show", "l2"}, kLocalOnly},
       {{"show", "reboot-history"}, kLocalOnly},
+      {{"help"}, kLocalOnly},
 
       {{"show", "config", "history", "agent"}, kShellsOut},
       {{"show", "config", "history", "bgp"}, kShellsOut},
       {{"show", "debugdump", "vendor"}, kShellsOut},
       {{"show", "techsupport"}, kShellsOut},
 
-      // TODO: `help` with no topic calls exit(EINVAL) instead of
-      // utils::commandExit(), which ends any process that runs it in-process.
-      {{"help"}, "calls exit() directly"},
       // TODO: exits 0 and prints "Drained Ports: None" when the agent and the
       // local drainer are down.
       {{"show", "state", "drain"}, "exits 0 when its backends are down"},

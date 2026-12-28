@@ -5,6 +5,11 @@
 #include "fboss/cli/fboss2/CmdArgsLists.h"
 #include "fboss/cli/fboss2/CmdList.h"
 #include "fboss/cli/fboss2/CmdSubcommands.h"
+#include "fboss/cli/fboss2/utils/CommandExit.h"
+
+#include <iostream>
+#include <stdexcept>
+#include <string>
 
 namespace facebook::fboss {
 
@@ -53,8 +58,15 @@ class CmdHelp {
   void run() {
     auto helpArgsTuple = CmdArgsLists::getInstance()->at(0);
     if (helpArgsTuple.size() != 1) {
-      std::cerr << "Help takes exactly one argument" << std::endl;
-      exit(EINVAL);
+      const std::string error =
+          "Help takes exactly one argument, the object to describe: "
+          "fboss2 help <object>";
+      // Same contract as CmdHandler::run(): in-process callers print the
+      // exception themselves, the fboss2 binary's main() does not.
+      if (!utils::commandExitThrows()) {
+        std::cerr << error << std::endl;
+      }
+      throw std::invalid_argument(error);
     }
     auto helpArg = helpArgsTuple[0];
     printHelpInfo(helpArg);

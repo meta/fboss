@@ -7,6 +7,7 @@
 
 #include "fboss/cli/fboss2/utils/CmdClientUtils.h"
 
+#include "fboss/cli/fboss2/test/CliTestDriver.h"
 #include "fboss/cli/fboss2/test/CmdHandlerTestBase.h"
 
 using namespace ::testing;
@@ -66,6 +67,14 @@ TEST_F(CmdHelpTestFixture, MergesNestedHelpBranches) {
   ASSERT_NE(help.find("|---alpha:"), std::string::npos);
   ASSERT_NE(help.find("|---zulu:"), std::string::npos);
   EXPECT_LT(help.find("|---alpha:"), help.find("|---zulu:"));
+}
+
+TEST_F(CmdHelpTestFixture, NoTopicFailsWithoutEndingTheProcess) {
+  const auto result = runCli({"help"});
+
+  EXPECT_EQ(result.exitCode, 1);
+  EXPECT_THAT(result.stderr, HasSubstr("fboss2 help <object>"));
+  EXPECT_EQ(result.stdout, "");
 }
 
 // Performs test for all commands and all cases.
