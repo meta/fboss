@@ -133,6 +133,7 @@ cpp_unittest(
         "CanonicalRibResolverTest.cpp",
         "CliDocAccessorsTest.cpp",
         "CmdClearArpNdpTest.cpp",
+        "CmdClearInterfaceCountersTest.cpp",
         "CmdCompletionTest.cpp",
         "CmdConfigSessionClearTest.cpp",
         "CmdGetPcapTest.cpp",

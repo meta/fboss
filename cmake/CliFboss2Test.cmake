@@ -43,6 +43,7 @@ add_executable(fboss2_cmd_test
   fboss/cli/fboss2/test/CliDocAccessorsTest.cpp
   fboss/cli/fboss2/test/CmdCompletionTest.cpp
   fboss/cli/fboss2/test/CmdClearArpNdpTest.cpp
+  fboss/cli/fboss2/test/CmdClearInterfaceCountersTest.cpp
   fboss/cli/fboss2/test/CmdConfigSessionClearTest.cpp
   fboss/cli/fboss2/test/CmdGetPcapTest.cpp
   fboss/cli/fboss2/test/CmdListConfigTest.cpp
