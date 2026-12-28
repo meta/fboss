@@ -92,19 +92,26 @@ CliResult runCliInProcess(const std::vector<std::string>& args) {
   return CliResult{exitCode, capturedStdout.str(), capturedStderr.str()};
 }
 
-CliResult runCli(const std::vector<std::string>& args, CliOutputFormat fmt) {
-  std::vector<std::string> fullArgs{
-      "--host",
-      "::1",
-      "--fmt",
-      fmt == CliOutputFormat::kJson ? "json" : "tabular",
-      "--log-usage",
-      "none",
+CliResult runCli(
+    const std::vector<std::string>& args,
+    CliOutputFormat fmt,
+    const std::vector<std::string>& hosts) {
+  std::vector<std::string> fullArgs;
+  for (const auto& host : hosts) {
+    fullArgs.insert(fullArgs.end(), {"--host", host});
+  }
+  fullArgs.insert(
+      fullArgs.end(),
+      {
+          "--fmt",
+          fmt == CliOutputFormat::kJson ? "json" : "tabular",
+          "--log-usage",
+          "none",
 #ifndef IS_OSS
-      "--ssl-policy",
-      "plaintext",
+          "--ssl-policy",
+          "plaintext",
 #endif
-  };
+      });
   fullArgs.insert(fullArgs.end(), args.begin(), args.end());
   return runCliInProcess(fullArgs);
 }

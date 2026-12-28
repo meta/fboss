@@ -32,12 +32,14 @@ CliResult runCliInProcess(const std::vector<std::string>& args);
 enum class CliOutputFormat { kTabular, kJson };
 
 /**
- * runCliInProcess() against the servers CmdHandlerTestBase starts: --host ::1
- * over plaintext Thrift, at the ports the fixture set on CmdGlobalOptions,
- * with usage logging off.
+ * runCliInProcess() against the servers CmdHandlerTestBase starts: one --host
+ * per entry of `hosts` over plaintext Thrift, at the ports the fixture set on
+ * CmdGlobalOptions, with usage logging off. Hosts must be IP literals, so
+ * nothing is resolved through DNS.
  */
 CliResult runCli(
     const std::vector<std::string>& args,
-    CliOutputFormat fmt = CliOutputFormat::kTabular);
+    CliOutputFormat fmt = CliOutputFormat::kTabular,
+    const std::vector<std::string>& hosts = {"::1"});
 
 } // namespace facebook::fboss

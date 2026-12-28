@@ -128,6 +128,7 @@ cpp_unittest(
     deps = [
         "fbsource//third-party/fmt:fmt",
         "fbsource//third-party/googletest:gmock",
+        "fbsource//xplat/folly:network_address",
         "fbsource//xplat/folly:scope_guard",
         "fbsource//xplat/folly/json:dynamic",
         ":cli_test_driver",
