@@ -108,6 +108,7 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
       void,
       getSwitchIdToSwitchInfo,
       ((std::map<int64_t, cfg::SwitchInfo>&)));
+  MOCK_METHOD(void, getDsfNodes, ((std::map<int64_t, cfg::DsfNode>&)));
   MOCK_METHOD(
       void,
       getFabricConnectivity,

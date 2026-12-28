@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <folly/IPAddressV4.h>
+#include <thrift/lib/cpp2/reflection/testing.h>
 
 #include "fboss/agent/AddressUtil.h"
 #include "fboss/cli/fboss2/commands/show/interface/CmdShowInterface.h"
@@ -13,6 +14,84 @@
 using namespace ::testing;
 
 namespace facebook::fboss {
+
+namespace {
+
+cfg::SwitchInfo makeSwitchInfo(cfg::SwitchType switchType) {
+  cfg::SwitchInfo switchInfo;
+  switchInfo.switchType() = switchType;
+  return switchInfo;
+}
+
+cfg::DsfNode makeDsfNode(
+    const std::string& name,
+    int32_t localSystemPortOffset,
+    int32_t globalSystemPortOffset) {
+  cfg::DsfNode node;
+  node.name() = name;
+  node.localSystemPortOffset() = localSystemPortOffset;
+  node.globalSystemPortOffset() = globalSystemPortOffset;
+  return node;
+}
+
+facebook::fboss::IpPrefix makeAgentPrefix(
+    const std::string& ip,
+    int16_t prefixLength) {
+  facebook::fboss::IpPrefix prefix;
+  prefix.ip() = facebook::network::toBinaryAddress(folly::IPAddress(ip));
+  prefix.prefixLength() = prefixLength;
+  return prefix;
+}
+
+cli::IpPrefix makeCliPrefix(const std::string& ip, int16_t prefixLength) {
+  cli::IpPrefix prefix;
+  prefix.ip() = ip;
+  prefix.prefixLength() = prefixLength;
+  return prefix;
+}
+
+facebook::fboss::PortInfoThrift makeVoqPort(
+    int32_t portId,
+    const std::string& name,
+    cfg::PortType portType,
+    cfg::Scope scope) {
+  facebook::fboss::PortInfoThrift port;
+  port.portId() = portId;
+  port.name() = name;
+  port.operState() = facebook::fboss::PortOperState::UP;
+  port.speedMbps() = 400000;
+  port.portType() = portType;
+  port.scope() = scope;
+  return port;
+}
+
+facebook::fboss::InterfaceDetail makeSystemPortRif(
+    int32_t systemPortId,
+    const std::vector<facebook::fboss::IpPrefix>& addresses) {
+  facebook::fboss::InterfaceDetail intf;
+  intf.interfaceId() = systemPortId;
+  intf.mtu() = 9000;
+  intf.address() = addresses;
+  return intf;
+}
+
+cli::Interface makeCliInterface(
+    const std::string& name,
+    const std::string& description,
+    const std::string& status,
+    const std::string& speed,
+    cfg::PortType portType) {
+  cli::Interface intf;
+  intf.name() = name;
+  intf.description() = description;
+  intf.status() = status;
+  intf.speed() = speed;
+  intf.portType() = portType;
+  intf.scope() = cfg::Scope::GLOBAL;
+  return intf;
+}
+
+} // namespace
 
 class CmdShowInterfaceTestFixture : public CmdHandlerTestBase {
  public:
@@ -141,6 +220,68 @@ class CmdShowInterfaceTestFixture : public CmdHandlerTestBase {
 
     return {prefix1, prefix2};
   }
+
+  void mockPortsAndInterfaces(
+      const std::map<int32_t, facebook::fboss::PortInfoThrift>& ports,
+      const std::map<int32_t, facebook::fboss::InterfaceDetail>& intfs) {
+    EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).WillOnce([ports](auto& out) {
+      out = ports;
+    });
+    EXPECT_CALL(getMockAgent(), getAllInterfaces(_))
+        .WillOnce([intfs](auto& out) { out = intfs; });
+  }
+
+  void mockSwitchType(cfg::SwitchType switchType) {
+    EXPECT_CALL(getMockAgent(), getSwitchIdToSwitchInfo(_))
+        .WillOnce([switchType](auto& out) {
+          out = {{0, makeSwitchInfo(switchType)}};
+        });
+  }
+
+  // VOQ ports have no VLANs; each one routes through the RIF of its system
+  // port. Port IDs are chosen so that map order differs from name order.
+  std::map<int32_t, facebook::fboss::PortInfoThrift> createVoqPortEntries() {
+    return {
+        {1,
+         makeVoqPort(
+             1,
+             "eth1/10/1",
+             cfg::PortType::INTERFACE_PORT,
+             cfg::Scope::GLOBAL)},
+        {5,
+         makeVoqPort(
+             5, "rcy1/1/5", cfg::PortType::RECYCLE_PORT, cfg::Scope::LOCAL)},
+        {9,
+         makeVoqPort(
+             9, "eth1/2/1", cfg::PortType::INTERFACE_PORT, cfg::Scope::GLOBAL)},
+    };
+  }
+
+  // System port RIFs, keyed by system port ID. 2001 belongs to the other DSF
+  // node and is what eth1/10/1 would match if that node's offset were used.
+  std::map<int32_t, facebook::fboss::InterfaceDetail>
+  createVoqInterfaceDetails() {
+    auto remoteRif =
+        makeSystemPortRif(2001, {makeAgentPrefix("2401:db00:2::1", 64)});
+    remoteRif.remoteIntfType() = RemoteInterfaceType::DYNAMIC_ENTRY;
+    return {
+        {1001,
+         makeSystemPortRif(
+             1001,
+             {makeAgentPrefix("2401:db00::a", 127),
+              makeAgentPrefix("10.0.0.0", 31)})},
+        {105, makeSystemPortRif(105, {makeAgentPrefix("fd00::105", 128)})},
+        {2001, remoteRif},
+    };
+  }
+
+  // localhost() is "test.host"; its DSF node carries the FB domain suffix.
+  std::map<int64_t, cfg::DsfNode> createVoqDsfNodes() {
+    return {
+        {0, makeDsfNode("rdsw002.n001.test.tfbnw.net", 200, 2000)},
+        {4, makeDsfNode("test.host.facebook.com", 100, 1000)},
+    };
+  }
 };
 
 TEST_F(CmdShowInterfaceTestFixture, createModel) {
@@ -212,6 +353,131 @@ TEST_F(CmdShowInterfaceTestFixture, printOutput) {
       "+-----------+--------+-------+------+------+-----------------------+-------------------------------------+\n";
 
   EXPECT_EQ(output, expectedOutput);
+}
+
+TEST_F(CmdShowInterfaceTestFixture, queryClientOnNpuSwitch) {
+  setupMockedAgentServer();
+  mockPortsAndInterfaces(portEntries, intfDetails);
+  mockSwitchType(cfg::SwitchType::NPU);
+  EXPECT_CALL(getMockAgent(), getDsfNodes(_)).Times(0);
+
+  const std::vector<std::string> queriedIfs{"eth2/1/1"};
+  auto model = CmdShowInterface().queryClient(localhost(), queriedIfs);
+
+  auto expectedIntf = makeCliInterface(
+      "eth2/1/1",
+      "d-022: gpuhost1234.lol2",
+      "up",
+      "200G",
+      cfg::PortType::INTERFACE_PORT);
+  expectedIntf.scope() = cfg::Scope::LOCAL;
+  expectedIntf.vlan() = 2002;
+  expectedIntf.mtu() = 1500;
+  expectedIntf.prefixes() = {
+      makeCliPrefix("10.1.2.1", 31),
+      makeCliPrefix("2401:db00::2:abcd", 127),
+      makeCliPrefix("fe80::be:face:b00c", 64)};
+  cli::ShowInterfaceModel expected;
+  expected.interfaces() = {expectedIntf};
+  EXPECT_THRIFT_EQ(expected, model);
+}
+
+TEST_F(CmdShowInterfaceTestFixture, queryClientWithoutSwitchInfoApi) {
+  setupMockedAgentServer();
+  mockPortsAndInterfaces(portEntries, intfDetails);
+  EXPECT_CALL(getMockAgent(), getSwitchIdToSwitchInfo(_))
+      .WillOnce(Throw(std::runtime_error("not implemented")));
+  EXPECT_CALL(getMockAgent(), getDsfNodes(_)).Times(0);
+
+  auto model = CmdShowInterface().queryClient(localhost(), queriedEntries);
+
+  std::vector<std::string> names;
+  for (const auto& intf : *model.interfaces()) {
+    names.push_back(*intf.name());
+  }
+  const std::vector<std::string> expectedNames{
+      "eth1/1/1", "eth2/1/1", "eth3/1/1"};
+  EXPECT_EQ(names, expectedNames);
+}
+
+TEST_F(CmdShowInterfaceTestFixture, queryClientOnVoqSwitchUsesSystemPortRifs) {
+  setupMockedAgentServer();
+  mockPortsAndInterfaces(createVoqPortEntries(), createVoqInterfaceDetails());
+  mockSwitchType(cfg::SwitchType::VOQ);
+  EXPECT_CALL(getMockAgent(), getDsfNodes(_)).WillOnce([this](auto& out) {
+    out = createVoqDsfNodes();
+  });
+
+  auto model = CmdShowInterface().queryClient(localhost(), queriedEntries);
+
+  std::vector<std::pair<std::string, int32_t>> systemPorts;
+  std::map<std::string, std::vector<cli::IpPrefix>> addresses;
+  for (const auto& intf : *model.interfaces()) {
+    systemPorts.emplace_back(*intf.name(), *intf.systemPortId());
+    addresses[*intf.name()] = *intf.prefixes();
+  }
+  // Global ports offset from 1000 and local ports from 100, sorted by
+  // linecard/module/port.
+  const std::vector<std::pair<std::string, int32_t>> expectedSystemPorts{
+      {"eth1/2/1", 1009}, {"eth1/10/1", 1001}, {"rcy1/1/5", 105}};
+  const std::map<std::string, std::vector<cli::IpPrefix>> expectedAddresses{
+      {"eth1/2/1", {}},
+      {"eth1/10/1",
+       {makeCliPrefix("2401:db00::a", 127), makeCliPrefix("10.0.0.0", 31)}},
+      {"rcy1/1/5", {makeCliPrefix("fd00::105", 128)}},
+  };
+  EXPECT_EQ(systemPorts, expectedSystemPorts);
+  EXPECT_EQ(addresses, expectedAddresses);
+}
+
+TEST_F(CmdShowInterfaceTestFixture, printOutputOnVoqSwitch) {
+  setupMockedAgentServer();
+  mockPortsAndInterfaces({}, {});
+  mockSwitchType(cfg::SwitchType::VOQ);
+  EXPECT_CALL(getMockAgent(), getDsfNodes(_));
+  auto cmd = CmdShowInterface();
+  cmd.queryClient(localhost(), queriedEntries);
+
+  auto nif = makeCliInterface(
+      "eth1/1/1",
+      "u-001: rdsw002",
+      "up",
+      "400G",
+      cfg::PortType::INTERFACE_PORT);
+  nif.vlan() = 1;
+  nif.mtu() = 9000;
+  nif.prefixes() = {makeCliPrefix("2401:db00::a", 127)};
+  nif.systemPortId() = 1001;
+  auto fabric = makeCliInterface(
+      "fab1/1/1", "f-001: fdsw001", "down", "800G", cfg::PortType::FABRIC_PORT);
+  fabric.prefixes() = {makeCliPrefix("10.9.9.9", 31)};
+  auto inband = makeCliInterface(
+      "rcy1/1/1", "", "up", "10G", cfg::PortType::RECYCLE_PORT);
+  inband.systemPortId() = 1003;
+  auto recycle = makeCliInterface(
+      "rcy1/1/2", "", "up", "10G", cfg::PortType::RECYCLE_PORT);
+  cli::ShowInterfaceModel model;
+  model.interfaces() = {nif, fabric, inband, recycle};
+
+  std::stringstream ss;
+  cmd.printOutput(model, ss);
+
+  // The RIF column names eth ports only, fabric ports hide their addresses,
+  // and only the first global recycle port is tagged as the inband port.
+  std::string expectedOutput =
+      "+-----------+-----------+--------+-------+------+------+------------------+----------------+\n"
+      "| Interface | RIF       | Status | Speed | VLAN | MTU  | Addresses        | Description    |\n"
+      "--------------------------------------------------------------------------------------------\n"
+      "| eth1/1/1  | fboss1001 | up     | 400G  | 1    | 9000 | 2401:db00::a/127 | u-001: rdsw002 |\n"
+      "+-----------+-----------+--------+-------+------+------+------------------+----------------+\n"
+      "| fab1/1/1  |           | down   | 800G  |      |      |                  | f-001: fdsw001 |\n"
+      "+-----------+-----------+--------+-------+------+------+------------------+----------------+\n"
+      "| rcy1/1/1  |           | up     | 10G   |      |      |                  | Inband port    |\n"
+      "+-----------+-----------+--------+-------+------+------+------------------+----------------+\n"
+      "| rcy1/1/2  |           | up     | 10G   |      |      |                  |                |\n"
+      "+-----------+-----------+--------+-------+------+------+------------------+----------------+\n";
+
+  EXPECT_EQ(ss.str(), expectedOutput);
 }
 
 // CLI reference wiki hooks: a human description and a non-empty sample model.
