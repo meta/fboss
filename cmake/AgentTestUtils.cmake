@@ -457,6 +457,21 @@ target_link_libraries(scale_test_utils
   switch_asics
 )
 
+add_executable(scale_test_utils_test
+  fboss/util/oss/TestMain.cpp
+  fboss/agent/test/utils/ScaleTestUtilsTest.cpp
+)
+
+target_link_libraries(scale_test_utils_test
+  scale_test_utils
+  switch_config_cpp2
+  switch_asics
+  ${GTEST}
+  ${LIBGMOCK_LIBRARIES}
+)
+
+gtest_discover_tests(scale_test_utils_test)
+
 add_library(invariant_test_utils
   fboss/agent/test/utils/InvariantTestUtils.cpp
 )

@@ -817,6 +817,19 @@ cpp_library(
     ],
 )
 
+cpp_unittest(
+    name = "scale_test_utils_test",
+    srcs = [
+        "ScaleTestUtilsTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        ":scale_test_utils",
+        "//fboss/agent:switch_config-cpp2-types",
+        "//fboss/agent/hw/switch_asics:switch_asics",
+    ],
+)
+
 cpp_library(
     name = "agent_fsdb_integ_bench_helper",
     srcs = ["AgentFsdbIntegrationBenchmarkHelper.cpp"],

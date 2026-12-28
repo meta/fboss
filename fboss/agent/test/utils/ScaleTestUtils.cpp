@@ -50,10 +50,11 @@ uint32_t getMaxVariableWidthEcmpSize(const std::vector<const HwAsic*>& asics) {
 
 uint32_t getMaxUcmpMembers(const std::vector<const HwAsic*>& asics) {
   auto asic = checkSameAndGetAsic(asics, FLAGS_switch_id_for_testing);
-  // UCMP members cost 4 member-table entries each on TH4/TH5.
+  // UCMP members cost 4 member-table entries each on TH4/TH5/TH6.
   auto maxUcmpMembers = getMaxEcmpMembers(asics);
   if (asic->getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWK4 ||
-      asic->getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWK5) {
+      asic->getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWK5 ||
+      asic->getAsicType() == cfg::AsicType::ASIC_TYPE_TOMAHAWK6) {
     return maxUcmpMembers / 4;
   }
   return maxUcmpMembers;
