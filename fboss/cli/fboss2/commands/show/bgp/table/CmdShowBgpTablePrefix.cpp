@@ -11,6 +11,7 @@
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTablePrefix.h"
 
 #include <optional>
+#include <stdexcept>
 
 #include <folly/IPAddress.h>
 
@@ -67,19 +68,20 @@ void attachFibOut(
 
 } // namespace
 
+void CmdShowBgpTablePrefix::validateArgs(
+    const std::vector<std::string>& prefixes) const {
+  if (prefixes.empty()) {
+    throw std::invalid_argument(
+        "No prefixes entered. Usage: fboss2 show bgp table prefix <prefix>");
+  }
+}
+
 CmdShowBgpTablePrefix::RetType CmdShowBgpTablePrefix::queryClient(
     const HostInfo& hostInfo,
     const std::vector<std::string>& prefixes) {
   auto client = utils::createClient<apache::thrift::Client<
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
   TRibEntryWithHost result;
-
-  if (prefixes.empty()) {
-    std::cout
-        << "No prefixes entered. Usage: fboss2 show bgp table prefix <prefix>"
-        << std::endl;
-    return result;
-  }
 
   std::vector<TIpPrefix> normalizedPrefixes;
   normalizedPrefixes.reserve(prefixes.size());

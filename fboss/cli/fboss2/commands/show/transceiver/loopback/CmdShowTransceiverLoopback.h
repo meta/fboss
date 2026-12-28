@@ -6,6 +6,7 @@
 #include "fboss/cli/fboss2/commands/show/transceiver/CmdShowTransceiver.h"
 #include "fboss/cli/fboss2/utils/CmdUtils.h"
 
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -25,6 +26,16 @@ class CmdShowTransceiverLoopback : public CmdHandler<
                                        CmdShowTransceiverLoopbackTraits> {
  public:
   using RetType = CmdShowTransceiverLoopbackTraits::RetType;
+
+  void validateArgs(const utils::PortList& queriedPorts) const {
+    if (queriedPorts.empty()) {
+      throw std::invalid_argument(
+          "Usage: show transceiver <port> loopback\n"
+          "\nShows loopback capability and current state.\n"
+          "\nExample:\n"
+          "  show transceiver eth1/25/1 loopback");
+    }
+  }
 
   RetType queryClient(
       const HostInfo& hostInfo,

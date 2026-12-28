@@ -87,6 +87,8 @@ class CmdShowBgpTablePrefix
   using ObjectArgType = CmdShowBgpTablePrefixTraits::RetType;
   using RetType = CmdShowBgpTablePrefixTraits::RetType;
 
+  void validateArgs(const std::vector<std::string>& prefixes) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const std::vector<std::string>& prefixes);

@@ -267,6 +267,8 @@ void CmdHandler<CmdTypeT, CmdTypeTraits>::runHelper() {
     }
   }
 
+  const auto args = parseArgs();
+
   auto hosts = getHosts();
 
   if (hosts.size() > 1 && !CmdTypeT::Traits::ALLOW_MULTI_HOST) {
@@ -295,9 +297,10 @@ void CmdHandler<CmdTypeT, CmdTypeTraits>::runHelper() {
         std::promise<std::tuple<std::string, RetType, std::string>>>();
     futureList.push_back(promise->get_future().share());
 
-    executor.add([this, host, &parsedFilters, &validFilters, promise]() {
+    executor.add([this, host, &args, &parsedFilters, &validFilters, promise]() {
       try {
-        promise->set_value(asyncHandler(host, parsedFilters, validFilters));
+        promise->set_value(
+            asyncHandler(host, args, parsedFilters, validFilters));
       } catch (...) {
         promise->set_exception(std::current_exception());
       }

@@ -58,13 +58,6 @@ std::string showLoopbackForPort(
 CmdShowTransceiverLoopback::RetType CmdShowTransceiverLoopback::queryClient(
     const HostInfo& hostInfo,
     const utils::PortList& queriedPorts) {
-  if (queriedPorts.empty()) {
-    return "Usage: show transceiver <port> loopback\n"
-           "\nShows loopback capability and current state.\n"
-           "\nExample:\n"
-           "  show transceiver eth1/25/1 loopback\n";
-  }
-
   auto agent = utils::createClient<apache::thrift::Client<FbossCtrl>>(hostInfo);
   auto qsfpService =
       utils::createClient<apache::thrift::Client<QsfpService>>(hostInfo);

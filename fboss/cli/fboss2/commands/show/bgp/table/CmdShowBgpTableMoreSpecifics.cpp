@@ -23,13 +23,6 @@ CmdShowBgpTableMoreSpecifics::RetType CmdShowBgpTableMoreSpecifics::queryClient(
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
   TRibEntryWithHost result;
 
-  if (prefixes.empty()) {
-    std::cout
-        << "No prefixes entered. Usage: fboss2 show bgp table more-specifics <prefix>"
-        << std::endl;
-    return result;
-  }
-
   const auto vrfId = getVrfOption(kBgpTableMoreSpecificsCmdName);
   auto entries = vrfId ? [&]() {
     std::vector<TRibEntry> allEntries;

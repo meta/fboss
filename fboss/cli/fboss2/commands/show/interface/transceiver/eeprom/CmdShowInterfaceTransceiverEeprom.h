@@ -32,6 +32,10 @@ class CmdShowInterfaceTransceiverEeprom
   using ObjectArgType = CmdShowInterfaceTransceiverEepromTraits::ObjectArgType;
   using RetType = CmdShowInterfaceTransceiverEepromTraits::RetType;
 
+  void validateArgs(
+      const utils::PortList& queriedIfs,
+      const ObjectArgType& args) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const utils::PortList& queriedIfs,

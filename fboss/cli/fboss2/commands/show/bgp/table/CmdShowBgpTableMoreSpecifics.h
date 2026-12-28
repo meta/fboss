@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <stdexcept>
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTable.h"
@@ -49,6 +50,13 @@ class CmdShowBgpTableMoreSpecifics : public CmdHandler<
  public:
   using ObjectArgType = CmdShowBgpTableMoreSpecificsTraits::RetType;
   using RetType = CmdShowBgpTableMoreSpecificsTraits::RetType;
+
+  void validateArgs(const std::vector<std::string>& prefixes) const {
+    if (prefixes.empty()) {
+      throw std::invalid_argument(
+          "No prefixes entered. Usage: fboss2 show bgp table more-specifics <prefix>");
+    }
+  }
 
   RetType queryClient(
       const HostInfo& hostInfo,

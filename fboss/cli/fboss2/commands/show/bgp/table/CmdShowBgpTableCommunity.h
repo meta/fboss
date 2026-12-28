@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <stdexcept>
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/commands/show/bgp/table/CmdShowBgpTable.h"
@@ -48,6 +49,13 @@ class CmdShowBgpTableCommunity : public CmdHandler<
  public:
   using ObjectArgType = CmdShowBgpTableCommunityTraits::RetType;
   using RetType = CmdShowBgpTableCommunityTraits::RetType;
+
+  void validateArgs(const std::vector<std::string>& queriedCommunities) const {
+    if (queriedCommunities.empty()) {
+      throw std::invalid_argument(
+          "No community entered. Usage: fboss2 show bgp table community <community>");
+    }
+  }
 
   RetType queryClient(
       const HostInfo& hostInfo,

@@ -469,10 +469,6 @@ CmdShowInterfaceTransceiverEepromDump::queryClient(
     const HostInfo& hostInfo,
     const utils::PortList& queriedIfs,
     const utils::Message& /* eepromArgs */) {
-  if (queriedIfs.size() != 1) {
-    return "Usage: show interface <port> transceiver eeprom dump [--all]\n";
-  }
-
   const auto& portName = queriedIfs[0];
 
   // Create thrift clients

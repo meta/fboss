@@ -21,13 +21,6 @@ CmdShowBgpTableCommunity::RetType CmdShowBgpTableCommunity::queryClient(
   auto client = utils::createClient<apache::thrift::Client<
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 
-  if (queriedCommunities.empty()) {
-    std::cout
-        << "No community entered. Usage: fboss2 show bgp table community <community>"
-        << std::endl;
-    return result;
-  }
-
   std::vector<std::string> communityValues;
   try {
     communityValues = communityNameToValue(queriedCommunities[0], hostInfo);

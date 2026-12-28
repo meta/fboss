@@ -10,6 +10,7 @@
 
 #include <fmt/format.h>
 #include <folly/MapUtil.h>
+#include <stdexcept>
 
 namespace facebook::fboss {
 
@@ -31,38 +32,59 @@ std::string CmdShowInterfaceTransceiverEeprom::formatHexDump(
   return result;
 }
 
+namespace {
+
+struct EepromRange {
+  int page;
+  int offset;
+  int length;
+};
+
+// Parses page, offset and length, each hex (0x prefix) or decimal.
+EepromRange parseEepromRange(
+    const CmdShowInterfaceTransceiverEeprom::ObjectArgType& args) {
+  EepromRange range{};
+  try {
+    // std::stoi with base 0 auto-detects decimal and hex (0x prefix)
+    range.page = std::stoi(args[0], nullptr, 0);
+    range.offset = std::stoi(args[1], nullptr, 0);
+    range.length = std::stoi(args[2], nullptr, 0);
+  } catch (const std::exception& ex) {
+    throw std::invalid_argument(
+        fmt::format("Invalid numeric argument: {}", ex.what()));
+  }
+  if (range.length < 1 || range.length > 128) {
+    throw std::invalid_argument("length must be between 1 and 128");
+  }
+  return range;
+}
+
+} // namespace
+
+void CmdShowInterfaceTransceiverEeprom::validateArgs(
+    const utils::PortList& queriedIfs,
+    const ObjectArgType& args) const {
+  if (queriedIfs.size() != 1 || args.size() != 3) {
+    throw std::invalid_argument(
+        "Usage: show interface <port> transceiver eeprom <page> <offset> <length>\n"
+        "  page:   EEPROM page number (hex 0x10 or decimal 16, -1 for lower page 0)\n"
+        "  offset: byte offset within the page (0-255)\n"
+        "  length: number of bytes to read (1-128)\n"
+        "\nExamples:\n"
+        "  show interface eth1/18/5 transceiver eeprom -1 0 128      # Lower page 0\n"
+        "  show interface eth1/18/5 transceiver eeprom 0x10 128 128   # Page 0x10 upper\n"
+        "  show interface eth1/18/5 transceiver eeprom 0x11 128 128   # Page 0x11 upper");
+  }
+  parseEepromRange(args);
+}
+
 CmdShowInterfaceTransceiverEeprom::RetType
 CmdShowInterfaceTransceiverEeprom::queryClient(
     const HostInfo& hostInfo,
     const utils::PortList& queriedIfs,
     const ObjectArgType& args) {
-  if (queriedIfs.size() != 1 || args.size() != 3) {
-    return "Usage: show interface <port> transceiver eeprom <page> <offset> <length>\n"
-           "  page:   EEPROM page number (hex 0x10 or decimal 16, -1 for lower page 0)\n"
-           "  offset: byte offset within the page (0-255)\n"
-           "  length: number of bytes to read (1-128)\n"
-           "\nExamples:\n"
-           "  show interface eth1/18/5 transceiver eeprom -1 0 128      # Lower page 0\n"
-           "  show interface eth1/18/5 transceiver eeprom 0x10 128 128   # Page 0x10 upper\n"
-           "  show interface eth1/18/5 transceiver eeprom 0x11 128 128   # Page 0x11 upper\n";
-  }
-
   const auto& portName = queriedIfs[0];
-
-  // Parse page, offset, length - support both hex (0x prefix) and decimal
-  int page, offset, length;
-  try {
-    // std::stoi with base 0 auto-detects decimal and hex (0x prefix)
-    page = std::stoi(args[0], nullptr, 0);
-    offset = std::stoi(args[1], nullptr, 0);
-    length = std::stoi(args[2], nullptr, 0);
-  } catch (const std::exception& ex) {
-    return fmt::format("Error: Invalid numeric argument: {}\n", ex.what());
-  }
-
-  if (length < 1 || length > 128) {
-    return "Error: length must be between 1 and 128\n";
-  }
+  const auto [page, offset, length] = parseEepromRange(args);
 
   // Create thrift clients
   auto agent = utils::createClient<apache::thrift::Client<FbossCtrl>>(hostInfo);

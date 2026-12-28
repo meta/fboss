@@ -2183,7 +2183,7 @@ Options:
   -h,--help                   Print this help message and exit
 ```
 
-Displays the full per-session detail for one specific BGP session, selected by peer address and session ID rather than by peer address alone. It exists because a peer address is not always unique: when the same neighbor address has more than one session, 'show bgp neighbors &lt;peer&gt;' renders all of them one after another, and the session ID from that output is what narrows the view to the one you care about. The rendered fields are identical to 'show bgp neighbors' - state and uptime, negotiated timers and capabilities, prefix telemetry, TCP endpoints and counters - so only the selection differs. Both the peer address and the session ID are required; without a session ID the command prints its usage line and returns nothing.
+Displays the full per-session detail for one specific BGP session, selected by peer address and session ID rather than by peer address alone. It exists because a peer address is not always unique: when the same neighbor address has more than one session, 'show bgp neighbors &lt;peer&gt;' renders all of them one after another, and the session ID from that output is what narrows the view to the one you care about. The rendered fields are identical to 'show bgp neighbors' - state and uptime, negotiated timers and capabilities, prefix telemetry, TCP endpoints and counters - so only the selection differs. Both the peer address and the session ID are required; without either the command fails with an invalid-argument error.
 
 ```text
 BGP neighbor is 2001:db8:e11e:1062::4e, remote AS 65221, Confed Peer: not configured
@@ -2680,7 +2680,7 @@ Options:
   -h,--help                   Print this help message and exit
 ```
 
-Selects a BGP stream subscriber by id so one of the 'pre-policy' or 'post-policy' subcommands can show the routes being streamed to it. This level of the command does no lookup of its own: run without a subscriber id it prints the usage line, and run with an id but no policy subcommand it prints which subcommand is missing. Subscriber ids come from 'show bgp stream summary', which lists the clients currently subscribed to the switch's route stream. Use 'pre-policy' for what the switch selected for the subscriber and 'post-policy' for what the export policy actually let through.
+Selects a BGP stream subscriber by id so one of the 'pre-policy' or 'post-policy' subcommands can show the routes being streamed to it. This level of the command does no lookup of its own: run without a subscriber id, or with an id but no policy subcommand, it fails with an invalid-argument error that says which is missing. Subscriber ids come from 'show bgp stream summary', which lists the clients currently subscribed to the switch's route stream. Use 'pre-policy' for what the switch selected for the subscriber and 'post-policy' for what the export policy actually let through.
 
 ```text
 Missing policy argument: fboss2 show bgp stream subscriber 1 pre-policy/post-policy

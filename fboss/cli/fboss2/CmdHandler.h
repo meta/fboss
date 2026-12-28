@@ -288,19 +288,39 @@ class CmdHandler {
   }
 
  private:
-  RetType queryClientHelper(const HostInfo& hostInfo) {
+  // Converts the positional arguments to the command's argument types and, if
+  // the command defines validateArgs() (same arguments as queryClient(),
+  // without the HostInfo), runs it. This happens once, before any host is
+  // queried, and every failure is reported as an invalid argument.
+  auto parseArgs() {
     using ArgTypes = resolve_arg_types<CmdTypeT>;
-    auto tupleArgs = CmdArgsLists::getInstance()
-                         ->getTypedArgs<
-                             typename ArgTypes::unfiltered_type,
-                             typename ArgTypes::filtered_type>();
-    return std::apply(
-        [&](auto const&... t) { return impl().queryClient(hostInfo, t...); },
-        tupleArgs);
+    try {
+      auto args = CmdArgsLists::getInstance()
+                      ->getTypedArgs<
+                          typename ArgTypes::unfiltered_type,
+                          typename ArgTypes::filtered_type>();
+      if constexpr (requires { &CmdTypeT::validateArgs; }) {
+        std::apply(
+            [&](auto const&... arg) { impl().validateArgs(arg...); }, args);
+      }
+      return args;
+    } catch (const std::exception& err) {
+      throw std::invalid_argument(
+          folly::to<std::string>("Invalid argument: ", err.what()));
+    }
   }
 
+  template <typename ArgsTuple>
+  RetType queryClientHelper(const HostInfo& hostInfo, const ArgsTuple& args) {
+    return std::apply(
+        [&](auto const&... t) { return impl().queryClient(hostInfo, t...); },
+        args);
+  }
+
+  template <typename ArgsTuple>
   std::tuple<std::string, RetType, std::string> asyncHandler(
       const std::string& host,
+      const ArgsTuple& args,
       const CmdGlobalOptions::UnionList& parsedFilters,
       const ValidFilterMapType& validFilterMap) {
     auto hostInfo = HostInfo(host);
@@ -309,7 +329,7 @@ class CmdHandler {
     std::string errStr;
     RetType result;
     try {
-      result = queryClientHelper(hostInfo);
+      result = queryClientHelper(hostInfo, args);
     } catch (std::invalid_argument const& err) {
       errStr = folly::to<std::string>("Invalid argument: ", err.what());
     } catch (fsdb::FsdbException const& err) {

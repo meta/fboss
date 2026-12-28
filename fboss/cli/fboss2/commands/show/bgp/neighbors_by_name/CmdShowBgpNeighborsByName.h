@@ -11,6 +11,7 @@
 #pragma once
 
 #include <re2/re2.h>
+#include <stdexcept>
 
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
@@ -47,6 +48,13 @@ class CmdShowBgpNeighborsByName : public CmdHandler<
   static std::vector<TBgpSession> filterNeighborsByNameRegex(
       const std::vector<TBgpSession>& allSessions,
       const std::string& pattern);
+
+  void validateArgs(const ObjectArgType& regexPatterns) const {
+    if (regexPatterns.empty()) {
+      throw std::invalid_argument(
+          "This command requires a regex pattern as argument: fboss2 show bgp neighbors-by-name <REGEX_PATTERN>");
+    }
+  }
 
   RetType queryClient(
       const HostInfo& hostInfo,

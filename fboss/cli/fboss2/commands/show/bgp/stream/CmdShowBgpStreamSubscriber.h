@@ -11,6 +11,7 @@
 #pragma once
 
 #include <fmt/core.h>
+#include <stdexcept>
 
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h" // NOLINT(misc-include-cleaner)
@@ -32,7 +33,7 @@ struct CmdShowBgpStreamSubscriberTraits : public ReadCommandTraits {
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.
   static std::string_view description() {
-    return "Selects a BGP stream subscriber by id so one of the 'pre-policy' or 'post-policy' subcommands can show the routes being streamed to it. This level of the command does no lookup of its own: run without a subscriber id it prints the usage line, and run with an id but no policy subcommand it prints which subcommand is missing. Subscriber ids come from 'show bgp stream summary', which lists the clients currently subscribed to the switch's route stream. Use 'pre-policy' for what the switch selected for the subscriber and 'post-policy' for what the export policy actually let through.";
+    return "Selects a BGP stream subscriber by id so one of the 'pre-policy' or 'post-policy' subcommands can show the routes being streamed to it. This level of the command does no lookup of its own: run without a subscriber id, or with an id but no policy subcommand, it fails with an invalid-argument error that says which is missing. Subscriber ids come from 'show bgp stream summary', which lists the clients currently subscribed to the switch's route stream. Use 'pre-policy' for what the switch selected for the subscriber and 'post-policy' for what the export policy actually let through.";
   }
 };
 
@@ -42,12 +43,19 @@ class CmdShowBgpStreamSubscriber : public CmdHandler<
  public:
   using RetType = CmdShowBgpStreamSubscriberTraits::RetType;
   using ObjectArgType = CmdShowBgpStreamSubscriberTraits::ObjectArgType;
-  RetType queryClient(const HostInfo&, const ObjectArgType& peerIds) {
+  // Only the pre-policy and post-policy subcommands query anything.
+  [[noreturn]] void validateArgs(const ObjectArgType& peerIds) const {
     if (peerIds.empty()) {
-      std::cout
-          << "No subscriber id entered. Usage: fboss2 show bgp stream subscriber <subscriber id> pre-policy/post-policy"
-          << std::endl;
+      throw std::invalid_argument(
+          "No subscriber id entered. Usage: fboss2 show bgp stream subscriber <subscriber id> pre-policy/post-policy");
     }
+    throw std::invalid_argument(
+        fmt::format(
+            "Missing policy argument: fboss2 show bgp stream subscriber {} pre-policy/post-policy",
+            peerIds[0]));
+  }
+
+  RetType queryClient(const HostInfo&, const ObjectArgType& peerIds) {
     return peerIds;
   }
 

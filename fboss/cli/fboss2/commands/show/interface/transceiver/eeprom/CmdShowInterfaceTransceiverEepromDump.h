@@ -7,6 +7,7 @@
 #include "fboss/cli/fboss2/utils/CmdUtils.h"
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -42,6 +43,15 @@ class CmdShowInterfaceTransceiverEepromDump
   using ObjectArgType =
       CmdShowInterfaceTransceiverEepromDumpTraits::ObjectArgType;
   using RetType = CmdShowInterfaceTransceiverEepromDumpTraits::RetType;
+
+  void validateArgs(
+      const utils::PortList& queriedIfs,
+      const utils::Message& /* eepromArgs */) const {
+    if (queriedIfs.size() != 1) {
+      throw std::invalid_argument(
+          "Usage: show interface <port> transceiver eeprom dump [--all]");
+    }
+  }
 
   RetType queryClient(
       const HostInfo& hostInfo,

@@ -36,13 +36,6 @@ std::vector<TBgpSession> CmdShowBgpNeighborsByName::filterNeighborsByNameRegex(
 CmdShowBgpNeighborsByName::RetType CmdShowBgpNeighborsByName::queryClient(
     const HostInfo& hostInfo,
     const ObjectArgType& regexPatterns) {
-  if (regexPatterns.empty()) {
-    std::cout << "This command requires a regex pattern as argument: "
-              << "fboss2 show bgp neighbors-by-name <REGEX_PATTERN>"
-              << std::endl;
-    return {};
-  }
-
   auto client = utils::createClient<apache::thrift::Client<
       facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
 

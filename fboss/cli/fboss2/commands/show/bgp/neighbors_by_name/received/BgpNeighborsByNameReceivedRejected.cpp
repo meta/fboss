@@ -83,13 +83,6 @@ BgpNeighborsByNameReceivedRejected::queryClient(
     const HostInfo& hostInfo,
     const std::vector<std::string>& regexPatterns,
     const ObjectArgType& prefixes) {
-  if (regexPatterns.empty()) {
-    std::cout
-        << "This command requires a regex pattern as argument: "
-        << "fboss2 show bgp neighbors-by-name <REGEX_PATTERN> received rejected"
-        << std::endl;
-    return {};
-  }
   return queryRejectedPrefixes(
       hostInfo, regexPatterns[0], prefixes, /*crfOnly=*/false);
 }

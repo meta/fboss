@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <stdexcept>
 #include <string_view>
 #include "configerator/structs/neteng/fboss/bgp/if/gen-cpp2/bgp_attr_types.h"
 
@@ -49,6 +50,15 @@ class BgpNeighborsReceivedPostPolicy
   using RetType = BgpNeighborsReceivedPostPolicyTraits::RetType;
   using ObjectArgType = BgpNeighborsReceivedPostPolicy::ObjectArgType;
 
+  void validateArgs(
+      const std::vector<std::string>& queriedIps,
+      const ObjectArgType& /* prefixes */) const {
+    if (queriedIps.empty()) {
+      throw std::invalid_argument(
+          "This command must have an IP address as argument: fboss2 show bgp neighbors <ADDR> received post-policy [PREFIX]");
+    }
+  }
+
   // - The first argument will always be considered as the neighbor ip
   // - The second argument will always be consdiered as the session id
   // - Every other address after the session id will be ignored.
@@ -62,12 +72,6 @@ class BgpNeighborsReceivedPostPolicy
       const std::vector<std::string>& queriedIps,
       const ObjectArgType& prefixes) {
     NetworkPathWithHost result;
-    if (queriedIps.empty()) {
-      std::cout
-          << "This command must have an IP address as argument: fboss2 show bgp neighbors [ADDR] post-policy [PREFIX]"
-          << std::endl;
-      return result;
-    }
     auto client = utils::createClient<apache::thrift::Client<
         facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
     std::map<TIpPrefix, std::vector<TBgpPath>> receivedNetworks;

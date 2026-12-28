@@ -19,13 +19,6 @@ BgpNeighborsByNameAdvertisedRejectedCrf::queryClient(
     const HostInfo& hostInfo,
     const std::vector<std::string>& regexPatterns,
     const std::vector<std::string>& prefixes) {
-  if (regexPatterns.empty()) {
-    std::cout
-        << "This command requires a regex pattern as argument: "
-        << "fboss2 show bgp neighbors-by-name <REGEX_PATTERN> advertised rejected crf"
-        << std::endl;
-    return {};
-  }
   return BgpNeighborsByNameAdvertisedRejected::queryRejectedPrefixes(
       hostInfo, regexPatterns[0], prefixes, /*crfOnly=*/true);
 }

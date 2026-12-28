@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <stdexcept>
 #include <string_view>
 #include "configerator/structs/neteng/fboss/bgp/if/gen-cpp2/bgp_attr_types.h"
 
@@ -49,17 +50,20 @@ class BgpNeighborsAdvertisedPrePolicy
   using RetType = BgpNeighborsAdvertisedPrePolicyTraits::RetType;
   using ObjectArgType = BgpNeighborsAdvertisedPrePolicy::ObjectArgType;
 
+  void validateArgs(
+      const std::vector<std::string>& queriedIps,
+      const ObjectArgType& /* prefixes */) const {
+    if (queriedIps.empty()) {
+      throw std::invalid_argument(
+          "This command must have an IP address as argument: fboss2 show bgp neighbors <ADDR> advertised pre-policy [PREFIX]");
+    }
+  }
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const std::vector<std::string>& queriedIps,
       const ObjectArgType& prefixes) {
     NetworkPathWithHost result;
-    if (queriedIps.empty()) {
-      std::cout
-          << "This command must have an IP address as argument: fboss2 show bgp neighbors [ADDR] pre-policy [PREFIX]"
-          << std::endl;
-      return result;
-    }
     auto client = utils::createClient<apache::thrift::Client<
         facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);
     std::map<TIpPrefix, std::vector<TBgpPath>> advertisedNetworks;

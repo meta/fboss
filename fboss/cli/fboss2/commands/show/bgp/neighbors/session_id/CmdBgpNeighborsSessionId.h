@@ -11,6 +11,7 @@
 #pragma once
 
 #include <algorithm>
+#include <stdexcept>
 
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
@@ -31,7 +32,7 @@ struct CmdBgpNeighborsSessionIdTraits : public ReadCommandTraits {
   // Human-authored guide prose for the CLI reference wiki. Superset of the
   // one-line help string registered in the command tree.
   static std::string_view description() {
-    return "Displays the full per-session detail for one specific BGP session, selected by peer address and session ID rather than by peer address alone. It exists because a peer address is not always unique: when the same neighbor address has more than one session, 'show bgp neighbors <peer>' renders all of them one after another, and the session ID from that output is what narrows the view to the one you care about. The rendered fields are identical to 'show bgp neighbors' - state and uptime, negotiated timers and capabilities, prefix telemetry, TCP endpoints and counters - so only the selection differs. Both the peer address and the session ID are required; without a session ID the command prints its usage line and returns nothing.";
+    return "Displays the full per-session detail for one specific BGP session, selected by peer address and session ID rather than by peer address alone. It exists because a peer address is not always unique: when the same neighbor address has more than one session, 'show bgp neighbors <peer>' renders all of them one after another, and the session ID from that output is what narrows the view to the one you care about. The rendered fields are identical to 'show bgp neighbors' - state and uptime, negotiated timers and capabilities, prefix telemetry, TCP endpoints and counters - so only the selection differs. Both the peer address and the session ID are required; without either the command fails with an invalid-argument error.";
   }
 };
 
@@ -41,18 +42,20 @@ class CmdBgpNeighborsSessionId : public CmdHandler<
  public:
   using RetType = CmdBgpNeighborsSessionIdTraits::RetType;
 
+  void validateArgs(
+      const ObjectArgType& queriedIps,
+      const ObjectArgType& queriedSessions) const {
+    if (queriedIps.empty() || queriedSessions.empty()) {
+      throw std::invalid_argument(
+          "This command must have a peer address and a session ID as arguments: fboss2 show bgp neighbors <ADDR> session-id <SESSION_ID>");
+    }
+  }
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const ObjectArgType& queriedIps,
       const ObjectArgType& queriedSessions) {
     std::vector<TBgpSession> sessions;
-
-    if (queriedSessions.empty()) {
-      std::cout
-          << "This command must have a session ID as argument: fboss2 show bgp neighbors [ADDR] session_id [Session ID]"
-          << std::endl;
-      return {};
-    }
 
     auto client = utils::createClient<apache::thrift::Client<
         facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);

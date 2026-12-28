@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <stdexcept>
 #include "fboss/cli/fboss2/CmdHandler.h"
 #include "fboss/cli/fboss2/commands/show/bgp/neighbors_by_name/received/BgpNeighborsByNameReceivedRejected.h"
 
@@ -36,6 +37,15 @@ class BgpNeighborsByNameReceivedRejectedCrf
           BgpNeighborsByNameReceivedRejectedCrfTraits> {
  public:
   using RetType = BgpNeighborsByNameReceivedRejectedCrfTraits::RetType;
+
+  void validateArgs(
+      const std::vector<std::string>& regexPatterns,
+      const std::vector<std::string>& /* prefixes */) const {
+    if (regexPatterns.empty()) {
+      throw std::invalid_argument(
+          "This command requires a regex pattern as argument: fboss2 show bgp neighbors-by-name <REGEX_PATTERN> received rejected crf");
+    }
+  }
 
   RetType queryClient(
       const HostInfo& hostInfo,

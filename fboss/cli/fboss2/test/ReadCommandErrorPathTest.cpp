@@ -39,6 +39,9 @@ using CommandPath = std::vector<std::string>;
 
 constexpr std::string_view kNeedsArgument =
     "needs a positional argument or a subcommand before it queries a backend";
+constexpr std::string_view kRejectsMissingArgument =
+    "fails as an invalid argument before it queries a backend; "
+    "ReadCommandMissingArgumentTest covers it";
 constexpr std::string_view kLocalOnly = "reads local state only";
 constexpr std::string_view kShellsOut =
     "runs shell commands, over sush2 for any host but \"localhost\"";
@@ -47,52 +50,60 @@ constexpr std::string_view kShellsOut =
 const std::map<CommandPath, std::string_view>& sweepExclusions() {
   static const std::map<CommandPath, std::string_view> exclusions{
       {{"show", "bgp", "neighbors", "advertised", "post-policy"},
-       kNeedsArgument},
+       kRejectsMissingArgument},
       {{"show", "bgp", "neighbors", "advertised", "pre-policy"},
-       kNeedsArgument},
-      {{"show", "bgp", "neighbors", "advertised", "rejected"}, kNeedsArgument},
-      {{"show", "bgp", "neighbors", "received", "post-policy"}, kNeedsArgument},
-      {{"show", "bgp", "neighbors", "received", "pre-policy"}, kNeedsArgument},
-      {{"show", "bgp", "neighbors", "received", "rejected"}, kNeedsArgument},
-      {{"show", "bgp", "neighbors", "session-id"}, kNeedsArgument},
-      {{"show", "bgp", "neighbors-by-name"}, kNeedsArgument},
+       kRejectsMissingArgument},
+      {{"show", "bgp", "neighbors", "advertised", "rejected"},
+       kRejectsMissingArgument},
+      {{"show", "bgp", "neighbors", "received", "post-policy"},
+       kRejectsMissingArgument},
+      {{"show", "bgp", "neighbors", "received", "pre-policy"},
+       kRejectsMissingArgument},
+      {{"show", "bgp", "neighbors", "received", "rejected"},
+       kRejectsMissingArgument},
+      {{"show", "bgp", "neighbors", "session-id"}, kRejectsMissingArgument},
+      {{"show", "bgp", "neighbors-by-name"}, kRejectsMissingArgument},
       {{"show", "bgp", "neighbors-by-name", "advertised", "rejected"},
-       kNeedsArgument},
+       kRejectsMissingArgument},
       {{"show", "bgp", "neighbors-by-name", "advertised", "rejected", "crf"},
-       kNeedsArgument},
+       kRejectsMissingArgument},
       {{"show", "bgp", "neighbors-by-name", "received", "rejected"},
-       kNeedsArgument},
+       kRejectsMissingArgument},
       {{"show", "bgp", "neighbors-by-name", "received", "rejected", "crf"},
-       kNeedsArgument},
-      {{"show", "bgp", "rib-policy", "criteria"}, kNeedsArgument},
-      {{"show", "bgp", "stream", "subscriber"}, kNeedsArgument},
+       kRejectsMissingArgument},
+      {{"show", "bgp", "rib-policy", "criteria"}, kRejectsMissingArgument},
+      {{"show", "bgp", "stream", "subscriber"}, kRejectsMissingArgument},
       {{"show", "bgp", "stream", "subscriber", "post-policy"}, kNeedsArgument},
       {{"show", "bgp", "stream", "subscriber", "pre-policy"}, kNeedsArgument},
-      {{"show", "bgp", "table", "community"}, kNeedsArgument},
-      {{"show", "bgp", "table", "more-specifics"}, kNeedsArgument},
-      {{"show", "bgp", "table", "prefix"}, kNeedsArgument},
+      {{"show", "bgp", "table", "community"}, kRejectsMissingArgument},
+      {{"show", "bgp", "table", "more-specifics"}, kRejectsMissingArgument},
+      {{"show", "bgp", "table", "prefix"}, kRejectsMissingArgument},
       {{"show", "dsf"}, kNeedsArgument},
       {{"show", "fabric", "inputBalance"}, kNeedsArgument},
       {{"show", "fabric", "reachability", "uncached"}, kNeedsArgument},
       {{"show", "fsdb", "state"}, kNeedsArgument},
       {{"show", "fsdb", "stats"}, kNeedsArgument},
-      {{"show", "interface", "counters", "fec"}, kNeedsArgument},
-      {{"show", "interface", "counters", "fec", "ber"}, kNeedsArgument},
-      {{"show", "interface", "counters", "fec", "histogram"}, kNeedsArgument},
-      {{"show", "interface", "counters", "fec", "tail"}, kNeedsArgument},
+      {{"show", "interface", "counters", "fec"}, kRejectsMissingArgument},
+      {{"show", "interface", "counters", "fec", "ber"},
+       kRejectsMissingArgument},
+      {{"show", "interface", "counters", "fec", "histogram"},
+       kRejectsMissingArgument},
+      {{"show", "interface", "counters", "fec", "tail"},
+       kRejectsMissingArgument},
       {{"show", "interface", "counters", "fec", "uncorrectable"},
-       kNeedsArgument},
+       kRejectsMissingArgument},
       {{"show", "interface", "phy", "rx-status"}, kNeedsArgument},
       {{"show", "interface", "prbs"}, kNeedsArgument},
-      {{"show", "interface", "transceiver", "eeprom"}, kNeedsArgument},
-      {{"show", "interface", "transceiver", "eeprom", "dump"}, kNeedsArgument},
+      {{"show", "interface", "transceiver", "eeprom"}, kRejectsMissingArgument},
+      {{"show", "interface", "transceiver", "eeprom", "dump"},
+       kRejectsMissingArgument},
       {{"show", "openr", "advertised-routes", "post-area-policy"},
        kNeedsArgument},
       {{"show", "openr", "advertised-routes", "post-area-policy", "prefix"},
        kNeedsArgument},
       {{"show", "openr", "received-routes", "area"}, kNeedsArgument},
       {{"show", "openr", "received-routes", "node"}, kNeedsArgument},
-      {{"show", "transceiver", "loopback"}, kNeedsArgument},
+      {{"show", "transceiver", "loopback"}, kRejectsMissingArgument},
 
       {{"show", "bgp", "rib-policy", "change-history"}, kLocalOnly},
       {{"show", "bgp", "rib-policy", "change-history", "cps"}, kLocalOnly},
@@ -149,6 +160,16 @@ std::vector<CommandPath> sweptReadCommands() {
         return !sweepExclusions().contains(path);
       });
   return swept;
+}
+
+std::vector<CommandPath> excludedFor(std::string_view reason) {
+  std::vector<CommandPath> paths;
+  for (const auto& [path, why] : sweepExclusions()) {
+    if (why == reason) {
+      paths.push_back(path);
+    }
+  }
+  return paths;
 }
 
 std::string testName(const TestParamInfo<CommandPath>& info) {
@@ -215,6 +236,22 @@ INSTANTIATE_TEST_SUITE_P(
     AllReadCommands,
     ReadCommandErrorPathTest,
     ValuesIn(sweptReadCommands()),
+    testName);
+
+// Run without their required argument, these commands fail before they
+// contact any backend (which would also fail: every port still refuses).
+class ReadCommandMissingArgumentTest : public ReadCommandErrorPathTest {};
+
+TEST_P(ReadCommandMissingArgumentTest, failsAsInvalidArgument) {
+  expectFailsWith(runCli(GetParam()), "Invalid argument: ");
+  expectFailsWith(
+      runCli(GetParam(), CliOutputFormat::kJson), "Invalid argument: ");
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ReadCommandsNeedingAnArgument,
+    ReadCommandMissingArgumentTest,
+    ValuesIn(excludedFor(kRejectsMissingArgument)),
     testName);
 
 TEST(ReadCommandErrorPathSweepTest, exclusionsAreRegisteredReadCommands) {

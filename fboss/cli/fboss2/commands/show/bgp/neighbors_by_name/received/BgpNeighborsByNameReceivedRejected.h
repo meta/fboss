@@ -12,6 +12,7 @@
 
 #include <fmt/format.h>
 #include <re2/re2.h>
+#include <stdexcept>
 
 #include <folly/IPAddress.h>
 
@@ -61,6 +62,15 @@ class BgpNeighborsByNameReceivedRejected
       const std::string& regexPattern,
       const ObjectArgType& prefixes,
       bool crfOnly);
+
+  void validateArgs(
+      const std::vector<std::string>& regexPatterns,
+      const std::vector<std::string>& /* prefixes */) const {
+    if (regexPatterns.empty()) {
+      throw std::invalid_argument(
+          "This command requires a regex pattern as argument: fboss2 show bgp neighbors-by-name <REGEX_PATTERN> received rejected");
+    }
+  }
 
   RetType queryClient(
       const HostInfo& hostInfo,
