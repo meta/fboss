@@ -937,6 +937,7 @@ cpp_library(
         "fbsource//xplat/folly:unicode",
         "fbsource//xplat/folly/container:f14_hash",
         ":fboss2-config-gen-lib",
+        "//fboss/agent/hw:stats_constants",
     ],
     exported_deps = [
         "fbsource//third-party/fmt:fmt",

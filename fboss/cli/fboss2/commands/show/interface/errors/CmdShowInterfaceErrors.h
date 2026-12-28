@@ -46,6 +46,8 @@ class CmdShowInterfaceErrors
       const std::vector<std::string>& queriedIfs);
   RetType createModel(
       const std::map<int32_t, facebook::fboss::PortInfoThrift>& portCounters,
+      const std::map<std::string, facebook::fboss::HwPortStats>& hwPortStats,
+      const std::map<std::string, int64_t>& discardRates,
       const std::vector<std::string>& queriedIfs);
   Table::StyledCell stylizeCounterValue(int64_t counterValue);
   void printOutput(const RetType& model, std::ostream& out = std::cout);
