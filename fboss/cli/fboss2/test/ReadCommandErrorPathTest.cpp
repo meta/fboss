@@ -121,8 +121,6 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
       // TODO: exits 0 with an empty output when the agent and qsfp_service
       // are down.
       {{"show", "interface", "phy"}, "exits 0 when the agent is down"},
-      // TODO: exits 0 and prints an empty table when the agent is down.
-      {{"show", "port", "cable-length"}, "exits 0 when the agent is down"},
       // TODO: exits 0 and prints "Drained Ports: None" when the agent and the
       // local drainer are down.
       {{"show", "state", "drain"}, "exits 0 when its backends are down"},
