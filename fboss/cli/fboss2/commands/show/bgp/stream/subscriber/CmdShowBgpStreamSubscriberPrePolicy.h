@@ -47,17 +47,21 @@ class CmdShowBgpStreamSubscriberPrePolicy
   using RetType = CmdShowBgpStreamSubscriberPrePolicyTraits::RetType;
   using ObjectArgType = CmdShowBgpStreamSubscriberPrePolicy::ObjectArgType;
 
-  RetType queryClient(
-      const HostInfo& hostInfo,
+  void validateArgs(
       const std::vector<std::string>& peerIds,
-      const std::vector<std::string>& prefixes) {
+      const std::vector<std::string>& /* prefixes */) const {
     if (peerIds.empty()) {
       throw std::invalid_argument(
           "No subscriber ID provided. Hint: use `fboss2 show bgp stream summary` to see the subscribers.\n"
           "Usage: `fboss2 show bgp stream subscriber <subscriber id> pre-policy`\n"
           "Example: fboss2 show bgp stream subscriber 1 pre-policy");
     }
+  }
 
+  RetType queryClient(
+      const HostInfo& hostInfo,
+      const std::vector<std::string>& peerIds,
+      const std::vector<std::string>& prefixes) {
     std::map<TIpPrefix, std::vector<TBgpPath>> routes;
     auto client = utils::createClient<apache::thrift::Client<
         facebook::neteng::fboss::bgp::thrift::TBgpService>>(hostInfo);

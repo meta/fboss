@@ -18,6 +18,11 @@ struct CmdClearInterfacePrbsTraits : public WriteCommandTraits {
 class CmdClearInterfacePrbs
     : public CmdHandler<CmdClearInterfacePrbs, CmdClearInterfacePrbsTraits> {
  public:
+  // Only its subcommands do anything.
+  [[noreturn]] void validateArgs(
+      const std::vector<std::string>& /* queriedIfs */,
+      const ObjectArgType& /* components */) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const std::vector<std::string>& queriedIfs,

@@ -37,6 +37,8 @@ class CmdShowFabricInputBalance : public CmdHandler<
   using ObjectArgType = CmdShowFabricInputBalanceTraits::ObjectArgType;
   using RetType = CmdShowFabricInputBalanceTraits::RetType;
 
+  void validateArgs(const ObjectArgType& queriedSwitchNames) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const ObjectArgType& queriedSwitchNames);

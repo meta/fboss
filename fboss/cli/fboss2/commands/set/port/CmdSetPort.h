@@ -16,6 +16,10 @@ struct CmdSetPortTraits : public WriteCommandTraits {
 
 class CmdSetPort : public CmdHandler<CmdSetPort, CmdSetPortTraits> {
  public:
+  // Only its subcommands do anything.
+  [[noreturn]] void validateArgs(
+      const ObjectArgType& /* queriedPortIds */) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const ObjectArgType& queriedPortIds);

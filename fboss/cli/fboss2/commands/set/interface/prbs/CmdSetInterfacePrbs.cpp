@@ -3,14 +3,22 @@
 #include "fboss/cli/fboss2/commands/set/interface/prbs/CmdSetInterfacePrbs.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
+#include <stdexcept>
+
 namespace facebook::fboss {
+
+void CmdSetInterfacePrbs::validateArgs(
+    const utils::PortList& /* queriedIfs */,
+    const ObjectArgType& /* components */) const {
+  throw std::invalid_argument(
+      "Incomplete command, please use one of the subcommands");
+}
 
 CmdSetInterfacePrbs::RetType CmdSetInterfacePrbs::queryClient(
     const HostInfo& /* hostInfo */,
     const utils::PortList& /* queriedIfs */,
     const ObjectArgType& /* components */) {
-  throw std::runtime_error(
-      "Incomplete command, please use one the subcommands");
+  return {};
 }
 
 void CmdSetInterfacePrbs::printOutput(const RetType& /* model */) {}

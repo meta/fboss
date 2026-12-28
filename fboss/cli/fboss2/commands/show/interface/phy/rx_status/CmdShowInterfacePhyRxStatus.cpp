@@ -32,15 +32,19 @@ std::string snrCell(apache::thrift::optional_field_ref<const float&> snr) {
 
 } // namespace
 
-CmdShowInterfacePhyRxStatus::RetType CmdShowInterfacePhyRxStatus::queryClient(
-    const HostInfo& hostInfo,
+void CmdShowInterfacePhyRxStatus::validateArgs(
     const utils::PortList& queriedIfs,
-    const utils::PhyChipType&) {
+    const utils::PhyChipType& /* chipType */) const {
   if (queriedIfs.data().empty()) {
     throw std::invalid_argument(
         "No interface specified. Usage: show interface <intf> phy rx-status");
   }
+}
 
+CmdShowInterfacePhyRxStatus::RetType CmdShowInterfacePhyRxStatus::queryClient(
+    const HostInfo& hostInfo,
+    const utils::PortList& queriedIfs,
+    const utils::PhyChipType&) {
   auto qsfpClient =
       utils::createClient<apache::thrift::Client<QsfpService>>(hostInfo);
   RetType model;

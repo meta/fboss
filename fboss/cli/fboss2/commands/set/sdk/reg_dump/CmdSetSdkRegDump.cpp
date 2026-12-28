@@ -9,18 +9,20 @@
 #include <fmt/format.h>
 #include <folly/Conv.h>
 #include <folly/String.h>
+#include <stdexcept>
 
 namespace facebook::fboss {
 
-CmdSetSdkRegDump::RetType CmdSetSdkRegDump::queryClient(
-    const HostInfo& hostInfo,
-    const ObjectArgType& state) {
+namespace {
+
+// Returns whether `state` asks to enable the dump.
+bool parseRegDumpState(const CmdSetSdkRegDump::ObjectArgType& state) {
   if (state.data().empty()) {
-    throw std::runtime_error(
+    throw std::invalid_argument(
         "Incomplete command, expecting 'reg-dump <enable|disable>'");
   }
   if (state.data().size() != 1) {
-    throw std::runtime_error(
+    throw std::invalid_argument(
         folly::to<std::string>(
             "Unexpected state '",
             folly::join(" ", state.data()),
@@ -28,13 +30,25 @@ CmdSetSdkRegDump::RetType CmdSetSdkRegDump::queryClient(
   }
   const auto stateStr = boost::to_upper_copy(state.data()[0]);
   if (stateStr != "ENABLE" && stateStr != "DISABLE") {
-    throw std::runtime_error(
+    throw std::invalid_argument(
         folly::to<std::string>(
             "Unexpected state '",
             state.data()[0],
             "', expecting 'enable|disable'"));
   }
-  const bool enabled = (stateStr == "ENABLE");
+  return stateStr == "ENABLE";
+}
+
+} // namespace
+
+void CmdSetSdkRegDump::validateArgs(const ObjectArgType& state) const {
+  parseRegDumpState(state);
+}
+
+CmdSetSdkRegDump::RetType CmdSetSdkRegDump::queryClient(
+    const HostInfo& hostInfo,
+    const ObjectArgType& state) {
+  const bool enabled = parseRegDumpState(state);
 
   auto client =
       utils::createClient<apache::thrift::Client<facebook::fboss::FbossCtrl>>(

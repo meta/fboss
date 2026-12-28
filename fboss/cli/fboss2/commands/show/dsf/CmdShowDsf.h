@@ -17,6 +17,9 @@ struct CmdShowDsfTraits : public ReadCommandTraits, public CliDocsExempt {
 
 class CmdShowDsf : public CmdHandler<CmdShowDsf, CmdShowDsfTraits> {
  public:
+  // Only its subcommands do anything.
+  [[noreturn]] void validateArgs() const;
+
   RetType queryClient(const HostInfo& hostInfo);
 
   void printOutput(const RetType& model);

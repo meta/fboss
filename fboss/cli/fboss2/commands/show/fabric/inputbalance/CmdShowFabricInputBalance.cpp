@@ -11,17 +11,23 @@
 #include "fboss/cli/fboss2/commands/show/fabric/inputbalance/CmdShowFabricInputBalance.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
+#include <stdexcept>
+
 #include "fboss/cli/fboss2/utils/Table.h"
 
 namespace facebook::fboss {
 
+void CmdShowFabricInputBalance::validateArgs(
+    const ObjectArgType& queriedSwitchNames) const {
+  if (queriedSwitchNames.empty()) {
+    throw std::invalid_argument(
+        "Please provide the list of switch name(s) to query reachability.");
+  }
+}
+
 CmdShowFabricInputBalance::RetType CmdShowFabricInputBalance::queryClient(
     const HostInfo& hostInfo,
     const ObjectArgType& queriedSwitchNames) {
-  if (queriedSwitchNames.empty()) {
-    throw std::runtime_error(
-        "Please provide the list of switch name(s) to query reachability.");
-  }
   std::vector<std::string> dstSwitchName;
   dstSwitchName.reserve(queriedSwitchNames.size());
   for (const auto& queriedSwitchName : queriedSwitchNames) {

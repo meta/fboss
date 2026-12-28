@@ -3,11 +3,17 @@
 #include "fboss/cli/fboss2/commands/show/dsf/CmdShowDsf.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
+#include <stdexcept>
+
 namespace facebook::fboss {
 
+void CmdShowDsf::validateArgs() const {
+  throw std::invalid_argument(
+      "Incomplete command, please use one of the subcommands");
+}
+
 CmdShowDsf::RetType CmdShowDsf::queryClient(const HostInfo& /* hostInfo */) {
-  throw std::runtime_error(
-      "Incomplete command, please use one the subcommands");
+  return {};
 }
 
 void CmdShowDsf::printOutput(const RetType& /* model */) {}

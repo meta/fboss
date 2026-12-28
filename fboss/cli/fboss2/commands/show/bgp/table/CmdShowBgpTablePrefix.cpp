@@ -74,6 +74,9 @@ void CmdShowBgpTablePrefix::validateArgs(
     throw std::invalid_argument(
         "No prefixes entered. Usage: fboss2 show bgp table prefix <prefix>");
   }
+  for (const auto& prefix : prefixes) {
+    normalizePrefix(prefix);
+  }
 }
 
 CmdShowBgpTablePrefix::RetType CmdShowBgpTablePrefix::queryClient(

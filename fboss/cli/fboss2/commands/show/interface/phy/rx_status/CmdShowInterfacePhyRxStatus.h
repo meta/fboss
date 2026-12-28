@@ -28,6 +28,10 @@ class CmdShowInterfacePhyRxStatus : public CmdHandler<
  public:
   using RetType = CmdShowInterfacePhyRxStatusTraits::RetType;
 
+  void validateArgs(
+      const utils::PortList& queriedIfs,
+      const utils::PhyChipType& chipType) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const utils::PortList& queriedIfs,

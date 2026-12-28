@@ -3,14 +3,22 @@
 #include "fboss/cli/fboss2/commands/clear/interface/prbs/CmdClearInterfacePrbs.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
+#include <stdexcept>
+
 namespace facebook::fboss {
+
+void CmdClearInterfacePrbs::validateArgs(
+    const std::vector<std::string>& /* queriedIfs */,
+    const ObjectArgType& /* components */) const {
+  throw std::invalid_argument(
+      "Incomplete command, please use one of the subcommands");
+}
 
 CmdClearInterfacePrbs::RetType CmdClearInterfacePrbs::queryClient(
     const HostInfo& /* hostInfo */,
     const std::vector<std::string>& /* queriedIfs */,
     const ObjectArgType& /* components */) {
-  throw std::runtime_error(
-      "Incomplete command, please use one the subcommands");
+  return {};
 }
 
 void CmdClearInterfacePrbs::printOutput(const RetType& /* model */) {}

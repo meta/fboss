@@ -20,6 +20,11 @@ struct CmdShowInterfacePrbsTraits : public ReadCommandTraits,
 class CmdShowInterfacePrbs
     : public CmdHandler<CmdShowInterfacePrbs, CmdShowInterfacePrbsTraits> {
  public:
+  // Only its subcommands do anything.
+  [[noreturn]] void validateArgs(
+      const std::vector<std::string>& /* queriedIfs */,
+      const ObjectArgType& /* components */) const;
+
   RetType queryClient(
       const HostInfo& /* hostInfo */,
       const std::vector<std::string>& /* queriedIfs */,

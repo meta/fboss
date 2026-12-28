@@ -10,18 +10,23 @@
 
 #include "fboss/cli/fboss2/commands/show/fabric/reachability/uncached/CmdShowFabricReachabilityUncached.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
+
+#include <stdexcept>
 #include "fboss/cli/fboss2/utils/CmdUtils.h"
 namespace facebook::fboss {
+
+void CmdShowFabricReachabilityUncached::validateArgs(
+    const std::vector<std::string>& queriedSwitchNames) const {
+  if (queriedSwitchNames.empty()) {
+    throw std::invalid_argument(
+        "Switch name(s) required to get reachability information from hardware.");
+  }
+}
 
 CmdShowFabricReachabilityUncached::RetType
 CmdShowFabricReachabilityUncached::queryClient(
     const HostInfo& hostInfo,
     const std::vector<std::string>& queriedSwitchNames) {
-  if (queriedSwitchNames.empty()) {
-    throw std::runtime_error(
-        "Switch name(s) required to get reachability information from hardware.");
-  }
-
   std::vector<std::string> switchNames;
   switchNames.reserve(queriedSwitchNames.size());
   for (const auto& queriedSwitchName : queriedSwitchNames) {

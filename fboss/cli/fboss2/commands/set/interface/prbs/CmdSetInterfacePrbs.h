@@ -19,6 +19,11 @@ struct CmdSetInterfacePrbsTraits : public WriteCommandTraits {
 class CmdSetInterfacePrbs
     : public CmdHandler<CmdSetInterfacePrbs, CmdSetInterfacePrbsTraits> {
  public:
+  // Only its subcommands do anything.
+  [[noreturn]] void validateArgs(
+      const utils::PortList& /* queriedIfs */,
+      const ObjectArgType& /* components */) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const utils::PortList& queriedIfs,

@@ -27,6 +27,8 @@ class CmdSetSdkRegDump
   using ObjectArgType = CmdSetSdkRegDumpTraits::ObjectArgType;
   using RetType = CmdSetSdkRegDumpTraits::RetType;
 
+  void validateArgs(const ObjectArgType& state) const;
+
   RetType queryClient(const HostInfo& hostInfo, const ObjectArgType& state);
 
   void printOutput(const RetType& model, std::ostream& out = std::cout);

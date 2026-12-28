@@ -16,6 +16,10 @@ struct CmdSetInterfaceTraits : public WriteCommandTraits {
 class CmdSetInterface
     : public CmdHandler<CmdSetInterface, CmdSetInterfaceTraits> {
  public:
+  // Only its subcommands do anything.
+  [[noreturn]] void validateArgs(
+      const std::vector<std::string>& /* queriedIfs */) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const std::vector<std::string>& queriedIfs);

@@ -73,14 +73,16 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
        kRejectsMissingArgument},
       {{"show", "bgp", "rib-policy", "criteria"}, kRejectsMissingArgument},
       {{"show", "bgp", "stream", "subscriber"}, kRejectsMissingArgument},
-      {{"show", "bgp", "stream", "subscriber", "post-policy"}, kNeedsArgument},
-      {{"show", "bgp", "stream", "subscriber", "pre-policy"}, kNeedsArgument},
+      {{"show", "bgp", "stream", "subscriber", "post-policy"},
+       kRejectsMissingArgument},
+      {{"show", "bgp", "stream", "subscriber", "pre-policy"},
+       kRejectsMissingArgument},
       {{"show", "bgp", "table", "community"}, kRejectsMissingArgument},
       {{"show", "bgp", "table", "more-specifics"}, kRejectsMissingArgument},
       {{"show", "bgp", "table", "prefix"}, kRejectsMissingArgument},
-      {{"show", "dsf"}, kNeedsArgument},
-      {{"show", "fabric", "inputBalance"}, kNeedsArgument},
-      {{"show", "fabric", "reachability", "uncached"}, kNeedsArgument},
+      {{"show", "dsf"}, kRejectsMissingArgument},
+      {{"show", "fabric", "inputBalance"}, kRejectsMissingArgument},
+      {{"show", "fabric", "reachability", "uncached"}, kRejectsMissingArgument},
       {{"show", "fsdb", "state"}, kNeedsArgument},
       {{"show", "fsdb", "stats"}, kNeedsArgument},
       {{"show", "interface", "counters", "fec"}, kRejectsMissingArgument},
@@ -92,17 +94,17 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
        kRejectsMissingArgument},
       {{"show", "interface", "counters", "fec", "uncorrectable"},
        kRejectsMissingArgument},
-      {{"show", "interface", "phy", "rx-status"}, kNeedsArgument},
-      {{"show", "interface", "prbs"}, kNeedsArgument},
+      {{"show", "interface", "phy", "rx-status"}, kRejectsMissingArgument},
+      {{"show", "interface", "prbs"}, kRejectsMissingArgument},
       {{"show", "interface", "transceiver", "eeprom"}, kRejectsMissingArgument},
       {{"show", "interface", "transceiver", "eeprom", "dump"},
        kRejectsMissingArgument},
       {{"show", "openr", "advertised-routes", "post-area-policy"},
-       kNeedsArgument},
+       kRejectsMissingArgument},
       {{"show", "openr", "advertised-routes", "post-area-policy", "prefix"},
-       kNeedsArgument},
-      {{"show", "openr", "received-routes", "area"}, kNeedsArgument},
-      {{"show", "openr", "received-routes", "node"}, kNeedsArgument},
+       kRejectsMissingArgument},
+      {{"show", "openr", "received-routes", "area"}, kRejectsMissingArgument},
+      {{"show", "openr", "received-routes", "node"}, kRejectsMissingArgument},
       {{"show", "transceiver", "loopback"}, kRejectsMissingArgument},
 
       {{"show", "bgp", "rib-policy", "change-history"}, kLocalOnly},
@@ -259,6 +261,42 @@ TEST(ReadCommandErrorPathSweepTest, exclusionsAreRegisteredReadCommands) {
   for (const auto& [path, reason] : sweepExclusions()) {
     EXPECT_TRUE(registered.contains(path)) << folly::join(" ", path);
   }
+}
+
+class CommandArgumentErrorTest : public Test {
+ public:
+  void SetUp() override {
+    pointEveryServiceAt(refusingPort_.port());
+  }
+
+ private:
+  RefusingPort refusingPort_;
+};
+
+TEST_F(CommandArgumentErrorTest, writeCommandsThatNeedASubcommand) {
+  const std::vector<CommandPath> commands{
+      {"clear", "interface"},
+      {"clear", "interface", "eth1/1/1", "prbs"},
+      {"set", "interface", "eth1/1/1"},
+      {"set", "interface", "eth1/1/1", "prbs", "asic"},
+      {"set", "port", "eth1/1/1"},
+  };
+  for (const auto& command : commands) {
+    SCOPED_TRACE(folly::join(" ", command));
+    expectFailsWith(
+        runCli(command),
+        "Invalid argument: Incomplete command, please use one of the "
+        "subcommands");
+  }
+}
+
+TEST_F(CommandArgumentErrorTest, malformedArguments) {
+  expectFailsWith(
+      runCli({"show", "bgp", "table", "prefix", "not-a-prefix"}),
+      "Invalid argument: Invalid BGP prefix: not-a-prefix");
+  expectFailsWith(
+      runCli({"set", "sdk", "reg-dump", "maybe"}),
+      "Invalid argument: Unexpected state 'maybe', expecting 'enable|disable'");
 }
 
 class ReadCommandThriftErrorTest : public CmdHandlerTestBase {

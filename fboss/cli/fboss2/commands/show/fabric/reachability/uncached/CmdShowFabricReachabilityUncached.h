@@ -29,6 +29,8 @@ class CmdShowFabricReachabilityUncached
  public:
   using RetType = CmdShowFabricReachabilityUncachedTraits::RetType;
 
+  void validateArgs(const std::vector<std::string>& queriedSwitchNames) const;
+
   RetType queryClient(
       const HostInfo& hostInfo,
       const std::vector<std::string>& queriedSwitchNames);

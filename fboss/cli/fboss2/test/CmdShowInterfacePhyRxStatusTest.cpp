@@ -42,10 +42,8 @@ TEST_F(CmdShowInterfacePhyRxStatusTestFixture, wikiDocHooks) {
 
 TEST_F(CmdShowInterfacePhyRxStatusTestFixture, noInterfaceThrows) {
   EXPECT_THROW(
-      CmdShowInterfacePhyRxStatus().queryClient(
-          localhost(),
-          utils::PortList(),
-          utils::PhyChipType(std::vector<std::string>{})),
+      CmdShowInterfacePhyRxStatus().validateArgs(
+          utils::PortList(), utils::PhyChipType(std::vector<std::string>{})),
       std::invalid_argument);
 }
 
