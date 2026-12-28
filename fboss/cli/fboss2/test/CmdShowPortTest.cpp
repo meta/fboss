@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <folly/IPAddressV4.h>
+#include <folly/ScopeGuard.h>
 #include <folly/synchronization/Baton.h>
 
 #include <algorithm>
@@ -1213,6 +1214,219 @@ TEST_F(CmdShowPortTestFixture, queueSampleModelCarriesAqm) {
     }
   }
   EXPECT_TRUE(sawAqm);
+}
+
+namespace {
+// eth1/1/1 runs PFC, LLR and CBFC with one named and one unnamed queue;
+// eth1/2/1 runs pause and has no transceiver.
+std::map<int32_t, PortInfoThrift> createDetailPorts() {
+  PortInfoThrift pfcPort;
+  pfcPort.portId() = 1;
+  pfcPort.name() = "eth1/1/1";
+  pfcPort.adminState() = PortAdminState::ENABLED;
+  pfcPort.operState() = PortOperState::UP;
+  pfcPort.speedMbps() = 400000;
+  pfcPort.profileID() = "PROFILE_400G_4_PAM4_RS544X2N_OPTICAL";
+  pfcPort.hwLogicalPortId() = 28;
+  TransceiverIdxThrift tcvr;
+  tcvr.transceiverId() = 0;
+  pfcPort.transceiverIdx() = tcvr;
+  PfcConfig pfc;
+  pfc.tx() = true;
+  pfc.rx() = true;
+  pfcPort.pfc() = pfc;
+  pfcPort.llrTxStatus() = LlrTxStatus::ADVANCE;
+  pfcPort.llrRxStatus() = LlrRxStatus::SEND_ACKS;
+  CbfcInfo cbfc;
+  cbfc.configName() = "cbfc";
+  cbfc.virtualChannels() = {2};
+  pfcPort.cbfc() = cbfc;
+  PortQueueThrift silver;
+  silver.id() = 2;
+  silver.name() = "silver";
+  PortQueueThrift unnamed;
+  unnamed.id() = 4;
+  pfcPort.portQueues() = {silver, unnamed};
+
+  PortInfoThrift pausePort;
+  pausePort.portId() = 2;
+  pausePort.name() = "eth1/2/1";
+  pausePort.adminState() = PortAdminState::ENABLED;
+  pausePort.operState() = PortOperState::DOWN;
+  pausePort.speedMbps() = 100000;
+  pausePort.txPause() = true;
+  pausePort.rxPause() = true;
+  return {{1, pfcPort}, {2, pausePort}};
+}
+
+// eth1/2/1 leaves every counter but pause uninitialized.
+std::map<std::string, HwPortStats> createDetailPortStats() {
+  HwPortStats pfcStats;
+  pfcStats.inBytes_() = 1000;
+  pfcStats.outBytes_() = 2000;
+  pfcStats.inUnicastPkts_() = 10;
+  pfcStats.inMulticastPkts_() = 11;
+  pfcStats.inBroadcastPkts_() = 12;
+  pfcStats.outUnicastPkts_() = 20;
+  pfcStats.outMulticastPkts_() = 21;
+  pfcStats.outBroadcastPkts_() = 22;
+  pfcStats.inErrors_() = 1;
+  pfcStats.inIpv4HdrErrors_() = 2;
+  pfcStats.inIpv6HdrErrors_() = 3;
+  pfcStats.inDiscards_() = 4;
+  pfcStats.outErrors_() = 5;
+  pfcStats.outDiscards_() = 6;
+  pfcStats.outCongestionDiscardPkts_() = 7;
+  pfcStats.queueOutBytes_() = {{2, 1500}, {4, 0}};
+  pfcStats.queueOutDiscardPackets_() = {{2, 8}, {4, 0}};
+  pfcStats.outPfcCtrl_() = 31;
+  pfcStats.inPfcCtrl_() = 30;
+  pfcStats.outPfc_() = {{3, 31}};
+  pfcStats.inPfc_() = {{3, 30}};
+  pfcStats.cbfcCfUpdateTx_() = 40;
+  pfcStats.cbfcCfUpdateRx_() = 41;
+  pfcStats.cbfcCcUpdateTx_() = 42;
+
+  HwPortStats pauseStats;
+  pauseStats.outPause_() = 51;
+  pauseStats.inPause_() = 50;
+  return {{"eth1/1/1", pfcStats}, {"eth1/2/1", pauseStats}};
+}
+
+// Window sums; byte counters are shown as bits per second.
+std::map<std::string, int64_t> createDetailCounters() {
+  return {
+      {"eth1/1/1.in_bytes.sum.60", 15000},
+      {"eth1/1/1.in_bytes.sum.600", 150000},
+      {"eth1/1/1.in_bytes.sum.3600", 900000},
+      {"eth1/1/1.out_bytes.sum.60", 750000000000},
+      {"eth1/1/1.out_bytes.sum.3600", 450000000},
+      {"eth1/1/1.queue2.silver.out_bytes.sum.60", 7500},
+      {"eth1/1/1.in_unicast_pkts.sum.60", 109},
+      {"eth1/1/1.in_unicast_pkts.sum.600", 1100},
+      {"eth1/1/1.queue2.silver.out_congestion_discards.sum.60", 120},
+      {"eth1/1/1.queue2.silver.out_congestion_discards.sum.600", 600},
+      {"eth1/2/1.in_pause_frames.sum.60", 5},
+  };
+}
+
+std::vector<std::string> printDetail(const cli::PortEntry& entry) {
+  cli::ShowPortModel model;
+  model.portEntries() = {entry};
+  std::stringstream ss;
+  CmdShowPort().printOutput(model, ss);
+  return splitLines(ss.str());
+}
+} // namespace
+
+TEST_F(CmdShowPortTestFixture, queryClientWithDetail) {
+  // Set directly: parsing CLI options would also switch the SSL policy to
+  // encrypted, which the plaintext mock servers reject.
+  CmdGlobalOptions::getInstance()->setDetailed(true);
+  SCOPE_EXIT {
+    CmdGlobalOptions::getInstance()->setDetailed(false);
+  };
+  setupMockedAgentServer();
+  setupMockedBgpServer();
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).WillOnce([](auto& entries) {
+    entries = createDetailPorts();
+  });
+  EXPECT_CALL(getMockAgent(), getHwPortStats(_)).WillOnce([](auto& entries) {
+    entries = createDetailPortStats();
+  });
+  EXPECT_CALL(getMockAgent(), getMultiSwitchRunState(_))
+      .WillOnce([&](auto& runState) { runState = mockMultiSwitchRunState; });
+  EXPECT_CALL(getMockAgent(), async_eb_getRegexCounters(_, _))
+      .WillOnce([](auto callback, Unused) {
+        callback->result(createDetailCounters());
+      });
+  EXPECT_CALL(getMockAgent(), getSwitchIdToSwitchInfo(_))
+      .WillOnce([](auto& entries) {
+        cfg::SwitchInfo switchInfo;
+        switchInfo.switchType() = cfg::SwitchType::NPU;
+        entries = {{0, switchInfo}};
+      });
+  EXPECT_CALL(getQsfpService(), getTransceiverInfo(_, _))
+      .WillOnce([&](auto& entries, auto) { entries = mockTransceiverEntries; });
+#ifndef IS_OSS
+  EXPECT_CALL(getBgpService(), getRunningConfig(_));
+#endif
+
+  auto model = CmdShowPort().queryClient(localhost(), queriedEntries);
+
+  ASSERT_EQ(model.portEntries()->size(), 2);
+  // _ skips the hardware logical port ID line, which repeats the ProfileID
+  // label.
+  const std::vector<Matcher<std::string>> expectedPfcPort{
+      "",
+      "Name:           \t\t eth1/1/1",
+      "ID:             \t\t 1",
+      "Admin State:    \t\t Enabled",
+      "Active Errors:  \t\t --",
+      "Speed:          \t\t 400G",
+      "LinkState:      \t\t Up",
+      "TcvrID:         \t\t 0",
+      "Transceiver:    \t\t Present",
+      "ProfileID:      \t\t PROFILE_400G_4_PAM4_RS544X2N_OPTICAL",
+      _,
+      "Core ID:             \t\t --",
+      "Virtual device ID:    \t\t --",
+      "PFC:            \t\t TX RX ",
+      "LLR TX status:  \t\t ADVANCE",
+      "LLR RX status:  \t\t SEND_ACKS",
+      "CBFC:           \t\t cbfc, VC 2",
+      "User metadata:  \t\t --",
+      "Ingress ACL table:\t\t --",
+      "Unicast queues: \t\t 2",
+      "    Cumulative hardware counters",
+      "    Ingress (bytes)               \t\t 1000",
+      "    Egress (bytes)                \t\t 2000",
+      "\tQueue 2 (silver)        \t\t 1500",
+      "    Received Unicast (pkts)       \t\t 10",
+      "    Received Multicast (pkts)     \t\t 11",
+      "    Received Broadcast (pkts)     \t\t 12",
+      "    Sent Unicast (pkts)           \t\t 20",
+      "    Sent Multicast (pkts)         \t\t 21",
+      "    Sent Broadcast (pkts)         \t\t 22",
+      "    In Errors (pkts)              \t\t 1",
+      "    In IPv4 Header Errors (pkts)  \t\t 2",
+      "    In IPv6 Header Errors (pkts)  \t\t 3",
+      "    In Discards (pkts)            \t\t 4",
+      "    Out Errors (pkts)             \t\t 5",
+      "    Out Discards (pkts)           \t\t 6",
+      "    Out Congestion Discards (pkts)\t\t 7",
+      "\tQueue 2 (silver)        \t\t 8",
+      "    In Congestion Discards (pkts)\t\t n/a",
+      "    PFC Output (pkts)             \t\t 31",
+      "\tPriority 3                 \t\t 31",
+      "    PFC Input (pkts)              \t\t 30",
+      "\tPriority 3                 \t\t 30",
+      "    CBFC CF Update Output         \t\t 40",
+      "    CBFC CF Update Input          \t\t 41",
+      "    CBFC CC Update Output         \t\t 42",
+      "    Windowed FB303 counters",
+      "\tTime interval                               1 minute      10 minutes          1 hour",
+      "\tIngress                                    2.00 Kbps       2.00 Kbps       2.00 Kbps",
+      "\tEgress                                   100.00 Gbps              --       1.00 Mbps",
+      "\t    Queue 2 (silver)                       1.00 Kbps              --              --",
+      "\tReceived Unicast (pkts)                          109            1100              --",
+      "\t    Queue 2 (silver)                        2.00 pps        1.00 pps              --",
+  };
+  EXPECT_THAT(
+      printDetail(model.portEntries()->at(0)),
+      ElementsAreArray(expectedPfcPort));
+  EXPECT_THAT(
+      printDetail(model.portEntries()->at(1)),
+      IsSupersetOf(
+          {"Name:           \t\t eth1/2/1",
+           "LinkState:      \t\t Down",
+           "Transceiver:    \t\t ",
+           "Pause:          \t\t TX RX",
+           "    Ingress (bytes)               \t\t n/a",
+           "    In Congestion Discards (pkts)\t\t n/a",
+           "    Pause Output (pkts)           \t\t 51",
+           "    Pause Input (pkts)            \t\t 50",
+           "\tPause Input (pkts)                                 5              --              --"}));
 }
 
 } // namespace facebook::fboss

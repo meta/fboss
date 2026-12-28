@@ -99,6 +99,10 @@ class MockFbossCtrlAgent : public apache::thrift::ServiceHandler<FbossCtrl> {
       ((std::map<int32_t, facebook::fboss::CpuPortStats>&)));
   MOCK_METHOD(void, getRouteCounters, (RouteCounters));
   MOCK_METHOD(void, getPortStatus, (PortStatusMap, Ports));
+  MOCK_METHOD(
+      void,
+      getHwPortStats,
+      ((std::map<std::string, facebook::fboss::HwPortStats>&)));
   MOCK_METHOD(void, getHwAgentConnectionStatus, (HwAgentStatusMap));
   MOCK_METHOD(void, getMultiSwitchRunState, (MultiSwitchRunState&));
   MOCK_METHOD(
