@@ -11,9 +11,10 @@
 #include "fboss/cli/fboss2/commands/show/fb303counters/CmdShowFb303Counters.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
-#include <folly/logging/xlog.h>
+#include <folly/String.h>
 #include <thrift/lib/cpp/TApplicationException.h>
 #include <algorithm>
+#include <iostream>
 #include <stdexcept>
 
 #include "fboss/cli/fboss2/utils/CmdClientUtils.h"
@@ -106,6 +107,7 @@ CountersBySource fetchAgent(
     const HostInfo& hostInfo,
     const std::string& regex) {
   CountersBySource results;
+  std::vector<std::string> failures;
   // Isolate the SwAgent query the way each HwAgent query is isolated. SwAgent
   // holds only the software side, so letting a transient failure there abort
   // the call would discard the very ASIC counters this fan-out exists for.
@@ -114,7 +116,7 @@ CountersBySource fetchAgent(
         utils::createClient<apache::thrift::Client<FbossCtrl>>(hostInfo);
     results.emplace_back("swagent", fetch(*swClient, regex));
   } catch (const std::exception& ex) {
-    XLOG(ERR) << "swagent unreachable: " << ex.what();
+    failures.push_back(std::string("swagent unreachable: ") + ex.what());
   }
 
   // Both of these ask SwAgent over thrift (getMultiSwitchRunState), so neither
@@ -123,13 +125,12 @@ CountersBySource fetchAgent(
   // than letting the throw discard them.
   int numHwSwitches = 0;
   try {
-    if (!utils::isMultiSwitchEnabled(hostInfo)) {
-      return results;
+    if (utils::isMultiSwitchEnabled(hostInfo)) {
+      numHwSwitches = utils::getNumHwSwitches(hostInfo);
     }
-    numHwSwitches = utils::getNumHwSwitches(hostInfo);
   } catch (const std::exception& ex) {
-    XLOG(ERR) << "could not read multi-switch state: " << ex.what();
-    return results;
+    failures.push_back(
+        std::string("could not read multi-switch state: ") + ex.what());
   }
   for (int i = 0; i < numHwSwitches; ++i) {
     auto label = "hwagent" + std::to_string(i);
@@ -138,10 +139,18 @@ CountersBySource fetchAgent(
           utils::createClient<apache::thrift::Client<FbossCtrl>>(hostInfo, i);
       results.emplace_back(label, fetch(*hwClient, regex));
     } catch (const std::exception& ex) {
-      // Report rather than skip silently: a missing HwAgent is often the thing
-      // being investigated.
-      XLOG(ERR) << label << " unreachable: " << ex.what();
+      failures.push_back(label + " unreachable: " + ex.what());
     }
+  }
+
+  if (results.empty()) {
+    throw std::runtime_error(folly::join("; ", failures));
+  }
+  // Report rather than skip silently: a missing HwAgent is often the thing
+  // being investigated.
+  for (const auto& failure : failures) {
+    std::cerr << "Warning: " << hostInfo.getName() << ": " << failure
+              << std::endl;
   }
   return results;
 }

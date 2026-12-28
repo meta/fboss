@@ -229,7 +229,13 @@ TEST_F(CmdShowFb303CountersTestFixture, queryClientSkipsFailedHwAgent) {
       {"swagent", "sw.counter", 1},
       {"hwagent1", "asic.counter", 7},
   });
+  testing::internal::CaptureStderr();
   EXPECT_THRIFT_EQ(expected, CmdShowFb303Counters().queryClient(localhost()));
+  EXPECT_THAT(
+      testing::internal::GetCapturedStderr(),
+      AllOf(
+          HasSubstr("Warning: test.host: hwagent0 unreachable: "),
+          HasSubstr("agent down")));
 }
 
 TEST_F(CmdShowFb303CountersTestFixture, queryClientKeepsHwAgentsWhenSwFails) {
@@ -238,7 +244,13 @@ TEST_F(CmdShowFb303CountersTestFixture, queryClientKeepsHwAgentsWhenSwFails) {
   serveCounters(addHwAgent(0), {{"asic.counter", 5}});
 
   const auto expected = makeModel({{"hwagent0", "asic.counter", 5}});
+  testing::internal::CaptureStderr();
   EXPECT_THRIFT_EQ(expected, CmdShowFb303Counters().queryClient(localhost()));
+  EXPECT_THAT(
+      testing::internal::GetCapturedStderr(),
+      AllOf(
+          HasSubstr("Warning: test.host: swagent unreachable: "),
+          HasSubstr("agent down")));
 }
 
 TEST_F(CmdShowFb303CountersTestFixture, queryClientKeepsSwWhenRunStateFails) {
@@ -247,7 +259,30 @@ TEST_F(CmdShowFb303CountersTestFixture, queryClientKeepsSwWhenRunStateFails) {
       .WillOnce(Throw(std::runtime_error("run state unavailable")));
 
   const auto expected = makeModel({{"swagent", "sw.counter", 1}});
+  testing::internal::CaptureStderr();
   EXPECT_THRIFT_EQ(expected, CmdShowFb303Counters().queryClient(localhost()));
+  EXPECT_THAT(
+      testing::internal::GetCapturedStderr(),
+      AllOf(
+          HasSubstr("Warning: test.host: could not read multi-switch state: "),
+          HasSubstr("run state unavailable")));
+}
+
+TEST_F(CmdShowFb303CountersTestFixture, queryClientFailsWhenNoAgentAnswers) {
+  failCounters(*swAgent_);
+  serveRunState(true, 1);
+  failCounters(addHwAgent(0));
+
+  try {
+    CmdShowFb303Counters().queryClient(localhost());
+    FAIL() << "expected std::runtime_error";
+  } catch (const std::runtime_error& ex) {
+    EXPECT_THAT(
+        ex.what(),
+        AllOf(
+            HasSubstr("swagent unreachable: "),
+            HasSubstr("hwagent0 unreachable: ")));
+  }
 }
 
 TEST_F(CmdShowFb303CountersTestFixture, queryClientRejectsUnknownService) {
