@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <thrift/lib/cpp2/reflection/testing.h>
 
 #include "fboss/cli/fboss2/commands/show/interface/status/CmdShowInterfaceStatus.h"
 #include "fboss/cli/fboss2/commands/show/interface/status/gen-cpp2/model_types.h"
@@ -79,6 +80,34 @@ std::map<int32_t, facebook::fboss::TransceiverInfo> createStatusTransceivers() {
   return transceivers;
 }
 
+namespace {
+
+// eth3/1/1 has a transceiver that qsfp_service does not report; eth4/1/1 has
+// no transceiver and no VLAN.
+cli::ShowIntStatusModel createUnpopulatedPortsModel() {
+  cli::InterfaceStatus unusedPort;
+  unusedPort.name() = "eth3/1/1";
+  unusedPort.description() = "u-044: unused";
+  unusedPort.status() = "down";
+  unusedPort.vlan() = 2003;
+  unusedPort.speed() = "400G";
+  unusedPort.vendor() = "Not Present";
+  unusedPort.mpn() = "Not Present";
+
+  cli::InterfaceStatus noTransceiverPort;
+  noTransceiverPort.name() = "eth4/1/1";
+  noTransceiverPort.status() = "down";
+  noTransceiverPort.speed() = "100G";
+  noTransceiverPort.vendor() = "Not Present";
+  noTransceiverPort.mpn() = "Not Present";
+
+  cli::ShowIntStatusModel model;
+  model.interfaces() = {unusedPort, noTransceiverPort};
+  return model;
+}
+
+} // namespace
+
 class CmdShowInterfaceStatusTestFixture : public CmdHandlerTestBase {
  public:
   std::map<int32_t, facebook::fboss::PortInfoThrift> portEntries;
@@ -90,6 +119,32 @@ class CmdShowInterfaceStatusTestFixture : public CmdHandlerTestBase {
     transceiverInfo = createStatusTransceivers();
   }
 };
+
+TEST_F(CmdShowInterfaceStatusTestFixture, queryClient) {
+  setupMockedAgentServer();
+  facebook::fboss::PortInfoThrift noTransceiverPort;
+  noTransceiverPort.portId() = 4;
+  noTransceiverPort.name() = "eth4/1/1";
+  noTransceiverPort.operState() = facebook::fboss::PortOperState::DOWN;
+  noTransceiverPort.speedMbps() = 100000;
+  portEntries[4] = noTransceiverPort;
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).WillOnce([&](auto& entries) {
+    entries = portEntries;
+  });
+  std::vector<int32_t> requestedTransceivers;
+  EXPECT_CALL(getQsfpService(), getTransceiverInfo(_, _))
+      .WillOnce([&](auto& entries, auto transceiverIds) {
+        requestedTransceivers = *transceiverIds;
+        entries = transceiverInfo;
+      });
+
+  const std::vector<std::string> queriedIfs{"eth4/1/1", "eth3/1/1"};
+  auto model = CmdShowInterfaceStatus().queryClient(localhost(), queriedIfs);
+
+  const std::vector<int32_t> expectedTransceivers{100, 101, 102};
+  EXPECT_EQ(requestedTransceivers, expectedTransceivers);
+  EXPECT_THRIFT_EQ(createUnpopulatedPortsModel(), model);
+}
 
 TEST_F(CmdShowInterfaceStatusTestFixture, createModel) {
   auto cmd = CmdShowInterfaceStatus();
@@ -137,6 +192,19 @@ TEST_F(CmdShowInterfaceStatusTestFixture, printOutput) {
       " eth3/1/1   u-044: unused                                              down    2003  400G   Not Present  Not Present  \n\n";
 
   EXPECT_EQ(output, expectedOutput);
+}
+
+TEST_F(CmdShowInterfaceStatusTestFixture, printOutputWithoutVlan) {
+  std::stringstream ss;
+  CmdShowInterfaceStatus().printOutput(createUnpopulatedPortsModel(), ss);
+
+  std::string expectedOutput =
+      " Interface  Description    Status  Vlan  Speed  Vendor       Part Number \n"
+      "---------------------------------------------------------------------------------\n"
+      " eth3/1/1   u-044: unused  down    2003  400G   Not Present  Not Present \n"
+      " eth4/1/1                  down    --    100G   Not Present  Not Present \n\n";
+
+  EXPECT_EQ(ss.str(), expectedOutput);
 }
 
 // CLI reference wiki hooks: a human description and a non-empty sample model.
