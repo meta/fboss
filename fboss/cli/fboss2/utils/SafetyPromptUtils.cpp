@@ -5,6 +5,7 @@
 #include "fboss/cli/fboss2/CmdLocalOptions.h"
 
 #include <fmt/format.h>
+#include <folly/String.h>
 #include <unistd.h>
 #include <iostream>
 #include <stdexcept>
@@ -16,6 +17,11 @@ namespace {
 bool isInteractiveTty() {
   return ::isatty(::fileno(stdin)) != 0 && ::isatty(::fileno(stderr)) != 0;
 }
+
+bool isYes(const std::string& answer) {
+  return folly::trimWhitespace(answer).equals(
+      "yes", folly::AsciiCaseInsensitive());
+}
 } // namespace
 
 void requireConfirmation(
@@ -23,13 +29,31 @@ void requireConfirmation(
     const std::string& yesFlagName,
     const std::string& warning,
     const std::string& target) {
+  requireConfirmation(
+      commandName,
+      yesFlagName,
+      warning,
+      target,
+      std::cin,
+      std::cerr,
+      isInteractiveTty());
+}
+
+void requireConfirmation(
+    const std::string& commandName,
+    const std::string& yesFlagName,
+    const std::string& warning,
+    const std::string& target,
+    std::istream& in,
+    std::ostream& out,
+    bool isInteractive) {
   const bool skip = CmdLocalOptions::getInstance()->getLocalOption(
                         commandName, yesFlagName) == "true";
   if (skip) {
     return;
   }
 
-  if (!isInteractiveTty()) {
+  if (!isInteractive) {
     throw std::invalid_argument(
         "Refusing to proceed: stdin/stderr is not a TTY and -y/--yes was not "
         "passed. Re-run interactively (after reviewing the warning) or pass "
@@ -37,13 +61,13 @@ void requireConfirmation(
         "for production work — it validates drain state before bouncing.");
   }
 
-  std::cerr << warning;
-  std::cerr << fmt::format(
+  out << warning;
+  out << fmt::format(
       "\nProceed for: {}\nType 'yes' to continue, anything else aborts: ",
       target);
 
   std::string answer;
-  if (!std::getline(std::cin, answer) || (answer != "yes" && answer != "YES")) {
+  if (!std::getline(in, answer) || !isYes(answer)) {
     throw std::invalid_argument("Aborted by user. No state was changed.");
   }
 }

@@ -279,6 +279,7 @@ cpp_library(
     ],
     deps = [
         "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:string",
         ":cmd-local-options",
     ],
     exported_deps = [],

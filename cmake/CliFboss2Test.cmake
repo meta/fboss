@@ -22,6 +22,7 @@ add_executable(fboss2_framework_test
   fboss/cli/fboss2/test/CmdUtilsTest.cpp
   # fboss/cli/fboss2/test/FilterTest.cpp - excluded (requires bundled schema)
   # fboss/cli/fboss2/test/FilterValidationTest.cpp - excluded (requires bundled schema)
+  fboss/cli/fboss2/test/SafetyPromptUtilsTest.cpp
 )
 
 target_link_libraries(fboss2_framework_test
