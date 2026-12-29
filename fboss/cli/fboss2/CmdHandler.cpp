@@ -36,6 +36,7 @@
 #include <exception>
 #include <future>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -115,6 +116,30 @@ void printJson(
   }
 }
 
+// Aggregatable RetTypes hold their rows in their only field, a list.
+template <typename CmdTypeT>
+void appendRows(
+    typename CmdTypeT::RetType& rows,
+    typename CmdTypeT::RetType&& moreRows) {
+  using RetType = typename CmdTypeT::RetType;
+  if constexpr (
+      apache::thrift::is_thrift_struct_v<RetType> &&
+      CmdTypeT::Traits::ALLOW_AGGREGATION) {
+    apache::thrift::op::for_each_field_id<RetType>([&]<class Id>(Id) {
+      auto field = apache::thrift::op::get<Id>(rows);
+      using ValueType =
+          typename std::remove_cvref_t<decltype(field)>::value_type;
+      if constexpr (is_vector_v<ValueType>) {
+        auto& more = *apache::thrift::op::get<Id>(moreRows);
+        field->insert(
+            field->end(),
+            std::make_move_iterator(more.begin()),
+            std::make_move_iterator(more.end()));
+      }
+    });
+  }
+}
+
 template <typename CmdTypeT>
 void printAggregate(
     const std::optional<facebook::fboss::CmdGlobalOptions::AggregateOption>&
@@ -138,14 +163,15 @@ void printAggregate(
       }
     }
   } else {
-    // double because aggregation results are doubles.
-    std::vector<double> hostAggResults;
+    std::optional<typename CmdTypeT::RetType> allRows;
     for (auto& result : results) {
       auto [host, data, errStr] = result.get();
       if (errStr.empty()) {
-        hostAggResults.push_back(
-            facebook::fboss::performAggregation<CmdTypeT>(
-                data, parsedAgg, validAggMap));
+        if (allRows) {
+          appendRows<CmdTypeT>(*allRows, std::move(data));
+        } else {
+          allRows = std::move(data);
+        }
       } else if constexpr (!CmdTypeT::Traits::IS_LOCAL_COMMAND) {
         std::cerr << host << "::" << std::endl
                   << std::string(80, '=') << std::endl;
@@ -153,50 +179,12 @@ void printAggregate(
       }
     }
 
-    double aggregateAcrossHosts;
-    int rowNumber = 0;
-    const auto& aggOp = parsedAgg->aggOp;
-    const auto& aggColumn = parsedAgg->columnName;
-    auto it = validAggMap.find(aggColumn);
-    for (auto result : hostAggResults) {
-      if (rowNumber == 0) {
-        if (aggOp != facebook::fboss::AggregateOpEnum::COUNT) {
-          aggregateAcrossHosts =
-              (it->second)->getInitValue(std::to_string(result), aggOp);
-        } else {
-          // can't use init value from the countAgg() here, hence separate
-          // handling
-          aggregateAcrossHosts = result;
-        }
-        rowNumber += 1;
-      } else {
-        switch (aggOp) {
-          case facebook::fboss::AggregateOpEnum::SUM:
-            aggregateAcrossHosts = facebook::fboss::SumAgg<double>().accumulate(
-                result, aggregateAcrossHosts);
-
-            break;
-          case facebook::fboss::AggregateOpEnum::MIN:
-            aggregateAcrossHosts = facebook::fboss::MinAgg<double>().accumulate(
-                result, aggregateAcrossHosts);
-            break;
-          case facebook::fboss::AggregateOpEnum::MAX:
-            aggregateAcrossHosts = facebook::fboss::MaxAgg<double>().accumulate(
-                result, aggregateAcrossHosts);
-            break;
-          // when aggregating counts across hosts, we need to sum them!
-          case facebook::fboss::AggregateOpEnum::COUNT:
-            aggregateAcrossHosts = facebook::fboss::SumAgg<double>().accumulate(
-                result, aggregateAcrossHosts);
-            break;
-          case facebook::fboss::AggregateOpEnum::AVG:
-            std::cerr << "Average aggregation not supported yet!" << std::endl;
-            break;
-        }
-      }
+    if (allRows) {
+      std::cout << "Result of aggregating across all hosts: "
+                << facebook::fboss::performAggregation<CmdTypeT>(
+                       *allRows, parsedAgg, validAggMap)
+                << std::endl;
     }
-    std::cout << "Result of aggregating across all hosts: "
-              << aggregateAcrossHosts << std::endl;
   }
 }
 

@@ -3,11 +3,21 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <CLI/App.hpp>
+#include <fboss/agent/if/gen-cpp2/ctrl_types.h>
 #include <fboss/cli/fboss2/CmdGlobalOptions.h>
 #include <fboss/cli/fboss2/utils/FilterOp.h>
+#include <folly/IPAddress.h>
 #include <thrift/lib/cpp2/reflection/testing.h>
 #include <cstdint>
 #include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+#include "fboss/agent/AddressUtil.h"
+#include "fboss/cli/fboss2/commands/show/arp/CmdShowArp.h"
 #include "fboss/cli/fboss2/commands/show/port/CmdShowPort.h"
 #include "fboss/cli/fboss2/test/CmdHandlerTestBase.h"
 
@@ -205,6 +215,122 @@ TEST_F(AggregateFixture, avgAggregationOfNoRows) {
   const auto& aggResult = performAggregation<CmdShowPort>(
       cli::ShowPortModel(), createAvgAggregate(), validAggMap);
   EXPECT_DOUBLE_EQ(aggResult, 0);
+}
+
+std::vector<ArpEntryThrift> createArpEntriesWithTtls(
+    const std::vector<int32_t>& ttls) {
+  std::vector<ArpEntryThrift> entries;
+  for (const auto ttl : ttls) {
+    ArpEntryThrift entry;
+    entry.ip() = network::toBinaryAddress(folly::IPAddress("10.0.0.1"));
+    entry.ttl() = ttl;
+    entries.push_back(entry);
+  }
+  return entries;
+}
+
+// Runs `show arp` with --aggregate-hosts against two hosts, `::1` and `0::1`.
+// They are distinct host names that both reach the mock agent, so each host's
+// ARP table is whichever response the mock gives to its query.
+class CrossHostAggregationTest : public CmdHandlerTestBase {
+ public:
+  void SetUp() override {
+    CmdHandlerTestBase::SetUp();
+    previousOptions_ = CmdGlobalOptions::exchangeInvocationOverride(options_);
+    setupMockedAgentServer();
+  }
+
+  void TearDown() override {
+    CmdHandlerTestBase::TearDown();
+    CmdGlobalOptions::exchangeInvocationOverride(previousOptions_);
+  }
+
+  struct RunResult {
+    std::string out;
+    bool failed{false};
+  };
+
+  RunResult runShowArp(const std::string& aggregate) {
+    CLI::App app;
+    options_->init(app);
+    app.parse(
+        "--host ::1 0::1 --ssl-policy plaintext --log-usage none "
+        "--aggregate-hosts true --aggregate " +
+            aggregate,
+        false);
+
+    RunResult result;
+    testing::internal::CaptureStdout();
+    try {
+      CmdShowArp().run();
+    } catch (const std::runtime_error&) {
+      result.failed = true;
+    }
+    result.out = testing::internal::GetCapturedStdout();
+    return result;
+  }
+
+  void expectArpTables(
+      const std::vector<int32_t>& firstHostTtls,
+      const std::vector<int32_t>& secondHostTtls) {
+    EXPECT_CALL(getMockAgent(), getArpTable(_))
+        .WillOnce(SetArgReferee<0>(createArpEntriesWithTtls(firstHostTtls)))
+        .WillOnce(SetArgReferee<0>(createArpEntriesWithTtls(secondHostTtls)));
+    EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).Times(2);
+    EXPECT_CALL(getMockAgent(), getDsfNodes(_)).Times(2);
+  }
+
+ private:
+  std::shared_ptr<CmdGlobalOptions> options_ =
+      std::make_shared<CmdGlobalOptions>();
+  std::shared_ptr<CmdGlobalOptions> previousOptions_;
+};
+
+TEST_F(CrossHostAggregationTest, avgIsOverAllRowsOfAllHosts) {
+  // 160 / 4 rows. The two hosts' own averages are 20 and 100.
+  expectArpTables({10, 20, 30}, {100});
+  const auto result = runShowArp("AVG(ttl)");
+  EXPECT_FALSE(result.failed);
+  EXPECT_EQ(result.out, "Result of aggregating across all hosts: 40\n");
+}
+
+TEST_F(CrossHostAggregationTest, sumMinMaxCountAcrossHosts) {
+  const std::vector<std::pair<std::string, std::string>> cases = {
+      {"SUM(ttl)", "160"},
+      {"MIN(ttl)", "10"},
+      {"MAX(ttl)", "100"},
+      {"COUNT(ttl)", "4"},
+  };
+  for (const auto& [aggregate, expected] : cases) {
+    SCOPED_TRACE(aggregate);
+    expectArpTables({10, 20, 30}, {100});
+    const auto result = runShowArp(aggregate);
+    EXPECT_FALSE(result.failed);
+    EXPECT_EQ(
+        result.out,
+        "Result of aggregating across all hosts: " + expected + "\n");
+    Mock::VerifyAndClearExpectations(&getMockAgent());
+  }
+}
+
+TEST_F(CrossHostAggregationTest, failedHostIsLeftOut) {
+  EXPECT_CALL(getMockAgent(), getArpTable(_))
+      .WillOnce(SetArgReferee<0>(createArpEntriesWithTtls({10, 20, 30})))
+      .WillOnce(Throw(std::runtime_error("agent down")));
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).Times(1);
+  EXPECT_CALL(getMockAgent(), getDsfNodes(_)).Times(1);
+  const auto result = runShowArp("SUM(ttl)");
+  EXPECT_TRUE(result.failed);
+  EXPECT_EQ(result.out, "Result of aggregating across all hosts: 60\n");
+}
+
+TEST_F(CrossHostAggregationTest, noResultWhenEveryHostFails) {
+  EXPECT_CALL(getMockAgent(), getArpTable(_))
+      .Times(2)
+      .WillRepeatedly(Throw(std::runtime_error("agent down")));
+  const auto result = runShowArp("SUM(ttl)");
+  EXPECT_TRUE(result.failed);
+  EXPECT_EQ(result.out, "");
 }
 
 } // namespace facebook::fboss

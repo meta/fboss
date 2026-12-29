@@ -134,6 +134,7 @@ cpp_unittest(
         "fbsource//xplat/folly/json:dynamic",
         ":cli_test_driver",
         ":cmd_test_utils",
+        "//fboss/agent:address_utils",
         "//fboss/agent/if:ctrl-cpp2-types",
         "//fboss/agent/if:fboss-cpp2-types",
         "//fboss/cli/fboss2:cli-cpp2-serialization",
