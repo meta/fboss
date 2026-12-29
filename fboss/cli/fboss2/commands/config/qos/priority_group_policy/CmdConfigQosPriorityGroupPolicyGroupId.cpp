@@ -21,7 +21,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
-#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -93,10 +92,7 @@ CmdConfigQosPriorityGroupPolicyGroupId::queryClient(
   auto& switchConfig = *agentConfig.sw();
 
   // Get or create the portPgConfigs map
-  if (!switchConfig.portPgConfigs()) {
-    switchConfig.portPgConfigs() =
-        std::map<std::string, std::vector<cfg::PortPgConfig>>{};
-  }
+  switchConfig.portPgConfigs().ensure();
 
   auto& portPgConfigs = *switchConfig.portPgConfigs();
   int16_t groupIdVal = config.getGroupId();
