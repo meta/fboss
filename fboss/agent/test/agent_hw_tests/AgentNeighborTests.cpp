@@ -1,17 +1,26 @@
 // Copyright 2004-present Facebook. All Rights Reserved.
 
 #include <gtest/gtest.h>
+#include <netinet/icmp6.h>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <mutex>
+#include <string_view>
 
 #include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/TxPacket.h"
+#include "fboss/agent/packet/ICMPHdr.h"
+#include "fboss/agent/packet/PktFactory.h"
 #include "fboss/agent/state/StateUtils.h"
 #include "fboss/agent/test/AgentHwTest.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
+#include "fboss/agent/test/utils/CoppTestUtils.h"
 #include "fboss/agent/test/utils/NeighborTestUtils.h"
 #include "fboss/agent/test/utils/PacketSnooper.h"
+#include "fboss/agent/test/utils/TrapPacketUtils.h"
 
 #include "fboss/lib/CommonUtils.h"
 
@@ -683,6 +692,487 @@ TYPED_TEST(AgentNeighborResolutionTest, ResolveNeighborAndCheckCache) {
     }
   };
   this->verifyAcrossWarmBoots(setup, verify);
+}
+
+class AgentNdpFastGpuNeighborProbingTest
+    : public AgentNeighborResolutionTest<PortNeighbor> {
+ protected:
+  static constexpr int kConfiguredMaxNeighborProbes = 8;
+  static constexpr int kGpuMaxNeighborProbes = 5;
+  static constexpr int kReachableTimeoutSeconds = 16;
+  static constexpr int kFastReachableTimeoutSeconds = 3;
+
+  void setCmdLineFlagOverrides() const override {
+    AgentNeighborResolutionTest<PortNeighbor>::setCmdLineFlagOverrides();
+    FLAGS_ndp_static_neighbor = true;
+    FLAGS_ndp_fast_gpu_neighbor_probing = true;
+    FLAGS_ndp_demote_unresponsive_desired_peer = true;
+    FLAGS_max_punt_neighbor_probes = 0;
+    FLAGS_disable_neighbor_solicitation = false;
+  }
+
+  std::vector<ProductionFeature> getProductionFeaturesVerified()
+      const override {
+    return {
+        ProductionFeature::L3_FORWARDING,
+        ProductionFeature::INTERFACE_NEIGHBOR_TABLE,
+        ProductionFeature::COPP};
+  }
+
+  cfg::SwitchConfig initialConfig(
+      const AgentEnsemble& ensemble) const override {
+    auto config =
+        AgentNeighborResolutionTest<PortNeighbor>::initialConfig(ensemble);
+    utility::setDefaultCpuTrafficPolicyConfig(
+        config, ensemble.getL3Asics(), ensemble.isSai());
+    utility::addCpuQueueConfig(config, ensemble.getL3Asics(), ensemble.isSai());
+    const auto* asic = checkSameAndGetAsicForTesting(ensemble.getL3Asics());
+    if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_TAJO) {
+      utility::addTrapPacketAcl(
+          asic,
+          &config,
+          folly::CIDRNetwork{peerIP(), 128},
+          cfg::ToCpuAction::TRAP);
+    }
+    config.maxNeighborProbes() = kConfiguredMaxNeighborProbes;
+    config.arpTimeoutSeconds() = kReachableTimeoutSeconds;
+    for (auto& intf : *config.interfaces()) {
+      intf.ndp() = cfg::NdpConfig();
+      intf.ndp()->routerAdvertisementSeconds() = 0;
+      intf.desiredPeerAddressIPv6().reset();
+    }
+    return config;
+  }
+
+  folly::IPAddressV6 localIP() const {
+    return folly::IPAddressV6("fd00:fb05::1");
+  }
+
+  folly::IPAddressV6 peerIP() const {
+    return folly::IPAddressV6("fd00:fb05::2");
+  }
+
+  auto peerHardwareInfo() {
+    return getNeighborInfo(kIntfID(), peerIP(), *getAgentEnsemble());
+  }
+
+  auto programmedPeer() {
+    return getProgrammedState()
+        ->getInterfaces()
+        ->getNode(kIntfID())
+        ->getNdpTable()
+        ->getEntryIf(peerIP());
+  }
+
+  folly::MacAddress probeMac() const {
+    // The target is not a local IP, so the agent must not answer it.
+    return getProgrammedState()->getInterfaces()->getNode(kIntfID())->getMac();
+  }
+
+  void configureDesiredPeer() {
+    auto config = initialConfig(*getAgentEnsemble());
+    auto intf = std::find_if(
+        config.interfaces()->begin(),
+        config.interfaces()->end(),
+        [this](const auto& entry) {
+          return InterfaceID(*entry.intfID()) == kIntfID();
+        });
+    ASSERT_NE(intf, config.interfaces()->end());
+    intf->ipAddresses() = {localIP().str() + "/64", "10.252.0.1/24"};
+    intf->desiredPeerAddressIPv6() = peerIP().str() + "/64";
+    applyNewConfig(config);
+    waitForNeighborCacheThread(getSw());
+    ASSERT_TRUE(
+        getSw()->hasQualifiedConfiguredDesiredPeer(kIntfID(), peerIP()));
+    auto interface = getProgrammedState()->getInterfaces()->getNode(kIntfID());
+    ASSERT_TRUE(interface->canReachAddress(peerIP()));
+    ASSERT_FALSE(interface->getNdpResponseTable()->getEntry(peerIP()));
+  }
+
+  std::optional<NdpEntryThrift> cacheEntry(const folly::IPAddressV6& ip) {
+    auto cache = getNeighborCache<folly::IPAddressV6>();
+    auto entry = std::find_if(cache.begin(), cache.end(), [&](const auto& nbr) {
+      return InterfaceID(*nbr.interfaceID()) == kIntfID() &&
+          nbr.ip() == network::toBinaryAddress(ip);
+    });
+    return entry == cache.end() ? std::nullopt : std::make_optional(*entry);
+  }
+
+  std::chrono::steady_clock::time_point seedPeer(bool resolved) {
+    captureArmed_.store(false);
+    getSw()->getNeighborUpdater()->flushEntryForIntf(kIntfID(), peerIP()).get();
+    waitForStateUpdates(getSw());
+    captureArmed_.store(true);
+    const auto start = std::chrono::steady_clock::now();
+    if (resolved) {
+      getSw()
+          ->getNeighborUpdater()
+          ->receivedNdpMineForIntf(
+              kIntfID(),
+              peerIP(),
+              probeMac(),
+              portDescriptor(),
+              ICMPv6Type::ICMPV6_TYPE_NDP_NEIGHBOR_ADVERTISEMENT,
+              ND_NA_FLAG_SOLICITED | ND_NA_FLAG_OVERRIDE)
+          .get();
+    } else {
+      getSw()
+          ->getNeighborUpdater()
+          ->resolveNdpForIntf(kIntfID(), peerIP(), portDescriptor().phyPortID())
+          .get();
+    }
+    waitForStateUpdates(getSw());
+    return start;
+  }
+
+  void verifyPendingPeerPreserved() {
+    WITH_RETRIES({
+      auto entry = cacheEntry(peerIP());
+      ASSERT_EVENTUALLY_TRUE(entry.has_value());
+      EXPECT_EVENTUALLY_EQ(*entry->state(), "INCOMPLETE");
+      EXPECT_EVENTUALLY_EQ(*entry->probesLeft(), 1);
+      EXPECT_EVENTUALLY_EQ(
+          *entry->maxNeighborProbes(), kConfiguredMaxNeighborProbes);
+      // CPU-port pending entries are cache-only, not SwitchState/HW entries.
+      EXPECT_EVENTUALLY_EQ(*entry->port(), 0);
+      EXPECT_EVENTUALLY_FALSE(programmedPeer());
+      EXPECT_EVENTUALLY_FALSE(*peerHardwareInfo().exists());
+    });
+  }
+
+  void verifyPeerStillForwarding(const folly::MacAddress& mac) {
+    auto nbr = programmedPeer();
+    ASSERT_TRUE(nbr);
+    EXPECT_FALSE(nbr->isPending());
+    EXPECT_EQ(nbr->getMac(), mac);
+    auto expectedPort =
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
+                ->getSwitchType() == cfg::SwitchType::VOQ
+        ? PortDescriptor(SystemPortID(kIntfID()))
+        : portDescriptor();
+    EXPECT_EQ(nbr->getPort(), expectedPort);
+    const auto hw = peerHardwareInfo();
+    EXPECT_TRUE(*hw.exists());
+    EXPECT_FALSE(*hw.isProgrammedToCpu());
+  }
+
+  void verifyPeerDemoted() {
+    WITH_RETRIES_N_TIMED(61, std::chrono::milliseconds(100), {
+      auto entry = cacheEntry(peerIP());
+      ASSERT_EVENTUALLY_TRUE(entry.has_value());
+      EXPECT_EVENTUALLY_EQ(*entry->state(), "INCOMPLETE");
+      auto nbr = programmedPeer();
+      ASSERT_EVENTUALLY_TRUE(nbr);
+      EXPECT_EVENTUALLY_TRUE(nbr->isPending());
+      const auto hw = peerHardwareInfo();
+      // SAI removes the neighbor; BCM can retain a host entry that punts.
+      if (getAgentEnsemble()->isSai()) {
+        EXPECT_EVENTUALLY_FALSE(*hw.exists());
+      } else {
+        EXPECT_EVENTUALLY_TRUE(!*hw.exists() || *hw.isProgrammedToCpu());
+      }
+    });
+  }
+
+  void sendPeerAdvertisement() {
+    auto pkt = utility::makeNeighborAdvertisement(
+        getSw(),
+        getSw()->getVlanIDForTx(kIntfID()),
+        kNeighborMac,
+        probeMac(),
+        peerIP(),
+        localIP());
+    ASSERT_TRUE(
+        getSw()->sendPacketOutOfPortAsync(
+            std::move(pkt), portDescriptor().phyPortID()));
+  }
+
+  void waitForPeerState(std::string_view state) {
+    WITH_RETRIES_N_TIMED(61, std::chrono::milliseconds(100), {
+      auto entry = cacheEntry(peerIP());
+      ASSERT_EVENTUALLY_TRUE(entry.has_value());
+      ASSERT_EVENTUALLY_EQ(*entry->state(), state);
+    });
+  }
+
+  void verifyPeerDemotedAfterKeepaliveStops() {
+    getSw()->getNeighborUpdater()->flushEntryForIntf(kIntfID(), peerIP()).get();
+    waitForStateUpdates(getSw());
+    ASSERT_NO_FATAL_FAILURE(sendPeerAdvertisement());
+    ASSERT_NO_FATAL_FAILURE(waitForPeerState("PROBE"));
+
+    ASSERT_NO_FATAL_FAILURE(sendPeerAdvertisement());
+    ASSERT_NO_FATAL_FAILURE(waitForPeerState("REACHABLE"));
+    waitForStateUpdates(getSw());
+    ASSERT_NO_FATAL_FAILURE(verifyPeerStillForwarding(kNeighborMac));
+
+    // No more advertisements: the refreshed peer should exhaust its probes.
+    ASSERT_NO_FATAL_FAILURE(waitForPeerState("PROBE"));
+    verifyPeerDemoted();
+  }
+
+  utility::PacketComparatorFn probeComparator(bool resolved) {
+    return [this, ip = peerIP(), mac = probeMac(), resolved](
+               const utility::EthFrame&, const utility::EthFrame& frame) {
+      auto v6 = frame.v6PayLoad();
+      if (!captureArmed_.load() || !v6 || frame.header().getSrcMac() != mac ||
+          v6->header().hopLimit != 255 ||
+          v6->header().nextHeader != IPPROTO_ICMPV6 ||
+          v6->header().payloadLength < 24 ||
+          v6->header().dstAddr !=
+              (resolved ? ip : ip.getSolicitedNodeAddress())) {
+        return false;
+      }
+      auto packet = frame.toIOBuf();
+      folly::io::Cursor cursor(packet.get());
+      cursor.skip(frame.header().size() + v6->header().size());
+      if (cursor.read<uint8_t>() !=
+          static_cast<uint8_t>(
+              ICMPv6Type::ICMPV6_TYPE_NDP_NEIGHBOR_SOLICITATION)) {
+        return false;
+      }
+      cursor.skip(7); // ICMP code/checksum and NS reserved word
+      auto target = ip.toByteArray();
+      cursor.pull(target.data(), target.size());
+      if (target != ip.toByteArray()) {
+        return false;
+      }
+      std::lock_guard<std::mutex> lock(probeTimesMutex_);
+      probeTimes_.push_back(std::chrono::steady_clock::now());
+      return true;
+    };
+  }
+
+  bool consumeProbe(
+      utility::SwSwitchPacketSnooper& snooper,
+      uint32_t packetTimeoutSeconds) {
+    if (!snooper.waitForPacket(packetTimeoutSeconds).has_value()) {
+      return false;
+    }
+    ++probesConsumed_;
+    return true;
+  }
+
+  std::chrono::steady_clock::time_point probeTimestamp(size_t index) {
+    std::lock_guard<std::mutex> lock(probeTimesMutex_);
+    return probeTimes_.at(index);
+  }
+
+  void verifyProbeCadence(
+      utility::SwSwitchPacketSnooper& snooper,
+      int probes,
+      std::chrono::milliseconds minimum,
+      std::chrono::milliseconds maximum,
+      uint32_t packetTimeoutSeconds) {
+    // Measure RX times, not dequeue times: HW/cache verification may leave
+    // the next slow retry queued in the snooper.
+    const auto start = probeTimestamp(probesConsumed_ - 1);
+    for (int probe = 0; probe < probes; ++probe) {
+      SCOPED_TRACE(probe);
+      ASSERT_TRUE(consumeProbe(snooper, packetTimeoutSeconds));
+    }
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        probeTimestamp(probesConsumed_ - 1) - start);
+    EXPECT_GE(elapsed, minimum);
+    EXPECT_LT(elapsed, maximum);
+  }
+
+  void verifyReachableLifetime(int reachableBaseSeconds) {
+    auto entry = cacheEntry(peerIP());
+    ASSERT_TRUE(entry.has_value());
+    ASSERT_EQ(*entry->state(), "REACHABLE");
+    EXPECT_EQ(*entry->maxNeighborProbes(), kConfiguredMaxNeighborProbes);
+    EXPECT_EQ(*entry->probesLeft(), kConfiguredMaxNeighborProbes);
+    // Leave 1.5s of scheduling tolerance below the randomized minimum.
+    EXPECT_GT(*entry->ttl(), std::max(0, reachableBaseSeconds * 500 - 1500));
+    EXPECT_LE(*entry->ttl(), reachableBaseSeconds * 1500);
+  }
+
+  void verifyPeerProbeBudget(bool resolved, int expectedInitialProbes) {
+    captureArmed_.store(false);
+    ASSERT_TRUE(
+        getSw()->hasQualifiedConfiguredDesiredPeer(kIntfID(), peerIP()));
+    ASSERT_FALSE(
+        getProgrammedState()
+            ->getInterfaces()
+            ->getNode(kIntfID())
+            ->getNdpResponseTable()
+            ->getEntry(peerIP()));
+    {
+      std::lock_guard<std::mutex> lock(probeTimesMutex_);
+      probeTimes_.clear();
+    }
+    probesConsumed_ = 0;
+    utility::SwSwitchPacketSnooper snooper(
+        getSw(),
+        "gpuNdpProbes",
+        portDescriptor().phyPortID(),
+        utility::EthFrame(EthHdr{}),
+        probeComparator(resolved));
+    snooper.ignoreUnclaimedRxPkts();
+    const auto start = seedPeer(resolved);
+    const auto reachableBaseSeconds = FLAGS_ndp_fast_gpu_neighbor_probing
+        ? kFastReachableTimeoutSeconds
+        : kReachableTimeoutSeconds;
+    const auto firstProbeDeadline =
+        std::chrono::milliseconds(reachableBaseSeconds * 1500) +
+        std::chrono::seconds(2);
+    if (resolved) {
+      verifyReachableLifetime(reachableBaseSeconds);
+      ASSERT_FALSE(HasFatalFailure());
+    }
+    ASSERT_TRUE(consumeProbe(
+        snooper,
+        std::chrono::ceil<std::chrono::seconds>(firstProbeDeadline).count()));
+    if (resolved) {
+      EXPECT_LT(probeTimestamp(0) - start, firstProbeDeadline);
+      ASSERT_NO_FATAL_FAILURE(verifyPeerStillForwarding(probeMac()));
+    }
+    const auto remainingInitialProbes = expectedInitialProbes - 1;
+    ASSERT_NO_FATAL_FAILURE(verifyProbeCadence(
+        snooper,
+        remainingInitialProbes,
+        std::chrono::milliseconds(750) * remainingInitialProbes,
+        std::chrono::seconds(2) * remainingInitialProbes,
+        3));
+    if (resolved) {
+      ASSERT_NO_FATAL_FAILURE(verifyPeerDemoted());
+      EXPECT_FALSE(consumeProbe(snooper, 1));
+      return;
+    }
+    ASSERT_NO_FATAL_FAILURE(verifyPendingPeerPreserved());
+    ASSERT_NO_FATAL_FAILURE(verifyProbeCadence(
+        snooper, 1, std::chrono::seconds(25), std::chrono::seconds(40), 40));
+    verifyPendingPeerPreserved();
+  }
+
+  template <typename AddrT>
+  void verifyLegacyPendingResolution(const AddrT& ip) {
+    SCOPED_TRACE(ip.str());
+    auto updater = getSw()->getNeighborUpdater();
+    updater->flushEntryForIntf(kIntfID(), ip).get();
+    waitForStateUpdates(getSw());
+    const auto ingressPort = portDescriptor().phyPortID();
+    if constexpr (std::is_same_v<AddrT, folly::IPAddressV6>) {
+      updater->resolveNdpForIntf(kIntfID(), ip, ingressPort).get();
+    } else {
+      updater->resolveArpForIntf(kIntfID(), ip, ingressPort).get();
+    }
+    auto getEntry = [&]() {
+      auto entries = getNeighborCache<AddrT>();
+      auto entry =
+          std::find_if(entries.begin(), entries.end(), [&](const auto& nbr) {
+            return InterfaceID(*nbr.interfaceID()) == kIntfID() &&
+                nbr.ip() == network::toBinaryAddress(ip);
+          });
+      return entry == entries.end() ? std::nullopt : std::make_optional(*entry);
+    };
+    auto entry = getEntry();
+    ASSERT_TRUE(entry.has_value());
+    ASSERT_EQ(*entry->state(), "INCOMPLETE");
+    ASSERT_EQ(*entry->maxNeighborProbes(), kConfiguredMaxNeighborProbes);
+    ASSERT_EQ(*entry->probesLeft(), kConfiguredMaxNeighborProbes - 1);
+    const auto start = std::chrono::steady_clock::now();
+    WITH_RETRIES_N_TIMED(151, std::chrono::milliseconds(20), {
+      entry = getEntry();
+      ASSERT_EVENTUALLY_TRUE(entry.has_value());
+      ASSERT_EVENTUALLY_EQ(
+          *entry->probesLeft(), kConfiguredMaxNeighborProbes - 3);
+    });
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    EXPECT_GE(elapsed, std::chrono::milliseconds(1500));
+    EXPECT_LT(elapsed, std::chrono::seconds(3));
+    WITH_RETRIES_N_TIMED(501, std::chrono::milliseconds(20), {
+      EXPECT_EVENTUALLY_FALSE(getEntry().has_value());
+      auto interface =
+          getProgrammedState()->getInterfaces()->getNode(kIntfID());
+      EXPECT_EVENTUALLY_FALSE(
+          interface->template getNeighborEntryTable<AddrT>()->getEntryIf(ip));
+    });
+  }
+
+ private:
+  gflags::FlagSaver flagSaver_;
+  std::atomic<bool> captureArmed_{false};
+  std::mutex probeTimesMutex_;
+  std::vector<std::chrono::steady_clock::time_point> probeTimes_;
+  size_t probesConsumed_{0};
+};
+
+TEST_F(
+    AgentNdpFastGpuNeighborProbingTest,
+    PendingPeerKeepsConfiguredProbeBudget) {
+  auto setup = [this] { ASSERT_NO_FATAL_FAILURE(configureDesiredPeer()); };
+  verifyAcrossWarmBoots(setup, [this] {
+    verifyPeerProbeBudget(false, kConfiguredMaxNeighborProbes);
+  });
+}
+
+TEST_F(AgentNdpFastGpuNeighborProbingTest, ResolvedPeerUsesFiveInitialProbes) {
+  auto setup = [this] { ASSERT_NO_FATAL_FAILURE(configureDesiredPeer()); };
+  verifyAcrossWarmBoots(
+      setup, [this] { verifyPeerProbeBudget(true, kGpuMaxNeighborProbes); });
+}
+
+TEST_F(
+    AgentNdpFastGpuNeighborProbingTest,
+    ResolvedPeerRemovedFromForwardingAfterKeepaliveStops) {
+  verifyAcrossWarmBoots(
+      [this] { ASSERT_NO_FATAL_FAILURE(configureDesiredPeer()); },
+      [this] { verifyPeerDemotedAfterKeepaliveStops(); });
+}
+
+TEST_F(AgentNdpFastGpuNeighborProbingTest, OtherIPv6AndIPv4KeepLegacyProbing) {
+  verifyAcrossWarmBoots(
+      [this] { configureDesiredPeer(); },
+      [this] {
+        verifyLegacyPendingResolution(folly::IPAddressV6("fd00:fb05::3"));
+        verifyLegacyPendingResolution(folly::IPAddressV4("10.252.0.2"));
+      });
+}
+
+class AgentNdpFastGpuNeighborProbingDisabledTest
+    : public AgentNdpFastGpuNeighborProbingTest {
+ protected:
+  void setCmdLineFlagOverrides() const override {
+    AgentNdpFastGpuNeighborProbingTest::setCmdLineFlagOverrides();
+    FLAGS_ndp_fast_gpu_neighbor_probing = false;
+  }
+};
+
+TEST_F(
+    AgentNdpFastGpuNeighborProbingDisabledTest,
+    PendingPeerKeepsConfiguredProbeBudget) {
+  auto setup = [this] { ASSERT_NO_FATAL_FAILURE(configureDesiredPeer()); };
+  verifyAcrossWarmBoots(setup, [this] {
+    verifyPeerProbeBudget(false, kConfiguredMaxNeighborProbes);
+  });
+}
+
+TEST_F(
+    AgentNdpFastGpuNeighborProbingDisabledTest,
+    ResolvedPeerKeepsConfiguredProbeBudget) {
+  auto setup = [this] { ASSERT_NO_FATAL_FAILURE(configureDesiredPeer()); };
+  verifyAcrossWarmBoots(setup, [this] {
+    verifyPeerProbeBudget(true, kConfiguredMaxNeighborProbes);
+  });
+}
+
+class AgentNdpFastGpuNeighborProbingWithoutStaticNeighborTest
+    : public AgentNdpFastGpuNeighborProbingTest {
+ protected:
+  void setCmdLineFlagOverrides() const override {
+    AgentNdpFastGpuNeighborProbingTest::setCmdLineFlagOverrides();
+    FLAGS_ndp_static_neighbor = false;
+  }
+};
+
+TEST_F(
+    AgentNdpFastGpuNeighborProbingWithoutStaticNeighborTest,
+    DesiredPeerKeepsLegacyTimingAndExpires) {
+  verifyAcrossWarmBoots(
+      [this] { configureDesiredPeer(); },
+      [this] { verifyLegacyPendingResolution(peerIP()); });
 }
 
 class AgentNeighborOnMultiplePortsTest : public AgentHwTest {
