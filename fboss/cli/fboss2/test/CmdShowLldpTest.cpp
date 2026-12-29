@@ -219,6 +219,34 @@ TEST_F(CmdShowLldpTestFixture, extractExpectedPort) {
   EXPECT_EQ(actual, expected);
 }
 
+TEST_F(CmdShowLldpTestFixture, extractExpectedPortWithTooFewFields) {
+  const std::vector<std::string> descriptions{
+      "ssw001",
+      "ctsw001",
+      "rsw001",
+      "rusw001",
+      "rtsw001",
+      "resw001",
+      "et2-1-1.xsw001"};
+
+  auto cmd = CmdShowLldp();
+  std::map<std::string, std::string> actual;
+  for (const auto& description : descriptions) {
+    actual[description] = cmd.extractExpectedPort(description);
+  }
+
+  const std::map<std::string, std::string> expected{
+      {"ssw001", ""},
+      {"ctsw001", ""},
+      {"rsw001", ""},
+      {"rusw001", ""},
+      {"rtsw001", ""},
+      {"resw001", ""},
+      {"et2-1-1.xsw001", ""},
+  };
+  EXPECT_EQ(actual, expected);
+}
+
 TEST_F(CmdShowLldpTestFixture, printOutput) {
   auto cmd = CmdShowLldp();
   auto model = cmd.createModel(lldpEntries, portEntries, queriedIfs);

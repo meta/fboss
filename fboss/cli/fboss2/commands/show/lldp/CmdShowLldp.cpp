@@ -27,6 +27,21 @@ namespace facebook::fboss {
 using utils::Table;
 using RetType = CmdShowLldpTraits::RetType;
 
+namespace {
+
+// Joins two consecutive dot-separated fields into a short hostname, or returns
+// an empty string when the description has too few fields.
+std::string joinHostFields(
+    const std::vector<std::string>& fields,
+    size_t first) {
+  if (fields.size() < first + 2) {
+    return "";
+  }
+  return fields[first] + "." + fields[first + 1];
+}
+
+} // namespace
+
 RetType CmdShowLldp::queryClient(
     const HostInfo& hostInfo,
     const std::vector<std::string>& queriedIfs) {
@@ -182,7 +197,7 @@ std::string CmdShowLldp::extractExpectedPort(
   // fields to make a useable hostname
   const RE2 ssw_regex(".*ssw.*");
   if (RE2::FullMatch(portDescription, ssw_regex)) {
-    return results[0] + "." + results[1];
+    return joinHostFields(results, 0);
   }
   const RE2 fsw_regex("^fsw.*");
   if (RE2::FullMatch(portDescription, fsw_regex)) {
@@ -193,27 +208,27 @@ std::string CmdShowLldp::extractExpectedPort(
   }
   const RE2 ctsw_regex("^ctsw.*");
   if (RE2::FullMatch(portDescription, ctsw_regex)) {
-    return results[0] + "." + results[1];
+    return joinHostFields(results, 0);
   }
   const RE2 rsw_regex("^rsw.*");
   if (RE2::FullMatch(portDescription, rsw_regex)) {
-    return results[0] + "." + results[1];
+    return joinHostFields(results, 0);
   }
   const RE2 rusw_regex("^rusw.*");
   if (RE2::FullMatch(portDescription, rusw_regex)) {
-    return results[0] + "." + results[1];
+    return joinHostFields(results, 0);
   }
   const RE2 rtsw_regex("^rtsw.*");
   if (RE2::FullMatch(portDescription, rtsw_regex)) {
-    return results[0] + "." + results[1];
+    return joinHostFields(results, 0);
   }
   const RE2 resw_regex("^resw.*");
   if (RE2::FullMatch(portDescription, resw_regex)) {
-    return results[0] + "." + results[1];
+    return joinHostFields(results, 0);
   }
   const RE2 xsw_regex(".*xsw.*");
   if (RE2::FullMatch(portDescription, xsw_regex)) {
-    return results[1] + "." + results[2];
+    return joinHostFields(results, 1);
   }
   const RE2 bag_regex(".*\\.bag([^:]+)");
   if (RE2::PartialMatch(portDescription, bag_regex)) {
