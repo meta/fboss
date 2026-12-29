@@ -1427,4 +1427,49 @@ TEST_F(CmdShowPortTestFixture, queryClientWithDetail) {
            "\tPause Input (pkts)                                 5              --              --"}));
 }
 
+TEST_F(CmdShowPortTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowPort().createModel(
+            mockPortEntries,
+            mockTransceiverEntries,
+            utils::PortList({"eth1/5/1", "discards"}),
+            mockPortStats,
+            mockPortToPeer,
+            mockPeerDrainStates,
+            mockPeerPortInfo,
+            mockDrainedInterfaces);
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
+TEST_F(CmdShowPortTestFixture, createModelFiltersKnownPorts) {
+  auto model = CmdShowPort().createModel(
+      mockPortEntries,
+      mockTransceiverEntries,
+      utils::PortList({"eth1/5/2"}),
+      mockPortStats,
+      mockPortToPeer,
+      mockPeerDrainStates,
+      mockPeerPortInfo,
+      mockDrainedInterfaces);
+
+  ASSERT_EQ(model.portEntries()->size(), 1);
+  EXPECT_EQ(*model.portEntries()->front().name(), "eth1/5/2");
+}
+
+TEST_F(CmdShowPortTestFixture, queueQueryClientRejectsUnknownPort) {
+  setupMockedAgentServer();
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).WillOnce([&](auto& entries) {
+    entries = mockPortEntries;
+  });
+
+  EXPECT_THAT(
+      [&] {
+        CmdShowPortQueue().queryClient(
+            localhost(), utils::PortList({"discards"}));
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
 } // namespace facebook::fboss

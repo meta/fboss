@@ -11,6 +11,7 @@
 #include "fboss/cli/fboss2/commands/show/interface/status/CmdShowInterfaceStatus.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
+#include "fboss/cli/fboss2/utils/CmdUtils.h"
 #include "fboss/cli/fboss2/utils/Table.h"
 
 namespace facebook::fboss {
@@ -68,6 +69,7 @@ CmdShowInterfaceStatus::RetType CmdShowInterfaceStatus::createModel(
     const std::map<int32_t, facebook::fboss::PortInfoThrift>& portEntries,
     std::map<int32_t, facebook::fboss::TransceiverInfo> transceiverEntries,
     const std::vector<std::string>& queriedIfs) {
+  utils::validatePortNames(queriedIfs, utils::getPortNames(portEntries));
   RetType model;
   std::unordered_set<std::string> queriedSet(
       queriedIfs.begin(), queriedIfs.end());

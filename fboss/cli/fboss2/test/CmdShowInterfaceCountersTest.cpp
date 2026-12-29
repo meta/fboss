@@ -202,4 +202,14 @@ TEST_F(CmdShowInterfaceCountersTestFixture, wikiDocHooks) {
   EXPECT_FALSE(CmdShowInterfaceCountersTraits::description().empty());
   EXPECT_FALSE(CmdShowInterfaceCounters::sampleModel().int_counters()->empty());
 }
+
+TEST_F(CmdShowInterfaceCountersTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowInterfaceCounters().createModel(
+            portEntries, aggregatePortEntries, {"Port-Channel1", "discards"});
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
 } // namespace facebook::fboss

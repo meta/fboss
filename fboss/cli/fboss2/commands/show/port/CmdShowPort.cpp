@@ -494,6 +494,8 @@ RetType CmdShowPort::createModel(
     const std::unordered_map<std::string, PeerPortInfo>& peerPortInfo,
     const std::vector<std::string>& drainedInterfaces,
     const std::map<std::string, int64_t>& fb303Counters) {
+  utils::validatePortNames(
+      queriedPorts.data(), utils::getPortNames(portEntries));
   RetType model;
   std::unordered_set<std::string> queriedSet(
       queriedPorts.begin(), queriedPorts.end());

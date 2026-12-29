@@ -201,4 +201,29 @@ TEST_F(CmdShowHostTestFixture, wikiDocHooks) {
   EXPECT_FALSE(CmdShowHost::sampleModel().hostEntries()->empty());
 }
 
+TEST_F(CmdShowHostTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowHost().createModel(
+            mockNdpEntries,
+            mockPortInfoEntries,
+            mockPortStatusEntries,
+            utils::PortList({"discards"}),
+            mockDnsResolver);
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
+TEST_F(CmdShowHostTestFixture, createModelFiltersKnownPorts) {
+  auto model = CmdShowHost().createModel(
+      mockNdpEntries,
+      mockPortInfoEntries,
+      mockPortStatusEntries,
+      utils::PortList({"eth5/5/1"}),
+      mockDnsResolver);
+
+  ASSERT_EQ(model.hostEntries()->size(), 1);
+  EXPECT_EQ(*model.hostEntries()->front().portName(), "eth5/5/1");
+}
+
 } // namespace facebook::fboss

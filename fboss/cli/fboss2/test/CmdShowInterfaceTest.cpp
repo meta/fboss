@@ -517,4 +517,33 @@ TEST_F(CmdShowInterfaceTestFixture, wikiDocHooks) {
   EXPECT_FALSE(CmdShowInterfaceTraits::description().empty());
   EXPECT_FALSE(CmdShowInterface::sampleModel().interfaces()->empty());
 }
+
+TEST_F(CmdShowInterfaceTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowInterface().createModel(
+            hostInfo, portEntries, intfDetails, dsfNodes, {"discards"});
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
+TEST_F(CmdShowInterfaceTestFixture, createModelFiltersKnownPorts) {
+  facebook::fboss::PortInfoThrift fabricPort;
+  fabricPort.portId() = 4;
+  fabricPort.name() = "fab1/1/1";
+  fabricPort.operState() = facebook::fboss::PortOperState::UP;
+  fabricPort.speedMbps() = 400000;
+  fabricPort.portType() = cfg::PortType::FABRIC_PORT;
+  portEntries[*fabricPort.portId()] = fabricPort;
+
+  auto model = CmdShowInterface().createModel(
+      hostInfo, portEntries, intfDetails, dsfNodes, {"eth2/1/1", "fab1/1/1"});
+
+  std::vector<std::string> names;
+  for (const auto& intf : *model.interfaces()) {
+    names.push_back(*intf.name());
+  }
+  EXPECT_THAT(names, ElementsAre("eth2/1/1", "fab1/1/1"));
+}
+
 } // namespace facebook::fboss

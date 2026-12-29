@@ -213,4 +213,22 @@ TEST_F(CmdShowInterfaceStatusTestFixture, wikiDocHooks) {
   EXPECT_FALSE(CmdShowInterfaceStatusTraits::description().empty());
   EXPECT_FALSE(CmdShowInterfaceStatus::sampleModel().interfaces()->empty());
 }
+
+TEST_F(CmdShowInterfaceStatusTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowInterfaceStatus().createModel(
+            portEntries, transceiverInfo, {"eth1/1/1", "eth9/9/9"});
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): eth9/9/9")));
+}
+
+TEST_F(CmdShowInterfaceStatusTestFixture, createModelFiltersKnownPorts) {
+  auto model = CmdShowInterfaceStatus().createModel(
+      portEntries, transceiverInfo, {"eth2/1/1"});
+
+  ASSERT_EQ(model.interfaces()->size(), 1);
+  EXPECT_EQ(*model.interfaces()->front().name(), "eth2/1/1");
+}
+
 } // namespace facebook::fboss

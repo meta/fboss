@@ -10,9 +10,11 @@
 #include "fboss/cli/fboss2/utils/CmdUtils.h"
 #include <fboss/agent/if/gen-cpp2/ctrl_types.h>
 #include <fboss/fsdb/oper/instantiations/FsdbPathConverter.h> // NOLINT(misc-include-cleaner)
+#include <fmt/format.h>
 #include <folly/MapUtil.h>
 #include <folly/Utility.h>
 #include <folly/logging/xlog.h>
+#include <algorithm>
 #include <set>
 #include "folly/Conv.h"
 #ifndef IS_OSS
@@ -64,6 +66,34 @@ std::vector<int32_t> getPortIDList(
     }
   }
   return portIDList;
+}
+
+void validatePortNames(
+    const std::vector<std::string>& queriedPorts,
+    const std::unordered_set<std::string>& knownPorts,
+    std::string_view kind) {
+  std::vector<std::string> unknownPorts;
+  for (const auto& port : queriedPorts) {
+    if (!knownPorts.contains(port) &&
+        std::find(unknownPorts.begin(), unknownPorts.end(), port) ==
+            unknownPorts.end()) {
+      unknownPorts.push_back(port);
+    }
+  }
+  if (!unknownPorts.empty()) {
+    throw std::invalid_argument(
+        fmt::format(
+            "Unknown {}(s): {}", kind, folly::join(", ", unknownPorts)));
+  }
+}
+
+std::unordered_set<std::string> getPortNames(
+    const std::map<int32_t, facebook::fboss::PortInfoThrift>& portEntries) {
+  std::unordered_set<std::string> portNames;
+  for (const auto& [_, portInfo] : portEntries) {
+    portNames.insert(*portInfo.name());
+  }
+  return portNames;
 }
 
 std::string getAddrStr(network::thrift::BinaryAddress addr) {

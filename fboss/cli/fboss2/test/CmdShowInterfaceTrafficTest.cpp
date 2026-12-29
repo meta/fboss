@@ -254,4 +254,22 @@ TEST_F(CmdShowInterfaceTrafficTestFixture, wikiDocHooks) {
   EXPECT_FALSE(
       CmdShowInterfaceTraffic::sampleModel().traffic_counters()->empty());
 }
+
+TEST_F(CmdShowInterfaceTrafficTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowInterfaceTraffic().createModel(
+            portInfo, intCounters, {"discards"});
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
+TEST_F(CmdShowInterfaceTrafficTestFixture, createModelFiltersKnownPorts) {
+  auto model = CmdShowInterfaceTraffic().createModel(
+      portInfo, intCounters, {"eth1/1/1"});
+
+  ASSERT_EQ(model.traffic_counters()->size(), 1);
+  EXPECT_EQ(*model.traffic_counters()->front().interfaceName(), "eth1/1/1");
+}
+
 } // namespace facebook::fboss

@@ -89,6 +89,12 @@ RetType CmdShowAggregatePort::createModel(
     std::map<int32_t, facebook::fboss::PortInfoThrift> portInfo,
     const std::map<int32_t, facebook::fboss::InterfaceDetail>& interfaces,
     const ObjectArgType& queriedPorts) {
+  std::unordered_set<std::string> aggregatePortNames;
+  for (const auto& entry : aggregatePortEntries) {
+    aggregatePortNames.insert(*entry.name());
+  }
+  utils::validatePortNames(queriedPorts, aggregatePortNames, "aggregate port");
+
   RetType model;
   std::unordered_set<std::string> queriedSet(
       queriedPorts.begin(), queriedPorts.end());

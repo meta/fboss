@@ -251,6 +251,7 @@ RetType CmdShowLldp::createModel(
     std::vector<facebook::fboss::LinkNeighborThrift> lldpEntries,
     std::map<int32_t, facebook::fboss::PortInfoThrift>& portEntries,
     const std::vector<std::string>& queriedIfs) {
+  utils::validatePortNames(queriedIfs, utils::getPortNames(portEntries));
   RetType model;
 
   std::unordered_set<std::string> queriedSet(

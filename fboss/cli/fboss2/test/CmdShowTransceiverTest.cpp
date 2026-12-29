@@ -828,4 +828,24 @@ TEST_F(CmdShowTransceiverTestFixture, wikiDocHooks) {
   EXPECT_FALSE(CmdShowTransceiver::sampleModel().transceivers()->empty());
 }
 
+TEST_F(CmdShowTransceiverTestFixture, queryClientRejectsUnknownPort) {
+  setupMockedAgentServer();
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).WillOnce([&](auto& entries) {
+    entries = mockPortEntries;
+  });
+  EXPECT_CALL(getMockAgent(), getPortStatus(_, _))
+      .WillOnce([&](auto& entries, auto) { entries = mockPortStatusEntries; });
+  EXPECT_CALL(getQsfpService(), getTransceiverInfo(_, _))
+      .WillOnce([&](auto& entries, auto) { entries = mockTransceiverEntries; });
+  EXPECT_CALL(getQsfpService(), getTransceiverConfigValidationInfo(_, _, _))
+      .WillOnce([&](auto& entries, auto, auto) {
+        entries = mockTransceiverValidationEntries;
+      });
+
+  CmdShowTransceiverTraits::ObjectArgType queriedEntries = {"discards"};
+  EXPECT_THAT(
+      [&] { CmdShowTransceiver().queryClient(localhost(), queriedEntries); },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
 } // namespace facebook::fboss

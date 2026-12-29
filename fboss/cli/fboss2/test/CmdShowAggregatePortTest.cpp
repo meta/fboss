@@ -215,4 +215,22 @@ TEST_F(CmdShowAggregatePortTestFixture, wikiDocHooks) {
       CmdShowAggregatePort::sampleModel().aggregatePortEntries()->empty());
 }
 
+TEST_F(CmdShowAggregatePortTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowAggregatePort().createModel(
+            aggregatePortEntries, portEntries, {}, {"eth1/5/1"});
+      },
+      ThrowsMessage<std::invalid_argument>(
+          StrEq("Unknown aggregate port(s): eth1/5/1")));
+}
+
+TEST_F(CmdShowAggregatePortTestFixture, createModelFiltersKnownPorts) {
+  auto model = CmdShowAggregatePort().createModel(
+      aggregatePortEntries, portEntries, {}, {"Port-Channel2"});
+
+  ASSERT_EQ(model.aggregatePortEntries()->size(), 1);
+  EXPECT_EQ(*model.aggregatePortEntries()->front().name(), "Port-Channel2");
+}
+
 } // namespace facebook::fboss

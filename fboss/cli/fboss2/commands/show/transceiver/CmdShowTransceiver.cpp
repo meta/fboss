@@ -220,6 +220,15 @@ CmdShowTransceiver::RetType CmdShowTransceiver::createModel(
     std::map<int, TransceiverInfo> transceiverEntries,
     std::map<int32_t, facebook::fboss::PortInfoThrift> portEntries,
     std::map<int32_t, std::string> transceiverValidationEntries) const {
+  auto knownPorts = utils::getPortNames(portEntries);
+  for (const auto& [_, transceiver] : transceiverEntries) {
+    const auto& interfaces = *transceiver.tcvrState()->interfaces();
+    knownPorts.insert(interfaces.begin(), interfaces.end());
+  }
+  utils::validatePortNames(
+      std::vector<std::string>(queriedPorts.begin(), queriedPorts.end()),
+      knownPorts);
+
   RetType model;
 
   // Create lookup maps for interface name to ID

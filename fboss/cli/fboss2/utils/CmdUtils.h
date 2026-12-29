@@ -17,6 +17,8 @@
 #include <re2/re2.h>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 #include <variant>
 
 #include "fboss/agent/if/gen-cpp2/FbossCtrlAsyncClient.h"
@@ -429,6 +431,18 @@ class RevisionList : public BaseObjectArgType<std::string> {
 std::vector<int32_t> getPortIDList(
     const std::vector<std::string>& ifList,
     std::map<int32_t, facebook::fboss::PortInfoThrift>& portEntries);
+
+// Throws std::invalid_argument naming, in query order, every queried name
+// missing from knownPorts, e.g. "Unknown port(s): discards". Show commands
+// that filter by a port list call this so that a mistyped name fails instead
+// of printing an empty table.
+void validatePortNames(
+    const std::vector<std::string>& queriedPorts,
+    const std::unordered_set<std::string>& knownPorts,
+    std::string_view kind = "port");
+
+std::unordered_set<std::string> getPortNames(
+    const std::map<int32_t, facebook::fboss::PortInfoThrift>& portEntries);
 std::string getAddrStr(network::thrift::BinaryAddress addr);
 std::string getAdminDistanceStr(AdminDistance adminDistance);
 const std::string removeFbDomains(const std::string& host);

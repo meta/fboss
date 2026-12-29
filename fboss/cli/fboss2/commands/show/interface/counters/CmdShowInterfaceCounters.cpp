@@ -13,6 +13,7 @@
 
 #include <limits>
 
+#include "fboss/cli/fboss2/utils/CmdUtils.h"
 #include "fboss/cli/fboss2/utils/Table.h"
 
 namespace {
@@ -94,6 +95,12 @@ CmdShowInterfaceCounters::RetType CmdShowInterfaceCounters::createModel(
     const std::map<int32_t, facebook::fboss::PortInfoThrift>& portCounters,
     const std::vector<facebook::fboss::AggregatePortThrift>& aggregatePorts,
     const std::vector<std::string>& queriedIfs) {
+  auto knownPorts = utils::getPortNames(portCounters);
+  for (const auto& aggregatePort : aggregatePorts) {
+    knownPorts.insert(*aggregatePort.name());
+  }
+  utils::validatePortNames(queriedIfs, knownPorts);
+
   RetType ret;
 
   std::unordered_set<std::string> queriedSet(

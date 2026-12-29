@@ -5,7 +5,9 @@
 // LICENSE file in the root directory of this source tree. An additional grant
 // of patent rights can be found in the PATENTS file in the same directory.
 
+#include <fboss/cli/fboss2/utils/CmdUtils.h>
 #include <fboss/cli/fboss2/utils/CmdUtilsCommon.h>
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <cstdlib>
 
@@ -94,4 +96,41 @@ TEST(CmdUtilsTest, EpochFromDurationUsesPinnedClock) {
       system_clock::time_point{seconds(1'000'000)});
   EXPECT_EQ(facebook::fboss::utils::getEpochFromDuration(90'061'000), 909'939);
   facebook::fboss::utils::setCliNowOverride(std::nullopt);
+}
+
+TEST(CmdUtilsTest, ValidatePortNamesAcceptsKnownPorts) {
+  const std::unordered_set<std::string> knownPorts{
+      "eth1/1/1", "fab1/1/1", "Port-Channel1"};
+  EXPECT_NO_THROW(facebook::fboss::utils::validatePortNames({}, knownPorts));
+  EXPECT_NO_THROW(
+      facebook::fboss::utils::validatePortNames(
+          {"eth1/1/1", "fab1/1/1", "Port-Channel1"}, knownPorts));
+}
+
+TEST(CmdUtilsTest, ValidatePortNamesNamesEveryUnknownPort) {
+  EXPECT_THAT(
+      [] {
+        facebook::fboss::utils::validatePortNames(
+            {"discards", "eth1/1/1", "eth9/9/9", "discards"}, {"eth1/1/1"});
+      },
+      ThrowsMessage<std::invalid_argument>(
+          StrEq("Unknown port(s): discards, eth9/9/9")));
+}
+
+TEST(CmdUtilsTest, ValidatePortNamesUsesKind) {
+  EXPECT_THAT(
+      [] {
+        facebook::fboss::utils::validatePortNames(
+            {"eth1/1/1"}, {"Port-Channel1"}, "aggregate port");
+      },
+      ThrowsMessage<std::invalid_argument>(
+          StrEq("Unknown aggregate port(s): eth1/1/1")));
+}
+
+TEST(CmdUtilsTest, GetPortNames) {
+  std::map<int32_t, facebook::fboss::PortInfoThrift> portEntries;
+  portEntries[1].name() = "eth1/1/1";
+  portEntries[2].name() = "fab1/1/1";
+  const std::unordered_set<std::string> expected{"eth1/1/1", "fab1/1/1"};
+  EXPECT_EQ(facebook::fboss::utils::getPortNames(portEntries), expected);
 }

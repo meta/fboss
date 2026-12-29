@@ -69,6 +69,7 @@ CmdShowInterface::RetType CmdShowInterface::createModel(
     std::map<int32_t, facebook::fboss::InterfaceDetail> intfDetails,
     const std::map<int64_t, cfg::DsfNode>& dsfNodes,
     const ObjectArgType& queriedIfs) {
+  utils::validatePortNames(queriedIfs, utils::getPortNames(portEntries));
   RetType model;
   std::unordered_set<std::string> queriedSet(
       queriedIfs.begin(), queriedIfs.end());

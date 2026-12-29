@@ -59,6 +59,8 @@ CmdShowPortQueue::RetType CmdShowPortQueue::queryClient(
       utils::createClient<apache::thrift::Client<FbossCtrl>>(hostInfo);
 
   client->sync_getAllPortInfo(portEntries);
+  utils::validatePortNames(
+      queriedPorts.data(), utils::getPortNames(portEntries));
 
   if (queriedPorts.size() == 0) {
     return portEntries;

@@ -156,6 +156,17 @@ class CmdShowLldpTestFixture : public CmdHandlerTestBase {
     portEntries = createPortInfo();
     hostIp = folly::IPAddressV4::tryFromString("127.0.0.1").value();
   }
+
+  // Names each local port after the LLDP entry seen on it.
+  void nameLocalPorts() {
+    for (auto& [_, portInfo] : portEntries) {
+      for (const auto& entry : lldpEntries) {
+        if (*entry.localPort() == *portInfo.portId()) {
+          portInfo.name() = *entry.localPortName();
+        }
+      }
+    }
+  }
 };
 
 TEST_F(CmdShowLldpTestFixture, createModel) {
@@ -391,6 +402,24 @@ TEST_F(CmdShowLldpTestFixture, printOutputWithoutExpectedPeer) {
 TEST_F(CmdShowLldpTestFixture, wikiDocHooks) {
   EXPECT_FALSE(CmdShowLldpTraits::description().empty());
   EXPECT_FALSE(CmdShowLldp::sampleModel().lldpEntries()->empty());
+}
+
+TEST_F(CmdShowLldpTestFixture, createModelRejectsUnknownPort) {
+  nameLocalPorts();
+  EXPECT_THAT(
+      [&] {
+        CmdShowLldp().createModel(lldpEntries, portEntries, {"discards"});
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
+TEST_F(CmdShowLldpTestFixture, createModelFiltersKnownPorts) {
+  nameLocalPorts();
+  auto model =
+      CmdShowLldp().createModel(lldpEntries, portEntries, {"eth2/1/1"});
+
+  ASSERT_EQ(model.lldpEntries()->size(), 1);
+  EXPECT_EQ(*model.lldpEntries()->front().localPort(), "eth2/1/1");
 }
 
 } // namespace facebook::fboss

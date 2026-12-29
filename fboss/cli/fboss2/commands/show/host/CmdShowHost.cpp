@@ -38,6 +38,8 @@ CmdShowHost::RetType CmdShowHost::createModel(
     const std::map<int32_t, PortStatus>& portStatusEntries,
     const ObjectArgType& queriedPorts,
     const DnsResolver& resolver) {
+  utils::validatePortNames(
+      queriedPorts.data(), utils::getPortNames(portInfoEntries));
   RetType model;
   for (const auto& ndpEntry : ndpEntries) {
     cli::ShowHostModelEntry hostDetails;

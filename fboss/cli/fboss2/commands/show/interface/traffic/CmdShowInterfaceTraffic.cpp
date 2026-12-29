@@ -69,6 +69,7 @@ CmdShowInterfaceTraffic::RetType CmdShowInterfaceTraffic::createModel(
     const std::map<int32_t, facebook::fboss::PortInfoThrift>& portCounters,
     std::map<std::string, int64_t> intCounters,
     const std::vector<std::string>& queriedIfs) {
+  utils::validatePortNames(queriedIfs, utils::getPortNames(portCounters));
   RetType ret;
 
   std::unordered_set<std::string> queriedSet(

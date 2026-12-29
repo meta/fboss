@@ -312,4 +312,21 @@ TEST_F(CmdShowInterfaceErrorsTestFixture, wikiDocHooks) {
   EXPECT_FALSE(CmdShowInterfaceErrors::sampleModel().error_counters()->empty());
 }
 
+TEST_F(CmdShowInterfaceErrorsTestFixture, createModelRejectsUnknownPort) {
+  EXPECT_THAT(
+      [&] {
+        CmdShowInterfaceErrors().createModel(
+            portEntries, hwPortStats, discardRates, {"discards"});
+      },
+      ThrowsMessage<std::invalid_argument>(StrEq("Unknown port(s): discards")));
+}
+
+TEST_F(CmdShowInterfaceErrorsTestFixture, createModelFiltersKnownPorts) {
+  auto model = CmdShowInterfaceErrors().createModel(
+      portEntries, hwPortStats, discardRates, {"eth3/1/1"});
+
+  ASSERT_EQ(model.error_counters()->size(), 1);
+  EXPECT_EQ(*model.error_counters()->front().interfaceName(), "eth3/1/1");
+}
+
 } // namespace facebook::fboss

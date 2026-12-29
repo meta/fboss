@@ -132,6 +132,7 @@ CmdShowInterfaceErrors::RetType CmdShowInterfaceErrors::createModel(
     const std::map<std::string, facebook::fboss::HwPortStats>& hwPortStats,
     const std::map<std::string, int64_t>& discardRates,
     const std::vector<std::string>& queriedIfs) {
+  utils::validatePortNames(queriedIfs, utils::getPortNames(portCounters));
   RetType ret;
 
   std::unordered_set<std::string> queriedSet(
