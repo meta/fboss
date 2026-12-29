@@ -47,6 +47,45 @@
               "deviceName": "fpga_info_iob",
               "csrOffset": "0x0000"
             }
+          ],
+          "spiMasterConfigs": [
+            {
+              "fpgaIpBlockConfig": {
+                "pmUnitScopedName": "SCM_IOB_SPI_MASTER_0",
+                "deviceName": "spi_master",
+                "csrOffset": "0x50000"
+              },
+              "spiDeviceConfigs": [
+                {
+                  "pmUnitScopedName": "SCM_IOB_SPI_MASTER_0_CS0",
+                  "modalias": "spidev",
+                  "chipSelect": 0,
+                  "maxSpeedHz": 25000000
+                }
+              ]
+            },
+            {
+              "fpgaIpBlockConfig": {
+                "pmUnitScopedName": "SCM_IOB_SPI_MASTER_3",
+                "deviceName": "spi_master",
+                "csrOffset": "0x50600"
+              },
+              "spiDeviceConfigs": [
+                {
+                  "pmUnitScopedName": "SCM_IOB_SPI_MASTER_3_CS0",
+                  "modalias": "spidev",
+                  "chipSelect": 0,
+                  "maxSpeedHz": 25000000
+                }
+              ]
+            }
+          ],
+          "gpioChipConfigs": [
+            {
+              "pmUnitScopedName": "SCM_IOB_FLASH_SEL",
+              "deviceName": "gpiochip_flash_sel",
+              "csrOffset": "0x0"
+            }
           ]
         }
       ],
@@ -564,6 +603,9 @@
     "/run/devmap/sensors/NIC_TEMP": "/[NIC_TEMP]",
     "/run/devmap/fpgas/SCM_IOB": "/[SCM_IOB]",
     "/run/devmap/inforoms/SCM_IOB_INFO_ROM": "/[SCM_IOB_INFO_ROM]",
+    "/run/devmap/gpiochips/SCM_IOB_FLASH_SEL": "/[SCM_IOB_FLASH_SEL]",
+    "/run/devmap/flashes/SMB_IOB_FLASH": "/[SCM_IOB_SPI_MASTER_0_CS0]",
+    "/run/devmap/flashes/SCM_IOB_FLASH": "/[SCM_IOB_SPI_MASTER_3_CS0]",
     "/run/devmap/i2c-busses/SCM_IOB_I2C_0": "/[SCM_IOB_I2C_0]",
     "/run/devmap/i2c-busses/SCM_IOB_I2C_1": "/[SCM_IOB_I2C_1]",
     "/run/devmap/i2c-busses/SCM_IOB_I2C_2": "/[SCM_IOB_I2C_2]",
@@ -766,6 +808,7 @@
     "adm1266",
     "pmbus",
     "lm90",
-    "isl68137"
+    "isl68137",
+    "spidev"
   ]
 }

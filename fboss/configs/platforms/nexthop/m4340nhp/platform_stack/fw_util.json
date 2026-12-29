@@ -22,6 +22,41 @@
       "priority": 1
     },
     "scm_iob": {
+      "upgrade": [
+        {
+          "commandType": "flashrom",
+          "flashromArgs": {
+            "programmer_type": "linux_spi:dev=",
+            "programmer": "/run/devmap/flashes/SCM_IOB_FLASH",
+            "chip": [
+              "MT25QL256",
+              "MX25L25635F/MX25L25645G"
+            ]
+          }
+        }
+      ],
+      "verify": {
+        "commandType": "flashrom",
+        "flashromArgs": {
+          "programmer_type": "linux_spi:dev=",
+          "programmer": "/run/devmap/flashes/SCM_IOB_FLASH",
+          "chip": [
+            "MT25QL256",
+            "MX25L25635F/MX25L25645G"
+          ]
+        }
+      },
+      "read": {
+        "commandType": "flashrom",
+        "flashromArgs": {
+          "programmer_type": "linux_spi:dev=",
+          "programmer": "/run/devmap/flashes/SCM_IOB_FLASH",
+          "chip": [
+            "MT25QL256",
+            "MX25L25635F/MX25L25645G"
+          ]
+        }
+      },
       "version": {
         "versionType": "sysfs",
         "path": "/run/devmap/inforoms/SCM_IOB_INFO_ROM/fw_ver"
@@ -29,6 +64,90 @@
       "priority": 2
     },
     "smb_iob": {
+      "preUpgrade": [
+        {
+          "commandType": "gpioset",
+          "gpiosetArgs": {
+            "gpioChip": "fbiob_pci.gpiochip_flash_sel.*",
+            "gpioChipValue": "1",
+            "gpioChipPin": "0"
+          }
+        },
+        {
+          "commandType": "gpioset",
+          "gpiosetArgs": {
+            "gpioChip": "fbiob_pci.gpiochip_flash_sel.*",
+            "gpioChipValue": "1",
+            "gpioChipPin": "1"
+          }
+        },
+        {
+          "commandType": "gpioset",
+          "gpiosetArgs": {
+            "gpioChip": "fbiob_pci.gpiochip_flash_sel.*",
+            "gpioChipValue": "0",
+            "gpioChipPin": "2"
+          }
+        }
+      ],
+      "upgrade": [
+        {
+          "commandType": "flashrom",
+          "flashromArgs": {
+            "programmer_type": "linux_spi:dev=",
+            "programmer": "/run/devmap/flashes/SMB_IOB_FLASH",
+            "chip": [
+              "MT25QL256",
+              "MX25L25635F/MX25L25645G"
+            ]
+          }
+        }
+      ],
+      "postUpgrade": [
+        {
+          "commandType": "gpioget",
+          "gpiogetArgs": {
+            "gpioChip": "fbiob_pci.gpiochip_flash_sel.*",
+            "gpioChipPin": "1"
+          }
+        },
+        {
+          "commandType": "gpioget",
+          "gpiogetArgs": {
+            "gpioChip": "fbiob_pci.gpiochip_flash_sel.*",
+            "gpioChipPin": "0"
+          }
+        },
+        {
+          "commandType": "gpioget",
+          "gpiogetArgs": {
+            "gpioChip": "fbiob_pci.gpiochip_flash_sel.*",
+            "gpioChipPin": "2"
+          }
+        }
+      ],
+      "verify": {
+        "commandType": "flashrom",
+        "flashromArgs": {
+          "programmer_type": "linux_spi:dev=",
+          "programmer": "/run/devmap/flashes/SMB_IOB_FLASH",
+          "chip": [
+            "MT25QL256",
+            "MX25L25635F/MX25L25645G"
+          ]
+        }
+      },
+      "read": {
+        "commandType": "flashrom",
+        "flashromArgs": {
+          "programmer_type": "linux_spi:dev=",
+          "programmer": "/run/devmap/flashes/SMB_IOB_FLASH",
+          "chip": [
+            "MT25QL256",
+            "MX25L25635F/MX25L25645G"
+          ]
+        }
+      },
       "version": {
         "versionType": "sysfs",
         "path": "/run/devmap/inforoms/SMB_IOB_INFO_ROM/fw_ver"
