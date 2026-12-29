@@ -23,7 +23,9 @@
  *   service's thrift port (kBackends). The port is probed, so a switch that
  *   runs the service still runs the command;
  * - needs a VOQ or FABRIC switch and the agent reports none
- *   (kVoqOrFabricOnly).
+ *   (kVoqOrFabricOnly);
+ * - needs an agent RPC that the agent serves only in mono mode, and the agent
+ *   runs in multi-switch mode (kMonolithicOnly).
  *
  * Requirements:
  * - FBOSS agent must be running. Only read commands run; nothing is
@@ -79,6 +81,7 @@
 #include "fboss/cli/fboss2/commands/show/route/CmdShowRouteSummary.h"
 #include "fboss/cli/fboss2/test/integration_test/Fboss2IntegrationTest.h"
 #include "fboss/cli/fboss2/utils/CLIParserUtils.h"
+#include "fboss/cli/fboss2/utils/CmdClientUtils.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
 #include "fboss/cli/fboss2/utils/CmdInitUtils.h"
 #include "fboss/cli/fboss2/utils/CmdUtilsCommon.h"
@@ -184,6 +187,19 @@ const std::vector<std::string_view>& kVoqOrFabricOnly() {
       "show fabric topology",
   };
   return kPaths;
+}
+
+// Commands whose agent RPC is served only when the agent runs in mono mode
+// (SwSwitch and HwSwitch in one process). In multi-switch mode the agent
+// rejects the call. Matched by path prefix.
+const std::map<std::string_view, std::string_view>& kMonolithicOnly() {
+  static const std::map<std::string_view, std::string_view> kSkips = {
+      {"show flowlet",
+       "the agent serves getAllEcmpDetails only in mono mode "
+       "(ThriftHandler::getAllEcmpDetails), and this agent runs in "
+       "multi-switch mode"},
+  };
+  return kSkips;
 }
 
 // Argument types whose parser throws when the argument list is empty.
@@ -400,6 +416,10 @@ std::optional<std::string> skipReason(const ReadCommand& cmd) {
           [&](std::string_view prefix) { return hasPrefix(path, prefix); }) &&
       !hasVoqOrFabricSwitch()) {
     return std::string("needs a VOQ or FABRIC switch; this switch has none");
+  }
+  if (auto reason = lookup(kMonolithicOnly(), path);
+      reason && utils::isMultiSwitchEnabled(HostInfo(kHost))) {
+    return reason;
   }
   return std::nullopt;
 }
