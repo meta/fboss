@@ -2,11 +2,19 @@ load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
 load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
 load("@fbcode_macros//build_defs:python_unittest.bzl", "python_unittest")
 load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
+load("//fboss/agent/fbpkg:agent.bzl", "get_scripts_path_actions")
 load("//fboss/build:compressed_dwp.bzl", "compressed_dwp_dependency")
 load("//fbpkg:fbpkg.bzl", "fbpkg")
 load("//registry/builder/fbpkg/bzl:fbpkg_builder.bzl", "private_internal_builder_opts")
 
 oncall("fboss_agent_push")
+
+python_unittest(
+    name = "test_agent_restart",
+    srcs = ["test_agent_restart.py"],
+    network_access = network_access_utils.none(),
+    resources = {target: path for path, target in get_scripts_path_actions().items() if path.endswith(".service")},
+)
 
 cpp_library(
     name = "fixture_lib",
