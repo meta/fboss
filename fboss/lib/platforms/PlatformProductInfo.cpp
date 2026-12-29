@@ -245,6 +245,10 @@ void PlatformProductInfo::initMode() {
         modelName.find("M4052clsi") == 0 || modelName.find("M4052CLSI") == 0 ||
         modelName.find("M4052clsm") == 0 || modelName.find("M4052CLSM") == 0) {
       type_ = PlatformType::PLATFORM_M4052CLSI;
+    } else if (
+        modelName.find("IcePhoton") == 0 || modelName.find("Icephoton") == 0 ||
+        modelName.find("ICEPHOTON") == 0 || modelName.find("M4061CLSCL") == 0) {
+      type_ = PlatformType::PLATFORM_M4061CLSCL;
     } else {
       throw FbossError("invalid model name " + modelName);
     }
@@ -326,6 +330,8 @@ void PlatformProductInfo::initMode() {
       type_ = PlatformType::PLATFORM_YANGRA2;
     } else if (FLAGS_mode == "m4052clsi" || FLAGS_mode == "m4052clsm") {
       type_ = PlatformType::PLATFORM_M4052CLSI;
+    } else if (FLAGS_mode == "m4061clscl") {
+      type_ = PlatformType::PLATFORM_M4061CLSCL;
     } else {
       throw std::runtime_error("invalid mode " + FLAGS_mode);
     }
