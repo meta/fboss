@@ -1355,9 +1355,7 @@ TEST_F(CmdShowPortTestFixture, queryClientWithDetail) {
   auto model = CmdShowPort().queryClient(localhost(), queriedEntries);
 
   ASSERT_EQ(model.portEntries()->size(), 2);
-  // _ skips the hardware logical port ID line, which repeats the ProfileID
-  // label.
-  const std::vector<Matcher<std::string>> expectedPfcPort{
+  const std::vector<std::string> expectedPfcPort{
       "",
       "Name:           \t\t eth1/1/1",
       "ID:             \t\t 1",
@@ -1368,7 +1366,7 @@ TEST_F(CmdShowPortTestFixture, queryClientWithDetail) {
       "TcvrID:         \t\t 0",
       "Transceiver:    \t\t Present",
       "ProfileID:      \t\t PROFILE_400G_4_PAM4_RS544X2N_OPTICAL",
-      _,
+      "HwLogicalPortId:\t\t 28",
       "Core ID:             \t\t --",
       "Virtual device ID:    \t\t --",
       "PFC:            \t\t TX RX ",

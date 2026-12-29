@@ -839,7 +839,7 @@ void CmdShowPort::printOutput(const RetType& model, std::ostream& out) {
       detailedOutput.emplace_back(
           fmt::format("ProfileID:      \t\t {}", portInfo.profileId().value()));
       detailedOutput.emplace_back(
-          fmt::format("ProfileID:      \t\t {}", hwLogicalPortId));
+          fmt::format("HwLogicalPortId:\t\t {}", hwLogicalPortId));
       detailedOutput.emplace_back(
           fmt::format(
               "Core ID:             \t\t {}", portInfo.coreId().value()));
