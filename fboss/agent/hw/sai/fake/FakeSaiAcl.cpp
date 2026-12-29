@@ -385,6 +385,12 @@ sai_status_t create_acl_table_fn(
 sai_status_t remove_acl_table_fn(sai_object_id_t acl_table_id) {
   FakeSai::getInstance()->markForwardingDbDirty();
   auto fs = FakeSai::getInstance();
+  // Like real SAI, refuse to remove a table that ACL counters still reference.
+  for (const auto& [_, counter] : fs->aclCounterManager.map()) {
+    if (counter.tableId == acl_table_id) {
+      return SAI_STATUS_OBJECT_IN_USE;
+    }
+  }
   fs->aclTableManager.remove(acl_table_id);
   return SAI_STATUS_SUCCESS;
 }

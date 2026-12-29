@@ -2876,6 +2876,14 @@ void SaiAclTableManager::recreateAclTable(
   for (const auto& [key, value] : entries) {
     aclEntryStore.setObject(key, value).reset();
   }
+  // remove acl counters: warmboot handles still reference the table, and SAI
+  // refuses to remove a table that counters reference
+  auto tableOid = static_cast<sai_object_id_t>(aclTable->adapterKey());
+  saiStore_->get<SaiAclCounterTraits>().removeUnclaimedWarmbootHandlesIf(
+      [tableOid](const auto& counter) {
+        return std::get<SaiAclCounterTraits::Attributes::TableId>(
+                   counter->adapterHostKey()) == tableOid;
+      });
   // remove group member and acl table, since store holds only weak ptr after
   // setObject is invoked, clearing returned shared ptr is enough to destroy
   // SAI object and call SAI remove API.
@@ -2920,7 +2928,8 @@ void SaiAclTableManager::recreateAclTable(
         memberAdapterHostKey) = tableId;
     std::get<SaiAclTableGroupMemberTraits::Attributes::TableId>(memberAttrs) =
         tableId;
-    aclGroupMemberStore.addWarmbootHandle(memberAdapterHostKey, memberAttrs);
+    groupMember =
+        aclGroupMemberStore.setObject(memberAdapterHostKey, memberAttrs);
     managerTable_->switchManager().setIngressAcl(aclTableGroupId);
   }
   // skip recreating acl entries as acl entry information is lost.
