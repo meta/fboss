@@ -133,8 +133,8 @@ const std::map<std::string_view, std::string_view>& kNeverRun() {
       {"show amifboss",
        "rejects localhost ('Passing local ip ::1 is not supported')"},
       {"show teflow",
-       "the agent no longer implements getTeFlowTableDetails ('is "
-       "deprecated')"},
+       "the agent no longer serves TE flows; the command reports that it is "
+       "no longer supported"},
   };
   return kSkips;
 }

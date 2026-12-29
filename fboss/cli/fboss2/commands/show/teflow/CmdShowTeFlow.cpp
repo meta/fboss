@@ -11,6 +11,9 @@
 #include "fboss/cli/fboss2/commands/show/teflow/CmdShowTeFlow.h"
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
+#include <stdexcept>
+#include <string>
+
 namespace facebook::fboss {
 
 CmdShowTeFlow::RetType CmdShowTeFlow::queryClient(
@@ -21,7 +24,16 @@ CmdShowTeFlow::RetType CmdShowTeFlow::queryClient(
   auto client =
       utils::createClient<apache::thrift::Client<FbossCtrl>>(hostInfo);
 
-  client->sync_getTeFlowTableDetails(entries);
+  try {
+    client->sync_getTeFlowTableDetails(entries);
+  } catch (const thrift::FbossBaseError& ex) {
+    if (ex.message()->find("is deprecated") != std::string::npos) {
+      throw std::runtime_error(
+          "show teflow is no longer supported: the agent no longer reports "
+          "TE flows, and TE flows can no longer be programmed");
+    }
+    throw;
+  }
   client->sync_getAllPortInfo(portInfo);
   return createModel(entries, portInfo, queriedPrefixEntries);
 }

@@ -365,6 +365,15 @@ TEST_F(ReadCommandThriftErrorTest, showInterfaceStatus) {
   expectFailsWith(runCli({"show", "interface", "status"}), kInjectedError);
 }
 
+TEST_F(ReadCommandThriftErrorTest, showTeflowOnAgentWithoutTeFlows) {
+  EXPECT_CALL(getMockAgent(), getTeFlowTableDetails(_))
+      .WillRepeatedly(
+          Throw(thrift::FbossBaseError("getTeFlowTableDetails is deprecated")));
+
+  expectFailsWith(
+      runCli({"show", "teflow"}), "show teflow is no longer supported");
+}
+
 TEST_F(ReadCommandThriftErrorTest, showFsdbSubscribers) {
   setupMockedFsdbServer();
   fsdb::FsdbException error;

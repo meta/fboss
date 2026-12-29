@@ -164,6 +164,30 @@ TEST_F(CmdShowTeFlowTestFixture, queryClient) {
   EXPECT_THRIFT_EQ(normalizedModel, model);
 }
 
+TEST_F(CmdShowTeFlowTestFixture, queryClientReportsRemovedTeFlowSupport) {
+  setupMockedAgentServer();
+  EXPECT_CALL(getMockAgent(), getTeFlowTableDetails(_))
+      .WillOnce(
+          Throw(thrift::FbossBaseError("getTeFlowTableDetails is deprecated")));
+  EXPECT_CALL(getMockAgent(), getAllPortInfo(_)).Times(0);
+
+  try {
+    CmdShowTeFlow().queryClient(localhost(), {});
+    FAIL() << "show teflow did not fail";
+  } catch (const std::runtime_error& ex) {
+    EXPECT_THAT(ex.what(), StartsWith("show teflow is no longer supported"));
+  }
+}
+
+TEST_F(CmdShowTeFlowTestFixture, queryClientPassesOtherAgentErrorsThrough) {
+  setupMockedAgentServer();
+  EXPECT_CALL(getMockAgent(), getTeFlowTableDetails(_))
+      .WillOnce(Throw(thrift::FbossBaseError("switch is not configured")));
+
+  EXPECT_THROW(
+      CmdShowTeFlow().queryClient(localhost(), {}), thrift::FbossBaseError);
+}
+
 TEST_F(CmdShowTeFlowTestFixture, printOutput) {
   std::stringstream ss;
   CmdShowTeFlow().printOutput(normalizedModel, ss);
