@@ -8,6 +8,7 @@
  *
  */
 
+#include <locale>
 #include <sstream>
 
 #include <gmock/gmock.h>
@@ -23,6 +24,10 @@ namespace facebook::fboss {
 TEST(CmdShowBgpVrfsTest, PrintsPeersUpdateGroupsAndRibVersionPerVrf) {
   auto model = CmdShowBgpVrfs::sampleModel();
   std::stringstream out;
+  // A stream takes the global locale, which utils::Table in an earlier test
+  // can set to the environment's (digit grouping, "52,817"). std::cout keeps
+  // the C locale it was built with.
+  out.imbue(std::locale::classic());
   CmdShowBgpVrfs().printOutput(model, out);
   const auto output = out.str();
 
