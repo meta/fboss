@@ -178,6 +178,47 @@ TEST_F(CmdShowLldpTestFixture, createModel) {
   EXPECT_EQ(entries[2].remotePort().value(), "Ethernet3/2/1");
 }
 
+TEST_F(CmdShowLldpTestFixture, extractExpectedPort) {
+  const std::vector<std::string> descriptions{
+      // Minipack: the second space-separated token.
+      "d-001: rsw001.p050 (F=rack:L=u-001:D=vll2.0001.0050.0001)",
+      // Wedge: the peer comes first, followed by ':' and its port.
+      "fsw001.p062.f01.vll3:eth4/1/1",
+      "ssw001.s001.f01.vll1:eth1/1/1",
+      "ctsw001.c081.f00.lol1:Ethernet5/4/1",
+      "rsw001.p001.f01.vll1:eth1/1/1",
+      "rusw001.u001.c081.lol1:eth1/1/1",
+      "rtsw001.u001.c081.lol1:eth1/1/1",
+      "resw001.r001.c081.lol1:eth1/1/1",
+      // Glacier: the local port comes first.
+      "et2-1-1.xsw001.x022.uco1:T=us:U=facebook",
+      "et5-20-1.bag351.nao3:T=us:U=facebook",
+      "et6-1-1.fa001-du001.ftw5:T=usIF:U=facebook",
+  };
+  const std::map<std::string, std::string> expected{
+      {"d-001: rsw001.p050 (F=rack:L=u-001:D=vll2.0001.0050.0001)",
+       "rsw001.p050"},
+      {"fsw001.p062.f01.vll3:eth4/1/1", "fsw001.p062.f01.vll3"},
+      {"ssw001.s001.f01.vll1:eth1/1/1", "ssw001.s001"},
+      {"ctsw001.c081.f00.lol1:Ethernet5/4/1", "ctsw001.c081"},
+      {"rsw001.p001.f01.vll1:eth1/1/1", "rsw001.p001"},
+      {"rusw001.u001.c081.lol1:eth1/1/1", "rusw001.u001"},
+      {"rtsw001.u001.c081.lol1:eth1/1/1", "rtsw001.u001"},
+      {"resw001.r001.c081.lol1:eth1/1/1", "resw001.r001"},
+      {"et2-1-1.xsw001.x022.uco1:T=us:U=facebook", "xsw001.x022"},
+      {"et5-20-1.bag351.nao3:T=us:U=facebook", "bag351.nao3"},
+      {"et6-1-1.fa001-du001.ftw5:T=usIF:U=facebook", ""},
+  };
+
+  auto cmd = CmdShowLldp();
+  std::map<std::string, std::string> actual;
+  for (const auto& description : descriptions) {
+    actual[description] = cmd.extractExpectedPort(description);
+  }
+
+  EXPECT_EQ(actual, expected);
+}
+
 TEST_F(CmdShowLldpTestFixture, printOutput) {
   auto cmd = CmdShowLldp();
   auto model = cmd.createModel(lldpEntries, portEntries, queriedIfs);

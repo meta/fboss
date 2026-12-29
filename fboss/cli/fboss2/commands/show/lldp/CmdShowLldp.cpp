@@ -176,12 +176,13 @@ std::string CmdShowLldp::extractExpectedPort(
 
   // If we don't get results from the split then split on "." which is a
   // different format
+  results.clear();
   folly::split('.', portDescription, results);
   // Depending on which tier the peer is, we need to grab the specific
   // fields to make a useable hostname
   const RE2 ssw_regex(".*ssw.*");
   if (RE2::FullMatch(portDescription, ssw_regex)) {
-    return results[1] + "." + results[2];
+    return results[0] + "." + results[1];
   }
   const RE2 fsw_regex("^fsw.*");
   if (RE2::FullMatch(portDescription, fsw_regex)) {
@@ -212,7 +213,7 @@ std::string CmdShowLldp::extractExpectedPort(
   }
   const RE2 xsw_regex(".*xsw.*");
   if (RE2::FullMatch(portDescription, xsw_regex)) {
-    return results[2] + "." + results[3];
+    return results[1] + "." + results[2];
   }
   const RE2 bag_regex(".*\\.bag([^:]+)");
   if (RE2::PartialMatch(portDescription, bag_regex)) {
