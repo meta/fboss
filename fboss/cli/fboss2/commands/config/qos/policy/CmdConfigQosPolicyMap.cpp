@@ -14,6 +14,7 @@
 #include "fboss/cli/fboss2/CmdHandler.cpp"
 
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 #include <folly/Conv.h>
 #include <folly/lang/Assume.h>
 #include <algorithm>
@@ -124,18 +125,65 @@ QosMapType validateAndGetMapType(const std::string& typeToken, int16_t value) {
   folly::assume_unreachable();
 }
 
+// Removes every copy of `codepoint` from the ingress list of each entry whose
+// traffic class is not `trafficClass`, because a codepoint classifies to
+// exactly one traffic class. An entry this leaves with no ingress codepoints
+// and no egress rewrite carries no information, so it is dropped; other
+// entries are kept as they are. Returns the traffic classes the codepoint was
+// removed from.
+template <typename MapEntry, typename GetIngressList, typename GetEgressValue>
+std::vector<int16_t> removeFromOtherTrafficClasses(
+    std::vector<MapEntry>& mapsRef,
+    int16_t trafficClass,
+    int8_t codepoint,
+    GetIngressList getIngressList,
+    GetEgressValue getEgressValue) {
+  std::vector<int16_t> removedFrom;
+  std::vector<MapEntry> kept;
+  kept.reserve(mapsRef.size());
+  for (auto& m : mapsRef) {
+    const int16_t entryClass = *m.internalTrafficClass();
+    if (entryClass != trafficClass &&
+        std::erase(getIngressList(m), codepoint)) {
+      if (std::find(removedFrom.begin(), removedFrom.end(), entryClass) ==
+          removedFrom.end()) {
+        removedFrom.push_back(entryClass);
+      }
+      if (getIngressList(m).empty() && !getEgressValue(m).has_value()) {
+        continue;
+      }
+    }
+    kept.push_back(std::move(m));
+  }
+  mapsRef = std::move(kept);
+  return removedFrom;
+}
+
 // Helper to update a QoS map entry (DSCP/EXP/DOT1P).
 // - mapsRef: reference to the list of map entries
 // - config: the QosMapConfig containing trafficClass, value, and direction
 // - getIngressList: lambda to get the ingress list from an entry
+// - getEgressValue: lambda to get the egress value of an entry
 // - setEgressValue: lambda to set the egress value on an entry
-template <typename MapEntry, typename GetIngressList, typename SetEgressValue>
-void updateQosMapEntry(
+// Returns the traffic classes an ingress codepoint was moved from.
+template <
+    typename MapEntry,
+    typename GetIngressList,
+    typename GetEgressValue,
+    typename SetEgressValue>
+std::vector<int16_t> updateQosMapEntry(
     std::vector<MapEntry>& mapsRef,
     const QosMapConfig& config,
     GetIngressList getIngressList,
+    GetEgressValue getEgressValue,
     SetEgressValue setEgressValue) {
   int16_t trafficClass = config.getTrafficClass();
+  auto byteVal = static_cast<int8_t>(config.getValue());
+  std::vector<int16_t> movedFrom;
+  if (config.getDirection() == QosMapDirection::INGRESS) {
+    movedFrom = removeFromOtherTrafficClasses(
+        mapsRef, trafficClass, byteVal, getIngressList, getEgressValue);
+  }
   // Find or create entry with matching internalTrafficClass
   MapEntry* entry = nullptr;
   for (auto& m : mapsRef) {
@@ -152,14 +200,24 @@ void updateQosMapEntry(
   }
   if (config.getDirection() == QosMapDirection::INGRESS) {
     auto& fromList = getIngressList(*entry);
-    auto byteVal = static_cast<int8_t>(config.getValue());
     if (std::find(fromList.begin(), fromList.end(), byteVal) ==
         fromList.end()) {
       fromList.push_back(byteVal);
     }
   } else {
-    setEgressValue(*entry, static_cast<int8_t>(config.getValue()));
+    setEgressValue(*entry, byteVal);
   }
+  return movedFrom;
+}
+
+std::string movedFromSuffix(const std::vector<int16_t>& movedFrom) {
+  if (movedFrom.empty()) {
+    return "";
+  }
+  return fmt::format(
+      " (moved from traffic class{} {})",
+      movedFrom.size() > 1 ? "es" : "",
+      fmt::join(movedFrom, ", "));
 }
 
 } // namespace
@@ -238,7 +296,7 @@ bool QosMapConfig::isListMapType() const {
 
 void QosMapConfig::parseListMapType(const std::vector<std::string>& v) {
   // Syntax for DSCP/EXP/DOT1P maps:
-  // Ingress (X -> TC, additive):
+  // Ingress (X -> TC; X moves out of any other traffic class):
   //   dscp <value> traffic-class <tc>
   //   mpls-exp <value> traffic-class <tc>
   //   dot1p <value> traffic-class <tc>
@@ -356,25 +414,28 @@ CmdConfigQosPolicyMapTraits::RetType CmdConfigQosPolicyMap::queryClient(
   // Set the appropriate map entry based on map type
   if (config.isListMapType()) {
     // Handle DSCP/EXP/DOT1P maps
+    std::vector<int16_t> movedFrom;
     switch (config.getMapType()) {
       case QosMapType::DSCP:
-        updateQosMapEntry(
+        movedFrom = updateQosMapEntry(
             *qosMap.dscpMaps(),
             config,
             [](cfg::DscpQosMap& e) -> auto& {
               return *e.fromDscpToTrafficClass();
             },
+            [](const cfg::DscpQosMap& e) { return e.fromTrafficClassToDscp(); },
             [](cfg::DscpQosMap& e, int8_t v) {
               e.fromTrafficClassToDscp() = v;
             });
         break;
       case QosMapType::MPLS_EXP:
-        updateQosMapEntry(
+        movedFrom = updateQosMapEntry(
             *qosMap.expMaps(),
             config,
             [](cfg::ExpQosMap& e) -> auto& {
               return *e.fromExpToTrafficClass();
             },
+            [](const cfg::ExpQosMap& e) { return e.fromTrafficClassToExp(); },
             [](cfg::ExpQosMap& e, int8_t v) { e.fromTrafficClassToExp() = v; });
         break;
       case QosMapType::DOT1P:
@@ -382,12 +443,13 @@ CmdConfigQosPolicyMapTraits::RetType CmdConfigQosPolicyMap::queryClient(
         if (!qosMap.pcpMaps().has_value()) {
           qosMap.pcpMaps() = std::vector<cfg::PcpQosMap>();
         }
-        updateQosMapEntry(
+        movedFrom = updateQosMapEntry(
             *qosMap.pcpMaps(),
             config,
             [](cfg::PcpQosMap& e) -> auto& {
               return *e.fromPcpToTrafficClass();
             },
+            [](const cfg::PcpQosMap& e) { return e.fromTrafficClassToPcp(); },
             [](cfg::PcpQosMap& e, int8_t v) { e.fromTrafficClassToPcp() = v; });
         break;
       default:
@@ -397,11 +459,12 @@ CmdConfigQosPolicyMapTraits::RetType CmdConfigQosPolicyMap::queryClient(
     session.saveConfig();
 
     return fmt::format(
-        "Successfully set QoS policy '{}' {} [tc={}] = {}",
+        "Successfully set QoS policy '{}' {} [tc={}] = {}{}",
         name,
         getMapTypeString(config.getMapType(), config.getDirection()),
         config.getTrafficClass(),
-        config.getValue());
+        config.getValue(),
+        movedFromSuffix(movedFrom));
   } else {
     // Handle simple map types
     int16_t key = config.getKey();

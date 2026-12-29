@@ -257,6 +257,90 @@ TEST_F(CmdConfigQosPolicyMapTestFixture, dscpIngressCreatesTrafficClassEntry) {
   EXPECT_EQ(*qosMapOf("existing").dscpMaps(), expected);
 }
 
+TEST_F(CmdConfigQosPolicyMapTestFixture, dscpIngressMovesCodepoint) {
+  EXPECT_EQ(
+      run("existing", {"dscp", "1", "traffic-class", "3"}),
+      "Successfully set QoS policy 'existing' "
+      "dscpMaps.fromDscpToTrafficClass [tc=3] = 1 "
+      "(moved from traffic class 0)");
+
+  const std::vector<cfg::DscpQosMap> expected{
+      dscpEntry(0, {0}), dscpEntry(3, {1})};
+  EXPECT_EQ(*qosMapOf("existing").dscpMaps(), expected);
+}
+
+TEST_F(CmdConfigQosPolicyMapTestFixture, dscpIngressDropsEmptiedTrafficClass) {
+  run("existing", {"dscp", "46", "traffic-class", "5"});
+  run("existing", {"dscp", "46", "traffic-class", "6"});
+
+  const std::vector<cfg::DscpQosMap> expected{
+      dscpEntry(0, {0, 1}), dscpEntry(6, {46})};
+  EXPECT_EQ(*qosMapOf("existing").dscpMaps(), expected);
+}
+
+TEST_F(CmdConfigQosPolicyMapTestFixture, dscpIngressKeepsClassWithRewrite) {
+  run("existing", {"dscp", "46", "traffic-class", "5"});
+  run("existing", {"traffic-class", "5", "dscp", "46"});
+  run("existing", {"dscp", "46", "traffic-class", "6"});
+
+  const std::vector<cfg::DscpQosMap> expected{
+      dscpEntry(0, {0, 1}), dscpEntry(5, {}, 46), dscpEntry(6, {46})};
+  EXPECT_EQ(*qosMapOf("existing").dscpMaps(), expected);
+}
+
+TEST_F(CmdConfigQosPolicyMapTestFixture, dscpIngressCleansDuplicateEntries) {
+  // The agent accepts duplicates, so a hand-written config can list a
+  // codepoint twice and carry two entries for one traffic class.
+  auto& dscpMaps = *ConfigSession::getInstance()
+                        .getAgentConfig()
+                        .sw()
+                        ->qosPolicies()
+                        ->front()
+                        .qosMap()
+                        ->dscpMaps();
+  dscpMaps = {dscpEntry(1, {10, 10}), dscpEntry(1, {20})};
+
+  EXPECT_EQ(
+      run("existing", {"dscp", "10", "traffic-class", "3"}),
+      "Successfully set QoS policy 'existing' "
+      "dscpMaps.fromDscpToTrafficClass [tc=3] = 10 "
+      "(moved from traffic class 1)");
+
+  const std::vector<cfg::DscpQosMap> expected{
+      dscpEntry(1, {20}), dscpEntry(3, {10})};
+  EXPECT_EQ(*qosMapOf("existing").dscpMaps(), expected);
+}
+
+TEST_F(CmdConfigQosPolicyMapTestFixture, mplsExpIngressMovesCodepoint) {
+  run("existing", {"mpls-exp", "5", "traffic-class", "2"});
+  EXPECT_EQ(
+      run("existing", {"mpls-exp", "5", "traffic-class", "4"}),
+      "Successfully set QoS policy 'existing' "
+      "expMaps.fromExpToTrafficClass [tc=4] = 5 "
+      "(moved from traffic class 2)");
+
+  cfg::ExpQosMap entry;
+  entry.internalTrafficClass() = 4;
+  entry.fromExpToTrafficClass() = {5};
+  const std::vector<cfg::ExpQosMap> expected{entry};
+  EXPECT_EQ(*qosMapOf("existing").expMaps(), expected);
+}
+
+TEST_F(CmdConfigQosPolicyMapTestFixture, dot1pIngressMovesCodepoint) {
+  run("no-map", {"dot1p", "6", "traffic-class", "3"});
+  EXPECT_EQ(
+      run("no-map", {"dot1p", "6", "traffic-class", "1"}),
+      "Successfully set QoS policy 'no-map' "
+      "pcpMaps.fromPcpToTrafficClass [tc=1] = 6 "
+      "(moved from traffic class 3)");
+
+  cfg::PcpQosMap entry;
+  entry.internalTrafficClass() = 1;
+  entry.fromPcpToTrafficClass() = {6};
+  const std::vector<cfg::PcpQosMap> expected{entry};
+  EXPECT_EQ(*qosMapOf("no-map").pcpMaps(), expected);
+}
+
 TEST_F(CmdConfigQosPolicyMapTestFixture, dscpEgressSetsRewriteValue) {
   EXPECT_EQ(
       run("existing", {"traffic-class", "0", "dscp", "10"}),
