@@ -25,8 +25,8 @@ class DataCorralServiceThriftHandler : public DataCorralServiceThriftSvIf {
       : eepromPath_(std::move(eepromPath)) {}
 
 #if FOLLY_HAS_COROUTINES
-  folly::coro::Task<std::unique_ptr<DataCorralFruidReadResponse>> co_getFruid(
-      bool force) override {
+  folly::coro::movable_task<std::unique_ptr<DataCorralFruidReadResponse>>
+  co_getFruid(bool force) override {
     auto response = std::make_unique<DataCorralFruidReadResponse>();
     getFruid(*response, force);
     co_return response;

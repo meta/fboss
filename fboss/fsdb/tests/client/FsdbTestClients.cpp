@@ -29,12 +29,12 @@ TestFsdbStreamClient::~TestFsdbStreamClient() {
   cancel();
 }
 
-folly::coro::Task<TestFsdbStreamClient::StreamT>
+folly::coro::movable_task<TestFsdbStreamClient::StreamT>
 TestFsdbStreamClient::setupStream() {
   co_return StreamT();
 }
 
-folly::coro::Task<void> TestFsdbStreamClient::serveStream(
+folly::coro::movable_task<void> TestFsdbStreamClient::serveStream(
     StreamT&& /* stream */) {
   /*
    * Dummy generator for testing. Derived classes will

@@ -176,7 +176,7 @@ class ReconnectingThriftClient {
   }
 
 #if FOLLY_HAS_COROUTINES
-  virtual folly::coro::Task<void> serviceLoopWrapper() = 0;
+  virtual folly::coro::movable_task<void> serviceLoopWrapper() = 0;
 #endif
 
 #if FOLLY_HAS_COROUTINES

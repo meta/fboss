@@ -57,12 +57,12 @@ class FaultInjectingStreamClient : public FsdbStreamClient {
   }
 
  private:
-  folly::coro::Task<StreamT> setupStream() override {
+  folly::coro::movable_task<StreamT> setupStream() override {
     co_await client_->co_getOperSubscriberInfos({});
     co_return StreamT();
   }
 
-  folly::coro::Task<void> serveStream(StreamT&& /* stream */) override {
+  folly::coro::movable_task<void> serveStream(StreamT&& /* stream */) override {
     while (!isCancelled()) {
       std::optional<TTransportException> ex;
       streamError_.wlock()->swap(ex);

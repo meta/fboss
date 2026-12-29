@@ -834,7 +834,7 @@ phy::PortPrbsState QsfpServiceHandler::getXphyPortPrbs(
 
 #if FOLLY_HAS_COROUTINES
 
-folly::coro::Task<bool> QsfpServiceHandler::co_sakInstallRx(
+folly::coro::movable_task<bool> QsfpServiceHandler::co_sakInstallRx(
     std::unique_ptr<mka::MKASak> sak,
     std::unique_ptr<mka::MKASci> sciToAdd) {
   auto log = LOG_THRIFT_CALL(INFO);
@@ -854,7 +854,7 @@ folly::coro::Task<bool> QsfpServiceHandler::co_sakInstallRx(
   co_return ret;
 }
 
-folly::coro::Task<bool> QsfpServiceHandler::co_sakInstallTx(
+folly::coro::movable_task<bool> QsfpServiceHandler::co_sakInstallTx(
     std::unique_ptr<mka::MKASak> sak) {
   auto log = LOG_THRIFT_CALL(INFO);
   validateHandler();
@@ -868,7 +868,7 @@ folly::coro::Task<bool> QsfpServiceHandler::co_sakInstallTx(
   co_return ret;
 }
 
-folly::coro::Task<bool> QsfpServiceHandler::co_sakDeleteRx(
+folly::coro::movable_task<bool> QsfpServiceHandler::co_sakDeleteRx(
     std::unique_ptr<mka::MKASak> sak,
     std::unique_ptr<mka::MKASci> sciToRemove) {
   auto log = LOG_THRIFT_CALL(INFO);
@@ -905,7 +905,7 @@ folly::coro::Task<bool> QsfpServiceHandler::co_sakDeleteRx(
   co_return ret;
 }
 
-folly::coro::Task<bool> QsfpServiceHandler::co_sakDelete(
+folly::coro::movable_task<bool> QsfpServiceHandler::co_sakDelete(
     std::unique_ptr<mka::MKASak> sak) {
   auto log = LOG_THRIFT_CALL(INFO);
   validateHandler();
@@ -922,7 +922,7 @@ folly::coro::Task<bool> QsfpServiceHandler::co_sakDelete(
   co_return ret;
 }
 
-folly::coro::Task<std::unique_ptr<mka::MKASakHealthResponse>>
+folly::coro::movable_task<std::unique_ptr<mka::MKASakHealthResponse>>
 QsfpServiceHandler::co_sakHealthCheck(std::unique_ptr<mka::MKASak> sak) {
   auto log = LOG_THRIFT_CALL(INFO);
   validateHandler();
@@ -932,7 +932,7 @@ QsfpServiceHandler::co_sakHealthCheck(std::unique_ptr<mka::MKASak> sak) {
       macsecHandler_->sakHealthCheck(*sak));
 }
 
-folly::coro::Task<std::unique_ptr<mka::MacsecPortPhyMap>>
+folly::coro::movable_task<std::unique_ptr<mka::MacsecPortPhyMap>>
 QsfpServiceHandler::co_macsecGetPhyPortInfo(
     std::unique_ptr<std::vector<std::string>> portNames) {
   auto log = LOG_THRIFT_CALL(INFO);
@@ -941,14 +941,15 @@ QsfpServiceHandler::co_macsecGetPhyPortInfo(
       macsecHandler_->macsecGetPhyPortInfo(*portNames));
 }
 
-folly::coro::Task<PortOperState> QsfpServiceHandler::co_macsecGetPhyLinkInfo(
+folly::coro::movable_task<PortOperState>
+QsfpServiceHandler::co_macsecGetPhyLinkInfo(
     std::unique_ptr<std::string> portNameStr) {
   auto log = LOG_THRIFT_CALL(INFO);
   validateHandler();
   co_return macsecHandler_->macsecGetPhyLinkInfo(*portNameStr);
 }
 
-folly::coro::Task<std::unique_ptr<phy::PhyInfo>>
+folly::coro::movable_task<std::unique_ptr<phy::PhyInfo>>
 QsfpServiceHandler::co_getPhyInfo(std::unique_ptr<std::string> portNameStr) {
   auto log = LOG_THRIFT_CALL(INFO);
   validateHandler();
@@ -956,14 +957,14 @@ QsfpServiceHandler::co_getPhyInfo(std::unique_ptr<std::string> portNameStr) {
       macsecHandler_->getPhyInfo(*portNameStr));
 }
 
-folly::coro::Task<bool> QsfpServiceHandler::co_deleteAllSc(
+folly::coro::movable_task<bool> QsfpServiceHandler::co_deleteAllSc(
     std::unique_ptr<std::string> portNameStr) {
   auto log = LOG_THRIFT_CALL(INFO, portNameStr);
   validateHandler();
   co_return macsecHandler_->deleteAllSc(*portNameStr);
 }
 
-folly::coro::Task<bool> QsfpServiceHandler::co_setupMacsecState(
+folly::coro::movable_task<bool> QsfpServiceHandler::co_setupMacsecState(
     std::unique_ptr<std::vector<std::string>> portList,
     bool macsecDesired,
     bool dropUnencrypted) {
@@ -973,7 +974,7 @@ folly::coro::Task<bool> QsfpServiceHandler::co_setupMacsecState(
       *portList, macsecDesired, dropUnencrypted);
 }
 
-folly::coro::Task<std::unique_ptr<std::map<std::string, MacsecStats>>>
+folly::coro::movable_task<std::unique_ptr<std::map<std::string, MacsecStats>>>
 QsfpServiceHandler::co_getAllMacsecPortStats(bool readFromHw) {
   auto log = LOG_THRIFT_CALL(INFO);
   validateHandler();
@@ -981,7 +982,7 @@ QsfpServiceHandler::co_getAllMacsecPortStats(bool readFromHw) {
       macsecHandler_->getAllMacsecPortStats(readFromHw));
 }
 
-folly::coro::Task<std::unique_ptr<std::map<std::string, MacsecStats>>>
+folly::coro::movable_task<std::unique_ptr<std::map<std::string, MacsecStats>>>
 QsfpServiceHandler::co_getMacsecPortStats(
     std::unique_ptr<std::vector<std::string>> portNames,
     bool readFromHw) {

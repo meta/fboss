@@ -614,7 +614,7 @@ ServiceHandler::makeSinkConsumer(
        isStats,
        streamState =
            std::move(streamState)](folly::coro::AsyncGenerator<PubUnit&&> gen)
-          -> folly::coro::Task<OperPubFinalResponse> {
+          -> folly::coro::movable_task<OperPubFinalResponse> {
         OperPubFinalResponse finalResponse;
         try {
           while (auto chunk = co_await gen.next()) {
@@ -778,7 +778,7 @@ ServiceHandler::makeSinkConsumer(
   return consumer;
 }
 
-folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
     OperPubInitResponse,
     OperState,
     OperPubFinalResponse>>
@@ -792,7 +792,7 @@ ServiceHandler::co_publishOperStatePath(
           std::move(*request->path()->raw()), *request->publisherId(), false)};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
     OperPubInitResponse,
     OperState,
     OperPubFinalResponse>>
@@ -806,7 +806,7 @@ ServiceHandler::co_publishOperStatsPath(
           std::move(*request->path()->raw()), *request->publisherId(), true)};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
     OperPubInitResponse,
     OperDelta,
     OperPubFinalResponse>>
@@ -820,7 +820,7 @@ ServiceHandler::co_publishOperStateDelta(
           std::move(*request->path()->raw()), *request->publisherId(), false)};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
     OperPubInitResponse,
     OperDelta,
     OperPubFinalResponse>>
@@ -834,7 +834,7 @@ ServiceHandler::co_publishOperStatsDelta(
           std::move(*request->path()->raw()), *request->publisherId(), true)};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
     OperPubInitResponse,
     PublisherMessage,
     OperPubFinalResponse>>
@@ -849,7 +849,7 @@ ServiceHandler::co_publishState(std::unique_ptr<PubRequest> request) {
           false)};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
     OperPubInitResponse,
     PublisherMessage,
     OperPubFinalResponse>>
@@ -1624,7 +1624,7 @@ ServiceHandler::makePatchStreamGenerator(
   }
 }
 
-folly::coro::Task<
+folly::coro::movable_task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperState>>
 ServiceHandler::co_subscribeOperStatePath(
     std::unique_ptr<OperSubRequest> request) {
@@ -1668,7 +1668,7 @@ ServiceHandler::co_subscribeOperStatePath(
           })};
 }
 
-folly::coro::Task<
+folly::coro::movable_task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperState>>
 ServiceHandler::co_subscribeOperStatsPath(
     std::unique_ptr<OperSubRequest> request) {
@@ -1756,7 +1756,7 @@ ServiceHandler::makeExtendedDeltaStreamGenerator(
   return streamReader;
 }
 
-folly::coro::Task<
+folly::coro::movable_task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperDelta>>
 ServiceHandler::co_subscribeOperStateDelta(
     std::unique_ptr<OperSubRequest> request) {
@@ -1804,7 +1804,7 @@ ServiceHandler::co_subscribeOperStateDelta(
           })};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     OperSubPathUnit>>
 ServiceHandler::co_subscribeOperStatePathExtended(
@@ -1855,7 +1855,7 @@ ServiceHandler::co_subscribeOperStatePathExtended(
           })};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     OperSubDeltaUnit>>
 ServiceHandler::co_subscribeOperStateDeltaExtended(
@@ -1911,7 +1911,7 @@ ServiceHandler::co_subscribeOperStateDeltaExtended(
           })};
 }
 
-folly::coro::Task<
+folly::coro::movable_task<
     apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperDelta>>
 ServiceHandler::co_subscribeOperStatsDelta(
     std::unique_ptr<OperSubRequest> request) {
@@ -1959,7 +1959,7 @@ ServiceHandler::co_subscribeOperStatsDelta(
           })};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     OperSubPathUnit>>
 ServiceHandler::co_subscribeOperStatsPathExtended(
@@ -2010,7 +2010,7 @@ ServiceHandler::co_subscribeOperStatsPathExtended(
           })};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     OperSubDeltaUnit>>
 ServiceHandler::co_subscribeOperStatsDeltaExtended(
@@ -2066,7 +2066,7 @@ ServiceHandler::co_subscribeOperStatsDeltaExtended(
           })};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeState(std::unique_ptr<SubRequest> request) {
@@ -2112,7 +2112,7 @@ ServiceHandler::co_subscribeState(std::unique_ptr<SubRequest> request) {
       serveStreamReader(std::move(streamReader), std::move(cleanupSubscriber))};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeStats(std::unique_ptr<SubRequest> request) {
@@ -2158,7 +2158,7 @@ ServiceHandler::co_subscribeStats(std::unique_ptr<SubRequest> request) {
       serveStreamReader(std::move(streamReader), std::move(cleanupSubscriber))};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeStateExtended(std::unique_ptr<SubRequest> request) {
@@ -2207,7 +2207,7 @@ ServiceHandler::co_subscribeStateExtended(std::unique_ptr<SubRequest> request) {
       serveStreamReader(std::move(streamReader), std::move(cleanupSubscriber))};
 }
 
-folly::coro::Task<apache::thrift::ResponseAndServerStream<
+folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
     OperSubInitResponse,
     SubscriberMessage>>
 ServiceHandler::co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) {
@@ -2255,7 +2255,7 @@ ServiceHandler::co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) {
       serveStreamReader(std::move(streamReader), std::move(cleanupSubscriber))};
 }
 
-folly::coro::Task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
+folly::coro::movable_task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
 ServiceHandler::addPatchSubscriptionPathsImpl(
     std::unique_ptr<AddPatchSubscriptionPathsRequest> request,
     bool isStats) {
@@ -2346,22 +2346,22 @@ ServiceHandler::addPatchSubscriptionPathsImpl(
   co_return std::make_unique<AddPatchSubscriptionPathsResponse>();
 }
 
-folly::coro::Task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
+folly::coro::movable_task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
 ServiceHandler::co_addStatePatchSubscriptionPaths(
     std::unique_ptr<AddPatchSubscriptionPathsRequest> request) {
   auto log = LOG_THRIFT_CALL(INFO);
   co_return co_await addPatchSubscriptionPathsImpl(std::move(request), false);
 }
 
-folly::coro::Task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
+folly::coro::movable_task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
 ServiceHandler::co_addStatsPatchSubscriptionPaths(
     std::unique_ptr<AddPatchSubscriptionPathsRequest> request) {
   auto log = LOG_THRIFT_CALL(INFO);
   co_return co_await addPatchSubscriptionPathsImpl(std::move(request), true);
 }
 
-folly::coro::Task<std::unique_ptr<OperState>> ServiceHandler::co_getOperState(
-    std::unique_ptr<OperGetRequest> request) {
+folly::coro::movable_task<std::unique_ptr<OperState>>
+ServiceHandler::co_getOperState(std::unique_ptr<OperGetRequest> request) {
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
   PathValidator::validateStatePath(*request->path()->raw());
   auto encoded = operStorage_->get_encoded(
@@ -2373,8 +2373,8 @@ folly::coro::Task<std::unique_ptr<OperState>> ServiceHandler::co_getOperState(
   co_return std::move(ret);
 }
 
-folly::coro::Task<std::unique_ptr<OperState>> ServiceHandler::co_getOperStats(
-    std::unique_ptr<OperGetRequest> request) {
+folly::coro::movable_task<std::unique_ptr<OperState>>
+ServiceHandler::co_getOperStats(std::unique_ptr<OperGetRequest> request) {
   auto log = LOG_THRIFT_CALL(INFO, getRequestDetails(*request));
   PathValidator::validateStatsPath(*request->path()->raw());
   auto ret =
@@ -2387,7 +2387,7 @@ folly::coro::Task<std::unique_ptr<OperState>> ServiceHandler::co_getOperStats(
   co_return std::move(ret);
 }
 
-folly::coro::Task<std::unique_ptr<std::vector<TaggedOperState>>>
+folly::coro::movable_task<std::unique_ptr<std::vector<TaggedOperState>>>
 ServiceHandler::co_getOperStateExtended(
     std::unique_ptr<OperGetRequestExtended> request) {
   auto log = LOG_THRIFT_CALL(INFO);
@@ -2407,7 +2407,7 @@ ServiceHandler::co_getOperStateExtended(
   co_return std::move(ret);
 }
 
-folly::coro::Task<std::unique_ptr<std::vector<TaggedOperState>>>
+folly::coro::movable_task<std::unique_ptr<std::vector<TaggedOperState>>>
 ServiceHandler::co_getOperStatsExtended(
     std::unique_ptr<OperGetRequestExtended> request) {
   auto log = LOG_THRIFT_CALL(INFO);
@@ -2449,7 +2449,7 @@ void populatePublisherStreamState(
 
 } // namespace
 
-folly::coro::Task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
+folly::coro::movable_task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
 ServiceHandler::co_getAllOperPublisherInfos() {
   auto publishers = std::make_unique<PublisherIdToOperPublisherInfo>();
   activePublishers_.withRLock([&](const auto& activePublishers) {
@@ -2465,7 +2465,7 @@ ServiceHandler::co_getAllOperPublisherInfos() {
   co_return publishers;
 }
 
-folly::coro::Task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
+folly::coro::movable_task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
 ServiceHandler::co_getOperPublisherInfos(
     std::unique_ptr<PublisherIds> publisherIds) {
   auto log = LOG_THRIFT_CALL(INFO);
@@ -2547,7 +2547,7 @@ void mergeOperSubscriberInfo(
   }
 }
 
-folly::coro::Task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
+folly::coro::movable_task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
 ServiceHandler::co_getAllOperSubscriberInfos() {
   auto log = LOG_THRIFT_CALL(INFO);
   auto subscriptions = std::make_unique<SubscriberIdToOperSubscriberInfos>();
@@ -2564,7 +2564,7 @@ ServiceHandler::co_getAllOperSubscriberInfos() {
   co_return subscriptions;
 }
 
-folly::coro::Task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
+folly::coro::movable_task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
 ServiceHandler::co_getOperSubscriberInfos(
     std::unique_ptr<SubscriberIds> subscriberIds) {
   auto log = LOG_THRIFT_CALL(INFO);
@@ -2586,7 +2586,7 @@ ServiceHandler::co_getOperSubscriberInfos(
   co_return subscriptions;
 }
 
-folly::coro::Task<std::unique_ptr<std::vector<OperSubscriptionEndInfo>>>
+folly::coro::movable_task<std::unique_ptr<std::vector<OperSubscriptionEndInfo>>>
 ServiceHandler::co_getSubscriptionHistory() {
   auto log = LOG_THRIFT_CALL(INFO);
   auto ends = subscriptionHistory_.withRLock([](const auto& recentEnds) {

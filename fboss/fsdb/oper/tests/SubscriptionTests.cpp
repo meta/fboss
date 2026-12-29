@@ -17,7 +17,7 @@ constexpr int32_t kSubscriptionServeQueueSize = 100;
 
 namespace {
 template <typename Gen>
-folly::coro::Task<typename Gen::value_type> consumeOne(Gen& generator) {
+folly::coro::movable_task<typename Gen::value_type> consumeOne(Gen& generator) {
   auto item = co_await generator.next();
   auto&& value = *item;
   co_return std::move(value);

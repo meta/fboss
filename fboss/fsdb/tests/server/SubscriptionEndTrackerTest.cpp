@@ -41,7 +41,7 @@ struct Drained {
   folly::exception_wrapper error;
 };
 
-folly::coro::Task<Drained> drain(Gen gen) {
+folly::coro::movable_task<Drained> drain(Gen gen) {
   Drained drained;
   while (true) {
     auto item = co_await folly::coro::co_awaitTry(gen.next());

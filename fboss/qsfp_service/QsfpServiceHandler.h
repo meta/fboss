@@ -379,45 +379,45 @@ class QsfpServiceHandler
   phy::PortPrbsState getXphyPortPrbs(const PortID& portId, phy::Side side);
 
 #if FOLLY_HAS_COROUTINES
-  folly::coro::Task<bool> co_sakInstallRx(
+  folly::coro::movable_task<bool> co_sakInstallRx(
       std::unique_ptr<mka::MKASak> sak,
       std::unique_ptr<mka::MKASci> sciToAdd) override;
 
-  folly::coro::Task<bool> co_sakInstallTx(
+  folly::coro::movable_task<bool> co_sakInstallTx(
       std::unique_ptr<mka::MKASak> sak) override;
 
-  folly::coro::Task<bool> co_sakDeleteRx(
+  folly::coro::movable_task<bool> co_sakDeleteRx(
       std::unique_ptr<mka::MKASak> sak,
       std::unique_ptr<mka::MKASci> sciToRemove) override;
 
-  folly::coro::Task<bool> co_sakDelete(
+  folly::coro::movable_task<bool> co_sakDelete(
       std::unique_ptr<mka::MKASak> sak) override;
 
-  folly::coro::Task<std::unique_ptr<mka::MKASakHealthResponse>>
+  folly::coro::movable_task<std::unique_ptr<mka::MKASakHealthResponse>>
   co_sakHealthCheck(std::unique_ptr<mka::MKASak> sak) override;
 
-  folly::coro::Task<std::unique_ptr<mka::MacsecPortPhyMap>>
+  folly::coro::movable_task<std::unique_ptr<mka::MacsecPortPhyMap>>
   co_macsecGetPhyPortInfo(
       std::unique_ptr<std::vector<std::string>> portNames) override;
 
-  folly::coro::Task<PortOperState> co_macsecGetPhyLinkInfo(
+  folly::coro::movable_task<PortOperState> co_macsecGetPhyLinkInfo(
       std::unique_ptr<std::string> portName) override;
 
-  folly::coro::Task<std::unique_ptr<phy::PhyInfo>> co_getPhyInfo(
+  folly::coro::movable_task<std::unique_ptr<phy::PhyInfo>> co_getPhyInfo(
       std::unique_ptr<std::string> portName) override;
 
-  folly::coro::Task<bool> co_deleteAllSc(
+  folly::coro::movable_task<bool> co_deleteAllSc(
       std::unique_ptr<std::string> portName) override;
 
-  folly::coro::Task<bool> co_setupMacsecState(
+  folly::coro::movable_task<bool> co_setupMacsecState(
       std::unique_ptr<std::vector<std::string>> portList,
       bool macsecDesired,
       bool dropUnencrypted) override;
 
-  folly::coro::Task<std::unique_ptr<std::map<std::string, MacsecStats>>>
+  folly::coro::movable_task<std::unique_ptr<std::map<std::string, MacsecStats>>>
   co_getAllMacsecPortStats(bool readFromHw) override;
 
-  folly::coro::Task<std::unique_ptr<std::map<std::string, MacsecStats>>>
+  folly::coro::movable_task<std::unique_ptr<std::map<std::string, MacsecStats>>>
   co_getMacsecPortStats(
       std::unique_ptr<std::vector<std::string>> portNames,
       bool readFromHw) override;

@@ -107,144 +107,145 @@ class ServiceHandler : public FsdbServiceSvIf,
 
   // Oper related
 
-  folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+  folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
       OperPubInitResponse,
       OperState,
       OperPubFinalResponse>>
   co_publishOperStatePath(std::unique_ptr<OperPubRequest> request) override;
 
-  folly::coro::Task<
+  folly::coro::movable_task<
       apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperState>>
       co_subscribeOperStatePath(
           std::unique_ptr<OperSubRequest> /*request*/) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+  folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
       OperPubInitResponse,
       OperDelta,
       OperPubFinalResponse>>
   co_publishOperStateDelta(std::unique_ptr<OperPubRequest> request) override;
 
-  folly::coro::Task<
+  folly::coro::movable_task<
       apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperDelta>>
       co_subscribeOperStateDelta(
           std::unique_ptr<OperSubRequest> /*request*/) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       OperSubPathUnit>>
       co_subscribeOperStatePathExtended(
           std::unique_ptr<OperSubRequestExtended> /*request*/) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       OperSubDeltaUnit>>
       co_subscribeOperStateDeltaExtended(
           std::unique_ptr<OperSubRequestExtended> /*request*/) override;
 
-  folly::coro::Task<std::unique_ptr<OperState>> co_getOperState(
+  folly::coro::movable_task<std::unique_ptr<OperState>> co_getOperState(
       std::unique_ptr<OperGetRequest> request) override;
-  folly::coro::Task<std::unique_ptr<OperState>> co_getOperStats(
+  folly::coro::movable_task<std::unique_ptr<OperState>> co_getOperStats(
       std::unique_ptr<OperGetRequest> request) override;
 
-  folly::coro::Task<std::unique_ptr<std::vector<TaggedOperState>>>
+  folly::coro::movable_task<std::unique_ptr<std::vector<TaggedOperState>>>
   co_getOperStateExtended(
       std::unique_ptr<OperGetRequestExtended> request) override;
-  folly::coro::Task<std::unique_ptr<std::vector<TaggedOperState>>>
+  folly::coro::movable_task<std::unique_ptr<std::vector<TaggedOperState>>>
   co_getOperStatsExtended(
       std::unique_ptr<OperGetRequestExtended> request) override;
 
   // Oper stats related
-  folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+  folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
       OperPubInitResponse,
       OperState,
       OperPubFinalResponse>>
   co_publishOperStatsPath(std::unique_ptr<OperPubRequest> request) override;
 
-  folly::coro::Task<
+  folly::coro::movable_task<
       apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperState>>
       co_subscribeOperStatsPath(
           std::unique_ptr<OperSubRequest> /*request*/) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+  folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
       OperPubInitResponse,
       OperDelta,
       OperPubFinalResponse>>
   co_publishOperStatsDelta(std::unique_ptr<OperPubRequest> request) override;
 
-  folly::coro::Task<
+  folly::coro::movable_task<
       apache::thrift::ResponseAndServerStream<OperSubInitResponse, OperDelta>>
       co_subscribeOperStatsDelta(
           std::unique_ptr<OperSubRequest> /*request*/) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       OperSubPathUnit>>
       co_subscribeOperStatsPathExtended(
           std::unique_ptr<OperSubRequestExtended> /*request*/) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       OperSubDeltaUnit>>
       co_subscribeOperStatsDeltaExtended(
           std::unique_ptr<OperSubRequestExtended> /*request*/) override;
 
   // Patch apis
-  folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+  folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
       OperPubInitResponse,
       PublisherMessage,
       OperPubFinalResponse>>
   co_publishState(std::unique_ptr<PubRequest> request) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndSinkConsumer<
+  folly::coro::movable_task<apache::thrift::ResponseAndSinkConsumer<
       OperPubInitResponse,
       PublisherMessage,
       OperPubFinalResponse>>
   co_publishStats(std::unique_ptr<PubRequest> request) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       SubscriberMessage>>
   co_subscribeState(std::unique_ptr<SubRequest> request) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       SubscriberMessage>>
   co_subscribeStats(std::unique_ptr<SubRequest> request) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       SubscriberMessage>>
   co_subscribeStateExtended(std::unique_ptr<SubRequest> request) override;
 
-  folly::coro::Task<apache::thrift::ResponseAndServerStream<
+  folly::coro::movable_task<apache::thrift::ResponseAndServerStream<
       OperSubInitResponse,
       SubscriberMessage>>
   co_subscribeStatsExtended(std::unique_ptr<SubRequest> request) override;
 
-  folly::coro::Task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
+  folly::coro::movable_task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
   co_addStatePatchSubscriptionPaths(
       std::unique_ptr<AddPatchSubscriptionPathsRequest> request) override;
 
-  folly::coro::Task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
+  folly::coro::movable_task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
   co_addStatsPatchSubscriptionPaths(
       std::unique_ptr<AddPatchSubscriptionPathsRequest> request) override;
 
   // Management Plane related ---------------------------------------
 
-  folly::coro::Task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
+  folly::coro::movable_task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
   co_getAllOperPublisherInfos() override;
 
-  folly::coro::Task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
+  folly::coro::movable_task<std::unique_ptr<PublisherIdToOperPublisherInfo>>
   co_getOperPublisherInfos(std::unique_ptr<PublisherIds> publisherIds) override;
 
-  folly::coro::Task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
+  folly::coro::movable_task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
   co_getAllOperSubscriberInfos() override;
 
-  folly::coro::Task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
+  folly::coro::movable_task<std::unique_ptr<SubscriberIdToOperSubscriberInfos>>
   co_getOperSubscriberInfos(
       std::unique_ptr<SubscriberIds> subscriberIds) override;
 
-  folly::coro::Task<std::unique_ptr<std::vector<OperSubscriptionEndInfo>>>
+  folly::coro::movable_task<
+      std::unique_ptr<std::vector<OperSubscriptionEndInfo>>>
   co_getSubscriptionHistory() override;
 
   // Expensive API to copy root thrift object. To be used only
@@ -292,7 +293,7 @@ class ServiceHandler : public FsdbServiceSvIf,
   void preStart(const folly::SocketAddress* /*address*/) override;
 
  private:
-  folly::coro::Task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
+  folly::coro::movable_task<std::unique_ptr<AddPatchSubscriptionPathsResponse>>
   addPatchSubscriptionPathsImpl(
       std::unique_ptr<AddPatchSubscriptionPathsRequest> request,
       bool isStats);

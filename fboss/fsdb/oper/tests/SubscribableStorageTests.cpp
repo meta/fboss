@@ -40,7 +40,7 @@ constexpr auto kTestStructMapOfStringToI32FieldId = folly::to_underlying(
 constexpr auto kSubscriber = "testSubscriber";
 
 template <typename value_type>
-folly::coro::Task<value_type> consumeOne(
+folly::coro::movable_task<value_type> consumeOne(
     SubscriptionStreamReader<value_type>& reader) {
   auto& generator = reader.generator_;
   auto item = co_await generator.next();
@@ -49,7 +49,7 @@ folly::coro::Task<value_type> consumeOne(
 }
 
 template <typename Gen>
-folly::coro::Task<typename Gen::value_type> consumeOne(Gen& generator) {
+folly::coro::movable_task<typename Gen::value_type> consumeOne(Gen& generator) {
   auto item = co_await generator.next();
   auto&& value = *item;
   co_return std::move(value);
@@ -83,7 +83,7 @@ std::vector<RecursiveStruct> makeRecursiveMember() {
 // generator, apply each to the target storage, and stop once the leaf at
 // minPath reaches the expected value.
 template <typename Gen, typename Storage>
-folly::coro::Task<void> applyPatchesUntilMin(
+folly::coro::movable_task<void> applyPatchesUntilMin(
     Gen& generator,
     Storage& tgtStorage,
     const std::vector<std::string>& minPath,
@@ -2311,7 +2311,8 @@ CO_TEST_P(SubscribableStorageTestsPathDelta, UnregisterSubscriber) {
   EXPECT_EQ(storage.set(root.mapOfStringToI32()["test1"], 1), std::nullopt);
 
   auto subId = SubscriptionIdentifier(SubscriberId(kSubscriber));
-  auto subscribeOneAndUnregister = [&](bool isPath) -> folly::coro::Task<void> {
+  auto subscribeOneAndUnregister =
+      [&](bool isPath) -> folly::coro::movable_task<void> {
     if (isPath) {
       auto generator = storage.subscribe_encoded_extended(
           std::move(subId), {path}, OperProtocol::SIMPLE_JSON);
@@ -2349,7 +2350,8 @@ CO_TEST_P(SubscribableStorageTestsPathDelta, UnregisterSubscriberMulti) {
   EXPECT_EQ(storage.set(root.mapOfStringToI32()["test1"], 1), std::nullopt);
 
   auto subId = SubscriptionIdentifier(SubscriberId(kSubscriber));
-  auto subscribeOneAndUnregister = [&](bool isPath) -> folly::coro::Task<void> {
+  auto subscribeOneAndUnregister =
+      [&](bool isPath) -> folly::coro::movable_task<void> {
     if (isPath) {
       auto generator = storage.subscribe_encoded_extended(
           std::move(subId), {path}, OperProtocol::SIMPLE_JSON);
@@ -2364,9 +2366,9 @@ CO_TEST_P(SubscribableStorageTestsPathDelta, UnregisterSubscriberMulti) {
     }
   };
 
-  auto subscribeManyAndUnregister = [&](bool isPath,
-                                        int count) -> folly::coro::Task<void> {
-    std::vector<folly::coro::Task<void>> tasks;
+  auto subscribeManyAndUnregister =
+      [&](bool isPath, int count) -> folly::coro::movable_task<void> {
+    std::vector<folly::coro::movable_task<void>> tasks;
     tasks.reserve(count);
     for (int i = 0; i < count; ++i) {
       tasks.emplace_back(subscribeOneAndUnregister(isPath));

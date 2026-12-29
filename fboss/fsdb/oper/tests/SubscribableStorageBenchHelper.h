@@ -61,8 +61,8 @@ auto makeConsumer(
     Gen& generator,
     int nExpectedValues,
     const std::optional<std::function<void()>>& onDataReceived) {
-  auto nextSubscribedValue =
-      [](Gen& generator) -> folly::coro::Task<typename Gen::value_type> {
+  auto nextSubscribedValue = [](Gen& generator)
+      -> folly::coro::movable_task<typename Gen::value_type> {
     auto item = co_await generator.next();
     auto&& value = *item;
     co_return std::move(value);
@@ -164,14 +164,14 @@ class StorageBenchmarkHelper {
         *testData_[version].path()->path(), *testData_[version].state());
   }
 
-  folly::coro::Task<void> getRequest(uint32_t numReads) {
+  folly::coro::movable_task<void> getRequest(uint32_t numReads) {
     for (auto count = 0; count < numReads; count++) {
       storage_.get_encoded(this->root.mapOfStructs(), OperProtocol::BINARY);
     }
     co_return;
   }
 
-  folly::coro::Task<void> publishData(uint32_t numWrites) {
+  folly::coro::movable_task<void> publishData(uint32_t numWrites) {
     CHECK_GE(params_.numUpdates, 1);
     for (auto count = 0; count < numWrites; count++) {
       int version = 1 + (count % 2);
@@ -181,7 +181,7 @@ class StorageBenchmarkHelper {
     co_return;
   }
 
-  folly::coro::Task<void> addPathSubscription(
+  folly::coro::movable_task<void> addPathSubscription(
       SubscriptionIdentifier&& subscriberId,
       int nExpectedValues,
       std::optional<std::function<void()>> onDataReceived = std::nullopt) {
@@ -194,7 +194,7 @@ class StorageBenchmarkHelper {
     co_return;
   }
 
-  folly::coro::Task<void> addDeltaSubscription(
+  folly::coro::movable_task<void> addDeltaSubscription(
       SubscriptionIdentifier&& subscriberId,
       int nExpectedValues,
       std::optional<std::function<void()>> onDataReceived = std::nullopt) {
@@ -207,7 +207,7 @@ class StorageBenchmarkHelper {
     co_return;
   }
 
-  folly::coro::Task<void> addPatchSubscription(
+  folly::coro::movable_task<void> addPatchSubscription(
       SubscriptionIdentifier&& subscriberId,
       int nExpectedValues,
       std::optional<std::function<void()>> onDataReceived = std::nullopt) {

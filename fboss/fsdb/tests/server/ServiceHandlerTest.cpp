@@ -96,7 +96,7 @@ folly::coro::AsyncGenerator<OperDelta&&> idlePublisherStream(
   co_await done;
 }
 
-folly::coro::Task<void> publishStateDeltaUntil(
+folly::coro::movable_task<void> publishStateDeltaUntil(
     std::shared_ptr<apache::thrift::Client<FsdbService>> client,
     OperPubRequest request,
     folly::coro::Baton& done,
@@ -119,7 +119,7 @@ folly::coro::AsyncGenerator<OperDelta&&> twoDeltaPublisherStream(
   co_await done;
 }
 
-folly::coro::Task<void> publishTwoStateDeltas(
+folly::coro::movable_task<void> publishTwoStateDeltas(
     std::shared_ptr<apache::thrift::Client<FsdbService>> client,
     OperPubRequest request,
     folly::coro::Baton& publishSecond,

@@ -79,7 +79,7 @@ using facebook::fboss::fsdb::SubscriberMessage;
 // generator frame and destroyed before returning, so the subscriber's copy of
 // the served chunk is not charged to the storage being measured.
 template <typename Generator>
-folly::coro::Task<void> awaitChunk(Generator& generator, int subIndex) {
+folly::coro::movable_task<void> awaitChunk(Generator& generator, int subIndex) {
   while (true) {
     auto item = co_await generator.next();
     XCHECK(item.has_value())
@@ -182,7 +182,8 @@ int64_t StorageBenchmarkHelper<RootT>::measurePubSubMemory(
   std::atomic<int> updateCount{0};
 
   auto subscriberTask =
-      [&](int subIndex, PatchStreamReader reader) -> folly::coro::Task<void> {
+      [&](int subIndex,
+          PatchStreamReader reader) -> folly::coro::movable_task<void> {
     auto generator = std::move(reader.generator_);
     for (int chunk = 0; chunk < numInitialSyncChunks; chunk++) {
       co_await awaitChunk(generator, subIndex);

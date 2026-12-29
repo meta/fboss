@@ -29,8 +29,8 @@ class TestFsdbStreamClient : public FsdbStreamClient {
   }
 
  private:
-  folly::coro::Task<StreamT> setupStream() override;
-  folly::coro::Task<void> serveStream(StreamT&& /* stream */) override;
+  folly::coro::movable_task<StreamT> setupStream() override;
+  folly::coro::movable_task<void> serveStream(StreamT&& /* stream */) override;
 
   std::optional<FsdbStreamClient::State> lastStateUpdateSeen_;
 };
