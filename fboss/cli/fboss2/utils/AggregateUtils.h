@@ -3,6 +3,8 @@
 #pragma once
 
 #include <thrift/lib/cpp2/op/Get.h>
+#include <memory>
+#include <vector>
 #include "fboss/cli/fboss2/CmdGlobalOptions.h"
 
 namespace facebook::fboss {
@@ -57,11 +59,19 @@ void aggregationHelper(
 }
 
 template <typename CmdTypeT>
+double averageAggregation(
+    const typename CmdTypeT::RetType& model,
+    const facebook::fboss::CmdGlobalOptions::AggregateOption& parsedAgg);
+
+template <typename CmdTypeT>
 double performAggregation(
     typename CmdTypeT::RetType model,
     const std::optional<facebook::fboss::CmdGlobalOptions::AggregateOption>&
         parsedAggs,
     const ValidAggMapType& validAggMap) {
+  if (parsedAggs->aggOp == AggregateOpEnum::AVG) {
+    return averageAggregation<CmdTypeT>(model, *parsedAggs);
+  }
   double aggAnswer = 0;
   if constexpr (
       apache::thrift::is_thrift_struct_v<typename CmdTypeT::RetType> &&
@@ -88,5 +98,29 @@ double performAggregation(
     });
   }
   return aggAnswer;
+}
+
+// SUM / COUNT over all rows. The sum is taken in double, whatever the
+// column's type, so that narrow integer columns cannot overflow.
+template <typename CmdTypeT>
+double averageAggregation(
+    const typename CmdTypeT::RetType& model,
+    const facebook::fboss::CmdGlobalOptions::AggregateOption& parsedAgg) {
+  const auto& column = parsedAgg.columnName;
+  const ValidAggMapType doubleAggMap = {
+      {column,
+       std::make_shared<CmdGlobalOptions::AggInfo<double>>(
+           column,
+           std::vector<AggregateOpEnum>{
+               AggregateOpEnum::SUM, AggregateOpEnum::COUNT})}};
+  auto agg = parsedAgg;
+  agg.aggOp = AggregateOpEnum::COUNT;
+  const double rowCount =
+      performAggregation<CmdTypeT>(model, agg, doubleAggMap);
+  if (rowCount == 0) {
+    return 0;
+  }
+  agg.aggOp = AggregateOpEnum::SUM;
+  return performAggregation<CmdTypeT>(model, agg, doubleAggMap) / rowCount;
 }
 } // namespace facebook::fboss

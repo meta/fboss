@@ -6,6 +6,8 @@
 #include <fboss/cli/fboss2/CmdGlobalOptions.h>
 #include <fboss/cli/fboss2/utils/FilterOp.h>
 #include <thrift/lib/cpp2/reflection/testing.h>
+#include <cstdint>
+#include <limits>
 #include "fboss/cli/fboss2/commands/show/port/CmdShowPort.h"
 #include "fboss/cli/fboss2/test/CmdHandlerTestBase.h"
 
@@ -116,6 +118,14 @@ auto createCountAggregate() {
   return parsedAggregate;
 }
 
+auto createAvgAggregate() {
+  CmdGlobalOptions::AggregateOption parsedAggregate;
+  parsedAggregate.aggOp = CmdGlobalOptions().getAggregateOp("AVG");
+  parsedAggregate.columnName = "tcvrID";
+  parsedAggregate.acrossHosts = false;
+  return parsedAggregate;
+}
+
 auto createFilterInput() {
   CmdGlobalOptions::FilterTerm filterTerm = {
       "linkState", std::make_shared<FilterOpEq>(), "Up"};
@@ -172,6 +182,29 @@ TEST_F(AggregateFixture, countAggregation) {
   const auto& aggResult =
       performAggregation<CmdShowPort>(model, parsedSumAgg, validAggMap);
   EXPECT_EQ(aggResult, 6);
+}
+
+TEST_F(AggregateFixture, avgAggregation) {
+  // tcvrID is 0 through 5 on the six ports.
+  const auto& aggResult =
+      performAggregation<CmdShowPort>(model, createAvgAggregate(), validAggMap);
+  EXPECT_DOUBLE_EQ(aggResult, 2.5);
+}
+
+TEST_F(AggregateFixture, avgAggregationDoesNotOverflowColumnType) {
+  cli::PortEntry entry;
+  entry.tcvrID() = std::numeric_limits<int32_t>::max();
+  cli::ShowPortModel largeModel;
+  largeModel.portEntries() = {entry, entry};
+  const auto& aggResult = performAggregation<CmdShowPort>(
+      largeModel, createAvgAggregate(), validAggMap);
+  EXPECT_DOUBLE_EQ(aggResult, std::numeric_limits<int32_t>::max());
+}
+
+TEST_F(AggregateFixture, avgAggregationOfNoRows) {
+  const auto& aggResult = performAggregation<CmdShowPort>(
+      cli::ShowPortModel(), createAvgAggregate(), validAggMap);
+  EXPECT_DOUBLE_EQ(aggResult, 0);
 }
 
 } // namespace facebook::fboss
