@@ -22,6 +22,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -70,6 +71,21 @@ std::string getMapTypeString(QosMapType mapType, QosMapDirection direction) {
           : "pcpMaps.fromTrafficClassToPcp";
   }
   folly::assume_unreachable();
+}
+
+// Parses a numeric argument. `what` names the argument in the error message.
+int16_t parseNumber(const std::string& token, std::string_view what) {
+  auto parsed = folly::tryTo<int16_t>(token);
+  if (parsed.hasValue()) {
+    return parsed.value();
+  }
+  if (parsed.error() == folly::ConversionCode::POSITIVE_OVERFLOW ||
+      parsed.error() == folly::ConversionCode::NEGATIVE_OVERFLOW) {
+    throw std::invalid_argument(
+        fmt::format("Invalid {} '{}'. Out of range", what, token));
+  }
+  throw std::invalid_argument(
+      fmt::format("Invalid {} '{}'. Must be an integer", what, token));
 }
 
 // Validates value range based on type token and returns the map type.
@@ -191,7 +207,7 @@ QosMapConfig::QosMapConfig(std::vector<std::string> v) {
   }
 
   // Parse the key
-  key_ = folly::to<int16_t>(v[1]);
+  key_ = parseNumber(v[1], "key");
   if (key_ < kMinTCValue || key_ > kMaxTCValue) {
     throw std::invalid_argument(
         fmt::format(
@@ -203,7 +219,7 @@ QosMapConfig::QosMapConfig(std::vector<std::string> v) {
   data_.push_back(v[1]);
 
   // Parse the value
-  value_ = folly::to<int16_t>(v[2]);
+  value_ = parseNumber(v[2], "value");
   if (value_ < kMinTCValue || value_ > kMaxTCValue) {
     throw std::invalid_argument(
         fmt::format(
@@ -248,7 +264,7 @@ void QosMapConfig::parseListMapType(const std::vector<std::string>& v) {
     // Egress direction: traffic-class <tc> <type> <value>
     // Valid types are: dscp, mpls-exp, dot1p
     direction_ = QosMapDirection::EGRESS;
-    trafficClass_ = folly::to<int16_t>(v[1]);
+    trafficClass_ = parseNumber(v[1], "traffic class");
     if (trafficClass_ < kMinTCValue || trafficClass_ > kMaxTCValue) {
       throw std::invalid_argument(
           fmt::format(
@@ -271,12 +287,12 @@ void QosMapConfig::parseListMapType(const std::vector<std::string>& v) {
               "For traffic-class to queue mappings, use 'tc-to-queue' instead.",
               typeToken));
     }
-    value_ = folly::to<int16_t>(v[3]);
+    value_ = parseNumber(v[3], typeToken + " value");
     mapType_ = validateAndGetMapType(typeToken, value_);
   } else {
     // Ingress direction: <type> <value> traffic-class <tc>
     direction_ = QosMapDirection::INGRESS;
-    value_ = folly::to<int16_t>(v[1]);
+    value_ = parseNumber(v[1], firstToken + " value");
 
     if (v[2] != "traffic-class") {
       throw std::invalid_argument(
@@ -286,7 +302,7 @@ void QosMapConfig::parseListMapType(const std::vector<std::string>& v) {
               v[2]));
     }
 
-    trafficClass_ = folly::to<int16_t>(v[3]);
+    trafficClass_ = parseNumber(v[3], "traffic class");
     if (trafficClass_ < kMinTCValue || trafficClass_ > kMaxTCValue) {
       throw std::invalid_argument(
           fmt::format(

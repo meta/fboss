@@ -176,6 +176,34 @@ TEST_F(CmdConfigQosPolicyMapTestFixture, rejectsInvalidArgs) {
   }
 }
 
+TEST_F(CmdConfigQosPolicyMapTestFixture, rejectsNonNumericArgs) {
+  const std::vector<std::pair<std::vector<std::string>, std::string>> cases = {
+      {{"tc-to-queue", "x", "1"}, "Invalid key 'x'. Must be an integer"},
+      {{"tc-to-queue", "1", "x"}, "Invalid value 'x'. Must be an integer"},
+      {{"dscp", "x", "traffic-class", "1"},
+       "Invalid dscp value 'x'. Must be an integer"},
+      {{"dscp", "1", "traffic-class", "x"},
+       "Invalid traffic class 'x'. Must be an integer"},
+      {{"traffic-class", "x", "dscp", "1"},
+       "Invalid traffic class 'x'. Must be an integer"},
+      {{"traffic-class", "1", "mpls-exp", "x"},
+       "Invalid mpls-exp value 'x'. Must be an integer"},
+      // Integers that do not fit the 16-bit field are named as such.
+      {{"tc-to-queue", "40000", "1"}, "Invalid key '40000'. Out of range"},
+      {{"dscp", "-40000", "traffic-class", "1"},
+       "Invalid dscp value '-40000'. Out of range"},
+  };
+  for (const auto& [args, message] : cases) {
+    SCOPED_TRACE(folly::join(" ", args));
+    try {
+      QosMapConfig{args};
+      ADD_FAILURE() << "accepted non-numeric input";
+    } catch (const std::invalid_argument& ex) {
+      EXPECT_EQ(ex.what(), message);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- simple maps
 
 TEST_F(CmdConfigQosPolicyMapTestFixture, createsMissingPolicy) {
