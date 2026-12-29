@@ -14,6 +14,7 @@
 
 #include <fboss/agent/if/gen-cpp2/ctrl_types.h>
 #include <cstdint>
+#include <optional>
 #include "fboss/agent/if/gen-cpp2/common_types.h"
 #include "thrift/lib/cpp/util/EnumUtils.h"
 
@@ -28,13 +29,13 @@ namespace facebook::fboss {
 namespace {
 
 CmdShowInterfacePrbsStatsTraits::RetType createModel(
-    const HostInfo& hostInfo,
     const std::vector<std::string>& queriedIfs,
+    bool skipInterfacesWithoutData,
     const std::vector<phy::PortComponent>& components,
     const std::map<phy::PortComponent, std::map<std::string, phy::PrbsStats>>&
         allPrbsStats);
 
-phy::PrbsStats getPrbsStats(
+std::optional<phy::PrbsStats> findPrbsStats(
     const std::map<phy::PortComponent, std::map<std::string, phy::PrbsStats>>&
         allPrbsStats,
     const std::string& interface,
@@ -67,10 +68,17 @@ CmdShowInterfacePrbsStatsTraits::RetType CmdShowInterfacePrbsStats::queryClient(
     for (const auto& port : portEntries_) {
       allIfs.push_back(port.second.name().value());
     }
-    return createModel(hostInfo, allIfs, queriedPrbsComponents, allPrbsStats);
+    return createModel(
+        allIfs,
+        true /* skipInterfacesWithoutData */,
+        queriedPrbsComponents,
+        allPrbsStats);
   } else {
     return createModel(
-        hostInfo, queriedIfs, queriedPrbsComponents, allPrbsStats);
+        queriedIfs,
+        false /* skipInterfacesWithoutData */,
+        queriedPrbsComponents,
+        allPrbsStats);
   }
 }
 
@@ -166,8 +174,8 @@ CmdShowInterfacePrbsStats::getComponentPrbsStats(
 namespace {
 
 CmdShowInterfacePrbsStatsTraits::RetType createModel(
-    const HostInfo& /* hostInfo */,
     const std::vector<std::string>& queriedIfs,
+    bool skipInterfacesWithoutData,
     const std::vector<phy::PortComponent>& components,
     const std::map<phy::PortComponent, std::map<std::string, phy::PrbsStats>>&
         allPrbsStats) {
@@ -175,10 +183,18 @@ CmdShowInterfacePrbsStatsTraits::RetType createModel(
   for (const auto& intf : queriedIfs) {
     cli::PrbsStatsInterfaceEntry intfEntry;
     for (const auto& component : components) {
+      const auto prbsStats = findPrbsStats(allPrbsStats, intf, component);
+      if (!prbsStats.has_value()) {
+        if (skipInterfacesWithoutData) {
+          continue;
+        }
+        throw std::runtime_error(
+            "Could not find interface in PRBS stats: " + intf);
+      }
       cli::PrbsStatsComponentEntry entry;
       entry.interfaceName() = intf;
       entry.component() = component;
-      entry.prbsStats() = getPrbsStats(allPrbsStats, intf, component);
+      entry.prbsStats() = *prbsStats;
       intfEntry.componentEntries()->push_back(entry);
     }
     if (intfEntry.componentEntries()->size()) {
@@ -188,7 +204,8 @@ CmdShowInterfacePrbsStatsTraits::RetType createModel(
   return model;
 }
 
-phy::PrbsStats getPrbsStats(
+// Returns nullopt when the component reported no PRBS stats for the interface.
+std::optional<phy::PrbsStats> findPrbsStats(
     const std::map<phy::PortComponent, std::map<std::string, phy::PrbsStats>>&
         allPrbsStats,
     const std::string& interface,
@@ -199,11 +216,10 @@ phy::PrbsStats getPrbsStats(
         "Could not find component in PRBS stats: " +
         std::to_string((int)component));
   }
-  auto componentPrbsStats = allPrbsStatsItr->second;
+  const auto& componentPrbsStats = allPrbsStatsItr->second;
   auto componentPrbsStatsItr = componentPrbsStats.find(interface);
   if (componentPrbsStatsItr == componentPrbsStats.end()) {
-    throw std::runtime_error(
-        "Could not find interface in PRBS stats: " + interface);
+    return std::nullopt;
   }
   return componentPrbsStatsItr->second;
 }

@@ -205,6 +205,14 @@ class MockFbossHwCtrlAgent
       void,
       getHwFabricConnectivity,
       ((std::map<std::string, FabricEndpoint>&)));
+  MOCK_METHOD(
+      void,
+      getAllInterfacePrbsStates,
+      ((std::map<std::string, prbs::InterfacePrbsState>&), phy::PortComponent));
+  MOCK_METHOD(
+      void,
+      getAllInterfacePrbsStats,
+      ((std::map<std::string, phy::PrbsStats>&), phy::PortComponent));
 };
 
 class MockFbossQsfpService
@@ -247,6 +255,14 @@ class MockFbossQsfpService
       void,
       readTransceiverRegister,
       ((std::map<int32_t, ReadResponse>&), std::unique_ptr<ReadRequest>));
+  MOCK_METHOD(
+      void,
+      getAllInterfacePrbsStates,
+      ((std::map<std::string, prbs::InterfacePrbsState>&), phy::PortComponent));
+  MOCK_METHOD(
+      void,
+      getAllInterfacePrbsStats,
+      ((std::map<std::string, phy::PrbsStats>&), phy::PortComponent));
 };
 
 #ifdef IS_OSS

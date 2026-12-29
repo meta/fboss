@@ -49,11 +49,7 @@ class CmdShowInterfacePrbsState : public CmdHandler<
       std::unique_ptr<Client> client,
       std::map<std::string, prbs::InterfacePrbsState>& prbsStates,
       const phy::PortComponent& component) {
-    try {
-      client->sync_getAllInterfacePrbsStates(prbsStates, component);
-    } catch (const std::exception& e) {
-      std::cerr << e.what();
-    }
+    client->sync_getAllInterfacePrbsStates(prbsStates, component);
   }
 };
 

@@ -152,12 +152,6 @@ const std::map<std::string_view, std::string_view>& kNeedsArgument() {
       {"show bgp table prefix", "needs a prefix"},
       {"show fabric inputBalance", "needs destination switch names"},
       {"show interface phy rx-status", "needs an interface"},
-      {"show interface prbs state",
-       "needs an interface; with none it fails on the first port without "
-       "PRBS state"},
-      {"show interface prbs stats",
-       "needs an interface; with none it fails on the first port without "
-       "PRBS stats"},
       {"show interface transceiver eeprom",
        "needs one port and an EEPROM page, offset and length"},
       {"show transceiver loopback", "needs a port"},
@@ -227,6 +221,8 @@ const std::vector<Backend>& kBackends() {
        {"show interface capabilities",
         "show interface counters mka",
         "show interface phymap",
+        "show interface prbs state",
+        "show interface prbs stats",
         "show interface status",
         "show interface transceiver",
         "show transceiver",
