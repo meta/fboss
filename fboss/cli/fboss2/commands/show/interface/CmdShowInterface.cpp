@@ -101,6 +101,11 @@ CmdShowInterface::RetType CmdShowInterface::createModel(
     }
   }
 
+  // VOQ ports have no VLANs: each one routes through the RIF of its system
+  // port, which carries the port's MTU and addresses.
+  const bool usesSystemPortRifs = isVoq ||
+      (localSysPortOffset.has_value() && globalSysPortOffset.has_value());
+
   for (const auto& [portId, portInfo] : portEntries) {
     if (queriedIfs.size() == 0 || queriedSet.count(*portInfo.name())) {
       cli::Interface ifModel;
@@ -125,7 +130,7 @@ CmdShowInterface::RetType CmdShowInterface::createModel(
         if (vlanToPrefixes.contains(vlan)) {
           ifModel.prefixes() = vlanToPrefixes[vlan];
         }
-      } else if (portInfo.vlans()->size() == 0) {
+      } else if (portInfo.vlans()->size() == 0 && !usesSystemPortRifs) {
         // Chenab has no vlans. Putting the equivalent port here for now
         ifModel.vlan() = *portInfo.portId();
         if (vlanToMtu.contains(*portInfo.portId())) {
@@ -145,9 +150,10 @@ CmdShowInterface::RetType CmdShowInterface::createModel(
             portId;
         ifModel.systemPortId() = systemPortId;
 
-        // Extract IP addresses for DSF switches
+        // Extract MTU and IP addresses for DSF switches
         auto intf = intfDetails.find(systemPortId);
         if (intf != intfDetails.end()) {
+          ifModel.mtu() = *intf->second.mtu();
           for (auto ipPrefix : *intf->second.address()) {
             cli::IpPrefix prefix;
             prefix.ip() = folly::IPAddress::fromBinary(

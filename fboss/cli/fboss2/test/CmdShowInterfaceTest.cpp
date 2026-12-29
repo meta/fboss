@@ -5,6 +5,10 @@
 
 #include <folly/IPAddressV4.h>
 #include <thrift/lib/cpp2/reflection/testing.h>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
 
 #include "fboss/agent/AddressUtil.h"
 #include "fboss/cli/fboss2/commands/show/interface/CmdShowInterface.h"
@@ -428,6 +432,33 @@ TEST_F(CmdShowInterfaceTestFixture, queryClientOnVoqSwitchUsesSystemPortRifs) {
   };
   EXPECT_EQ(systemPorts, expectedSystemPorts);
   EXPECT_EQ(addresses, expectedAddresses);
+}
+
+TEST_F(CmdShowInterfaceTestFixture, queryClientOnVoqSwitchTakesMtuFromRif) {
+  setupMockedAgentServer();
+  auto rifs = createVoqInterfaceDetails();
+  rifs.at(105).mtu() = 1500;
+  mockPortsAndInterfaces(createVoqPortEntries(), rifs);
+  mockSwitchType(cfg::SwitchType::VOQ);
+  EXPECT_CALL(getMockAgent(), getDsfNodes(_)).WillOnce([this](auto& out) {
+    out = createVoqDsfNodes();
+  });
+
+  auto model = CmdShowInterface().queryClient(localhost(), queriedEntries);
+
+  using VlanAndMtu = std::pair<std::optional<int32_t>, std::optional<int32_t>>;
+  std::map<std::string, VlanAndMtu> vlanAndMtu;
+  for (const auto& intf : *model.interfaces()) {
+    vlanAndMtu[*intf.name()] = {
+        intf.vlan().to_optional(), intf.mtu().to_optional()};
+  }
+  // VOQ ports have no VLAN. eth1/2/1's system port (1009) has no RIF.
+  const std::map<std::string, VlanAndMtu> expected{
+      {"eth1/2/1", {std::nullopt, std::nullopt}},
+      {"eth1/10/1", {std::nullopt, 9000}},
+      {"rcy1/1/5", {std::nullopt, 1500}},
+  };
+  EXPECT_EQ(vlanAndMtu, expected);
 }
 
 TEST_F(CmdShowInterfaceTestFixture, printOutputOnVoqSwitch) {
