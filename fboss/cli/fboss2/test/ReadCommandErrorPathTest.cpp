@@ -119,6 +119,10 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
       {{"show", "debugdump", "vendor"}, kShellsOut},
       {{"show", "techsupport"}, kShellsOut},
 
+      // On the switch itself (a loopback host), it looks up this machine's
+      // hostname to find the address to ask SMC about.
+      {{"show", "amifboss"}, "resolves the local hostname through DNS"},
+
       // TODO: exits 0 and prints "Drained Ports: None" when the agent and the
       // local drainer are down.
       {{"show", "state", "drain"}, "exits 0 when its backends are down"},

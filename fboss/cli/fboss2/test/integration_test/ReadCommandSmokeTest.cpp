@@ -130,8 +130,6 @@ const std::map<std::string_view, std::string_view>& kNeverRun() {
        "individual commands"},
       {"show sdk dump", "makes the SDK write a dump file on the switch"},
       {"show sdk agent", "makes the SDK write a dump file on the switch"},
-      {"show amifboss",
-       "rejects localhost ('Passing local ip ::1 is not supported')"},
       {"show teflow",
        "the agent no longer serves TE flows; the command reports that it is "
        "no longer supported"},
@@ -281,6 +279,9 @@ const std::vector<Backend>& kBackends() {
          return CmdGlobalOptions::getInstance()->getLocalDrainerThriftPort();
        },
        {"show state drain"}},
+      {"smcproxy",
+       [] { return CmdGlobalOptions::getInstance()->getSmcThriftPort(); },
+       {"show amifboss"}},
   };
   return kList;
 }
