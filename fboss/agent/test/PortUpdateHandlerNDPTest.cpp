@@ -338,6 +338,73 @@ TEST_F(NdpResolvedDesiredPeerTest, FastProbingCapsBudgetWithOrWithoutDemotion) {
   }
 }
 
+class NdpReachableTimeoutTest : public NdpResolvedDesiredPeerTest {
+ protected:
+  std::unique_ptr<HwTestHandle> setupPeerWithDefaultTimers() {
+    auto handle = setupTestHandle(createVlanInterfaceConfig());
+    sw_->linkStateChanged(PortID(PORT_ID), true, cfg::PortType::INTERFACE_PORT);
+    waitForStateUpdates(sw_);
+    waitForNeighborCacheThread(sw_);
+    return handle;
+  }
+};
+
+TEST_F(NdpReachableTimeoutTest, FastProbingDemotesSilentPeer) {
+  constexpr auto kMaxReachableLifetime = std::chrono::milliseconds(4500);
+  constexpr int kMaxUnicastProbes = 5;
+  constexpr auto kProbeWindow = std::chrono::seconds(1);
+  constexpr auto kSchedulingSlack = std::chrono::seconds(5);
+  constexpr auto kDemotionBudget = kMaxReachableLifetime +
+      kMaxUnicastProbes * kProbeWindow + kSchedulingSlack;
+  constexpr auto kPollInterval = std::chrono::milliseconds(100);
+  // The first retry attempt polls immediately, without waiting an interval.
+  constexpr int kMaxAttempts = kDemotionBudget / kPollInterval + 1;
+
+  FLAGS_ndp_fast_gpu_neighbor_probing = true;
+  FLAGS_ndp_demote_unresponsive_desired_peer = true;
+  auto handle = setupPeerWithDefaultTimers();
+
+  const auto start = std::chrono::steady_clock::now();
+  receiveAdvertisement();
+  auto entry = cachedPeer();
+  ASSERT_TRUE(entry.has_value());
+  ASSERT_EQ(*entry->state(), "REACHABLE");
+  EXPECT_GT(*entry->ttl(), 0);
+  EXPECT_LE(*entry->ttl(), kMaxReachableLifetime.count());
+
+  WITH_RETRIES_N_TIMED(kMaxAttempts, kPollInterval, {
+    auto cached = cachedPeer();
+    ASSERT_EVENTUALLY_TRUE(cached.has_value());
+    EXPECT_EVENTUALLY_EQ(*cached->state(), "INCOMPLETE");
+    auto programmed = programmedPeer();
+    ASSERT_EVENTUALLY_NE(programmed, nullptr);
+    EXPECT_EVENTUALLY_TRUE(programmed->isPending());
+  });
+  const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::steady_clock::now() - start);
+  RecordProperty("demotion_latency_ms", static_cast<int>(elapsed.count()));
+  EXPECT_LT(elapsed, kDemotionBudget);
+}
+
+TEST_F(NdpReachableTimeoutTest, DisabledFastProbingKeepsReachableTimeout) {
+  FLAGS_ndp_fast_gpu_neighbor_probing = false;
+  FLAGS_ndp_demote_unresponsive_desired_peer = true;
+  auto handle = setupPeerWithDefaultTimers();
+  receiveAdvertisement();
+
+  auto entry = cachedPeer();
+  ASSERT_TRUE(entry.has_value());
+  ASSERT_EQ(*entry->state(), "REACHABLE");
+  EXPECT_GT(*entry->ttl(), 29000);
+  EXPECT_LE(*entry->ttl(), 90000);
+  CHECK_HOLDS_FOR_DURATION(std::chrono::seconds(10), [&] {
+    auto cached = cachedPeer();
+    auto programmed = programmedPeer();
+    return cached && *cached->state() == "REACHABLE" && programmed &&
+        !programmed->isPending();
+  });
+}
+
 TEST_F(NdpResolvedDesiredPeerTest, ReachableAfterFirstUnansweredProbe) {
   FLAGS_ndp_demote_unresponsive_desired_peer = true;
   auto handle = setupResolvedPeer();

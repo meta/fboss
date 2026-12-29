@@ -316,7 +316,12 @@ class NeighborCacheEntry : private folly::AsyncTimeout {
    * so we can report it in the cli
    */
   std::chrono::milliseconds calculateLifetime() const {
-    auto base = cache_->getBaseTimeout().count() * 1000;
+    constexpr auto kFastGpuReachableBase = std::chrono::seconds(3);
+    auto baseTimeout = cache_->getBaseTimeout();
+    if (useFastGpuNeighborProbing()) {
+      baseTimeout = std::min(baseTimeout, kFastGpuReachableBase);
+    }
+    auto base = baseTimeout.count() * 1000;
     auto lifetime = folly::Random::rand32(base) + (base / 2);
     return std::chrono::milliseconds(lifetime);
   }
