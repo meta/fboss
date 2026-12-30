@@ -146,6 +146,21 @@ std::set<std::string> routePrefixesFromRouteDetails(
   return routes;
 }
 
+// Copies the stored client NextHopSetID into `expected`. With inline nexthops
+// dropped the stored entry keeps only that ID, so check that it resolves to
+// the expected nexthops and compare the rest of the entry without them.
+void addStoredClientNextHopSetID(
+    const std::shared_ptr<SwitchState>& state,
+    const RouteNextHopEntry& stored,
+    RouteNextHopEntry& expected) {
+  auto id = stored.getClientNextHopSetID();
+  expected.setClientNextHopSetID(id);
+  if (FLAGS_drop_inline_nexthops_with_id) {
+    EXPECT_EQ(getClientNextHops(state, stored), expected.getNextHopSet());
+    expected.clearInlineNextHops();
+  }
+}
+
 } // namespace
 
 class RouteTest : public ::testing::Test {
@@ -1836,8 +1851,8 @@ TEST_F(RouteTest, withLabelForwardingAction) {
   RouteNextHopEntry expectedEntry(nexthops, DISTANCE);
   auto storedEntry = route->getEntryForClient(kClientA);
   ASSERT_NE(storedEntry, nullptr);
-  auto storedClientNextHopSetID = storedEntry->getClientNextHopSetID();
-  expectedEntry.setClientNextHopSetID(storedClientNextHopSetID);
+  addStoredClientNextHopSetID(
+      this->sw_->getState(), *storedEntry, expectedEntry);
   EXPECT_EQ(route->has(kClientA, expectedEntry), true);
   auto entry = route->getBestEntry();
   for (const auto& nh :
@@ -1887,8 +1902,8 @@ TEST_F(RouteTest, unresolvedWithRouteLabels) {
   RouteNextHopEntry expectedEntry(bgpNextHops, AdminDistance::EBGP);
   auto storedEntry = route->getEntryForClient(ClientID::BGPD);
   ASSERT_NE(storedEntry, nullptr);
-  auto storedClientNextHopSetID = storedEntry->getClientNextHopSetID();
-  expectedEntry.setClientNextHopSetID(storedClientNextHopSetID);
+  addStoredClientNextHopSetID(
+      this->sw_->getState(), *storedEntry, expectedEntry);
   EXPECT_EQ(route->has(ClientID::BGPD, expectedEntry), true);
 
   // Will resolve to DROP null routes
@@ -1953,8 +1968,8 @@ TEST_F(RouteTest, withTunnelAndRouteLabels) {
   RouteNextHopEntry expectedEntry(bgpNextHops, AdminDistance::EBGP);
   auto storedEntry = route->getEntryForClient(ClientID::BGPD);
   ASSERT_NE(storedEntry, nullptr);
-  auto storedClientNextHopSetID = storedEntry->getClientNextHopSetID();
-  expectedEntry.setClientNextHopSetID(storedClientNextHopSetID);
+  addStoredClientNextHopSetID(
+      this->sw_->getState(), *storedEntry, expectedEntry);
   EXPECT_EQ(route->has(ClientID::BGPD, expectedEntry), true);
 
   EXPECT_TRUE(route->isResolved());
@@ -2039,8 +2054,8 @@ TEST_F(RouteTest, withOnlyTunnelLabels) {
   RouteNextHopEntry expectedEntry(bgpNextHops, AdminDistance::EBGP);
   auto storedEntry = route->getEntryForClient(ClientID::BGPD);
   ASSERT_NE(storedEntry, nullptr);
-  auto storedClientNextHopSetID = storedEntry->getClientNextHopSetID();
-  expectedEntry.setClientNextHopSetID(storedClientNextHopSetID);
+  addStoredClientNextHopSetID(
+      this->sw_->getState(), *storedEntry, expectedEntry);
   EXPECT_EQ(route->has(ClientID::BGPD, expectedEntry), true);
 
   EXPECT_TRUE(route->isResolved());
@@ -2191,8 +2206,8 @@ TEST_F(RouteTest, updateTunnelLabels) {
   RouteNextHopEntry expectedEntry(bgpNextHops, AdminDistance::EBGP);
   auto storedEntry = route->getEntryForClient(ClientID::BGPD);
   ASSERT_NE(storedEntry, nullptr);
-  auto storedClientNextHopSetID = storedEntry->getClientNextHopSetID();
-  expectedEntry.setClientNextHopSetID(storedClientNextHopSetID);
+  addStoredClientNextHopSetID(
+      this->sw_->getState(), *storedEntry, expectedEntry);
   EXPECT_EQ(route->has(ClientID::BGPD, expectedEntry), true);
 
   EXPECT_TRUE(route->isResolved());
@@ -2286,8 +2301,8 @@ TEST_F(RouteTest, updateRouteLabels) {
       static_cast<NextHop>(updatedBgpNextHop), EBGP_DISTANCE);
   auto storedEntry = route->getEntryForClient(ClientID::BGPD);
   ASSERT_NE(storedEntry, nullptr);
-  auto storedClientNextHopSetID = storedEntry->getClientNextHopSetID();
-  expectedEntry.setClientNextHopSetID(storedClientNextHopSetID);
+  addStoredClientNextHopSetID(
+      this->sw_->getState(), *storedEntry, expectedEntry);
   EXPECT_EQ(route->has(ClientID::BGPD, expectedEntry), true);
 
   EXPECT_TRUE(route->isResolved());
@@ -2324,8 +2339,8 @@ TEST_F(RouteTest, withNoLabelForwardingAction) {
   // Add clientNextHopSetID to routeNextHopEntry.
   auto storedEntry = route->getEntryForClient(kClientA);
   ASSERT_NE(storedEntry, nullptr);
-  auto storedClientNextHopSetID = storedEntry->getClientNextHopSetID();
-  routeNextHopEntry.setClientNextHopSetID(storedClientNextHopSetID);
+  addStoredClientNextHopSetID(
+      this->sw_->getState(), *storedEntry, routeNextHopEntry);
   EXPECT_EQ(route->has(kClientA, routeNextHopEntry), true);
   auto entry = route->getBestEntry();
   for (const auto& nh :
