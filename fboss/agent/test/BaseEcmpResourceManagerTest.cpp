@@ -118,8 +118,10 @@ std::shared_ptr<RouteV4> makeV4Route(
 
 // Reset all NextHop IDs on a (mutable, unpublished) state's routes so they can
 // be re-stamped uniformly from a single manager.
-void clearNextHopIds(std::shared_ptr<SwitchState>& state) {
-  auto clearFib = [](auto* fib) {
+void clearNextHopIds(
+    std::shared_ptr<SwitchState>& state,
+    const std::shared_ptr<SwitchState>& srcState) {
+  auto clearFib = [&srcState](auto* fib) {
     for (const auto& [_, route] : std::as_const(*fib)) {
       const auto& fwd = route->getForwardInfo();
       if (!fwd.getResolvedNextHopSetID().has_value() &&
@@ -128,6 +130,11 @@ void clearNextHopIds(std::shared_ptr<SwitchState>& state) {
       }
       RouteNextHopEntry updated;
       updated.fromThrift(fwd.toThrift());
+      // Restore nexthops dropped under drop_inline_nexthops_with_id before
+      // the IDs that resolve them are cleared.
+      if (fwd.getNextHopSet().empty() && fwd.getResolvedNextHopSetID()) {
+        updated.setNextHops(getNextHops(srcState, fwd));
+      }
       std::optional<NextHopSetID> none;
       updated.setResolvedNextHopSetID(none);
       updated.setNormalizedResolvedNextHopSetID(none);
@@ -151,7 +158,7 @@ void clearNextHopIds(std::shared_ptr<SwitchState>& state) {
 std::shared_ptr<SwitchState> withNextHopIds(
     std::shared_ptr<SwitchState> state) {
   auto out = state->clone();
-  clearNextHopIds(out);
+  clearNextHopIds(out, state);
   NextHopIDManager mgr;
   assignNextHopIdsToAllRoutes(&mgr, out);
   out->publish();

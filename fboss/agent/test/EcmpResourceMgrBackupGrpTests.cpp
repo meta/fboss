@@ -99,15 +99,8 @@ class EcmpBackupGroupTypeTest : public BaseEcmpResourceManagerTest {
     auto fib6 = fib(newState);
     auto staleRoute = fib6->exactMatch(pfx)->clone();
     const auto& fwd = staleRoute->getForwardInfo();
-    RouteNextHopEntry staleFwd(
-        fwd.getNextHopSet(),
-        fwd.getAdminDistance(),
-        fwd.getCounterID(),
-        fwd.getClassID(),
-        std::optional<cfg::SwitchingMode>(staleMode),
-        fwd.getOverrideNextHops(),
-        fwd.getNormalizedResolvedNextHopSetID(),
-        fwd.getResolvedNextHopSetID());
+    RouteNextHopEntry staleFwd(fwd.toThrift());
+    staleFwd.setOverrideEcmpSwitchingMode(staleMode);
     staleRoute->setResolved(staleFwd);
     staleRoute->publish();
     fib6->updateNode(staleRoute);

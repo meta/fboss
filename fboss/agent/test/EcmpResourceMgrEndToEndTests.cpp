@@ -14,6 +14,7 @@
 #include <gflags/gflags.h>
 
 #include "fboss/agent/AgentFeatures.h"
+#include "fboss/agent/FibHelpers.h"
 #include "fboss/agent/FileBasedWarmbootUtils.h"
 #include "fboss/agent/TunManager.h"
 #include "fboss/agent/hw/mock/MockHwSwitch.h"
@@ -63,8 +64,19 @@ void stripSomeOverrideIds(state::WarmbootState& wb) {
     }
   }
 }
-void stripNextHopIds(state::WarmbootState& wb) {
-  auto stripEntry = [](state::RouteNextHopEntry& entry) {
+void stripNextHopIds(
+    state::WarmbootState& wb,
+    const std::shared_ptr<SwitchState>& srcState) {
+  auto stripEntry = [&srcState](state::RouteNextHopEntry& entry) {
+    // A manager-off binary keeps nexthops inline, so restore any that were
+    // dropped before removing the ids that resolve them.
+    auto id = entry.resolvedNextHopSetID().to_optional();
+    if (!id) {
+      id = entry.clientNextHopSetID().to_optional();
+    }
+    if (id && entry.nexthops()->empty()) {
+      entry.nexthops() = util::fromNextHops(getNextHops(srcState, *id));
+    }
     entry.normalizedResolvedNextHopSetID().reset();
     entry.resolvedNextHopSetID().reset();
     entry.clientNextHopSetID().reset();
@@ -505,8 +517,9 @@ TEST_F(EcmpResourceMgrEndToEndTest, managerOffToOnAssignsOverrideIdsAtInit) {
   addNextRoute();
   gflags::FlagSaver saver;
   FLAGS_resolve_nexthops_from_id = false;
+  FLAGS_drop_inline_nexthops_with_id = false;
   auto wb = sw_->gracefulExitState();
-  stripNextHopIds(wb);
+  stripNextHopIds(wb, sw_->getState());
   auto* newSw = warmboot(wb, false /*applyConfig*/);
   ASSERT_TRUE(newSw->getRib()->nextHopIdsChangedAtWarmboot());
   expectStateAndRibConsistent(newSw);
