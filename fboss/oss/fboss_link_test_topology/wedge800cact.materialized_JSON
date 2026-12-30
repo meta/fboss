@@ -65,29 +65,9 @@
             "profileID": 39,
             "hasTransceiver": true
         },
-        "eth1/3/1": {
-            "neighbor": "eth1/4/1",
-            "profileID": 45,
-            "hasTransceiver": true
-        },
-        "eth1/3/5": {
-            "neighbor": "eth1/4/5",
-            "profileID": 45,
-            "hasTransceiver": true
-        },
         "eth1/33/1": {
             "neighbor": "eth1/33/1",
             "profileID": 48,
-            "hasTransceiver": true
-        },
-        "eth1/4/1": {
-            "neighbor": "eth1/3/1",
-            "profileID": 45,
-            "hasTransceiver": true
-        },
-        "eth1/4/5": {
-            "neighbor": "eth1/3/5",
-            "profileID": 45,
             "hasTransceiver": true
         },
         "eth1/5/1": {

@@ -427,12 +427,12 @@
         },
         "eth1/3/1": {
             "neighbor": "eth1/4/1",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/3/5": {
             "neighbor": "eth1/4/5",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/30/1": {
@@ -637,12 +637,12 @@
         },
         "eth1/4/1": {
             "neighbor": "eth1/3/1",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/4/5": {
             "neighbor": "eth1/3/5",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/40/1": {
@@ -1147,22 +1147,22 @@
         },
         "eth1/7/1": {
             "neighbor": "eth1/8/1",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/7/5": {
             "neighbor": "eth1/8/5",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/8/1": {
             "neighbor": "eth1/7/1",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/8/5": {
             "neighbor": "eth1/7/5",
-            "profileID": 38,
+            "profileID": 52,
             "hasTransceiver": true
         },
         "eth1/9/1": {
