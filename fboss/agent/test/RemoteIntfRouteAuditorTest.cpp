@@ -341,11 +341,22 @@ class AuditScaleStressTest : public AuditRemoteInterfaceRoutesTest {};
 
 TEST_F(AuditScaleStressTest, FunctionalCorrectnessAtScale) {
   constexpr int kNumRifs = 5000;
+  // One RIB update for all routes: a RIB update per RIF reprograms the whole
+  // FIB each time, which made setup quadratic and timed the test out.
+  RoutingInformationBase::RouterIDAndNetworkToInterfaceRoutes toAdd;
   for (int i = 0; i < kNumRifs; ++i) {
     auto prefix =
         folly::IPAddress::createNetwork(fmt::format("2001:db8:{:x}::1/127", i));
-    addConsistentRemoteRif(InterfaceID(1000 + i), prefix);
+    const InterfaceID intf(1000 + i);
+    addRemoteRif(state_, intf, prefix);
+    toAdd[kVrf][prefix] = std::make_pair(intf, folly::IPAddress(prefix.first));
   }
+  rib_->updateRemoteInterfaceRoutes(
+      scopeResolver(),
+      toAdd,
+      /*toDel=*/{},
+      &ribToSwitchStateUpdate,
+      static_cast<void*>(&state_));
   auto start = std::chrono::steady_clock::now();
   auto audit = auditRemoteInterfaceRoutes(state_);
   auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
