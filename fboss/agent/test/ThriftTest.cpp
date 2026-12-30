@@ -3168,12 +3168,21 @@ TEST_F(ThriftTest, hwUpdateErrorAfterPartialUpdate) {
   // This ensures aaaa::/64's internal state (including resolvedNextHopSetID
   // when NextHopID generation is enabled) matches the desired state exactly,
   // so only bbbb::/64 is reported as a failed prefix.
+  // Other state updates (e.g. from initialization) can reach the HW switch
+  // before the route update, so only fail the update that adds bbbb::/64.
   EXPECT_HW_CALL(sw_, stateChangedImpl(_, _))
       .Times(::testing::AtLeast(1))
-      .WillOnce(
+      .WillRepeatedly(
           ::testing::WithArg<0>(
               ::testing::Invoke([](const std::vector<StateDelta>& deltas) {
-                auto partialState = deltas.back().newState()->clone();
+                const auto& newState = deltas.back().newState();
+                if (!newState->getFibsInfoMap()
+                         ->getFibContainer(RouterID(0))
+                         ->getFibV6()
+                         ->getNodeIf("bbbb::/64")) {
+                  return newState;
+                }
+                auto partialState = newState->clone();
                 auto* fib = partialState->getFibsInfoMap()
                                 ->getFibContainer(RouterID(0))
                                 ->getFibV6()
