@@ -18,6 +18,7 @@
 #include "fboss/agent/gen-cpp2/switch_config_types.h"
 #include "fboss/agent/types.h"
 #include "fboss/lib/config/agent/VlanConfigUtils.h"
+#include "fboss/lib/if/gen-cpp2/fboss_common_types.h"
 
 namespace facebook::fboss {
 class PlatformMapping;
@@ -101,6 +102,46 @@ cfg::Port createInterfacePortConfig(
     VlanID ingressVlan);
 cfg::VlanPort createVlanPortConfig(PortID portID, VlanID vlanID);
 
+// Routed ports are built in two steps, which callers can compose:
+//  - L2: addPortToConfig() appends the Port for the port type in the platform
+//    mapping.
+//  - L3: addRouterInterfaceToConfig() appends the router interface for that
+//    Port, plus its Vlan and VlanPort for a VLAN interface.
+// addRoutedPortToConfig() runs both for the common case. More port and
+// interface types are meant to be added to these steps so the HW test config
+// utilities can share them.
+
+// L2 step: append the Port for platform port id, of the type its platform
+// mapping gives, and return it. The Port is routable with the L3 parser, takes
+// its speed from profileID, has ingressVlan 0 and stays DISABLED. Only
+// INTERFACE_PORT and MANAGEMENT_PORT are supported so far. Throws FbossError,
+// leaving config unchanged, for any other port type or a port already in
+// config. The returned reference is invalidated by the next append to
+// config.ports().
+cfg::Port& addPortToConfig(
+    cfg::SwitchConfig& config,
+    const PlatformMapping& platformMapping,
+    PortID id,
+    cfg::PortProfileID profileID);
+
+// L3 step: append the router interface for port, which must be an element of
+// config.ports() (for example from addPortToConfig()), and return it. A VLAN
+// interface also appends its Vlan and VlanPort, using interfaceID as the VLAN
+// ID, and sets the port's ingressVlan; a PORT interface binds to the port and
+// adds no VLAN. No IP addresses are assigned. The interface of a
+// MANAGEMENT_PORT needs platformType: platforms whose COOP templates keep the
+// management interface logically up get a virtual interface with state sync
+// disabled. Throws FbossError, leaving config unchanged, for another interface
+// type, a reserved or used interface ID, or a management port without
+// platformType. Does not check whether port already has an interface. The
+// returned reference is invalidated by the next append to config.interfaces().
+cfg::Interface& addRouterInterfaceToConfig(
+    cfg::SwitchConfig& config,
+    cfg::Port& port,
+    InterfaceID interfaceID,
+    cfg::InterfaceType interfaceType,
+    std::optional<PlatformType> platformType);
+
 // Lowest ID in [minId, maxId] not used by any vlan id or any interface intfID
 // in config, so it is free both as an interface ID and, for a VLAN routed port,
 // as the matching VLAN ID. Throws FbossError if none free.
@@ -109,40 +150,18 @@ int32_t allocateFreeInterfaceId(
     int32_t minId = kInterfaceVlanIdMin,
     int32_t maxId = kInterfaceVlanIdMax);
 
-// Append a routed VLAN-style interface or management port into an existing
-// config, using vlanID for both the VLAN and interface ID.
+// Append a routed port: addPortToConfig() followed by
+// addRouterInterfaceToConfig(). platformType decides whether a management
+// port's interface is virtual. Throws FbossError, leaving config unchanged,
+// for any input either step rejects.
 void addRoutedPortToConfig(
     cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
+    const PlatformMapping& platformMapping,
     PortID id,
     cfg::PortProfileID profileID,
-    VlanID vlanID);
-
-// Append a routed interface or management port with a port-router
-// (cfg::InterfaceType::PORT) interface into an existing config. The port's
-// ingressVlan is 0 and no VLAN or vlanPort is added.
-void addPortRouterInterfacePortToConfig(
-    cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
-    PortID id,
-    cfg::PortProfileID profileID,
-    InterfaceID interfaceID);
-
-// Append a VLAN-style interface port into an existing config, using vlanID for
-// both the VLAN and interface ID.
-void addInterfacePortToConfig(
-    cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
-    PortID id,
-    cfg::PortProfileID profileID,
-    VlanID vlanID);
-
-// As above, but allocate the lowest free VLAN/interface ID and return it.
-int32_t addInterfacePortToConfig(
-    cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
-    PortID id,
-    cfg::PortProfileID profileID);
+    InterfaceID interfaceID,
+    cfg::InterfaceType interfaceType,
+    PlatformType platformType);
 
 // How a port is removed from the config.
 enum class PortRemovalMode {
@@ -159,7 +178,7 @@ struct PortProfileChangeResult {
 };
 
 // Applies a batch atomically. Existing ports have profile and speed updated,
-// missing routed ports are created with an allocated interface ID (and, for
+// missing interface ports are created with an allocated interface ID (and, for
 // interfaceType VLAN, a VLAN of the same ID), and subsumed ports are returned
 // for the caller to erase or disable as needed.
 // Every requested profile must be supported by the platform mapping. A

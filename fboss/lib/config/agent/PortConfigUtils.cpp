@@ -10,6 +10,7 @@
 #include "fboss/lib/config/agent/PortConfigUtils.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -296,9 +297,9 @@ PortProfileChangeResult planPortProfileChanges(
     const auto configuredPort = configuredPorts.find(portID);
     const auto wasPresent = configuredPort != configuredPorts.end();
     const auto portType = *platformPort.mapping()->portType();
-    if (!wasPresent && portType != cfg::PortType::INTERFACE_PORT &&
-        portType != cfg::PortType::MANAGEMENT_PORT) {
-      throw FbossError("Only routed ports can be created: ", request.portName);
+    if (!wasPresent && portType != cfg::PortType::INTERFACE_PORT) {
+      throw FbossError(
+          "Only interface ports can be created: ", request.portName);
     }
 
     std::vector<cfg::PortProfileID> supportedProfiles;
@@ -425,22 +426,11 @@ PortProfileChangeResult applyPortProfileChanges(
       continue;
     }
 
-    const auto id = allocateFreeInterfaceId(updatedConfig);
-    if (interfaceType == cfg::InterfaceType::PORT) {
-      addPortRouterInterfacePortToConfig(
-          updatedConfig,
-          &platformMapping,
-          request.portID,
-          request.profileID,
-          InterfaceID(id));
-    } else {
-      addRoutedPortToConfig(
-          updatedConfig,
-          &platformMapping,
-          request.portID,
-          request.profileID,
-          VlanID(id));
-    }
+    const InterfaceID interfaceID(allocateFreeInterfaceId(updatedConfig));
+    auto& port = addPortToConfig(
+        updatedConfig, platformMapping, request.portID, request.profileID);
+    addRouterInterfaceToConfig(
+        updatedConfig, port, interfaceID, interfaceType, std::nullopt);
   }
   config = std::move(updatedConfig);
   return plan;
@@ -532,20 +522,7 @@ int32_t allocateFreeInterfaceId(
 
 namespace {
 
-// Validates the inputs shared by the routed-port helpers: a non-null mapping,
-// a port not yet in the config, and a non-zero VLAN/interface ID not used by
-// any VLAN or interface.
-void checkRoutedPortCanBeAdded(
-    const cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
-    PortID id,
-    int32_t vlanOrInterfaceID) {
-  if (!platformMapping) {
-    throw FbossError("Platform mapping must not be null");
-  }
-  if (vlanOrInterfaceID == 0) {
-    throw FbossError("VLAN/interface ID 0 is reserved");
-  }
+void checkPortCanBeAdded(const cfg::SwitchConfig& config, PortID id) {
   const auto numericPortID = static_cast<int32_t>(id);
   if (std::any_of(
           config.ports()->begin(),
@@ -554,6 +531,16 @@ void checkRoutedPortCanBeAdded(
             return *port.logicalID() == numericPortID;
           })) {
     throw FbossError("Port ", id, " already exists in config");
+  }
+}
+
+// A router interface ID doubles as the VLAN ID of a VLAN interface, so it must
+// be non-zero and unused by any VLAN or interface.
+void checkInterfaceIdCanBeAdded(
+    const cfg::SwitchConfig& config,
+    int32_t vlanOrInterfaceID) {
+  if (vlanOrInterfaceID == 0) {
+    throw FbossError("VLAN/interface ID 0 is reserved");
   }
   if (std::any_of(
           config.vlans()->begin(),
@@ -572,71 +559,99 @@ void checkRoutedPortCanBeAdded(
   }
 }
 
+void checkRouterInterfaceTypeSupported(cfg::InterfaceType interfaceType) {
+  if (interfaceType != cfg::InterfaceType::VLAN &&
+      interfaceType != cfg::InterfaceType::PORT) {
+    throw FbossError(
+        "Unsupported router interface type ",
+        apache::thrift::util::enumNameSafe(interfaceType));
+  }
+}
+
+bool isManagementInterfaceVirtual(PlatformType platformType) {
+  return platformType == PlatformType::PLATFORM_MONTBLANC ||
+      platformType == PlatformType::PLATFORM_WEDGE800BACT ||
+      platformType == PlatformType::PLATFORM_WEDGE800BNHP ||
+      platformType == PlatformType::PLATFORM_WEDGE800CACT ||
+      platformType == PlatformType::PLATFORM_WEDGE800CNHP ||
+      platformType == PlatformType::PLATFORM_MORGAN800CC ||
+      platformType == PlatformType::PLATFORM_M4062NHP;
+}
+
 } // namespace
+
+cfg::Port& addPortToConfig(
+    cfg::SwitchConfig& config,
+    const PlatformMapping& platformMapping,
+    PortID id,
+    cfg::PortProfileID profileID) {
+  const auto portType =
+      *platformMapping.getPlatformPort(id).mapping()->portType();
+  if (portType != cfg::PortType::INTERFACE_PORT &&
+      portType != cfg::PortType::MANAGEMENT_PORT) {
+    throw FbossError(
+        "Port ",
+        id,
+        " is ",
+        apache::thrift::util::enumNameSafe(portType),
+        ", not an interface or management port");
+  }
+  checkPortCanBeAdded(config, id);
+  config.ports()->push_back(
+      createRoutedPortConfig(platformMapping, id, profileID, VlanID(0)));
+  return config.ports()->back();
+}
+
+cfg::Interface& addRouterInterfaceToConfig(
+    cfg::SwitchConfig& config,
+    cfg::Port& port,
+    InterfaceID interfaceID,
+    cfg::InterfaceType interfaceType,
+    std::optional<PlatformType> platformType) {
+  checkRouterInterfaceTypeSupported(interfaceType);
+  const auto isManagementPort =
+      *port.portType() == cfg::PortType::MANAGEMENT_PORT;
+  if (isManagementPort && !platformType) {
+    throw FbossError(
+        "Management port ", *port.logicalID(), " needs a platform type");
+  }
+  const auto id = static_cast<int32_t>(interfaceID);
+  checkInterfaceIdCanBeAdded(config, id);
+
+  const PortID portID(*port.logicalID());
+  cfg::Interface intf;
+  if (interfaceType == cfg::InterfaceType::VLAN) {
+    const VlanID vlanID(id);
+    config.vlans()->push_back(createVlanConfig(vlanID));
+    config.vlanPorts()->push_back(createVlanPortConfig(portID, vlanID));
+    port.ingressVlan() = id;
+    intf = createVlanInterfaceConfig(interfaceID, vlanID);
+  } else {
+    intf = createPortInterfaceConfig(interfaceID, portID);
+  }
+  if (isManagementPort && isManagementInterfaceVirtual(*platformType)) {
+    intf.isVirtual() = true;
+    intf.isStateSyncDisabled() = true;
+  }
+  config.interfaces()->push_back(std::move(intf));
+  return config.interfaces()->back();
+}
 
 void addRoutedPortToConfig(
     cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
+    const PlatformMapping& platformMapping,
     PortID id,
     cfg::PortProfileID profileID,
-    VlanID vlanID) {
-  checkRoutedPortCanBeAdded(
-      config, platformMapping, id, static_cast<int32_t>(vlanID));
-
-  auto port = createRoutedPortConfig(*platformMapping, id, profileID, vlanID);
-  auto vlan = createVlanConfig(vlanID);
-  auto vlanPort = createVlanPortConfig(id, vlanID);
-  auto intf = createVlanInterfaceConfig(
-      InterfaceID(static_cast<int32_t>(vlanID)), vlanID);
-
-  config.ports()->push_back(std::move(port));
-  config.vlans()->push_back(std::move(vlan));
-  config.vlanPorts()->push_back(std::move(vlanPort));
-  config.interfaces()->push_back(std::move(intf));
-}
-
-void addPortRouterInterfacePortToConfig(
-    cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
-    PortID id,
-    cfg::PortProfileID profileID,
-    InterfaceID interfaceID) {
-  checkRoutedPortCanBeAdded(
-      config, platformMapping, id, static_cast<int32_t>(interfaceID));
-
-  auto port =
-      createRoutedPortConfig(*platformMapping, id, profileID, VlanID(0));
-  auto intf = createPortInterfaceConfig(interfaceID, id);
-
-  config.ports()->push_back(std::move(port));
-  config.interfaces()->push_back(std::move(intf));
-}
-
-void addInterfacePortToConfig(
-    cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
-    PortID id,
-    cfg::PortProfileID profileID,
-    VlanID vlanID) {
-  if (!platformMapping) {
-    throw FbossError("Platform mapping must not be null");
-  }
-  if (*platformMapping->getPlatformPort(id).mapping()->portType() !=
-      cfg::PortType::INTERFACE_PORT) {
-    throw FbossError("Port ", id, " is not an interface port");
-  }
-  addRoutedPortToConfig(config, platformMapping, id, profileID, vlanID);
-}
-
-int32_t addInterfacePortToConfig(
-    cfg::SwitchConfig& config,
-    const PlatformMapping* platformMapping,
-    PortID id,
-    cfg::PortProfileID profileID) {
-  const int32_t n = allocateFreeInterfaceId(config);
-  addInterfacePortToConfig(config, platformMapping, id, profileID, VlanID(n));
-
-  return n;
+    InterfaceID interfaceID,
+    cfg::InterfaceType interfaceType,
+    PlatformType platformType) {
+  // addPortToConfig() validates the port before adding it; validate the
+  // interface here so a bad interface cannot leave the port behind.
+  checkRouterInterfaceTypeSupported(interfaceType);
+  checkInterfaceIdCanBeAdded(config, static_cast<int32_t>(interfaceID));
+  auto& port = addPortToConfig(config, platformMapping, id, profileID);
+  addRouterInterfaceToConfig(
+      config, port, interfaceID, interfaceType, platformType);
 }
 
 void removePortsFromConfig(

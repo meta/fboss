@@ -1052,13 +1052,9 @@ TEST(AgentConfigGenTest, GeneratesPortRouterInterfacesForChenab) {
   auto expectedManagementInterface = utility::createPortInterfaceConfig(
       InterfaceID(kExpectedFirstManagementInterface),
       PortID(kManagementPortId));
-  expectedManagementInterface.isVirtual() = true;
-  expectedManagementInterface.isStateSyncDisabled() = true;
   auto expectedSecondManagementInterface = utility::createPortInterfaceConfig(
       InterfaceID(kExpectedSecondManagementInterface),
       PortID(kSecondManagementPortId));
-  expectedSecondManagementInterface.isVirtual() = true;
-  expectedSecondManagementInterface.isStateSyncDisabled() = true;
   auto expectedLoopbackInterface = utility::createVlanInterfaceConfig(
       InterfaceID(utility::kFbossLoopbackVlanId),
       VlanID(utility::kDefaultVlanId1));
@@ -1073,9 +1069,8 @@ TEST(AgentConfigGenTest, GeneratesPortRouterInterfacesForChenab) {
       expectedLoopbackInterface};
   EXPECT_EQ(*switchConfig.interfaces(), expectedInterfaces);
 
-  // Enabling a management port must mark only its own interface virtual, even
-  // though every port-router interface has vlanID 0 like the port's
-  // ingressVlan.
+  // Minipack3N keeps normal management interfaces, and applying a topology
+  // does not change any interface.
   const LinkTopology topology{
       {.portA = std::string(kManagementPortName),
        .portB = std::nullopt,
@@ -1089,6 +1084,110 @@ TEST(AgentConfigGenTest, GeneratesPortRouterInterfacesForChenab) {
   EXPECT_EQ(*switchConfig.interfaces(), expectedInterfaces);
 }
 
+namespace {
+// Generates a switch config whose link topology loops back the first
+// management port. Minipack3N (Chenab) gets PORT interfaces; TH5 platforms get
+// VLAN interfaces.
+cfg::SwitchConfig generateConfigWithManagementLoopback(
+    ConfigProfileType profile,
+    PlatformType platformType = PlatformType::PLATFORM_MINIPACK3N,
+    cfg::AsicType asicType = cfg::AsicType::ASIC_TYPE_CHENAB) {
+  folly::test::TemporaryDirectory temporaryDirectory;
+  const auto fbossRoot = fs::path(temporaryDirectory.path().string()) / "fboss";
+  createTestPlatform(fbossRoot, "test_vendor");
+  const auto mappingDirectory =
+      getGeneratedPlatformMappingDirectory(fbossRoot, "test_vendor");
+  writeInterfaceAndManagementPortMapping(
+      mappingDirectory,
+      cfg::PortProfileID::PROFILE_400G_4_PAM4_RS544X2N_OPTICAL,
+      cfg::PortSpeed::FOURHUNDREDG);
+  writePlatformDescriptor(
+      mappingDirectory / "platform_descriptor.json",
+      1,
+      kPlatform,
+      platformType,
+      asicType);
+  auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
+  inputs.profile = profile;
+  inputs.linkTopology = LinkTopology{
+      {.portA = std::string(kManagementPortName),
+       .portB = std::string(kManagementPortName),
+       .profile = kPortProfile,
+       .hasTransceiver = true}};
+  return generateSwitchConfig(inputs, *makeTestAsic(inputs));
+}
+
+const cfg::Interface& findInterfaceOfPort(
+    const cfg::SwitchConfig& switchConfig,
+    int32_t portID) {
+  const auto it = std::find_if(
+      switchConfig.interfaces()->begin(),
+      switchConfig.interfaces()->end(),
+      [portID](const auto& intf) { return intf.portID() == portID; });
+  if (it == switchConfig.interfaces()->end()) {
+    throw std::runtime_error("No interface for port " + std::to_string(portID));
+  }
+  return *it;
+}
+
+const cfg::Interface& findInterfaceById(
+    const cfg::SwitchConfig& switchConfig,
+    int32_t interfaceID) {
+  const auto it = std::find_if(
+      switchConfig.interfaces()->begin(),
+      switchConfig.interfaces()->end(),
+      [interfaceID](const auto& intf) {
+        return *intf.intfID() == interfaceID;
+      });
+  if (it == switchConfig.interfaces()->end()) {
+    throw std::runtime_error(
+        "No interface with ID " + std::to_string(interfaceID));
+  }
+  return *it;
+}
+} // namespace
+
+TEST(AgentConfigGenTest, LinkTestDisablesManagementStateSync) {
+  const auto switchConfig =
+      generateConfigWithManagementLoopback(ConfigProfileType::LINK_TEST);
+
+  const auto& managementInterface =
+      findInterfaceOfPort(switchConfig, kManagementPortId);
+  EXPECT_FALSE(*managementInterface.isVirtual());
+  EXPECT_TRUE(*managementInterface.isStateSyncDisabled());
+  const auto& frontPanelInterface = findInterfaceOfPort(switchConfig, 1);
+  EXPECT_FALSE(*frontPanelInterface.isStateSyncDisabled());
+}
+
+TEST(AgentConfigGenTest, LinkTestDisablesManagementVlanInterfaceStateSync) {
+  // Tahan800BC is not a virtual-management platform, so its management VLAN
+  // interface starts with state sync enabled.
+  const auto switchConfig = generateConfigWithManagementLoopback(
+      ConfigProfileType::LINK_TEST,
+      PlatformType::PLATFORM_TAHAN800BC,
+      cfg::AsicType::ASIC_TYPE_TOMAHAWK5);
+  constexpr int32_t kManagementInterfaceId = 2252;
+
+  const auto& managementInterface =
+      findInterfaceById(switchConfig, kManagementInterfaceId);
+  EXPECT_EQ(*managementInterface.type(), cfg::InterfaceType::VLAN);
+  EXPECT_FALSE(*managementInterface.isVirtual());
+  EXPECT_TRUE(*managementInterface.isStateSyncDisabled());
+  const auto& frontPanelInterface =
+      findInterfaceById(switchConfig, utility::kInterfaceVlanIdMin);
+  EXPECT_FALSE(*frontPanelInterface.isStateSyncDisabled());
+}
+
+TEST(AgentConfigGenTest, DefaultProfileKeepsManagementStateSync) {
+  const auto switchConfig =
+      generateConfigWithManagementLoopback(ConfigProfileType::DEFAULT);
+
+  const auto& managementInterface =
+      findInterfaceOfPort(switchConfig, kManagementPortId);
+  EXPECT_FALSE(*managementInterface.isVirtual());
+  EXPECT_FALSE(*managementInterface.isStateSyncDisabled());
+}
+
 TEST(AgentConfigGenTest, RemovesPortRouterInterfacesOfSubsumedPorts) {
   folly::test::TemporaryDirectory sourceDirectory;
   const auto fbossRoot = fs::path(sourceDirectory.path().string()) / "fboss";
@@ -1098,18 +1197,22 @@ TEST(AgentConfigGenTest, RemovesPortRouterInterfacesOfSubsumedPorts) {
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
   cfg::SwitchConfig switchConfig;
-  utility::addPortRouterInterfacePortToConfig(
+  utility::addRoutedPortToConfig(
       switchConfig,
-      inputs.platformMapping.get(),
+      *inputs.platformMapping,
       PortID(1),
       kPortProfile,
-      InterfaceID(2001));
-  utility::addPortRouterInterfacePortToConfig(
+      InterfaceID(2001),
+      cfg::InterfaceType::PORT,
+      PlatformType::PLATFORM_WEDGE800BACT);
+  utility::addRoutedPortToConfig(
       switchConfig,
-      inputs.platformMapping.get(),
+      *inputs.platformMapping,
       PortID(2),
       kPortProfile,
-      InterfaceID(2002));
+      InterfaceID(2002),
+      cfg::InterfaceType::PORT,
+      PlatformType::PLATFORM_WEDGE800BACT);
   const LinkTopology topology{
       {.portA = std::string(kPortName),
        .portB = std::string(kPortName),
@@ -2246,18 +2349,22 @@ TEST(AgentConfigGenTest, DisablesPortsOutsideLinkTopology) {
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
   cfg::SwitchConfig switchConfig;
-  utility::addInterfacePortToConfig(
+  utility::addRoutedPortToConfig(
       switchConfig,
-      inputs.platformMapping.get(),
+      *inputs.platformMapping,
       PortID(1),
       kPortProfile,
-      VlanID(2001));
-  utility::addInterfacePortToConfig(
+      InterfaceID(2001),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_WEDGE800BACT);
+  utility::addRoutedPortToConfig(
       switchConfig,
-      inputs.platformMapping.get(),
+      *inputs.platformMapping,
       PortID(2),
       kPortProfile,
-      VlanID(2002));
+      InterfaceID(2002),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_WEDGE800BACT);
   for (auto& port : *switchConfig.ports()) {
     port.state() = cfg::PortState::ENABLED;
     port.expectedLLDPValues()[cfg::LLDPTag::PORT] = "stale-peer";
@@ -2290,18 +2397,22 @@ TEST(AgentConfigGenTest, RemovesPortsSubsumedByLinkTopologyProfile) {
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
   cfg::SwitchConfig switchConfig;
-  utility::addInterfacePortToConfig(
+  utility::addRoutedPortToConfig(
       switchConfig,
-      inputs.platformMapping.get(),
+      *inputs.platformMapping,
       PortID(1),
       kPortProfile,
-      VlanID(2001));
-  utility::addInterfacePortToConfig(
+      InterfaceID(2001),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_WEDGE800BACT);
+  utility::addRoutedPortToConfig(
       switchConfig,
-      inputs.platformMapping.get(),
+      *inputs.platformMapping,
       PortID(2),
       kPortProfile,
-      VlanID(2002));
+      InterfaceID(2002),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_WEDGE800BACT);
   const LinkTopology topology{
       {.portA = std::string(kPortName),
        .portB = std::string(kPortName),
@@ -2333,12 +2444,14 @@ TEST(AgentConfigGenTest, NarrowsControllingPortForSubportOnlyLinkTopology) {
   const auto inputs = resolveAgentConfigInputs(fbossRoot, kPlatform, "default");
 
   cfg::SwitchConfig switchConfig;
-  utility::addInterfacePortToConfig(
+  utility::addRoutedPortToConfig(
       switchConfig,
-      inputs.platformMapping.get(),
+      *inputs.platformMapping,
       PortID(1),
       kWidePortProfile,
-      VlanID(2001));
+      InterfaceID(2001),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_WEDGE800BACT);
   const LinkTopology topology{
       {.portA = "eth1/1/2",
        .portB = std::nullopt,

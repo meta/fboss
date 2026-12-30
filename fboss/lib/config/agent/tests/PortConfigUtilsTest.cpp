@@ -9,6 +9,9 @@
  */
 
 #include <gtest/gtest.h>
+#include <cstdint>
+#include <optional>
+#include <vector>
 
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/gen-cpp2/platform_config_types.h"
@@ -623,7 +626,218 @@ TEST(PortConfigUtilsTest, allocateFreeInterfaceIdThrowsWhenExhausted) {
       utility::allocateFreeInterfaceId(config, 2001, 2001), FbossError);
 }
 
-TEST(PortConfigUtilsTest, addInterfacePortToConfigAppendsAllEntities) {
+namespace {
+PlatformMapping makeSinglePortMapping(cfg::PortType portType) {
+  cfg::PlatformMapping thriftMapping;
+  thriftMapping.ports()[kPortId] = makeEntry(kPortId, kPortName, portType);
+  addProfile(
+      thriftMapping,
+      cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+      cfg::PortSpeed::HUNDREDG);
+  return PlatformMapping(thriftMapping);
+}
+
+cfg::Port makeExpectedRoutedPort(const PlatformMapping& mapping) {
+  return utility::createRoutedPortConfig(
+      mapping, kPortId, cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91, VlanID(0));
+}
+} // namespace
+
+TEST(PortConfigUtilsTest, addPortToConfigAddsOnlyInterfacePort) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::INTERFACE_PORT);
+  cfg::SwitchConfig config;
+
+  utility::addPortToConfig(
+      config, mapping, kPortId, cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91);
+
+  cfg::SwitchConfig expected;
+  expected.ports() = {makeExpectedRoutedPort(mapping)};
+  EXPECT_EQ(config, expected);
+}
+
+TEST(PortConfigUtilsTest, addPortToConfigAddsOnlyManagementPort) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::MANAGEMENT_PORT);
+  cfg::SwitchConfig config;
+
+  utility::addPortToConfig(
+      config, mapping, kPortId, cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91);
+
+  cfg::SwitchConfig expected;
+  expected.ports() = {makeExpectedRoutedPort(mapping)};
+  EXPECT_EQ(config, expected);
+  EXPECT_EQ(
+      *config.ports()->front().portType(), cfg::PortType::MANAGEMENT_PORT);
+}
+
+TEST(PortConfigUtilsTest, addPortToConfigRejectsUnsupportedPortType) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::FABRIC_PORT);
+  cfg::SwitchConfig config;
+
+  EXPECT_THROW(
+      utility::addPortToConfig(
+          config,
+          mapping,
+          kPortId,
+          cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91),
+      FbossError);
+  EXPECT_EQ(config, cfg::SwitchConfig());
+}
+
+TEST(PortConfigUtilsTest, addPortToConfigRejectsDuplicatePort) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::INTERFACE_PORT);
+  cfg::SwitchConfig config;
+  utility::addPortToConfig(
+      config, mapping, kPortId, cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91);
+  const auto original = config;
+
+  EXPECT_THROW(
+      utility::addPortToConfig(
+          config,
+          mapping,
+          kPortId,
+          cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91),
+      FbossError);
+  EXPECT_EQ(config, original);
+}
+
+namespace {
+constexpr int32_t kRouterInterfaceId = 2001;
+
+// A config holding only the port of the single-port mapping.
+cfg::SwitchConfig makeConfigWithRoutedPort(const PlatformMapping& mapping) {
+  cfg::SwitchConfig config;
+  utility::addPortToConfig(
+      config, mapping, kPortId, cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91);
+  return config;
+}
+
+const cfg::Interface& addRouterInterface(
+    cfg::SwitchConfig& config,
+    cfg::InterfaceType interfaceType,
+    std::optional<PlatformType> platformType) {
+  return utility::addRouterInterfaceToConfig(
+      config,
+      config.ports()->front(),
+      InterfaceID(kRouterInterfaceId),
+      interfaceType,
+      platformType);
+}
+} // namespace
+
+TEST(PortConfigUtilsTest, addRouterInterfaceToConfigVlanAddsVlan) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::INTERFACE_PORT);
+  auto config = makeConfigWithRoutedPort(mapping);
+
+  addRouterInterface(
+      config, cfg::InterfaceType::VLAN, PlatformType::PLATFORM_MINIPACK3N);
+
+  EXPECT_EQ(
+      *config.vlans(),
+      std::vector<cfg::Vlan>{
+          utility::createVlanConfig(VlanID(kRouterInterfaceId))});
+  EXPECT_EQ(
+      *config.vlanPorts(),
+      std::vector<cfg::VlanPort>{
+          utility::createVlanPortConfig(kPortId, VlanID(kRouterInterfaceId))});
+  EXPECT_EQ(
+      *config.interfaces(),
+      std::vector<cfg::Interface>{utility::createVlanInterfaceConfig(
+          InterfaceID(kRouterInterfaceId), VlanID(kRouterInterfaceId))});
+  EXPECT_EQ(*config.ports()->front().ingressVlan(), kRouterInterfaceId);
+}
+
+TEST(PortConfigUtilsTest, addRouterInterfaceToConfigPortAddsNoVlan) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::INTERFACE_PORT);
+  auto config = makeConfigWithRoutedPort(mapping);
+
+  addRouterInterface(
+      config, cfg::InterfaceType::PORT, PlatformType::PLATFORM_MINIPACK3N);
+
+  EXPECT_TRUE(config.vlans()->empty());
+  EXPECT_TRUE(config.vlanPorts()->empty());
+  EXPECT_EQ(
+      *config.interfaces(),
+      std::vector<cfg::Interface>{utility::createPortInterfaceConfig(
+          InterfaceID(kRouterInterfaceId), kPortId)});
+  EXPECT_EQ(*config.ports()->front().ingressVlan(), 0);
+}
+
+namespace {
+void expectVirtualManagementInterface(cfg::InterfaceType interfaceType) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::MANAGEMENT_PORT);
+  auto config = makeConfigWithRoutedPort(mapping);
+
+  const auto& intf = addRouterInterface(
+      config, interfaceType, PlatformType::PLATFORM_MONTBLANC);
+
+  EXPECT_TRUE(*intf.isVirtual());
+  EXPECT_TRUE(*intf.isStateSyncDisabled());
+}
+} // namespace
+
+TEST(PortConfigUtilsTest, managementVlanInterfaceVirtualOnListedPlatform) {
+  expectVirtualManagementInterface(cfg::InterfaceType::VLAN);
+}
+
+TEST(PortConfigUtilsTest, managementPortInterfaceVirtualOnListedPlatform) {
+  expectVirtualManagementInterface(cfg::InterfaceType::PORT);
+}
+
+TEST(PortConfigUtilsTest, managementInterfaceNormalOnUnlistedPlatform) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::MANAGEMENT_PORT);
+  auto config = makeConfigWithRoutedPort(mapping);
+
+  const auto& intf = addRouterInterface(
+      config, cfg::InterfaceType::PORT, PlatformType::PLATFORM_MINIPACK3N);
+
+  EXPECT_FALSE(*intf.isVirtual());
+  EXPECT_FALSE(*intf.isStateSyncDisabled());
+}
+
+TEST(PortConfigUtilsTest, interfacePortInterfaceNormalOnListedPlatform) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::INTERFACE_PORT);
+  auto config = makeConfigWithRoutedPort(mapping);
+
+  const auto& intf = addRouterInterface(
+      config, cfg::InterfaceType::VLAN, PlatformType::PLATFORM_MONTBLANC);
+
+  EXPECT_FALSE(*intf.isVirtual());
+  EXPECT_FALSE(*intf.isStateSyncDisabled());
+}
+
+TEST(PortConfigUtilsTest, addRouterInterfaceToConfigRejectsReservedAndUsedIds) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::INTERFACE_PORT);
+  auto config = makeConfigWithRoutedPort(mapping);
+  config.vlans() = {utility::createVlanConfig(VlanID(kRouterInterfaceId))};
+  const auto original = config;
+
+  EXPECT_THROW(
+      utility::addRouterInterfaceToConfig(
+          config,
+          config.ports()->front(),
+          InterfaceID(0),
+          cfg::InterfaceType::VLAN,
+          PlatformType::PLATFORM_MINIPACK3N),
+      FbossError);
+  EXPECT_THROW(
+      addRouterInterface(
+          config, cfg::InterfaceType::PORT, PlatformType::PLATFORM_MINIPACK3N),
+      FbossError);
+  EXPECT_EQ(config, original);
+}
+
+TEST(PortConfigUtilsTest, managementInterfaceRequiresPlatformType) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::MANAGEMENT_PORT);
+  auto config = makeConfigWithRoutedPort(mapping);
+  const auto original = config;
+
+  EXPECT_THROW(
+      addRouterInterface(config, cfg::InterfaceType::VLAN, std::nullopt),
+      FbossError);
+  EXPECT_EQ(config, original);
+}
+
+TEST(PortConfigUtilsTest, addRoutedPortToConfigVlanAppendsAllEntities) {
   auto mapping = makeMapping();
   cfg::SwitchConfig config;
   // Occupy 2001 so the allocation must skip it.
@@ -631,8 +845,15 @@ TEST(PortConfigUtilsTest, addInterfacePortToConfigAppendsAllEntities) {
   existing.id() = 2001;
   config.vlans() = {existing};
 
-  const int32_t n = utility::addInterfacePortToConfig(
-      config, &mapping, kPortId, cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91);
+  const int32_t n = utility::allocateFreeInterfaceId(config);
+  utility::addRoutedPortToConfig(
+      config,
+      mapping,
+      kPortId,
+      cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+      InterfaceID(n),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_MINIPACK3N);
 
   EXPECT_EQ(n, 2002);
 
@@ -670,16 +891,18 @@ TEST(PortConfigUtilsTest, addInterfacePortToConfigAppendsAllEntities) {
   EXPECT_TRUE(intf.ipAddresses()->empty());
 }
 
-TEST(PortConfigUtilsTest, addInterfacePortToConfigUsesExplicitVlanId) {
+TEST(PortConfigUtilsTest, addRoutedPortToConfigUsesExplicitInterfaceId) {
   const auto mapping = makeMapping();
   cfg::SwitchConfig config;
 
-  utility::addInterfacePortToConfig(
+  utility::addRoutedPortToConfig(
       config,
-      &mapping,
+      mapping,
       kPortId,
       cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
-      VlanID(2500));
+      InterfaceID(2500),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_MINIPACK3N);
 
   ASSERT_EQ(config.ports()->size(), 1);
   EXPECT_EQ(*config.ports()->at(0).ingressVlan(), 2500);
@@ -691,31 +914,35 @@ TEST(PortConfigUtilsTest, addInterfacePortToConfigUsesExplicitVlanId) {
   EXPECT_EQ(*config.interfaces()->at(0).intfID(), 2500);
 }
 
-TEST(PortConfigUtilsTest, addInterfacePortToConfigRejectsReservedVlan) {
+TEST(PortConfigUtilsTest, addRoutedPortToConfigRejectsReservedId) {
   const auto mapping = makeMapping();
   cfg::SwitchConfig config;
 
   EXPECT_THROW(
-      utility::addInterfacePortToConfig(
+      utility::addRoutedPortToConfig(
           config,
-          &mapping,
+          mapping,
           kPortId,
           cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
-          VlanID(0)),
+          InterfaceID(0),
+          cfg::InterfaceType::VLAN,
+          PlatformType::PLATFORM_MINIPACK3N),
       FbossError);
   EXPECT_EQ(config, cfg::SwitchConfig());
 }
 
-TEST(PortConfigUtilsTest, addPortRouterInterfacePortToConfigAddsNoVlan) {
+TEST(PortConfigUtilsTest, addRoutedPortToConfigPortAddsNoVlan) {
   const auto mapping = makeMapping();
   cfg::SwitchConfig config;
 
-  utility::addPortRouterInterfacePortToConfig(
+  utility::addRoutedPortToConfig(
       config,
-      &mapping,
+      mapping,
       kPortId,
       cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
-      InterfaceID(2001));
+      InterfaceID(2001),
+      cfg::InterfaceType::PORT,
+      PlatformType::PLATFORM_MINIPACK3N);
 
   ASSERT_EQ(config.ports()->size(), 1);
   const auto& port = config.ports()->at(0);
@@ -731,7 +958,7 @@ TEST(PortConfigUtilsTest, addPortRouterInterfacePortToConfigAddsNoVlan) {
           utility::createPortInterfaceConfig(InterfaceID(2001), kPortId)});
 }
 
-TEST(PortConfigUtilsTest, addPortRouterInterfacePortToConfigRejectsUsedId) {
+TEST(PortConfigUtilsTest, addRoutedPortToConfigRejectsUsedId) {
   const auto mapping = makeMapping();
   cfg::SwitchConfig config;
   config.interfaces() = {
@@ -739,14 +966,159 @@ TEST(PortConfigUtilsTest, addPortRouterInterfacePortToConfigRejectsUsedId) {
   const auto original = config;
 
   EXPECT_THROW(
-      utility::addPortRouterInterfacePortToConfig(
+      utility::addRoutedPortToConfig(
           config,
-          &mapping,
+          mapping,
           kPortId,
           cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
-          InterfaceID(2001)),
+          InterfaceID(2001),
+          cfg::InterfaceType::PORT,
+          PlatformType::PLATFORM_MINIPACK3N),
       FbossError);
   EXPECT_EQ(config, original);
+}
+
+TEST(PortConfigUtilsTest, addRoutedPortToConfigManagementPortOnListedPlatform) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::MANAGEMENT_PORT);
+  cfg::SwitchConfig config;
+
+  utility::addRoutedPortToConfig(
+      config,
+      mapping,
+      kPortId,
+      cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+      InterfaceID(kRouterInterfaceId),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_WEDGE800BACT);
+
+  ASSERT_EQ(config.ports()->size(), 1);
+  EXPECT_EQ(*config.ports()->front().ingressVlan(), kRouterInterfaceId);
+  auto expectedInterface = utility::createVlanInterfaceConfig(
+      InterfaceID(kRouterInterfaceId), VlanID(kRouterInterfaceId));
+  expectedInterface.isVirtual() = true;
+  expectedInterface.isStateSyncDisabled() = true;
+  EXPECT_EQ(
+      *config.interfaces(), std::vector<cfg::Interface>{expectedInterface});
+}
+
+TEST(PortConfigUtilsTest, addRoutedPortToConfigRejectsNonRoutedPortType) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::FABRIC_PORT);
+  cfg::SwitchConfig config;
+
+  EXPECT_THROW(
+      utility::addRoutedPortToConfig(
+          config,
+          mapping,
+          kPortId,
+          cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+          InterfaceID(kRouterInterfaceId),
+          cfg::InterfaceType::VLAN,
+          PlatformType::PLATFORM_MINIPACK3N),
+      FbossError);
+  EXPECT_EQ(config, cfg::SwitchConfig());
+}
+
+TEST(
+    PortConfigUtilsTest,
+    addRoutedPortToConfigRejectsUnsupportedInterfaceType) {
+  const auto mapping = makeSinglePortMapping(cfg::PortType::INTERFACE_PORT);
+  cfg::SwitchConfig config;
+
+  EXPECT_THROW(
+      utility::addRoutedPortToConfig(
+          config,
+          mapping,
+          kPortId,
+          cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+          InterfaceID(kRouterInterfaceId),
+          cfg::InterfaceType::SYSTEM_PORT,
+          PlatformType::PLATFORM_MINIPACK3N),
+      FbossError);
+  EXPECT_EQ(config, cfg::SwitchConfig());
+}
+
+TEST(PortConfigUtilsTest, addRoutedPortToConfigTwoPortsKeepIngressVlans) {
+  const auto mapping = makeIndependentProfileMapping();
+  cfg::SwitchConfig config;
+
+  utility::addRoutedPortToConfig(
+      config,
+      mapping,
+      PortID(1),
+      cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+      InterfaceID(2001),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_MINIPACK3N);
+  utility::addRoutedPortToConfig(
+      config,
+      mapping,
+      PortID(2),
+      cfg::PortProfileID::PROFILE_400G_8_PAM4_RS544X2N,
+      InterfaceID(2002),
+      cfg::InterfaceType::VLAN,
+      PlatformType::PLATFORM_MINIPACK3N);
+
+  ASSERT_EQ(config.ports()->size(), 2);
+  EXPECT_EQ(*config.ports()->at(0).ingressVlan(), 2001);
+  EXPECT_EQ(*config.ports()->at(1).ingressVlan(), 2002);
+}
+
+namespace {
+PlatformMapping makeManagementPortMappingWithTwoSpeeds() {
+  cfg::PlatformMapping thriftMapping;
+  thriftMapping.ports()[kPortId] =
+      makeEntry(kPortId, kPortName, cfg::PortType::MANAGEMENT_PORT);
+  addProfile(
+      thriftMapping,
+      cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91,
+      cfg::PortSpeed::HUNDREDG);
+  addProfile(
+      thriftMapping,
+      cfg::PortProfileID::PROFILE_400G_8_PAM4_RS544X2N,
+      cfg::PortSpeed::FOURHUNDREDG);
+  return PlatformMapping(thriftMapping);
+}
+} // namespace
+
+TEST(PortConfigUtilsTest, applyPortProfilesRejectsCreatingManagementPort) {
+  const auto mapping = makeManagementPortMappingWithTwoSpeeds();
+  cfg::SwitchConfig config;
+
+  EXPECT_THROW(
+      utility::applyPortProfileChanges(
+          config,
+          mapping,
+          {{.portName = kPortName,
+            .profileID = cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91}}),
+      FbossError);
+  EXPECT_EQ(config, cfg::SwitchConfig());
+}
+
+TEST(PortConfigUtilsTest, applyPortProfilesUpdatesExistingManagementPort) {
+  const auto mapping = makeManagementPortMappingWithTwoSpeeds();
+  cfg::SwitchConfig config;
+  auto& port = utility::addPortToConfig(
+      config, mapping, kPortId, cfg::PortProfileID::PROFILE_100G_4_NRZ_CL91);
+  utility::addRouterInterfaceToConfig(
+      config,
+      port,
+      InterfaceID(kRouterInterfaceId),
+      cfg::InterfaceType::PORT,
+      PlatformType::PLATFORM_MINIPACK3N);
+  const auto interfacesBefore = *config.interfaces();
+
+  utility::applyPortProfileChanges(
+      config,
+      mapping,
+      {{.portName = kPortName,
+        .profileID = cfg::PortProfileID::PROFILE_400G_8_PAM4_RS544X2N}});
+
+  ASSERT_EQ(config.ports()->size(), 1);
+  EXPECT_EQ(
+      *config.ports()->front().profileID(),
+      cfg::PortProfileID::PROFILE_400G_8_PAM4_RS544X2N);
+  EXPECT_EQ(*config.ports()->front().speed(), cfg::PortSpeed::FOURHUNDREDG);
+  EXPECT_EQ(*config.interfaces(), interfacesBefore);
 }
 
 TEST(PortConfigUtilsTest, applyPortProfilesCreatesPortRouterInterfaces) {

@@ -437,7 +437,8 @@ std::pair<fs::path, PlatformDescriptor> resolvePlatformDescriptor(
 void addDefaultProfilePortGraph(
     cfg::SwitchConfig& switchConfig,
     const PlatformMapping& platformMapping,
-    const HwAsic& asic) {
+    const HwAsic& asic,
+    PlatformType platformType) {
   const auto& platformPorts = platformMapping.getPlatformPorts();
 
   const auto portGroups = utility::getSubsidiaryPortIDs(platformPorts);
@@ -487,24 +488,14 @@ void addDefaultProfilePortGraph(
       // Allocate regular interface VLANs upward from the low end.
       vlanID = interfaceVlanID++;
     }
-    if (interfaceType == cfg::InterfaceType::PORT) {
-      utility::addPortRouterInterfacePortToConfig(
-          switchConfig,
-          &platformMapping,
-          portID,
-          profileID,
-          InterfaceID(vlanID));
-    } else {
-      utility::addRoutedPortToConfig(
-          switchConfig, &platformMapping, portID, profileID, VlanID(vlanID));
-    }
-    if (portType == cfg::PortType::MANAGEMENT_PORT) {
-      // Keep the management L3 interface logically up independently of the
-      // physical port state, matching the established COOP configuration.
-      auto& managementInterface = switchConfig.interfaces()->back();
-      managementInterface.isVirtual() = true;
-      managementInterface.isStateSyncDisabled() = true;
-    }
+    utility::addRoutedPortToConfig(
+        switchConfig,
+        platformMapping,
+        portID,
+        profileID,
+        InterfaceID(vlanID),
+        interfaceType,
+        platformType);
     auto& port = switchConfig.ports()->back();
     port.state() = cfg::PortState::ENABLED;
   }
@@ -551,6 +542,35 @@ std::map<PortID, LinkTopologyEndpoint> resolveLinkTopologyEndpoints(
   return endpoints;
 }
 
+// Lab link_test configs keep every management interface logically up
+// regardless of the physical port, so its state sync stays disabled.
+void disableManagementInterfaceStateSync(cfg::SwitchConfig& switchConfig) {
+  std::set<int32_t> managementPortIDs;
+  for (const auto& port : *switchConfig.ports()) {
+    if (*port.portType() == cfg::PortType::MANAGEMENT_PORT) {
+      managementPortIDs.insert(*port.logicalID());
+    }
+  }
+  // VLAN membership, not ingressVlan, ties a VLAN interface to its ports.
+  std::set<int32_t> managementVlanIDs;
+  for (const auto& vlanPort : *switchConfig.vlanPorts()) {
+    if (managementPortIDs.contains(*vlanPort.logicalPort())) {
+      managementVlanIDs.insert(*vlanPort.vlanID());
+    }
+  }
+  for (auto& intf : *switchConfig.interfaces()) {
+    const auto interfaceType = *intf.type();
+    const auto isManagementInterface =
+        (interfaceType == cfg::InterfaceType::PORT && intf.portID() &&
+         managementPortIDs.contains(*intf.portID())) ||
+        (interfaceType == cfg::InterfaceType::VLAN &&
+         managementVlanIDs.contains(*intf.vlanID()));
+    if (isManagementInterface) {
+      intf.isStateSyncDisabled() = true;
+    }
+  }
+}
+
 void enableTopologyPort(
     cfg::SwitchConfig& switchConfig,
     PortID portID,
@@ -566,27 +586,6 @@ void enableTopologyPort(
         "Link topology profile application did not create port '",
         endpoint.portName,
         "'");
-  }
-  if (*portIt->portType() == cfg::PortType::MANAGEMENT_PORT) {
-    // Routed management interfaces remain logically up independently of the
-    // physical port state, matching the default port graph behavior.
-    const auto managementInterface = std::find_if(
-        switchConfig.interfaces()->begin(),
-        switchConfig.interfaces()->end(),
-        [&](const auto& interface) {
-          if (interface.portID().has_value()) {
-            return *interface.portID() == static_cast<int32_t>(portID);
-          }
-          return *interface.vlanID() == *portIt->ingressVlan();
-        });
-    if (managementInterface == switchConfig.interfaces()->end()) {
-      throw FbossError(
-          "No routed interface exists for management port '",
-          endpoint.portName,
-          "'");
-    }
-    managementInterface->isVirtual() = true;
-    managementInterface->isStateSyncDisabled() = true;
   }
   portIt->state() = cfg::PortState::ENABLED;
   if (endpoint.peer) {
@@ -1022,7 +1021,11 @@ cfg::SwitchConfig generateSwitchConfig(
         asic,
         isCommandLineArgEnabled(
             defaultCommandLineArgs, kSaiUserDefinedTrapArg));
-    addDefaultProfilePortGraph(switchConfig, *inputs.platformMapping, asic);
+    addDefaultProfilePortGraph(
+        switchConfig,
+        *inputs.platformMapping,
+        asic,
+        *inputs.platformDescriptor.platformType());
 
     if (inputs.linkTopology) {
       applyLinkTopology(
@@ -1034,6 +1037,7 @@ cfg::SwitchConfig generateSwitchConfig(
     // Link tests derive ECMP next hops from non-link-local interface addresses.
     if (inputs.profile == ConfigProfileType::LINK_TEST) {
       assignLinkTestInterfaceIpAddresses(switchConfig);
+      disableManagementInterfaceStateSync(switchConfig);
     }
   } else {
     utility::setupEmptyDefaultAclTableGroup(switchConfig, asic);
