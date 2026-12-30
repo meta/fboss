@@ -67,6 +67,9 @@ class FibHelperTest : public ::testing::Test {
   void SetUp() override {
     FLAGS_enable_nexthop_id_manager = true;
     FLAGS_resolve_nexthops_from_id = resolveFromId;
+    if (!resolveFromId) {
+      FLAGS_drop_inline_nexthops_with_id = false;
+    }
     auto config = testConfigA();
     handle_ = createTestHandle(&config);
     sw_ = handle_->getSw();
@@ -194,6 +197,7 @@ class FibHelperTest : public ::testing::Test {
   }
 
  protected:
+  gflags::FlagSaver flagSaver_;
   std::unique_ptr<HwTestHandle> handle_;
   SwSwitch* sw_;
 };
@@ -990,16 +994,7 @@ TEST_F(MergeNextHopIdMapsTest, MergeWithBothIdMapsFilled) {
 class MplsFibHelperTest : public ::testing::Test {
  public:
   void SetUp() override {
-    savedEnableIdMgr_ = FLAGS_enable_nexthop_id_manager;
-    savedResolve_ = FLAGS_resolve_nexthops_from_id;
-    savedMplsRib_ = FLAGS_mpls_rib;
     FLAGS_enable_nexthop_id_manager = true;
-  }
-
-  void TearDown() override {
-    FLAGS_enable_nexthop_id_manager = savedEnableIdMgr_;
-    FLAGS_resolve_nexthops_from_id = savedResolve_;
-    FLAGS_mpls_rib = savedMplsRib_;
   }
 
   // Switch must be created after FLAGS_mpls_rib is set.
@@ -1021,11 +1016,9 @@ class MplsFibHelperTest : public ::testing::Test {
         label);
   }
 
+  gflags::FlagSaver flagSaver_;
   std::unique_ptr<HwTestHandle> handle_;
   SwSwitch* sw_;
-  bool savedEnableIdMgr_;
-  bool savedResolve_;
-  bool savedMplsRib_;
 };
 
 // Regression: mpls_rib off means no IDs, which the plain resolvers abort on.
@@ -1055,6 +1048,7 @@ TEST_F(MplsFibHelperTest, MplsRibOffReadsInlineFromLabelRoute) {
 TEST_F(MplsFibHelperTest, MplsRibOnDelegatesToPlainResolvers) {
   FLAGS_mpls_rib = true;
   FLAGS_resolve_nexthops_from_id = false;
+  FLAGS_drop_inline_nexthops_with_id = false;
   startSwitchAndAddLabelRoute();
 
   auto entry = labelEntry();

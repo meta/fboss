@@ -1373,19 +1373,15 @@ TEST_F(NextHopMapPopulationTest, MixedResolvedAndUnresolvedRoutes) {
 // routes with the manager off (so no IDs are stamped at program time), then
 // reconstructing with the manager on (backfill should fill in all IDs).
 TEST_F(NextHopMapPopulationTest, BackfillsMissingIdsFromWarmBoot) {
+  gflags::FlagSaver flagSaver;
   // Tear down the fixture's flag-on handle and rebuild with both flags off so
   // routes are programmed without any IDs. resolve_nexthops_from_id requires
   // enable_nexthop_id_manager, so the flag-OFF world must turn both off.
   // Restore flags on exit so they don't leak to subsequent tests.
-  auto savedEnable = FLAGS_enable_nexthop_id_manager;
-  auto savedResolve = FLAGS_resolve_nexthops_from_id;
-  SCOPE_EXIT {
-    FLAGS_enable_nexthop_id_manager = savedEnable;
-    FLAGS_resolve_nexthops_from_id = savedResolve;
-  };
   handle_.reset();
   FLAGS_enable_nexthop_id_manager = false;
   FLAGS_resolve_nexthops_from_id = false;
+  FLAGS_drop_inline_nexthops_with_id = false;
   auto config = initialConfig();
   handle_ = createTestHandle(&config);
   sw_ = handle_->getSw();
@@ -1452,22 +1448,16 @@ TEST_F(NextHopMapPopulationTest, BackfillsMissingIdsFromWarmBoot) {
 //     RouteUpdater allocation-time asymmetry at RouteUpdater.cpp's
 //     `if (!labelPopandLookup)` guard.
 TEST_F(NextHopMapPopulationTest, BackfillsMissingMplsIdsFromWarmBoot) {
+  gflags::FlagSaver flagSaver;
   // Rebuild with both flags off so MPLS routes are programmed without IDs.
   // resolve_nexthops_from_id requires enable_nexthop_id_manager, so the
   // flag-OFF world must turn both off.
   // FLAGS_mpls_rib needed so RIB carries labelToRoute the backfill can walk.
   // Restore flags on exit so they don't leak to subsequent tests.
-  auto savedEnable = FLAGS_enable_nexthop_id_manager;
-  auto savedResolve = FLAGS_resolve_nexthops_from_id;
-  auto savedMplsRib = FLAGS_mpls_rib;
-  SCOPE_EXIT {
-    FLAGS_enable_nexthop_id_manager = savedEnable;
-    FLAGS_resolve_nexthops_from_id = savedResolve;
-    FLAGS_mpls_rib = savedMplsRib;
-  };
   handle_.reset();
   FLAGS_enable_nexthop_id_manager = false;
   FLAGS_resolve_nexthops_from_id = false;
+  FLAGS_drop_inline_nexthops_with_id = false;
   FLAGS_mpls_rib = true;
   auto config = initialConfig();
   handle_ = createTestHandle(&config);
@@ -2425,20 +2415,14 @@ TEST_F(NextHopMapPopulationTest, EcmpWidthFallsBackToFlagWhenConfigUnset) {
 TEST_F(
     NextHopMapPopulationTest,
     EcmpWidthSourcedFromConfigWithManagerDisabled) {
-  auto savedWidth = FLAGS_ecmp_width;
-  auto savedEnable = FLAGS_enable_nexthop_id_manager;
-  auto savedResolve = FLAGS_resolve_nexthops_from_id;
-  SCOPE_EXIT {
-    FLAGS_ecmp_width = savedWidth;
-    FLAGS_enable_nexthop_id_manager = savedEnable;
-    FLAGS_resolve_nexthops_from_id = savedResolve;
-  };
+  gflags::FlagSaver flagSaver;
   handle_.reset();
   FLAGS_ecmp_width = 64;
   // resolve_nexthops_from_id requires enable_nexthop_id_manager, so the
   // manager-off world must turn both off.
   FLAGS_enable_nexthop_id_manager = false;
   FLAGS_resolve_nexthops_from_id = false;
+  FLAGS_drop_inline_nexthops_with_id = false;
   auto config = initialConfig();
   config.switchSettings()->ecmpWidth() = 200;
   handle_ = createTestHandle(&config);

@@ -326,11 +326,9 @@ TEST_F(PolicyRouteBindingTest, unknownPolicyNameThrows) {
 // addOrUpdatePolicies runs on the RIB event base thread; a throw there must
 // reach the caller instead of escaping the loop and terminating the process.
 TEST(PolicyRouteBindingNoIdManagerTest, addPolicyWithoutIdManagerThrows) {
-  auto prevEnableNextHopIdManager = FLAGS_enable_nexthop_id_manager;
+  gflags::FlagSaver flagSaver;
   FLAGS_enable_nexthop_id_manager = false;
-  SCOPE_EXIT {
-    FLAGS_enable_nexthop_id_manager = prevEnableNextHopIdManager;
-  };
+  FLAGS_drop_inline_nexthops_with_id = false;
   RoutingInformationBase rib;
   rib.ensureVrf(kRid);
   auto switchState = std::make_shared<SwitchState>();

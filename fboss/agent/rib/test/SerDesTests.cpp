@@ -151,14 +151,23 @@ class RibSerializationTest : public ::testing::Test {
   std::shared_ptr<SwitchState> curState;
 };
 
-TEST_F(RibSerializationTest, fullRibSerDeser) {
+// Builds the RIB with inline nexthops kept, for tests that read them with
+// resolve_nexthops_from_id or the NextHop ID manager off.
+class RibSerializationInlineNextHopsTest : public RibSerializationTest {
+ public:
+  void SetUp() override {
+    FLAGS_drop_inline_nexthops_with_id = false;
+    RibSerializationTest::SetUp();
+  }
+
+ private:
+  gflags::FlagSaver flagSaver_;
+};
+
+TEST_F(RibSerializationInlineNextHopsTest, fullRibSerDeser) {
   // Deserializes without FIB info, so the reconstructed manager has no ID maps
   // to resolve against. Compare via inline nexthops.
-  auto savedResolve = FLAGS_resolve_nexthops_from_id;
   FLAGS_resolve_nexthops_from_id = false;
-  SCOPE_EXIT {
-    FLAGS_resolve_nexthops_from_id = savedResolve;
-  };
   auto deserializedRib = RoutingInformationBase::fromThrift(
       rib.toThrift(),
       nullptr,
@@ -182,14 +191,10 @@ TEST_F(RibSerializationTest, serializeOnlyUnresolvedRoutes) {
   EXPECT_TRUE(ribThriftEqual(rib, *deserializedRibThrift));
 }
 
-TEST_F(RibSerializationTest, deserializeOnlyUnresolvedRoutes) {
+TEST_F(RibSerializationInlineNextHopsTest, deserializeOnlyUnresolvedRoutes) {
   // The empty/null-FIB deserializations below have no ID maps to resolve
   // against, so getRouteTableDetails must read inline nexthops.
-  auto savedResolve = FLAGS_resolve_nexthops_from_id;
   FLAGS_resolve_nexthops_from_id = false;
-  SCOPE_EXIT {
-    FLAGS_resolve_nexthops_from_id = savedResolve;
-  };
   auto deserializedRibEmptyFibThrift = RoutingInformationBase::fromThrift(
       rib.warmBootState(),
       std::make_shared<MultiSwitchFibInfoMap>(),
@@ -233,7 +238,9 @@ TEST_F(RibSerializationTest, deserializeOnlyUnresolvedRoutes) {
 
 // Flag-OFF: RIB fromThrift must wipe stray clientNextHopSetID from every
 // per-client entry on unresolved routes.
-TEST_F(RibSerializationTest, fromThriftWipesClientIdsWhenFlagOff) {
+TEST_F(
+    RibSerializationInlineNextHopsTest,
+    fromThriftWipesClientIdsWhenFlagOff) {
   auto warmBootThrift = rib.warmBootState();
 
   // Inject stale IDs to simulate a snapshot taken while the flag was ON.

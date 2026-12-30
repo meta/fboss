@@ -1124,6 +1124,7 @@ TEST(WarmbootNextHopIdSync, BackfilledNextHopIdsSyncedIntoState) {
   gflags::FlagSaver saver;
   FLAGS_enable_nexthop_id_manager = true;
   FLAGS_resolve_nexthops_from_id = false;
+  FLAGS_drop_inline_nexthops_with_id = false;
   RouteNextHopSet nhops{mkNh("10.0.0.1"), mkNh("10.0.0.2")};
   auto fibsMap = makeFibsMap();
   auto route = std::make_shared<RouteV4>(

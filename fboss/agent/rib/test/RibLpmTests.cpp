@@ -23,6 +23,7 @@
 #include <folly/IPAddress.h>
 #include <folly/IPAddressV4.h>
 #include <folly/IPAddressV6.h>
+#include <gflags/gflags.h>
 #include <gtest/gtest.h>
 #include <memory>
 #include <unordered_set>
@@ -375,6 +376,9 @@ class GetRouteAndNextHopsTest : public ::testing::Test {
   void SetUp() override {
     FLAGS_enable_nexthop_id_manager = true;
     FLAGS_resolve_nexthops_from_id = kResolveFromId;
+    if (!kResolveFromId) {
+      FLAGS_drop_inline_nexthops_with_id = false;
+    }
 
     rib_ = std::make_unique<RoutingInformationBase>();
     switchState_ = makeSwitchState();
@@ -458,6 +462,7 @@ class GetRouteAndNextHopsTest : public ::testing::Test {
     }
   }
 
+  gflags::FlagSaver flagSaver_;
   std::unique_ptr<RoutingInformationBase> rib_;
   std::shared_ptr<SwitchState> switchState_;
 };
