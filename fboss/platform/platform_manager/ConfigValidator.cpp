@@ -298,8 +298,8 @@ bool ConfigValidator::isValidLedCtrlBlockConfig(
     XLOG(ERR) << "lanesPerPort must be a value greater than 0";
     return false;
   }
-  if (*ledCtrlBlockConfig.lanesPerPort() > 8) {
-    XLOG(ERR) << "lanesPerPort must be a value less than or equal to 8";
+  if (*ledCtrlBlockConfig.lanesPerPort() > 32) {
+    XLOG(ERR) << "lanesPerPort must be a value less than or equal to 32";
     return false;
   }
   if (*ledCtrlBlockConfig.startPort() <= 0) {

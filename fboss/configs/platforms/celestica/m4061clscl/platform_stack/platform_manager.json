@@ -178,9 +178,17 @@
             {
               "pmUnitScopedNamePrefix": "SMB_DOM_I2C_MASTER",
               "deviceName": "dom1_i2c_master",
-              "csrOffsetCalc": "0x42000 + ({adapterIndex} - {startAdapterIndex})*0x100",
+              "csrOffsetCalc": "0x42200 + ({adapterIndex} - {startAdapterIndex})*0x100",
               "startAdapterIndex": 1,
-              "numAdapters": 16,
+              "numAdapters": 14,
+              "busFreqHz": 400000
+            },
+            {
+              "pmUnitScopedNamePrefix": "SMB_DOM_I2C_MASTER",
+              "deviceName": "dom1_i2c_master",
+              "csrOffsetCalc": "0x42000 + ({adapterIndex} - {startAdapterIndex})*0x100",
+              "startAdapterIndex": 15,
+              "numAdapters": 2,
               "busFreqHz": 400000
             },
             {
@@ -316,9 +324,16 @@
             {
               "pmUnitScopedNamePrefix": "SMB_DOM",
               "deviceName": "xcvr_ctrl",
-              "csrOffsetCalc": "0x400c0 + ({portNum} - {startPort})*0x4",
-              "numPorts": 16,
+              "csrOffsetCalc": "0x400c8 + ({portNum} - {startPort})*0x4",
+              "numPorts": 14,
               "startPort": 1
+            },
+            {
+              "pmUnitScopedNamePrefix": "SMB_DOM",
+              "deviceName": "xcvr_ctrl",
+              "csrOffsetCalc": "0x400c0 + ({portNum} - {startPort})*0x4",
+              "numPorts": 2,
+              "startPort": 15
             },
             {
               "pmUnitScopedNamePrefix": "MCB_IOB",
@@ -335,7 +350,8 @@
               "csrOffsetCalc": "0x40410 + ({portNum} - {startPort})*0x20 + ({ledNum} - 1)*0x4",
               "numPorts": 16,
               "ledPerPort": 8,
-              "startPort": 1
+              "startPort": 1,
+              "lanesPerPort": 32
             },
             {
               "pmUnitScopedNamePrefix": "MCB_LED",
@@ -343,7 +359,8 @@
               "csrOffsetCalc": "0x40610 + ({portNum} - {startPort})*0x4",
               "numPorts": 1,
               "ledPerPort": 1,
-              "startPort": 17
+              "startPort": 17,
+              "lanesPerPort": 4
             }
           ],
           "elsfpLedCtrlBlockConfigs": [
