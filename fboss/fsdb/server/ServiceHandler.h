@@ -455,8 +455,11 @@ class ServiceHandler : public FsdbServiceSvIf,
   TLTimeseries num_dropped_stats_changes_;
   TLTimeseries num_dropped_state_changes_;
   TLTimeseries num_subscriber_dup_id_rejects_;
-  // Indexed by SubscriptionEndReason.
-  std::array<std::unique_ptr<TLTimeseries>, kNumSubscriptionEndReasons>
+  // Indexed by SubscriptionEndReason. Subscriptions end on any server
+  // thread, so these must be safe to add to concurrently.
+  std::array<
+      std::unique_ptr<fb303::TimeseriesWrapper>,
+      kNumSubscriptionEndReasons>
       subscriptionEndCounters_;
   // Oldest first, bounded by FLAGS_subscriptionEndHistorySize.
   folly::Synchronized<std::deque<OperSubscriptionEndInfo>> subscriptionHistory_;

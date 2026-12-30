@@ -400,8 +400,7 @@ ServiceHandler::ServiceHandler(
   num_instances_.incrementValue(1);
 
   for (size_t i = 0; i < kNumSubscriptionEndReasons; ++i) {
-    subscriptionEndCounters_[i] = std::make_unique<TLTimeseries>(
-        fb303::ThreadCachedServiceData::get()->getThreadStats(),
+    subscriptionEndCounters_[i] = std::make_unique<fb303::TimeseriesWrapper>(
         folly::to<std::string>(
             fsdb_common_constants::kFsdbServiceHandlerNativeStatsPrefix(),
             "subscription_end.",
@@ -1425,7 +1424,7 @@ void ServiceHandler::recordRejectedSubscription(
     const std::exception& ex,
     std::optional<OperSubscriberInfo> conflicting) {
   subscriptionEndCounters_[static_cast<size_t>(SubscriptionEndReason::REJECTED)]
-      ->addValue(1);
+      ->add(1);
   OperSubscriptionEndInfo endInfo;
   endInfo.info() = info;
   endInfo.info()->subscriberId() =
@@ -1458,7 +1457,7 @@ void ServiceHandler::recordSubscriptionEnd(
     const OperSubscriberInfo& info,
     const SubscriptionEndState& endState) {
   auto reason = endState.getReason();
-  subscriptionEndCounters_[static_cast<size_t>(reason)]->addValue(1);
+  subscriptionEndCounters_[static_cast<size_t>(reason)]->add(1);
   std::string errorCode;
   if (endState.errorCode) {
     errorCode = fmt::format(
