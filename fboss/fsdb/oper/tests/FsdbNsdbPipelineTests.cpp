@@ -65,12 +65,20 @@ Patch awaitPatch(PatchGenerator& patchSubStream, bool isInitial = false) {
   return patch;
 }
 
+// get() reads the storage's last published state, which the serve loop
+// refreshes only after it has handed the update to subscribers. Refresh it
+// here so the source is not read before the update the subscriber just got.
+auto getPublishedState(auto& storage, auto& path) {
+  storage.refreshPublishedStateForReads();
+  return storage.get(path).value();
+}
+
 void applyPatchAndVerify(
     Patch& patch,
     auto& subscriptionPath,
-    const auto& srcStorage,
+    auto& srcStorage,
     auto& tgtStorage) {
-  auto srcState = srcStorage.get(subscriptionPath).value();
+  auto srcState = getPublishedState(srcStorage, subscriptionPath);
   std::optional<StorageError> result = tgtStorage.patch(std::move(patch));
   EXPECT_EQ(result.has_value(), false);
   tgtStorage.refreshPublishedStateForReads();
@@ -81,7 +89,7 @@ void applyPatchAndVerify(
 void applyDeltaAndVerify(
     OperDelta& patch,
     auto& subscriptionPath,
-    const auto& srcStorage,
+    auto& srcStorage,
     auto& tgtStorage) {
   for (auto& change : *patch.changes()) {
     auto& pathVec = *change.path()->raw();
@@ -92,7 +100,7 @@ void applyDeltaAndVerify(
   EXPECT_EQ(result.has_value(), false);
   tgtStorage.refreshPublishedStateForReads();
   auto tgtState = tgtStorage.get(subscriptionPath).value();
-  auto srcState = srcStorage.get(subscriptionPath).value();
+  auto srcState = getPublishedState(srcStorage, subscriptionPath);
   EXPECT_EQ(srcState, tgtState);
 }
 
