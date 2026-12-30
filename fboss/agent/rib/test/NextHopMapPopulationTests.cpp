@@ -29,6 +29,7 @@
 #include "fboss/agent/state/LabelForwardingAction.h"
 #include "fboss/agent/state/LabelForwardingInformationBase.h"
 #include "fboss/agent/state/NextHopIdMaps.h"
+#include "fboss/agent/state/Route.h"
 #include "fboss/agent/state/RouteNextHopEntry.h"
 #include "fboss/agent/state/RouteTypes.h"
 #include "fboss/agent/test/HwTestHandle.h"
@@ -381,6 +382,10 @@ class NextHopMapPopulationTest : public ::testing::Test {
     auto ribThrift = rib->toThrift();
     auto vrfIt = ribThrift.find(static_cast<int32_t>(kRid0));
     ASSERT_NE(vrfIt, ribThrift.end()) << "VRF " << kRid0 << " not found in RIB";
+    if (FLAGS_drop_inline_nexthops_with_id) {
+      verifyIDMapsAfterInlineDropped(*rib, *manager, vrfIt->second);
+      return;
+    }
 
     auto checkRoute = [&](const auto& routeFields,
                           const std::string& prefixStr) {
@@ -455,6 +460,83 @@ class NextHopMapPopulationTest : public ::testing::Test {
     // so the same checks apply.
     for (const auto& [label, routeFields] : *vrfIt->second.labelToRoute()) {
       checkRoute(routeFields, folly::to<std::string>("label=", label));
+    }
+  }
+
+  // Same checks as SwitchStateNextHopIdUpdater with inline nexthops dropped:
+  // entries keep only IDs, so the IDs must match each entry's action and
+  // resolve to non-empty sets.
+  void verifyIDMapsAfterInlineDropped(
+      const RoutingInformationBase& rib,
+      const NextHopIDManager& manager,
+      const state::RouteTableFields& routeTable) {
+    auto resolveNonEmpty = [&](NextHopSetID id, const std::string& what) {
+      auto nhops = manager.getNextHopsIf(id).value_or(RouteNextHopSet{});
+      EXPECT_FALSE(nhops.empty())
+          << what << ": NextHopSetID " << id << " resolves to no nexthops";
+      return nhops;
+    };
+    auto checkEntry = [&](const RouteNextHopEntry& entry,
+                          const std::optional<NextHopSetID>& id,
+                          const std::string& what) {
+      EXPECT_TRUE(entry.getNextHopSet().empty())
+          << what << ": inline nexthops kept with the drop flag on";
+      if (entry.getAction() != RouteForwardAction::NEXTHOPS) {
+        EXPECT_FALSE(id.has_value())
+            << what << ": NextHopSetID on a non-NEXTHOPS entry";
+        return;
+      }
+      if (id.has_value()) {
+        resolveNonEmpty(*id, what);
+      } else {
+        ADD_FAILURE() << what << ": NEXTHOPS entry has no NextHopSetID";
+      }
+    };
+    auto checkRoute = [&](const auto& routeFields,
+                          const std::string& prefixStr,
+                          bool isLabelRoute) {
+      for (const auto& [clientId, clientThrift] :
+           *routeFields.nexthopsmulti()->client2NextHopEntry()) {
+        RouteNextHopEntry clientEntry(clientThrift);
+        checkEntry(
+            clientEntry,
+            clientEntry.getClientNextHopSetID(),
+            folly::to<std::string>(
+                prefixStr, " client=", static_cast<int>(clientId)));
+      }
+      RouteNextHopEntry fwd(*routeFields.fwd());
+      auto resolvedId = fwd.getResolvedNextHopSetID();
+      auto normalizedId = fwd.getNormalizedResolvedNextHopSetID();
+      checkEntry(fwd, resolvedId, prefixStr);
+      if (fwd.getAction() != RouteForwardAction::NEXTHOPS || !resolvedId) {
+        EXPECT_FALSE(normalizedId.has_value())
+            << prefixStr << ": normalized NextHopSetID without a resolved one";
+        return;
+      }
+      const auto resolved = resolveNonEmpty(*resolvedId, prefixStr);
+      // MPLS POP_AND_LOOKUP routes have no normalized set.
+      if (isLabelRoute && RouteMpls::isPopAndLookup(resolved)) {
+        EXPECT_FALSE(normalizedId.has_value())
+            << prefixStr << ": POP_AND_LOOKUP route has a normalized ID";
+        return;
+      }
+      ASSERT_TRUE(normalizedId.has_value())
+          << prefixStr << ": NEXTHOPS route has no normalized NextHopSetID";
+      EXPECT_EQ(
+          resolveNonEmpty(*normalizedId, prefixStr),
+          RouteNextHopEntry::normalizeNextHops(resolved, rib.getEcmpWidth()))
+          << prefixStr << ": normalized set does not match the resolved set";
+    };
+    for (const auto& [prefixStr, routeFields] :
+         *routeTable.v4NetworkToRoute()) {
+      checkRoute(routeFields, prefixStr, false);
+    }
+    for (const auto& [prefixStr, routeFields] :
+         *routeTable.v6NetworkToRoute()) {
+      checkRoute(routeFields, prefixStr, false);
+    }
+    for (const auto& [label, routeFields] : *routeTable.labelToRoute()) {
+      checkRoute(routeFields, folly::to<std::string>("label=", label), true);
     }
   }
 
@@ -2512,6 +2594,12 @@ TEST_F(NextHopMapPopulationTest, DropInlineNextHopsOffFwdAndClientEntries) {
 TEST_F(NextHopMapPopulationTest, InlineNextHopsRetainedWithoutDropFlag) {
   gflags::FlagSaver flagSaver;
   FLAGS_resolve_nexthops_from_id = true;
+  FLAGS_drop_inline_nexthops_with_id = false;
+  // Recreate the switch so the interface routes also keep inline nexthops.
+  handle_.reset();
+  auto config = initialConfig();
+  handle_ = createTestHandle(&config);
+  sw_ = handle_->getSw();
 
   auto updater = sw_->getRouteUpdater();
   addV4RouteForClient(
