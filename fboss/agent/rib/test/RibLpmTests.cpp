@@ -382,14 +382,19 @@ class GetRouteAndNextHopsTest : public ::testing::Test {
 
     rib_ = std::make_unique<RoutingInformationBase>();
     switchState_ = makeSwitchState();
+    populateRib(*rib_, switchState_);
+  }
 
+  void populateRib(
+      RoutingInformationBase& rib,
+      std::shared_ptr<SwitchState>& switchState) {
     // Add interface route so nexthops can resolve
     RibRouteTables::RouterIDAndNetworkToInterfaceRoutes interfaceRoutes;
     RibRouteTables::PrefixToInterfaceIDAndIP intfMap;
     intfMap[TD::intfPrefix()] = {InterfaceID(1), TD::intfAddr()};
     interfaceRoutes[kRid0] = intfMap;
 
-    rib_->reconfigure(
+    rib.reconfigure(
         scopeResolver(),
         interfaceRoutes,
         {},
@@ -401,15 +406,15 @@ class GetRouteAndNextHopsTest : public ::testing::Test {
         {},
         {} /* staticMySids */,
         noopFibUpdate,
-        &switchState_);
+        &switchState);
 
     // Add DROP routes
     for (const auto& prefix : TD::dropRoutes()) {
-      addRoute(*rib_, makeDropUnicastRoute(prefix));
+      addRoute(rib, makeDropUnicastRoute(prefix));
     }
 
     // Add a route with a nexthop that resolves via the interface route
-    rib_->update(
+    rib.update(
         scopeResolver(),
         kRid0,
         ClientID::BGPD,
@@ -419,7 +424,7 @@ class GetRouteAndNextHopsTest : public ::testing::Test {
         false,
         "add route with nexthops",
         noopFibUpdate,
-        &switchState_);
+        &switchState);
   }
 
   std::shared_ptr<SwitchState> makeSwitchState() const {
@@ -446,16 +451,29 @@ class GetRouteAndNextHopsTest : public ::testing::Test {
 
   // When resolve_nexthops_from_id is true, verify that toggling the flag
   // produces the same nexthops (ID path vs normalizedNextHops() path agree).
+  // A route whose inline nexthops were dropped is compared against the same
+  // routes programmed on a RIB that keeps them.
   void verifyIdPathConsistency(const AddrT& lookupAddr) {
     if (!kResolveFromId) {
       return;
     }
     auto resultWithId =
         rib_->getRouteAndNextHops(lookupAddr, kRid0, kNormalized);
+    gflags::FlagSaver flagSaver;
+    auto* inlineRib = rib_.get();
+    std::unique_ptr<RoutingInformationBase> rebuiltRib;
+    if (FLAGS_drop_inline_nexthops_with_id && resultWithId.has_value() &&
+        !resultWithId->second.empty() &&
+        resultWithId->first->getForwardInfo().getNextHopSet().empty()) {
+      FLAGS_drop_inline_nexthops_with_id = false;
+      rebuiltRib = std::make_unique<RoutingInformationBase>();
+      auto rebuiltState = makeSwitchState();
+      populateRib(*rebuiltRib, rebuiltState);
+      inlineRib = rebuiltRib.get();
+    }
     FLAGS_resolve_nexthops_from_id = false;
     auto resultWithoutId =
-        rib_->getRouteAndNextHops(lookupAddr, kRid0, kNormalized);
-    FLAGS_resolve_nexthops_from_id = true;
+        inlineRib->getRouteAndNextHops(lookupAddr, kRid0, kNormalized);
     ASSERT_EQ(resultWithId.has_value(), resultWithoutId.has_value());
     if (resultWithId.has_value()) {
       EXPECT_EQ(resultWithId->second, resultWithoutId->second);

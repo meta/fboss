@@ -681,6 +681,25 @@ class NextHopMapPopulationTest : public ::testing::Test {
     addV6ToCpuRoute(updater, "2001:db8:50::/64");
   }
 
+  // Returns the IPv4 FIB after `program`, which the caller already ran on sw_.
+  // With drop_inline_nexthops_with_id on, sw_ is replaced by a switch that
+  // keeps inline nexthops and `program` runs again there, so the returned FIB
+  // can serve as the inline reference.
+  template <typename Program>
+  auto inlineFibV4(Program program) {
+    if (FLAGS_drop_inline_nexthops_with_id) {
+      handle_.reset();
+      gflags::FlagSaver flagSaver;
+      FLAGS_drop_inline_nexthops_with_id = false;
+      auto config = initialConfig();
+      handle_ = createTestHandle(&config);
+      sw_ = handle_->getSw();
+      program();
+    }
+    return getFibInfo()->getFibContainerIf(kRid0)->getFibV4();
+  }
+
+  gflags::FlagSaver flagSaver_;
   SwSwitch* sw_ = nullptr;
   std::unique_ptr<HwTestHandle> handle_;
 };
@@ -1107,10 +1126,13 @@ TEST_F(NextHopMapPopulationTest, DeleteOneClientReleasesItsIdOnly) {
 // associated with a known setId, and throws FbossError when the setId is
 // not present in the manager.
 TEST_F(NextHopMapPopulationTest, getNextHopsFromRibPrimitive) {
-  auto updater = sw_->getRouteUpdater();
-  addV4RouteForClient(
-      updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
-  updater.program();
+  auto program = [&] {
+    auto updater = sw_->getRouteUpdater();
+    addV4RouteForClient(
+        updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
+    updater.program();
+  };
+  program();
 
   auto manager = sw_->getRib()->getNextHopIDManagerCopy();
   ASSERT_NE(manager, nullptr);
@@ -1124,9 +1146,12 @@ TEST_F(NextHopMapPopulationTest, getNextHopsFromRibPrimitive) {
   ASSERT_TRUE(setId.has_value());
 
   // Lookup against valid id returns expected set.
+  auto inlineRoute =
+      inlineFibV4(program)->exactMatch(makePrefixV4("10.0.0.0/24"));
+  ASSERT_NE(inlineRoute, nullptr);
   EXPECT_EQ(
       getNextHopsFromRib(manager.get(), NextHopSetID(*setId)),
-      fwd.getNextHopSet());
+      inlineRoute->getForwardInfo().getNextHopSet());
 
   // Lookup against an unknown id throws FbossError.
   NextHopSetID unknownId(static_cast<int64_t>(*setId) + 9999);
@@ -1141,38 +1166,49 @@ TEST_F(NextHopMapPopulationTest, getNextHopsFromRibPrimitive) {
 TEST_F(
     NextHopMapPopulationTest,
     getNonOverrideNormalizedNextHopsFromRibWrapper) {
-  auto updater = sw_->getRouteUpdater();
-  addV4RouteForClient(
-      updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
-  addV4DropRouteForClient(updater, kClientA, "10.4.0.0/24");
-  updater.program();
+  auto program = [&] {
+    auto updater = sw_->getRouteUpdater();
+    addV4RouteForClient(
+        updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
+    addV4DropRouteForClient(updater, kClientA, "10.4.0.0/24");
+    updater.program();
+  };
+  program();
 
   auto manager = sw_->getRib()->getNextHopIDManagerCopy();
   ASSERT_NE(manager, nullptr);
   auto fibContainer = getFibInfo()->getFibContainerIf(kRid0);
   ASSERT_NE(fibContainer, nullptr);
   auto fibV4 = fibContainer->getFibV4();
+  // The RIB width must track the config-sourced width on SwitchState.
+  auto ecmpWidth = getEcmpWidth(sw_->getState());
+  EXPECT_EQ(ecmpWidth, sw_->getRib()->getEcmpWidth());
+  auto inlineFib = inlineFibV4(program);
+  ASSERT_EQ(fibV4->size(), inlineFib->size());
+  EXPECT_EQ(ecmpWidth, getEcmpWidth(sw_->getState()));
+  EXPECT_EQ(ecmpWidth, sw_->getRib()->getEcmpWidth());
+  auto inlineManager = sw_->getRib()->getNextHopIDManagerCopy();
 
-  auto runChecks = [&]() {
-    // The RIB width must track the config-sourced width on SwitchState.
-    auto ecmpWidth = getEcmpWidth(sw_->getState());
-    EXPECT_EQ(ecmpWidth, sw_->getRib()->getEcmpWidth());
-    for (const auto& [_, route] : std::as_const(*fibV4)) {
-      const auto& fwd = route->getForwardInfo();
+  // Checks the routes in `fib` against the inline reference.
+  auto runChecks = [&](const auto& fib, const auto* ribManager) {
+    for (const auto& [_, route] : std::as_const(*fib)) {
+      auto inlineRoute = inlineFib->exactMatch(route->prefix());
+      ASSERT_NE(inlineRoute, nullptr);
       EXPECT_EQ(
           getNonOverrideNormalizedNextHopsFromRib(
-              manager.get(), fwd, ecmpWidth),
-          fwd.nonOverrideNormalizedNextHops(ecmpWidth));
+              ribManager, route->getForwardInfo(), ecmpWidth),
+          inlineRoute->getForwardInfo().nonOverrideNormalizedNextHops(
+              ecmpWidth));
     }
   };
 
   // Flag OFF (test fixture default): returns inline normalized.
   FLAGS_resolve_nexthops_from_id = false;
-  runChecks();
+  runChecks(inlineFib, inlineManager.get());
 
   // Flag ON: resolves via manager. Must equal inline by invariant.
   FLAGS_resolve_nexthops_from_id = true;
-  runChecks();
+  runChecks(fibV4, manager.get());
   FLAGS_resolve_nexthops_from_id = false;
 }
 
@@ -1300,33 +1336,42 @@ TEST_F(NextHopMapPopulationTest, getNormalizedNextHopsFromRibUsesRibWidth) {
 // flag is off, resolves via manager (resolvedNextHopSetID) when flag is
 // on, and returns empty for DROP/TO_CPU entries (no resolvedSetId).
 TEST_F(NextHopMapPopulationTest, getResolvedNextHopsFromRibWrapper) {
-  auto updater = sw_->getRouteUpdater();
-  addV4RouteForClient(
-      updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
-  addV4DropRouteForClient(updater, kClientA, "10.4.0.0/24");
-  updater.program();
+  auto program = [&] {
+    auto updater = sw_->getRouteUpdater();
+    addV4RouteForClient(
+        updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
+    addV4DropRouteForClient(updater, kClientA, "10.4.0.0/24");
+    updater.program();
+  };
+  program();
 
   auto manager = sw_->getRib()->getNextHopIDManagerCopy();
   ASSERT_NE(manager, nullptr);
   auto fibContainer = getFibInfo()->getFibContainerIf(kRid0);
   ASSERT_NE(fibContainer, nullptr);
   auto fibV4 = fibContainer->getFibV4();
+  auto inlineFib = inlineFibV4(program);
+  ASSERT_EQ(fibV4->size(), inlineFib->size());
+  auto inlineManager = sw_->getRib()->getNextHopIDManagerCopy();
 
-  auto runChecks = [&]() {
-    for (const auto& [_, route] : std::as_const(*fibV4)) {
-      const auto& fwd = route->getForwardInfo();
+  // Checks the routes in `fib` against the inline reference.
+  auto runChecks = [&](const auto& fib, const auto* ribManager) {
+    for (const auto& [_, route] : std::as_const(*fib)) {
+      auto inlineRoute = inlineFib->exactMatch(route->prefix());
+      ASSERT_NE(inlineRoute, nullptr);
       EXPECT_EQ(
-          getResolvedNextHopsFromRib(manager.get(), fwd), fwd.getNextHopSet());
+          getResolvedNextHopsFromRib(ribManager, route->getForwardInfo()),
+          inlineRoute->getForwardInfo().getNextHopSet());
     }
   };
 
   // Flag OFF: returns inline fwd nexthops (DROP returns empty inline too).
   FLAGS_resolve_nexthops_from_id = false;
-  runChecks();
+  runChecks(inlineFib, inlineManager.get());
 
   // Flag ON: resolves via manager. Must equal inline by invariant.
   FLAGS_resolve_nexthops_from_id = true;
-  runChecks();
+  runChecks(fibV4, manager.get());
   FLAGS_resolve_nexthops_from_id = false;
 }
 
@@ -1334,10 +1379,13 @@ TEST_F(NextHopMapPopulationTest, getResolvedNextHopsFromRibWrapper) {
 // when flag is off, and resolves via manager (clientNextHopSetID) when flag
 // is on. Both paths must return the same set by invariant.
 TEST_F(NextHopMapPopulationTest, getClientNextHopsFromRibWrapper) {
-  auto updater = sw_->getRouteUpdater();
-  addV4RouteForClient(
-      updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
-  updater.program();
+  auto program = [&] {
+    auto updater = sw_->getRouteUpdater();
+    addV4RouteForClient(
+        updater, kClientA, "10.0.0.0/24", {"1.1.1.10", "2.2.2.10"});
+    updater.program();
+  };
+  program();
 
   auto manager = sw_->getRib()->getNextHopIDManagerCopy();
   ASSERT_NE(manager, nullptr);
@@ -1348,16 +1396,24 @@ TEST_F(NextHopMapPopulationTest, getClientNextHopsFromRibWrapper) {
   ASSERT_NE(route, nullptr);
   auto entry = route->getEntryForClient(kClientA);
   ASSERT_NE(entry, nullptr);
+  auto inlineRoute =
+      inlineFibV4(program)->exactMatch(makePrefixV4("10.0.0.0/24"));
+  ASSERT_NE(inlineRoute, nullptr);
+  auto inlineEntry = inlineRoute->getEntryForClient(kClientA);
+  ASSERT_NE(inlineEntry, nullptr);
+  auto inlineManager = sw_->getRib()->getNextHopIDManagerCopy();
 
   // Flag OFF (test fixture default): returns inline.
   FLAGS_resolve_nexthops_from_id = false;
   EXPECT_EQ(
-      getClientNextHopsFromRib(manager.get(), *entry), entry->getNextHopSet());
+      getClientNextHopsFromRib(inlineManager.get(), *inlineEntry),
+      inlineEntry->getNextHopSet());
 
   // Flag ON: resolves via manager. Must equal inline by invariant.
   FLAGS_resolve_nexthops_from_id = true;
   EXPECT_EQ(
-      getClientNextHopsFromRib(manager.get(), *entry), entry->getNextHopSet());
+      getClientNextHopsFromRib(manager.get(), *entry),
+      inlineEntry->getNextHopSet());
   FLAGS_resolve_nexthops_from_id = false;
 }
 

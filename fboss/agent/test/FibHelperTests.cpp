@@ -70,11 +70,50 @@ class FibHelperTest : public ::testing::Test {
     if (!resolveFromId) {
       FLAGS_drop_inline_nexthops_with_id = false;
     }
+    initSwitch();
+  }
+
+  void initSwitch() {
     auto config = testConfigA();
     handle_ = createTestHandle(&config);
     sw_ = handle_->getSw();
 
     programRoute(kPrefix1());
+  }
+
+  // Runs `program`, then checks every FIB route against the same route on a
+  // switch that keeps inline nexthops. With drop_inline_nexthops_with_id on
+  // that reference switch replaces sw_, so this must be the last step.
+  template <typename Program, typename Check>
+  void checkAgainstInlineFib(Program program, Check check) {
+    auto programFib = [&] {
+      program();
+      return getFib(getFibInfo()->getFibContainerIf(kRid()));
+    };
+    auto fib = programFib();
+    auto state = sw_->getState();
+    auto inlineFib = fib;
+    if (FLAGS_drop_inline_nexthops_with_id) {
+      handle_.reset();
+      gflags::FlagSaver flagSaver;
+      FLAGS_drop_inline_nexthops_with_id = false;
+      initSwitch();
+      inlineFib = programFib();
+      handle_.reset();
+      sw_ = nullptr;
+    }
+    ASSERT_EQ(fib->size(), inlineFib->size());
+    for (const auto& [_, route] : std::as_const(*fib)) {
+      SCOPED_TRACE(route->prefix().str());
+      auto inlineRoute = inlineFib->exactMatch(route->prefix());
+      ASSERT_NE(inlineRoute, nullptr);
+      const auto& inlineFwd = inlineRoute->getForwardInfo();
+      ASSERT_EQ(route->getForwardInfo().getAction(), inlineFwd.getAction());
+      if (inlineFwd.getAction() == RouteForwardAction::NEXTHOPS) {
+        ASSERT_FALSE(inlineFwd.getNextHopSet().empty());
+      }
+      check(state, route, inlineRoute);
+    }
   }
 
   void programRoute(const folly::CIDRNetwork& prefix) {
@@ -307,38 +346,38 @@ TYPED_TEST(FibHelperTest, getNexthopsInvalidIdThrows) {
 }
 
 TYPED_TEST(FibHelperTest, getNextHopsFromEntry) {
-  this->programRouteWithNexthops(
-      this->kPrefix2(), {this->kIpAddressA().str(), this->kIpAddressB().str()});
-
-  auto state = this->sw_->getState();
-  auto fibContainer = this->getFibInfo()->getFibContainerIf(this->kRid());
-  auto fib = this->getFib(fibContainer);
-
-  for (const auto& [_, route] : std::as_const(*fib)) {
-    const auto& fwdInfo = route->getForwardInfo();
-    auto result = getNextHops(state, fwdInfo);
-    if (result.empty()) {
-      continue;
-    }
-    EXPECT_EQ(result, fwdInfo.getNextHopSet());
-  }
+  this->checkAgainstInlineFib(
+      [&] {
+        this->programRouteWithNexthops(
+            this->kPrefix2(),
+            {this->kIpAddressA().str(), this->kIpAddressB().str()});
+      },
+      [](const auto& state, const auto& route, const auto& inlineRoute) {
+        EXPECT_EQ(
+            getNextHops(state, route->getForwardInfo()),
+            inlineRoute->getForwardInfo().getNextHopSet());
+      });
 }
 
 TYPED_TEST(FibHelperTest, getClientNextHopsFromState) {
-  this->programRouteWithNexthops(
-      this->kPrefix2(), {this->kIpAddressA().str(), this->kIpAddressB().str()});
-
-  auto state = this->sw_->getState();
-  auto fibContainer = this->getFibInfo()->getFibContainerIf(this->kRid());
-  ASSERT_NE(fibContainer, nullptr);
-  auto fib = this->getFib(fibContainer);
-
-  for (const auto& [_, route] : std::as_const(*fib)) {
-    for (const auto& [_clientId, entry] :
-         std::as_const(route->getEntryForClients())) {
-      EXPECT_EQ(getClientNextHops(state, *entry), entry->getNextHopSet());
-    }
-  }
+  this->checkAgainstInlineFib(
+      [&] {
+        this->programRouteWithNexthops(
+            this->kPrefix2(),
+            {this->kIpAddressA().str(), this->kIpAddressB().str()});
+      },
+      [](const auto& state, const auto& route, const auto& inlineRoute) {
+        ASSERT_EQ(
+            route->getEntryForClients().size(),
+            inlineRoute->getEntryForClients().size());
+        for (const auto& [clientId, entry] :
+             std::as_const(route->getEntryForClients())) {
+          auto inlineEntry = inlineRoute->getEntryForClient(clientId);
+          ASSERT_NE(inlineEntry, nullptr);
+          EXPECT_EQ(
+              getClientNextHops(state, *entry), inlineEntry->getNextHopSet());
+        }
+      });
 }
 
 TYPED_TEST(FibHelperTest, getClientNextHopsEmptyForDropEntry) {
@@ -380,21 +419,21 @@ TYPED_TEST(FibHelperTest, getClientNextHopsEmptyForDropEntry) {
 }
 
 TYPED_TEST(FibHelperTest, getNonOverrideNormalizedNextHopsFromEntry) {
-  this->programRouteWithNexthops(
-      this->kPrefix2(), {this->kIpAddressA().str(), this->kIpAddressB().str()});
-
-  auto state = this->sw_->getState();
-  auto fibContainer = this->getFibInfo()->getFibContainerIf(this->kRid());
-  auto fib = this->getFib(fibContainer);
-
-  for (const auto& [_, route] : std::as_const(*fib)) {
-    const auto& fwdInfo = route->getForwardInfo();
-    if (getNextHops(state, fwdInfo).empty()) {
-      continue;
-    }
-    auto result = getNonOverrideNormalizedNextHops(state, fwdInfo);
-    EXPECT_EQ(result, fwdInfo.nonOverrideNormalizedNextHops());
-  }
+  this->checkAgainstInlineFib(
+      [&] {
+        this->programRouteWithNexthops(
+            this->kPrefix2(),
+            {this->kIpAddressA().str(), this->kIpAddressB().str()});
+      },
+      [](const auto& state, const auto& route, const auto& inlineRoute) {
+        const auto& inlineFwd = inlineRoute->getForwardInfo();
+        if (inlineFwd.getNextHopSet().empty()) {
+          return;
+        }
+        EXPECT_EQ(
+            getNonOverrideNormalizedNextHops(state, route->getForwardInfo()),
+            inlineFwd.nonOverrideNormalizedNextHops());
+      });
 }
 
 TYPED_TEST(FibHelperTest, getNewStateWithOldFibInfoPreservesOldFibs) {
@@ -692,20 +731,22 @@ TYPED_TEST(FibHelperTest, remapOverrideSetIdsAfterNextHopCollapse) {
 }
 
 TYPED_TEST(FibHelperTest, getNormalizedNextHopsFromEntry) {
-  this->programRouteWithNexthops(
-      this->kPrefix2(), {this->kIpAddressA().str(), this->kIpAddressB().str()});
-  auto state = this->sw_->getState();
-  auto fibContainer = this->getFibInfo()->getFibContainerIf(this->kRid());
-  auto fib = this->getFib(fibContainer);
-  for (const auto& [_, route] : std::as_const(*fib)) {
-    const auto& fwdInfo = route->getForwardInfo();
-    if (getNextHops(state, fwdInfo).empty()) {
-      continue;
-    }
-    auto result = getNormalizedNextHops(state, fwdInfo);
-    EXPECT_EQ(result, fwdInfo.normalizedNextHops());
-    EXPECT_EQ(result, getNonOverrideNormalizedNextHops(state, fwdInfo));
-  }
+  this->checkAgainstInlineFib(
+      [&] {
+        this->programRouteWithNexthops(
+            this->kPrefix2(),
+            {this->kIpAddressA().str(), this->kIpAddressB().str()});
+      },
+      [](const auto& state, const auto& route, const auto& inlineRoute) {
+        const auto& inlineFwd = inlineRoute->getForwardInfo();
+        if (inlineFwd.getNextHopSet().empty()) {
+          return;
+        }
+        const auto& fwdInfo = route->getForwardInfo();
+        auto result = getNormalizedNextHops(state, fwdInfo);
+        EXPECT_EQ(result, inlineFwd.normalizedNextHops());
+        EXPECT_EQ(result, getNonOverrideNormalizedNextHops(state, fwdInfo));
+      });
 }
 
 TEST(FibHelperEcmpWidthTest, getNormalizedNextHopsUsesStateEcmpWidth) {
@@ -738,55 +779,58 @@ TEST(FibHelperEcmpWidthTest, getNormalizedNextHopsUsesStateEcmpWidth) {
 }
 
 TYPED_TEST(FibHelperTest, getNormalizedNextHopsWithOverrides) {
-  this->programRouteWithNexthops(
-      this->kPrefix2(), {this->kIpAddressA().str(), this->kIpAddressB().str()});
-
   // Set override nexthops (subset of original) on kPrefix2 route in state
   RouteNextHopSet overrideNhops;
   overrideNhops.emplace(
       ResolvedNextHop(this->kIpAddressA(), this->kInterfaceID(), 1));
-  this->updateState("set overrides", [&](const auto& state) {
-    auto newState = state->clone();
-    auto route = findRoute<typename TestFixture::AddrT>(
-        this->kRid(), this->kPrefix2(), newState);
-    auto clonedRoute = route->clone();
-    RouteNextHopEntry updatedFwd;
-    updatedFwd.fromThrift(clonedRoute->getForwardInfo().toThrift());
-    updatedFwd.setOverrideNextHops(overrideNhops);
-    clonedRoute->setResolved(updatedFwd);
-    auto fib = newState->getFibsInfoMap()
-                   ->getFibContainer(this->kRid())
-                   ->template getFib<typename TestFixture::AddrT>();
-    auto modifiedFib = fib->modify(this->kRid(), &newState);
-    modifiedFib->updateNode(clonedRoute);
-    return newState;
-  });
+  auto program = [&] {
+    this->programRouteWithNexthops(
+        this->kPrefix2(),
+        {this->kIpAddressA().str(), this->kIpAddressB().str()});
+    this->updateState("set overrides", [&](const auto& state) {
+      auto newState = state->clone();
+      auto route = findRoute<typename TestFixture::AddrT>(
+          this->kRid(), this->kPrefix2(), newState);
+      auto clonedRoute = route->clone();
+      RouteNextHopEntry updatedFwd;
+      updatedFwd.fromThrift(clonedRoute->getForwardInfo().toThrift());
+      updatedFwd.setOverrideNextHops(overrideNhops);
+      clonedRoute->setResolved(updatedFwd);
+      auto fib = newState->getFibsInfoMap()
+                     ->getFibContainer(this->kRid())
+                     ->template getFib<typename TestFixture::AddrT>();
+      auto modifiedFib = fib->modify(this->kRid(), &newState);
+      modifiedFib->updateNode(clonedRoute);
+      return newState;
+    });
+  };
 
   // Verify all routes in FIB
-  auto state = this->sw_->getState();
-  auto fibContainer = this->getFibInfo()->getFibContainerIf(this->kRid());
-  auto fib = this->getFib(fibContainer);
-  for (const auto& [_, route] : std::as_const(*fib)) {
-    const auto& fwdInfo = route->getForwardInfo();
-    if (getNextHops(state, fwdInfo).empty()) {
-      continue;
-    }
-    auto result = getNormalizedNextHops(state, fwdInfo);
-    auto nonOverrideResult = getNonOverrideNormalizedNextHops(state, fwdInfo);
-    EXPECT_EQ(nonOverrideResult, fwdInfo.nonOverrideNormalizedNextHops());
-    if (!fwdInfo.getOverrideNextHops().has_value()) {
-      EXPECT_EQ(result, nonOverrideResult);
-      continue;
-    }
-    // kPrefix2 has inline override nexthops (A only) and no override id. With
-    // resolve on an override is its id, so the inline set is not used.
-    if (TestFixture::resolveFromId) {
-      EXPECT_EQ(result, nonOverrideResult);
-    } else {
-      EXPECT_EQ(result, overrideNhops);
-      EXPECT_NE(result, nonOverrideResult);
-    }
-  }
+  this->checkAgainstInlineFib(
+      program,
+      [&](const auto& state, const auto& route, const auto& inlineRoute) {
+        const auto& inlineFwd = inlineRoute->getForwardInfo();
+        if (inlineFwd.getNextHopSet().empty()) {
+          return;
+        }
+        const auto& fwdInfo = route->getForwardInfo();
+        auto result = getNormalizedNextHops(state, fwdInfo);
+        auto nonOverrideResult =
+            getNonOverrideNormalizedNextHops(state, fwdInfo);
+        EXPECT_EQ(nonOverrideResult, inlineFwd.nonOverrideNormalizedNextHops());
+        if (!fwdInfo.getOverrideNextHops().has_value()) {
+          EXPECT_EQ(result, nonOverrideResult);
+          return;
+        }
+        // kPrefix2 has inline override nexthops (A only) and no override id.
+        // With resolve on an override is its id, so the inline set is not used.
+        if (TestFixture::resolveFromId) {
+          EXPECT_EQ(result, nonOverrideResult);
+        } else {
+          EXPECT_EQ(result, overrideNhops);
+          EXPECT_NE(result, nonOverrideResult);
+        }
+      });
 }
 
 // The inline override nexthops and the override NextHopSetID name different
