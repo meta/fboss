@@ -118,6 +118,8 @@
 #include "fboss/cli/fboss2/commands/show/interface/counters/mka/CmdShowInterfaceCountersMKA.h"
 #include "fboss/cli/fboss2/commands/show/interface/errors/CmdShowInterfaceErrors.h"
 #include "fboss/cli/fboss2/commands/show/interface/flaps/CmdShowInterfaceFlaps.h"
+#include "fboss/cli/fboss2/commands/show/interface/ipv6/CmdShowInterfaceIpv6.h"
+#include "fboss/cli/fboss2/commands/show/interface/ipv6/ndp/CmdShowInterfaceIpv6Ndp.h"
 #include "fboss/cli/fboss2/commands/show/interface/phy/CmdShowInterfacePhy.h"
 #include "fboss/cli/fboss2/commands/show/interface/phy/rx_status/CmdShowInterfacePhyRxStatus.h"
 #include "fboss/cli/fboss2/commands/show/interface/phymap/CmdShowInterfacePhymap.h"
@@ -660,6 +662,17 @@ const CommandTree& kCommandTree() {
             "Show Interface Flap Counters",
             commandHandler<CmdShowInterfaceFlaps>,
             argTypeHandler<CmdShowInterfaceFlapsTraits>},
+
+           {"ipv6",
+            "Show Interface IPv6 settings",
+            commandHandler<CmdShowInterfaceIpv6>,
+            argTypeHandler<CmdShowInterfaceIpv6Traits>,
+            {
+                {"ndp",
+                 "Show IPv6 router advertisement settings and per-prefix flags",
+                 commandHandler<CmdShowInterfaceIpv6Ndp>,
+                 argTypeHandler<CmdShowInterfaceIpv6NdpTraits>},
+            }},
 
            {"traffic",
             "Show Interface Traffic",

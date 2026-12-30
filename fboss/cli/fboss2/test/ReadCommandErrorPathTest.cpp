@@ -94,6 +94,7 @@ const std::map<CommandPath, std::string_view>& sweepExclusions() {
        kRejectsMissingArgument},
       {{"show", "interface", "counters", "fec", "uncorrectable"},
        kRejectsMissingArgument},
+      {{"show", "interface", "ipv6"}, kRejectsMissingArgument},
       {{"show", "interface", "phy", "rx-status"}, kRejectsMissingArgument},
       {{"show", "interface", "prbs"}, kRejectsMissingArgument},
       {{"show", "interface", "transceiver", "eeprom"}, kRejectsMissingArgument},

@@ -164,6 +164,7 @@ const std::map<std::string_view, std::string_view>& kNeedsArgument() {
 const std::set<std::string_view>& kNeedsSubcommand() {
   static const std::set<std::string_view> kPaths = {
       "show dsf",
+      "show interface ipv6",
       "show interface prbs",
   };
   return kPaths;

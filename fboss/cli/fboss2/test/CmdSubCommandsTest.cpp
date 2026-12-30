@@ -539,6 +539,32 @@ TEST_F(CmdSubCommandsTest, RegistersBgpConfigFromRealCommandTree) {
   EXPECT_THROW(app_->parse("show bgp config running"), CLI::ExtrasError);
 }
 
+TEST_F(CmdSubCommandsTest, ParsesShowInterfaceIpv6Ndp) {
+  auto tree = kCommandTree();
+  auto findChild = [](std::vector<Command>& cmds, const std::string& name) {
+    auto it = std::find_if(cmds.begin(), cmds.end(), [&](const auto& cmd) {
+      return cmd.name == name;
+    });
+    return it == cmds.end() ? nullptr : &*it;
+  };
+  auto intf = std::find_if(tree.begin(), tree.end(), [](const auto& cmd) {
+    return cmd.verb == "show" && cmd.name == "interface";
+  });
+  ASSERT_NE(intf, tree.end());
+  auto* ipv6 = findChild(intf->subcommands, "ipv6");
+  ASSERT_NE(ipv6, nullptr);
+  auto* ndp = findChild(ipv6->subcommands, "ndp");
+  ASSERT_NE(ndp, nullptr);
+  bool called = false;
+  ndp->commandHandler = [&called]() { called = true; };
+
+  CmdSubcommands::getInstance()->init(*app_, tree, {}, {});
+
+  EXPECT_NO_THROW(app_->parse("show interface eth1/1/1 eth1/2/1 ipv6 ndp"));
+  EXPECT_TRUE(called);
+  EXPECT_EQ(CmdArgsLists::getInstance()->getArgStr(), "eth1/1/1,eth1/2/1");
+}
+
 TEST_F(CmdSubCommandsTest, ValidatesFsdbPathDuringParsing) {
   CommandTree cmdTree = {RootCommand(
       "show",

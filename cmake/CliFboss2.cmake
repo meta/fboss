@@ -457,6 +457,14 @@ thrift_add_library(
     switch_config_cpp2
 )
 
+thrift_add_library(
+  show_interface_ipv6_ndp
+  fboss/cli/fboss2/commands/show/interface/ipv6/ndp/model.thrift
+  LANGUAGE cpp2
+  OPTIONS
+    json
+)
+
 add_library(show_interface_flaps)
 thrift_generate(
   show_interface_flaps
@@ -958,6 +966,10 @@ add_library(fboss2_lib
   fboss/cli/fboss2/commands/show/interface/CmdShowInterface.cpp
   fboss/cli/fboss2/commands/show/interface/flaps/CmdShowInterfaceFlaps.h
   fboss/cli/fboss2/commands/show/interface/flaps/CmdShowInterfaceFlaps.cpp
+  fboss/cli/fboss2/commands/show/interface/ipv6/CmdShowInterfaceIpv6.h
+  fboss/cli/fboss2/commands/show/interface/ipv6/CmdShowInterfaceIpv6.cpp
+  fboss/cli/fboss2/commands/show/interface/ipv6/ndp/CmdShowInterfaceIpv6Ndp.h
+  fboss/cli/fboss2/commands/show/interface/ipv6/ndp/CmdShowInterfaceIpv6Ndp.cpp
   fboss/cli/fboss2/commands/show/interface/errors/CmdShowInterfaceErrors.h
   fboss/cli/fboss2/commands/show/interface/errors/CmdShowInterfaceErrors.cpp
   fboss/cli/fboss2/commands/show/interface/counters/CmdShowInterfaceCounters.h
@@ -1208,6 +1220,7 @@ target_link_libraries(fboss2_lib
   show_transceiver_model
   show_interface_model
   show_interface_flaps
+  show_interface_ipv6_ndp
   show_interface_errors
   show_interface_counters
   show_interface_counters_mka
