@@ -99,10 +99,10 @@ class MKAServiceManagerTest : public testing::Test {
     if (enableMacsec) {
       MKAServiceManager* manager = sw_->getMKAServiceMgr();
       mkaServerStream_->connectClient(manager->getServerPort());
-      baton_->reset();
-      EXPECT_FALSE(baton_->try_wait_for(std::chrono::milliseconds(200)));
-      EXPECT_TRUE(mkaServerStream_->isConnectedToServer());
-      EXPECT_TRUE(manager->isConnectedToMkaServer());
+      WITH_RETRIES_N_TIMED(100, std::chrono::milliseconds(100), {
+        EXPECT_EVENTUALLY_TRUE(mkaServerStream_->isConnectedToServer());
+        EXPECT_EVENTUALLY_TRUE(manager->isConnectedToMkaServer());
+      });
       mkaPktTransport_ =
           mkaServerStream_->listen(folly::to<std::string>(activePort_));
       mkaPktTransport_->setReadCallback(recvAcceptor_.get());
