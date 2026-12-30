@@ -1462,6 +1462,10 @@ RouteNextHopEntry makeExpectedRouteNextHopEntry(
         idManager->lookupRouteNextHopSetID(normalizedNhops);
     CHECK(normalizedResolvedId);
     entry.setNormalizedResolvedNextHopSetID(normalizedResolvedId);
+    // The RIB keeps only the IDs, which were looked up from `nhops` above.
+    if (FLAGS_drop_inline_nexthops_with_id) {
+      entry.clearInlineNextHops();
+    }
   }
   return entry;
 }
