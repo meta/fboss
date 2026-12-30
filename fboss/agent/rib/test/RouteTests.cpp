@@ -8,6 +8,7 @@
  *
  */
 
+#include "fboss/agent/AgentFeatures.h"
 #include "fboss/agent/FbossError.h"
 #include "fboss/agent/Utils.h"
 #include "fboss/agent/rib/FibUpdateHelpers.h"
@@ -2051,7 +2052,10 @@ TEST(Route, resolveRecursiveSrv6InnerSidListThroughSingleOpenrRoute) {
   auto it = v6Routes.exactMatch(bgpPrefix.network(), bgpPrefix.mask());
   ASSERT_NE(v6Routes.end(), it);
   EXPECT_TRUE(it->value()->isResolved());
-  const auto& resolvedNhops = it->value()->getForwardInfo().getNextHopSet();
+  const auto& fwd = it->value()->getForwardInfo();
+  const auto resolvedNhops = FLAGS_drop_inline_nexthops_with_id
+      ? getResolvedNextHopsFromRib(&nhopIds, fwd)
+      : fwd.getNextHopSet();
   ASSERT_EQ(resolvedNhops.size(), 2);
 
   std::map<InterfaceID, std::vector<folly::IPAddressV6>> segListByIntf;
@@ -2135,7 +2139,10 @@ TEST(Route, resolveRecursiveSrv6OuterSidListThroughSingleOpenrRoute) {
   auto it = v6Routes.exactMatch(r1Prefix.network(), r1Prefix.mask());
   ASSERT_NE(v6Routes.end(), it);
   EXPECT_TRUE(it->value()->isResolved());
-  const auto& resolvedNhops = it->value()->getForwardInfo().getNextHopSet();
+  const auto& fwd = it->value()->getForwardInfo();
+  const auto resolvedNhops = FLAGS_drop_inline_nexthops_with_id
+      ? getResolvedNextHopsFromRib(&nhopIds, fwd)
+      : fwd.getNextHopSet();
   ASSERT_EQ(resolvedNhops.size(), 2);
 
   std::set<InterfaceID> intfs;
@@ -2223,7 +2230,10 @@ TEST(Route, resolveRecursiveSrv6InnerSidListThroughTwoOpenrRoutes) {
   auto it = v6Routes.exactMatch(bgpPrefix.network(), bgpPrefix.mask());
   ASSERT_NE(v6Routes.end(), it);
   EXPECT_TRUE(it->value()->isResolved());
-  const auto& resolvedNhops = it->value()->getForwardInfo().getNextHopSet();
+  const auto& fwd = it->value()->getForwardInfo();
+  const auto resolvedNhops = FLAGS_drop_inline_nexthops_with_id
+      ? getResolvedNextHopsFromRib(&nhopIds, fwd)
+      : fwd.getNextHopSet();
   ASSERT_EQ(resolvedNhops.size(), 2);
 
   std::map<InterfaceID, std::vector<folly::IPAddressV6>> segListByIntf;
@@ -2321,7 +2331,10 @@ TEST(Route, resolveRecursiveSrv6OuterSidListThroughTwoOpenrRoutes) {
   auto it = v6Routes.exactMatch(r1Prefix.network(), r1Prefix.mask());
   ASSERT_NE(v6Routes.end(), it);
   EXPECT_TRUE(it->value()->isResolved());
-  const auto& resolvedNhops = it->value()->getForwardInfo().getNextHopSet();
+  const auto& fwd = it->value()->getForwardInfo();
+  const auto resolvedNhops = FLAGS_drop_inline_nexthops_with_id
+      ? getResolvedNextHopsFromRib(&nhopIds, fwd)
+      : fwd.getNextHopSet();
   ASSERT_EQ(resolvedNhops.size(), 2);
 
   std::set<InterfaceID> intfs;
@@ -3271,7 +3284,10 @@ TEST(Route, srv6TeAgentRoutePreferredOverOpenrByAdminDistance) {
   EXPECT_EQ(
       route->getForwardInfo().getAdminDistance(), AdminDistance::TE_AGENT);
 
-  const auto& resolvedNhops = route->getForwardInfo().getNextHopSet();
+  const auto& fwd = route->getForwardInfo();
+  const auto resolvedNhops = FLAGS_drop_inline_nexthops_with_id
+      ? getResolvedNextHopsFromRib(&nhopIds, fwd)
+      : fwd.getNextHopSet();
   ASSERT_EQ(resolvedNhops.size(), 2);
   for (const auto& nh : resolvedNhops) {
     EXPECT_TRUE(nh.isResolved());
