@@ -45,6 +45,8 @@ SDK_VERSIONS = {
     "SAI_VERSION_14_2_0_0_ODP": SdkVersion("6.5.34", "14.2.0.0_odp"),
     "SAI_VERSION_15_4_EA_ODP": SdkVersion("6.5.35-2", "15.4_ea_odp"),
     "SAI_VERSION_15_4_0_0_ODP": SdkVersion("6.5.35", "15.4.0.0_odp"),
+    "SAI_VERSION_16_0_EA_ODP": SdkVersion("6.5.37", "16.0_ea_odp"),
+    "SAI_VERSION_16_2_0_0_ODP": SdkVersion("6.5.37", "16.2.0.0_odp"),
     # Broadcom DNX
     "SAI_VERSION_11_7_0_0_DNX_ODP": SdkVersion("6.5.30-5", "11.7.0.0_dnx_odp"),
     "SAI_VERSION_12_2_0_0_DNX_ODP": SdkVersion("6.5.31-2", "12.2.0.0_dnx_odp"),
