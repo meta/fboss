@@ -9,6 +9,7 @@
 
 #include <folly/Conv.h>
 #include <folly/FileUtil.h>
+#include <folly/testing/TestUtil.h>
 #include <cstdint>
 
 using namespace ::testing;
@@ -45,7 +46,8 @@ class TestAgentPreExecDrainer : public AgentPreExecDrainer {
 } // namespace
 
 TEST(AgentPreExecDrainerTests, CanDrain) {
-  AgentDirectoryUtil util("/tmp", "/tmp");
+  folly::test::TemporaryDirectory tmpDir;
+  AgentDirectoryUtil util(tmpDir.path().string(), tmpDir.path().string());
   SCOPE_EXIT {
     removeFile(util.getVolatileStateDir() + "/UNDRAINED");
   };
@@ -65,7 +67,8 @@ TEST(AgentPreExecDrainerTests, CanDrain) {
 }
 
 TEST(AgentPreExecDrainerTests, GetBgpDrainSleepTime) {
-  AgentDirectoryUtil util("/tmp", "/tmp");
+  folly::test::TemporaryDirectory tmpDir;
+  AgentDirectoryUtil util(tmpDir.path().string(), tmpDir.path().string());
   SCOPE_EXIT {
     removeFile(util.getRoutingProtocolColdBootDrainTimeFile());
   };
@@ -81,7 +84,8 @@ TEST(AgentPreExecDrainerTests, GetBgpDrainSleepTime) {
 }
 
 TEST(AgentPreExecDrainerTests, ExceptionInDrain) {
-  AgentDirectoryUtil util("/tmp", "/tmp");
+  folly::test::TemporaryDirectory tmpDir;
+  AgentDirectoryUtil util(tmpDir.path().string(), tmpDir.path().string());
   SCOPE_EXIT {
     removeFile(util.getVolatileStateDir() + "/UNDRAINED");
     removeFile(util.getRoutingProtocolColdBootDrainTimeFile());

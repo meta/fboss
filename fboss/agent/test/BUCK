@@ -1347,6 +1347,7 @@ cpp_unittest(
     deps = [
         "fbsource//xplat/folly:conv",
         "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly/testing:test_util",
         ":mock_agent_netwhoami",
         "//fboss/agent:agent_dir_util",
         "//fboss/agent/facebook:agent_pre_exec_drainer",
