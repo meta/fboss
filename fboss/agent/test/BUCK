@@ -19,6 +19,7 @@ cpp_library(
     exported_deps = [
         "//fboss/agent:agent_features",
     ],
+    external_deps = ["gflags"],
 )
 
 cpp_unittest(
