@@ -7,17 +7,32 @@
  *  of patent rights can be found in the PATENTS file in the same directory.
  *
  */
+#include <fmt/format.h>
 #include <gtest/gtest.h>
+#include <unistd.h>
+
+#include <cstdio>
 
 #include "fboss/lib/test/FakePhysicalMemory.h"
 
 namespace {
-const uint64_t kFakePhysicalAddr = 0xfb000000;
+// PhysicalMemory locks /tmp/pmem_<addr>_lock. A per-process address keeps that
+// file private to this process, so test processes running at the same time
+// cannot hold each other's lock.
+const uint64_t kFakePhysicalAddr =
+    0xfb000000 + (static_cast<uint64_t>(getpid()) << 12);
 const uint32_t kFakeSize = 4096;
 } // namespace
 
 namespace facebook::fboss {
-TEST(PhysicalMemoryTest, lock) {
+class PhysicalMemoryTest : public ::testing::Test {
+ protected:
+  void TearDown() override {
+    std::remove(fmt::format("/tmp/pmem_{:x}_lock", kFakePhysicalAddr).c_str());
+  }
+};
+
+TEST_F(PhysicalMemoryTest, lock) {
   // Check parameters
   EXPECT_THROW(
       FakePhysicalMemory(kFakePhysicalAddr - 1, kFakeSize), std::system_error);
@@ -39,7 +54,7 @@ TEST(PhysicalMemoryTest, lock) {
   }
 }
 
-TEST(PhysicalMemoryTest, io) {
+TEST_F(PhysicalMemoryTest, io) {
   auto testIO = [](auto& pm, int step) {
     constexpr auto OFFSET = 100;
     pm.mmap();

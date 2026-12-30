@@ -18,6 +18,7 @@ cpp_unittest(
     ],
     network_access = network_access_utils.none(),
     deps = [
+        "fbsource//third-party/fmt:fmt",
         "//fboss/lib:physical_memory",
     ],
     external_deps = [],
