@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <iomanip>
+#include <utility>
 
 #include "fboss/agent/AsyncLoggerBase.h"
 #include "fboss/agent/SysError.h"
@@ -93,8 +94,9 @@ void AsyncLoggerBase::workerThread() {
 
     if (forceFlush_) {
       forceFlush_ = false;
-      promise_.set_value(0);
-      promise_ = std::promise<int>();
+      // Replace promise_ before fulfilling the old one: forceFlush() returns
+      // as soon as the value is set and its next call reads promise_ again.
+      std::exchange(promise_, std::promise<int>()).set_value(0);
     }
   }
 }
