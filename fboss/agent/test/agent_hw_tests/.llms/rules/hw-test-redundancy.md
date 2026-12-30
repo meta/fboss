@@ -1,9 +1,12 @@
 ---
+name: hw-test-redundancy
 description: Flag a new/modified agent_hw_test that is redundant with an existing test (coverage already covered) — advisory, never blocks
-oncalls:
-  - fboss_agent
-apply_to_regex: fbcode/fboss/agent/test/agent_hw_tests/.*\.cpp$
-apply_to_clients: ['code_review']
+metadata:
+  oncalls:
+    - fboss_agent
+  strict: true
+  apply_to_path: fbcode/fboss/agent/test/agent_hw_tests/.*\.cpp$
+  apply_to_clients: ['code_review']
 ---
 
 # FBOSS Redundant HW Test review
