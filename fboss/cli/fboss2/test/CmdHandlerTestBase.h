@@ -7,9 +7,11 @@
 #include <folly/IPAddressV4.h>
 #include <thrift/lib/cpp2/server/ThriftServer.h> // NOLINT(misc-include-cleaner)
 #include <thrift/lib/cpp2/util/ScopedServerInterfaceThread.h>
+#include <locale>
 #include <memory>
 
 #include "fboss/cli/fboss2/CmdGlobalOptions.h"
+#include "fboss/cli/fboss2/CmdLocalOptions.h"
 #include "fboss/cli/fboss2/commands/show/bgp/CmdShowUtils.h"
 #include "fboss/cli/fboss2/test/MockClients.h"
 #include "fboss/cli/fboss2/test/bgp/MockBgpClient.h"
@@ -21,6 +23,16 @@ namespace facebook::fboss {
 class CmdHandlerTestBase : public ::testing::Test {
  public:
   void SetUp() override {
+    // Start from the state a fresh process has. Earlier tests in the same
+    // process can leave the build's default SSL policy (encrypted on internal
+    // builds; the mock servers speak plaintext) after a
+    // CmdGlobalOptions::init(), the local options of another command, or the
+    // environment's locale, which utils::Table installs as the global locale
+    // (digit grouping: "50,000").
+    SSLPolicy plaintext("plaintext");
+    CmdGlobalOptions::getInstance()->setSslPolicy(plaintext);
+    CmdLocalOptions::getInstance()->clear();
+    std::locale::global(std::locale::classic());
     mockedAgent_ = std::make_shared<MockFbossCtrlAgent>();
     mockedHwAgent_ = std::make_shared<MockFbossHwCtrlAgent>();
     mockedQsfpService_ = std::make_shared<MockFbossQsfpService>();

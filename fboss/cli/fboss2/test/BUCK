@@ -24,6 +24,7 @@ cpp_library(
         "//fboss/agent/if:hw_ctrl-cpp2-services",
         "//fboss/cli/fboss2:cmd-common-utils",
         "//fboss/cli/fboss2:cmd-global-options",
+        "//fboss/cli/fboss2:cmd-local-options",
         "//fboss/cli/fboss2:fboss2-config-lib",
         "//fboss/cli/fboss2:fboss2-lib-core",
         "//fboss/fsdb/if:fsdb-cpp2-services",
