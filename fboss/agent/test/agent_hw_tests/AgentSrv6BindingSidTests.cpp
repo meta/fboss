@@ -17,6 +17,7 @@
 #include "fboss/agent/state/RouteNextHop.h"
 #include "fboss/agent/test/AgentHwTest.h"
 #include "fboss/agent/test/EcmpSetupHelper.h"
+#include "fboss/agent/test/ResourceLibUtil.h"
 #include "fboss/agent/test/TestUtils.h"
 #include "fboss/agent/test/TrunkUtils.h"
 #include "fboss/agent/test/utils/ConfigUtils.h"
@@ -525,6 +526,7 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
       int maxDeviationPct = 25) {
     auto vlanId = this->getVlanIDForTx().value();
     auto mac = utility::kLocalCpuMac();
+    auto srcMac = utility::MacAddressGenerator().get(mac.u64HBO() + 1);
     int sqrtN = static_cast<int>(std::sqrt(numPackets));
 
     auto pumpTraffic = [&]() {
@@ -542,7 +544,7 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
           auto txPacket = utility::makeUDPTxPacket(
               this->getSw(),
               vlanId,
-              mac,
+              srcMac,
               mac,
               srcIp,
               dstIp,
@@ -558,12 +560,15 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
       }
     };
 
+    const auto egressStatsBefore = this->getLatestPortStats(egressPorts);
     utility::pumpTrafficAndVerifyLoadBalanced(
         pumpTraffic,
         [&]() { /* clearPortStats - no-op, stats are delta-based */ },
         [&]() {
-          return utility::isLoadBalanced(
-              this->getLatestPortStats(egressPorts), maxDeviationPct);
+          auto [highest, lowest] = utility::getHighestAndLowestBytesIncrement(
+              egressStatsBefore, this->getLatestPortStats(egressPorts));
+          return utility::isDeviationWithinThreshold(
+              lowest, highest, maxDeviationPct);
         });
   }
 
@@ -588,6 +593,7 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
       int maxDeviationPct = 25) {
     auto vlanId = this->getVlanIDForTx().value();
     auto mac = utility::kLocalCpuMac();
+    auto srcMac = utility::MacAddressGenerator().get(mac.u64HBO() + 1);
     int sqrtN = static_cast<int>(std::sqrt(numPackets));
 
     auto pumpTraffic = [&]() {
@@ -605,7 +611,7 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
           auto txPacket = utility::makeUDPTxPacket(
               this->getSw(),
               vlanId,
-              mac,
+              srcMac,
               mac,
               srcIp,
               dstIp,
@@ -621,12 +627,15 @@ class AgentSrv6BindingSidTest : public AgentHwTest {
       }
     };
 
+    const auto egressStatsBefore = this->getLatestPortStats(egressPorts);
     utility::pumpTrafficAndVerifyLoadBalanced(
         pumpTraffic,
         [&]() { /* clearPortStats - no-op, stats are delta-based */ },
         [&]() {
-          return utility::isLoadBalanced(
-              this->getLatestPortStats(egressPorts), maxDeviationPct);
+          auto [highest, lowest] = utility::getHighestAndLowestBytesIncrement(
+              egressStatsBefore, this->getLatestPortStats(egressPorts));
+          return utility::isDeviationWithinThreshold(
+              lowest, highest, maxDeviationPct);
         });
   }
 

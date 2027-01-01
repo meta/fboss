@@ -419,12 +419,15 @@ class AgentSrv6DecapTest : public AgentHwTest {
       }
     };
 
+    const auto egressStatsBefore = this->getLatestPortStats(egressPorts);
     utility::pumpTrafficAndVerifyLoadBalanced(
         pumpTraffic,
         [&]() {},
         [&]() {
-          return utility::isLoadBalanced(
-              this->getLatestPortStats(egressPorts), maxDeviationPct);
+          auto [highest, lowest] = utility::getHighestAndLowestBytesIncrement(
+              egressStatsBefore, this->getLatestPortStats(egressPorts));
+          return utility::isDeviationWithinThreshold(
+              lowest, highest, maxDeviationPct);
         });
   }
 
@@ -477,12 +480,15 @@ class AgentSrv6DecapTest : public AgentHwTest {
       }
     };
 
+    const auto egressStatsBefore = this->getLatestPortStats(egressPorts);
     utility::pumpTrafficAndVerifyLoadBalanced(
         pumpTraffic,
         [&]() {},
         [&]() {
-          return utility::isLoadBalanced(
-              this->getLatestPortStats(egressPorts), maxDeviationPct);
+          auto [highest, lowest] = utility::getHighestAndLowestBytesIncrement(
+              egressStatsBefore, this->getLatestPortStats(egressPorts));
+          return utility::isDeviationWithinThreshold(
+              lowest, highest, maxDeviationPct);
         });
   }
 };
