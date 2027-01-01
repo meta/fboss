@@ -29,6 +29,40 @@
 
 namespace facebook::fboss {
 
+// Shared port selection for the stats-collection benchmarks
+// (HwStatsCollection, HwVoqStatsCollection, HwFlowletStatsCollectionAtScale),
+// so all of them pick ports the same way on every switch type. Callers
+// already need hasFabric/hasVoq for their own config decisions, so they're
+// taken as parameters here instead of being looked up again:
+// - Fabric and VOQ switches: every master port, uncapped, same as today.
+//   onePortPerInterfaceConfig() only enables and configures (VOQ config
+//   included) the ports it's given, so narrowing this list would leave
+//   fabric/recycle/management/CPU ports disabled and their stats
+//   uncollected by HwStatsCollection/HwVoqStatsCollection on these switch
+//   types. HwFlowletStatsCollectionAtScale's ECMP/ARS setup isn't run here
+//   anyway -- ARS is a Tomahawk-family (XGS) feature, and VOQ/fabric are
+//   Jericho-family (DNX) switch types, so platforms that are VOQ or fabric
+//   are already on the ARS known-bad list in sai_bench.materialized_JSON.
+// - Plain NPU switches (not VOQ, not fabric): filter to INTERFACE_PORT/
+//   HYPER_PORT and cap to maxPorts, so results are comparable across
+//   platforms with different port counts. This is also where management/
+//   recycle ports would otherwise sort ahead of the cutoff on some
+//   platforms (e.g. WEDGE800BACT) if left unfiltered, and where
+//   HwFlowletStatsCollectionAtScale actually builds ECMP/ARS groups from
+//   the result, so it needs every port to be L3-capable.
+inline std::vector<PortID> portsForStatsCollectionBenchmark(
+    const AgentEnsemble& ensemble,
+    int maxPorts,
+    bool hasFabric,
+    bool hasVoq) {
+  if (hasFabric || hasVoq) {
+    return ensemble.masterLogicalPortIds();
+  }
+  auto ports = ensemble.masterLogicalInterfaceOrHyperPortIds();
+  ports.resize(std::min(static_cast<int>(ports.size()), maxPorts));
+  return ports;
+}
+
 // How many collections the stats benchmarks run. Shared so that a benchmark
 // measuring a delta against HwStatsCollection uses the same count on every
 // platform, otherwise the two runs are not comparable.
@@ -134,18 +168,12 @@ inline void runStatsCollectionBenchmark(bool alwaysCollectVoqStats = false) {
         // Don't disable looped fabric ports
         FLAGS_disable_looped_fabric_ports = false;
 
-        auto ports = ensemble.masterLogicalPortIds();
-        auto portsNew = ports;
-
         bool hasFabric =
             ensemble.getSw()->getSwitchInfoTable().haveFabricSwitches();
         bool hasVoq = ensemble.getSw()->getSwitchInfoTable().haveVoqSwitches();
 
-        if (!hasVoq && !hasFabric) {
-          // Limit ports for non-VOQ and non-fabric switches
-          portsNew.resize(
-              std::min(static_cast<int>(ports.size()), numPortsToCollectStats));
-        }
+        auto portsNew = portsForStatsCollectionBenchmark(
+            ensemble, numPortsToCollectStats, hasFabric, hasVoq);
 
         auto config = utility::onePortPerInterfaceConfig(
             ensemble.getSw(),
@@ -179,10 +207,6 @@ inline void runStatsCollectionBenchmark(bool alwaysCollectVoqStats = false) {
             HwAsic::Feature::RESERVED_ENCAP_INDEX_RANGE));
   }
   const int iterations = statsCollectionBenchmarkIterations(ensemble.get());
-
-  std::vector<PortID> ports = ensemble->masterLogicalPortIds();
-  ports.resize(
-      std::min(static_cast<int>(ports.size()), numPortsToCollectStats));
 
   programStatsCollectionRouteCounters(ensemble.get(), numRouteCounters);
 
