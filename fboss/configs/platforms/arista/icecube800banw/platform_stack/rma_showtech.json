@@ -2,7 +2,10 @@
   "i2cBusIgnore": [],
   "i2cDumpDevices": [
     "/run/devmap/sensors/AMBIENT_TEMP",
-    "/run/devmap/sensors/CHASSIS_REAR_TMP75"
+    "/run/devmap/sensors/CHASSIS_REAR_TMP75",
+    "/run/devmap/sensors/SMB_FRONT_LEFT_TMP431",
+    "/run/devmap/sensors/SMB_REAR_LEFT_TMP431",
+    "/run/devmap/sensors/SMB_REAR_MIDDLE_TMP431"
   ],
   "psus": [],
   "gpios": [
@@ -45,7 +48,6 @@
   "regDumpDevices": [
     "/run/devmap/sensors/CPU_DPM_UCD90320",
     "/run/devmap/sensors/CPU_POS48V",
-    "/run/devmap/sensors/SMB_FRONT_LEFT_TMP431",
     "/run/devmap/sensors/SMB_POS0V72_TRVDD_01_23",
     "/run/devmap/sensors/SMB_POS0V72_TRVDD_45_67",
     "/run/devmap/sensors/SMB_POS0V75_PHYCORE_0_1",
@@ -72,8 +74,6 @@
     "/run/devmap/sensors/SMB_POS48V_OPTICS_01",
     "/run/devmap/sensors/SMB_POS48V_OPTICS_23",
     "/run/devmap/sensors/SMB_POS48V_RHS",
-    "/run/devmap/sensors/SMB_REAR_LEFT_TMP431",
-    "/run/devmap/sensors/SMB_REAR_MIDDLE_TMP431",
     "/run/devmap/sensors/SMB_TH6_MCORE",
     "/run/devmap/sensors/SMB_UCD90320_0",
     "/run/devmap/sensors/SMB_UCD90320_1"
