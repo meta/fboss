@@ -54,11 +54,17 @@ BENCHMARK(HwEcmpBackupGroupSpilloverBenchmark) {
   });
   auto constexpr kMaxPrefixes = 1000;
   auto constexpr kMaxEcmpWidth = 32;
+  // Some platforms don't have enough ports to build kMaxPrefixes distinct
+  // kMaxEcmpWidth-wide groups (e.g. 32 ports gives C(32,32)=1); narrow the
+  // width to whatever the port count can actually support.
+  auto effectiveWidth = utility::clampEcmpWidthToPortCount(
+      portDescs.size(), kMaxEcmpWidth, kMaxPrefixes);
+
   auto nhopSets = utility::generateEcmpGroupScale(
       std::vector<PortDescriptor>(portDescs.begin(), portDescs.end()),
       kMaxPrefixes,
-      kMaxEcmpWidth /*max ecmp width*/,
-      kMaxEcmpWidth /*min ecmp width*/);
+      effectiveWidth /*max ecmp width*/,
+      effectiveWidth /*min ecmp width*/);
   std::vector<RoutePrefixV6> prefixes;
   prefixes.reserve(kMaxPrefixes);
   for (auto i = 0; i < kMaxPrefixes; ++i) {

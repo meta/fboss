@@ -98,23 +98,8 @@ void ecmpGroupScaleBenchmark(
     return ecmpHelper.resolveNextHops(in, portDescs);
   });
 
-  // Narrow width to the widest C(N, w) >= groups.
-  uint32_t effectiveWidth = ecmpGroupWidth;
-  while (effectiveWidth > 2 &&
-         utility::numDistinctEcmpGroups(portDescs.size(), effectiveWidth) <
-             ecmpGroups) {
-    --effectiveWidth;
-  }
-  CHECK_GE(
-      utility::numDistinctEcmpGroups(portDescs.size(), effectiveWidth),
-      ecmpGroups)
-      << "Cannot build " << ecmpGroups << " distinct groups from "
-      << portDescs.size() << " ports even at width 2";
-  if (effectiveWidth != ecmpGroupWidth) {
-    XLOG(WARNING) << "Narrowing ECMP group width " << ecmpGroupWidth << " -> "
-                  << effectiveWidth << " to fit " << ecmpGroups
-                  << " distinct groups on " << portDescs.size() << " ports";
-  }
+  auto effectiveWidth = utility::clampEcmpWidthToPortCount(
+      portDescs.size(), ecmpGroupWidth, ecmpGroups);
 
   auto nhopSets = utility::generateEcmpGroupScale(
       std::vector<PortDescriptor>(portDescs.begin(), portDescs.end()),
