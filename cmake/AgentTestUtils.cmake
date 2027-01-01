@@ -552,6 +552,7 @@ target_link_libraries(vxlan_test_utils
 )
 
 target_link_libraries(mirror_test_utils
+  agent_ensemble
   config_utils
   fboss_types
   trap_packet_utils

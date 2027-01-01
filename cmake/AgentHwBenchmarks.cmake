@@ -463,6 +463,7 @@ BUILD_HW_BENCHMARK_LIBS(voq_sys_port_programming
   SRCS fboss/agent/hw/benchmarks/HwVoqSysPortProgrammingBenchmark.cpp
   NO_AGENT_DEPS
   DEPS
+    agent_ensemble
     voq_test_utils
     dsf_config_utils
     Folly::folly
@@ -473,6 +474,7 @@ BUILD_HW_BENCHMARK_LIBS(voq_remote_entity_programming
   SRCS fboss/agent/hw/benchmarks/HwVoqRemoteEntityProgrammingBenchmark.cpp
   NO_AGENT_DEPS
   DEPS
+    agent_ensemble
     voq_test_utils
     dsf_config_utils
     Folly::folly
