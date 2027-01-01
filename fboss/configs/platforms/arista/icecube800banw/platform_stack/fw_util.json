@@ -5,20 +5,56 @@
         {
           "commandType": "flashrom",
           "flashromArgs": {
-            "programmer_type": "internal"
+            "spi_layout": "19000:2FFFFFF pre_bios\n304C000:3FFFFFF bios",
+            "programmer_type": "internal",
+            "flashromExtraArgs": [
+              "-i",
+              "pre_bios",
+              "-i",
+              "bios",
+              "--noverify-all"
+            ],
+            "chip": [
+              "MT25QU512",
+              "MX25U51245G"
+            ]
           }
         }
       ],
       "verify": {
         "commandType": "flashrom",
         "flashromArgs": {
-          "programmer_type": "internal"
+          "spi_layout": "19000:2FFFFFF pre_bios\n304C000:3FFFFFF bios",
+          "programmer_type": "internal",
+          "flashromExtraArgs": [
+            "-i",
+            "pre_bios",
+            "-i",
+            "bios",
+            "--noverify-all"
+          ],
+          "chip": [
+            "MT25QU512",
+            "MX25U51245G"
+          ]
         }
       },
       "read": {
         "commandType": "flashrom",
         "flashromArgs": {
-          "programmer_type": "internal"
+          "spi_layout": "19000:2FFFFFF pre_bios\n304C000:3FFFFFF bios",
+          "programmer_type": "internal",
+          "flashromExtraArgs": [
+            "-i",
+            "pre_bios",
+            "-i",
+            "bios",
+            "--noverify-all"
+          ],
+          "chip": [
+            "MT25QU512",
+            "MX25U51245G"
+          ]
         }
       },
       "version": {
