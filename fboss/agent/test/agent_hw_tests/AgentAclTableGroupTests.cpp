@@ -43,6 +43,21 @@ class AgentAclTableGroupTest : public AgentHwTest {
             ->getAsicType() == cfg::AsicType::ASIC_TYPE_P200;
   }
 
+  // The queue-per-host table matches LOOKUP_CLASS_L2, which DNX ingress ACLs
+  // do not support (SaiAclTableManager leaves it out of their qualifier set).
+  bool useQphDscpTable() const {
+    auto asic = checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+    switch (asic->getAsicType()) {
+      case cfg::AsicType::ASIC_TYPE_JERICHO2:
+      case cfg::AsicType::ASIC_TYPE_JERICHO3:
+      case cfg::AsicType::ASIC_TYPE_JERICHO4:
+      case cfg::AsicType::ASIC_TYPE_QUMRAN4D:
+        return false;
+      default:
+        return isSupportedOnAllAsics(HwAsic::Feature::ACL_METADATA_QUALIFER);
+    }
+  }
+
   void addAclTable1(cfg::SwitchConfig& cfg) {
     std::vector<cfg::AclTableQualifier> qualifiers = {
         cfg::AclTableQualifier::DSCP};
@@ -131,7 +146,7 @@ class AgentAclTableGroupTest : public AgentHwTest {
   }
 
   std::string kAclTable3() const {
-    if (isSupportedOnAllAsics(HwAsic::Feature::ACL_METADATA_QUALIFER)) {
+    if (useQphDscpTable()) {
       return kQphDscpTable();
     }
     return kDscpTable();
@@ -280,7 +295,7 @@ class AgentAclTableGroupTest : public AgentHwTest {
       cfg::SwitchConfig* newCfg,
       bool addExtraQualifier = false,
       bool withStats = true) {
-    if (isSupportedOnAllAsics(HwAsic::Feature::ACL_METADATA_QUALIFER)) {
+    if (useQphDscpTable()) {
       addQphDscpAclTableWithEntry(newCfg, addExtraQualifier, withStats);
     } else {
       addDscpAclTableWithEntry(newCfg, addExtraQualifier, withStats);
@@ -295,7 +310,7 @@ class AgentAclTableGroupTest : public AgentHwTest {
   }
 
   void deleteAclTable3(cfg::SwitchConfig* newCfg) {
-    if (isSupportedOnAllAsics(HwAsic::Feature::ACL_METADATA_QUALIFER)) {
+    if (useQphDscpTable()) {
       utility::delAclTable(newCfg, kQphDscpTable());
       utility::deleteQueuePerHostMatchers(newCfg);
       utility::delDscpMatchers(newCfg);
@@ -343,7 +358,8 @@ class AgentAclTableGroupTest : public AgentHwTest {
       const std::string& counterName,
       uint8_t dscp,
       bool addVlan = false) {
-    std::vector<cfg::CounterType> counterTypes{cfg::CounterType::PACKETS};
+    auto counterTypes =
+        utility::getAclCounterTypes(getAgentEnsemble()->getL3Asics());
     cfg::AclEntry counterAcl;
     counterAcl.name() = aclEntryName;
     counterAcl.actionType() = cfg::AclActionType::PERMIT;
@@ -436,7 +452,7 @@ class AgentAclTableGroupTest : public AgentHwTest {
     };
 
     auto verify = [=, this]() {
-      if (isSupportedOnAllAsics(HwAsic::Feature::ACL_METADATA_QUALIFER)) {
+      if (useQphDscpTable()) {
         verifyAclEntryTestHelper(17, 3);
       } else {
         verifyAclEntryTestHelper(3, 3);
@@ -478,7 +494,7 @@ class AgentAclTableGroupTest : public AgentHwTest {
     auto setupPostWarmboot = [=, this]() {
       applyEntryModifications(false);
       if (addRemoveAclQualifier) {
-        if (isSupportedOnAllAsics(HwAsic::Feature::ACL_METADATA_QUALIFER)) {
+        if (useQphDscpTable()) {
           verifyAclEntryTestHelper(38, 3);
         } else {
           verifyAclEntryTestHelper(23, 3);
@@ -488,7 +504,7 @@ class AgentAclTableGroupTest : public AgentHwTest {
     };
 
     auto verifyPostWarmboot = [=, this]() {
-      if (isSupportedOnAllAsics(HwAsic::Feature::ACL_METADATA_QUALIFER)) {
+      if (useQphDscpTable()) {
         verifyAclEntryTestHelper(38, 3);
       } else {
         verifyAclEntryTestHelper(23, 3);
@@ -819,6 +835,7 @@ TEST_F(AgentAclTableGroupTest, RepositionAclEntriesPostWarmboot) {
         client->sync_getAclTableNumAclEntries(kAclTable1()), kMaxDefaultAcls);
     EXPECT_EQ(
         client->sync_getAclTableNumAclEntries(kAclTable2()), kMaxDefaultAcls);
+    auto counterTypes = utility::getAclCounterTypes(ensemble.getL3Asics());
 
     for (int num = 1; num <= kMaxDefaultAcls; num++) {
       auto table1AclName = folly::to<std::string>("table1_counter_acl", num);
@@ -826,15 +843,9 @@ TEST_F(AgentAclTableGroupTest, RepositionAclEntriesPostWarmboot) {
       auto table2AclName = folly::to<std::string>("table2_counter_acl", num);
       auto table2CounterName = folly::to<std::string>("table2_counter", num);
       EXPECT_TRUE(client->sync_isStatProgrammedInAclTable(
-          {table1AclName},
-          table1CounterName,
-          {cfg::CounterType::PACKETS},
-          kAclTable1()));
+          {table1AclName}, table1CounterName, counterTypes, kAclTable1()));
       EXPECT_TRUE(client->sync_isStatProgrammedInAclTable(
-          {table2AclName},
-          table2CounterName,
-          {cfg::CounterType::PACKETS},
-          kAclTable2()));
+          {table2AclName}, table2CounterName, counterTypes, kAclTable2()));
     }
   };
 
