@@ -4,6 +4,7 @@
 #include <fmt/core.h>
 
 #include <algorithm>
+#include <tuple>
 
 #include <fb303/ThreadCachedServiceData.h>
 #include <folly/FileUtil.h>
@@ -151,6 +152,19 @@ std::string getTcvrNameFromPortName(const std::string& portName) {
   return fmt::format("{}{}/{}", portType, pimID, transceiverID);
 }
 
+bool portNameLess(const std::string& lhs, const std::string& rhs) {
+  static const re2::RE2 portNameRe(kFbossPortNameRegex);
+  std::string typeL, typeR;
+  int pimL = 0, tcvrL = 0, laneL = 0;
+  int pimR = 0, tcvrR = 0, laneR = 0;
+  if (re2::RE2::FullMatch(lhs, portNameRe, &typeL, &pimL, &tcvrL, &laneL) &&
+      re2::RE2::FullMatch(rhs, portNameRe, &typeR, &pimR, &tcvrR, &laneR)) {
+    return std::tie(typeL, pimL, tcvrL, laneL) <
+        std::tie(typeR, pimR, tcvrR, laneR);
+  }
+  return lhs < rhs;
+}
+
 bool isTransceiverComponent(
     const facebook::fboss::phy::PortComponent& component) {
   return component == facebook::fboss::phy::PortComponent::TRANSCEIVER_SYSTEM ||
@@ -234,19 +248,21 @@ void TransceiverManager::initPortToModuleMap() {
       continue;
     }
     // Add the port to the transceiver indexed port group.
-    auto portGroupIt = portGroupMap_.find(transceiverId.value());
-    if (portGroupIt == portGroupMap_.end()) {
-      portGroupMap_[transceiverId.value()] =
-          std::set<cfg::PlatformPortEntry>{port};
-    } else {
-      portGroupIt->second.insert(port);
-    }
+    portGroupMap_[transceiverId.value()].insert(port);
+
     std::string portName = *port.mapping()->name();
     portNameToModule_[portName] = transceiverId.value();
-    auto tcvrName = getTcvrNameFromPortName(portName);
-    tcvrIdToTcvrName_[transceiverId.value()] = tcvrName;
     XLOG(DBG2) << "Added port " << portName << " with portId " << portId
-               << " to transceiver id: " << transceiverId.value()
+               << " to transceiver id: " << transceiverId.value();
+  }
+
+  for (const auto& [tcvrIdInt, _] : portGroupMap_) {
+    TransceiverID tcvrId(tcvrIdInt);
+    auto primaryPort = getPortName(tcvrId);
+    auto tcvrName = getTcvrNameFromPortName(primaryPort);
+    tcvrIdToTcvrName_[tcvrId] = tcvrName;
+    XLOG(DBG2) << "Set transceiver id: " << tcvrId
+               << " primary port: " << primaryPort
                << " transceiver name: " << tcvrName;
   }
 }
@@ -540,8 +556,15 @@ const std::set<std::string> TransceiverManager::getPortNames(
 }
 
 const std::string TransceiverManager::getPortName(TransceiverID tcvrId) const {
-  auto portNames = getPortNames(tcvrId);
-  return portNames.empty() ? "" : *portNames.begin();
+  auto it = portGroupMap_.find(tcvrId);
+  if (it == portGroupMap_.end() || it->second.empty()) {
+    return "";
+  }
+  auto minIt = std::min_element(
+      it->second.begin(), it->second.end(), [](const auto& a, const auto& b) {
+        return portNameLess(*a.mapping()->name(), *b.mapping()->name());
+      });
+  return *minIt->mapping()->name();
 }
 
 const std::string TransceiverManager::getTransceiverName(

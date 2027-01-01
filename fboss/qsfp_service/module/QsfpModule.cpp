@@ -120,7 +120,15 @@ QsfpModule::QsfpModule(
   CHECK(!portNames.empty())
       << "No portNames attached to this transceiver in platform mapping";
   StatsPublisher::initPerPortFb303Stats(portNames);
-  primaryPortName_ = *portNames.begin();
+  auto expectedPrimaryPort = tcvrName_ + "/1";
+  if (portNames.count(expectedPrimaryPort) > 0) {
+    primaryPortName_ = expectedPrimaryPort;
+  } else {
+    primaryPortName_ = *portNames.begin();
+    XLOG(WARN) << "Transceiver " << tcvrName_ << " missing expected port "
+               << expectedPrimaryPort << ", falling back to "
+               << primaryPortName_;
+  }
   markLastDownTime();
 }
 
