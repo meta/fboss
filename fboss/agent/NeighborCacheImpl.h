@@ -141,6 +141,8 @@ class NeighborCacheImpl {
       const PortDescriptor& port,
       VlanID vlanID,
       folly::MacAddress mac) const;
+  bool wouldExceedNeighborLimit(AddressType ip);
+  bool skipLearnForFullTable(AddressType ip);
   // These are used to program entries into the SwitchState
   bool programEntry(Entry* entry);
   bool
