@@ -85,6 +85,7 @@ class MockCmisModule : public CmisModule {
   using CmisModule::precodingOperationalState_;
   using CmisModule::programmedStartLaneToPortName_;
   using CmisModule::readModifyWriteCmisField;
+  using CmisModule::remediateFlakyTransceiver;
   using CmisModule::resetDataPath;
   using CmisModule::setPrecodingLanesLocked;
   using CmisModule::setPrecodingLocked;
@@ -4396,6 +4397,88 @@ TEST_F(CmisTest, configuredMediaLanesSharedByMultipleHostDatapaths) {
   }
   const std::vector<uint8_t> expectedHostLanes = {2, 3};
   EXPECT_EQ(xcvr->configuredHostLanes(2), expectedHostLanes);
+}
+
+namespace {
+// Keeps the module's paged memory, but advertises passive copper in lower byte
+// 85.
+void advertisePassiveCopper(FakeTransceiverImpl* impl, MockCmisModule* xcvr) {
+  const auto passive = static_cast<uint8_t>(MediaTypeEncodings::PASSIVE_CU);
+  TransceiverAccessParameter mediaType(
+      TransceiverAccessParameter::ADDR_QSFP, 85, 1);
+  impl->writeTransceiver(mediaType, &passive, 0, 0);
+  xcvr->refresh();
+  const auto& info = xcvr->getTransceiverInfo();
+  ASSERT_EQ(
+      *info.tcvrState()->cable()->mediaTypeEncoding(),
+      MediaTypeEncodings::PASSIVE_CU);
+}
+
+int dataPathDeinitWrites(FakeTransceiverImpl* impl) {
+  return impl->getUpperPageWriteCount(
+      kPage10h, kDataPathDeinitOffset - QsfpModule::MAX_QSFP_PAGE_SIZE);
+}
+
+// Maps one 8-lane 800G port, which remediation needs to find its host lanes.
+void program800GPort(MockCmisModule* xcvr, const std::string& portName) {
+  TransceiverPortState portState;
+  portState.portName = portName;
+  portState.startHostLane = 0;
+  portState.speed = cfg::PortSpeed::EIGHTHUNDREDG;
+  portState.numHostLanes = 8;
+  ProgramTransceiverState programTcvrState;
+  programTcvrState.ports.emplace(portName, portState);
+  xcvr->programTransceiver(programTcvrState, false);
+  ASSERT_FALSE(xcvr->getPortNameToHostLanes().at(portName).empty());
+}
+} // namespace
+
+TEST_F(CmisTest, resetDataPathSkipsPagedPassiveCopper) {
+  auto xcvr = overrideCmisModule<CmisCredo800AEC>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto impl = lastQsfpImpl();
+  ASSERT_NO_FATAL_FAILURE(advertisePassiveCopper(impl, xcvr));
+
+  const auto writes = dataPathDeinitWrites(impl);
+  xcvr->resetDataPath("eth1/1/1");
+  EXPECT_EQ(dataPathDeinitWrites(impl), writes);
+}
+
+TEST_F(CmisTest, resetDataPathStillResetsActiveCopper) {
+  auto xcvr = overrideCmisModule<CmisCredo800AEC>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto impl = lastQsfpImpl();
+
+  const auto writes = dataPathDeinitWrites(impl);
+  xcvr->resetDataPath("eth1/1/1");
+  EXPECT_EQ(dataPathDeinitWrites(impl), writes + 2);
+}
+
+// With another port on the module still up, remediation resets the datapath of
+// the down port rather than the whole module.
+TEST_F(CmisTest, remediationSkipsDataPathResetOnPagedPassiveCopper) {
+  const std::string portName = "eth1/1/1";
+  auto xcvr = overrideCmisModule<CmisCredo800AEC>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto impl = lastQsfpImpl();
+  ASSERT_NO_FATAL_FAILURE(advertisePassiveCopper(impl, xcvr));
+  ASSERT_NO_FATAL_FAILURE(program800GPort(xcvr, portName));
+
+  const auto writes = dataPathDeinitWrites(impl);
+  xcvr->remediateFlakyTransceiver(false /* allPortsDown */, {portName});
+  EXPECT_EQ(dataPathDeinitWrites(impl), writes);
+}
+
+TEST_F(CmisTest, remediationStillResetsDataPathOnActiveCopper) {
+  const std::string portName = "eth1/1/1";
+  auto xcvr = overrideCmisModule<CmisCredo800AEC>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto impl = lastQsfpImpl();
+  ASSERT_NO_FATAL_FAILURE(program800GPort(xcvr, portName));
+
+  const auto writes = dataPathDeinitWrites(impl);
+  xcvr->remediateFlakyTransceiver(false /* allPortsDown */, {portName});
+  EXPECT_EQ(dataPathDeinitWrites(impl), writes + 2);
 }
 
 // A datapath reset only covers lanes in an active application. Lanes 6-7
