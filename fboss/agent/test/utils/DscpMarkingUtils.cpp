@@ -117,7 +117,7 @@ void addDscpReclassificationAcls(
 
   // To overcome DNX crash, add etherType to ACL
   utility::addEtherTypeToAcl(hwAsic, &acl, cfg::EtherType::IPv6);
-  utility::addAclEntry(config, acl, utility::kDefaultAclTable());
+  utility::addAclEntry(config, acl, utility::getIpv6AclTableName(*hwAsic));
   utility::addSetDscpActionToCfg(
       config, getDscpReclassificationAclName(), kIcpDscp());
 }
