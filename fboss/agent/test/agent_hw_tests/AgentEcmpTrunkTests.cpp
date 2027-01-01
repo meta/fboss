@@ -24,8 +24,16 @@ class AgentEcmpTrunkTest : public AgentHwTest {
     for (auto port : getTrunkMemberPorts(ensemble)) {
       members.emplace_back(port);
     }
-    return utility::oneAggregatePortPerInterfaceConfig(
+    auto config = utility::oneAggregatePortPerInterfaceConfig(
         ensemble.getSw(), ensemble.masterLogicalPortIds(), {{kAggId, members}});
+    std::map<long, cfg::SwitchInfo> switchIdToSwitchInfo;
+    for (const auto& [id, info] :
+         ensemble.getSw()->getSwitchInfoTable().getSwitchIdToSwitchInfo()) {
+      switchIdToSwitchInfo.emplace(static_cast<long>(id), info);
+    }
+    config.switchSettings()->switchIdToSwitchInfo() =
+        std::move(switchIdToSwitchInfo);
+    return config;
   }
 
   std::vector<ProductionFeature> getProductionFeaturesVerified()
