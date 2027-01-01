@@ -254,6 +254,19 @@ std::vector<int> TransceiverPropertiesManager::getExpectedMediaLanes(
   }
   int startHostLane = *std::min_element(hostLanes.begin(), hostLanes.end());
   int numHostLanes = static_cast<int>(hostLanes.size());
+  int mediaBankOffset = 0;
+
+  int maxBanks =
+      props.firstApplicationAdvertisement()->maxNumBanks().value_or(1);
+  if (maxBanks > 1) {
+    // Supported speed combinations are defined per bank (lanes 0..N-1);
+    // normalize startHostLane to bank-relative index and offset media lanes.
+    int hostLanesPerBank = *props.numHostLanes() / maxBanks;
+    int mediaLanesPerBank = *props.numMediaLanes() / maxBanks;
+    int bank = startHostLane / hostLanesPerBank;
+    startHostLane %= hostLanesPerBank;
+    mediaBankOffset = bank * mediaLanesPerBank;
+  }
 
   for (const auto& combo : *props.supportedSpeedCombinations()) {
     for (const auto& port : *combo.ports()) {
@@ -261,7 +274,7 @@ std::vector<int> TransceiverPropertiesManager::getExpectedMediaLanes(
           *port.hostLanes()->count() == numHostLanes &&
           static_cast<cfg::PortSpeed>(*port.speed()) == speed) {
         std::vector<int> mediaLanes;
-        int startMedia = *port.mediaLanes()->start();
+        int startMedia = mediaBankOffset + *port.mediaLanes()->start();
         int numMedia = *port.mediaLanes()->count();
         mediaLanes.reserve(numMedia);
         for (int i = 0; i < numMedia; i++) {
