@@ -85,9 +85,13 @@ class AgentLoopBackTest : public AgentHwTest {
       resolveNeighborAndProgramRoutes(ecmpHelper6, kEcmpWidthForTest);
     };
     auto verify = [=, this]() {
-      const auto switchType =
-          checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics())
-              ->getSwitchType();
+      const auto* asic =
+          checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+      // A switch that drops the packet at egress when its TTL expires counts
+      // like a non-VoQ switch.
+      const bool ttl0ForwardedAtEgress =
+          asic->getSwitchType() == cfg::SwitchType::VOQ &&
+          !asic->isSupported(HwAsic::Feature::EGRESS_TTL1_TRAP_DROP);
       auto intfMac =
           getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
       learnL2EntryIfPending(
@@ -109,10 +113,10 @@ class AgentLoopBackTest : public AgentHwTest {
           // get dropped at Ingress. So, there would be one extra packet for VoQ
           // switches.
           int expectedPkts;
-          if (frontPanel && switchType == cfg::SwitchType::VOQ) {
+          if (frontPanel && ttl0ForwardedAtEgress) {
             // VoQ switch front panel
             expectedPkts = pktTtl + 1;
-          } else if (frontPanel || switchType == cfg::SwitchType::VOQ) {
+          } else if (frontPanel || ttl0ForwardedAtEgress) {
             // VoQ switch CPU port and Non-VoQ switch front panel
             expectedPkts = pktTtl;
           } else {

@@ -276,6 +276,7 @@ bool G202xAsic::isSupportedNonFabric(Feature feature) const {
     case HwAsic::Feature::PORT_MAC_FLUSH:
     case HwAsic::Feature::PCS_ERROR_COUNTERS:
     case HwAsic::Feature::STATIC_FDB_EVICT_DYNAMIC:
+    case HwAsic::Feature::EGRESS_TTL1_TRAP_DROP:
     case HwAsic::Feature::MIRROR_SESSION_POLICER:
     case HwAsic::Feature::BUFFER_POOL_HEADROOM_WATERMARK:
       return false;
