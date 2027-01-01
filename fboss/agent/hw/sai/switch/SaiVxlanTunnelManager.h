@@ -62,6 +62,9 @@ class SaiVxlanTunnelManager {
   void removeVniMapEntries(
       const std::shared_ptr<VxlanTunnel>& oldTunnel,
       const std::shared_ptr<VxlanTunnel>& newTunnel);
+  // Drop every VNI map entry. Used for removed tunnels so overlay VRFs
+  // can be SAI-removed before the tunnel handle is destroyed.
+  void clearVniMapEntries(const std::shared_ptr<VxlanTunnel>& vxlanTunnel);
 
   const SaiVxlanTunnelHandle* getVxlanTunnelHandle(
       const std::string& swId) const {
