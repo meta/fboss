@@ -43,25 +43,40 @@ bool needsDecapHalf(const std::shared_ptr<VxlanTunnel>& tunnel) {
 }
 #endif
 
-// Chenab gives every VXLAN tunnel a decap half and fills its unset modes with
-// the SAI defaults, which warm boot reads back. Passing the same defaults keeps
-// the AdapterHostKey stable across warm boot.
-constexpr std::optional<sai_tunnel_ttl_mode_t> kDefaultDecapTtlMode{
+// SAI fills unset TTL/DSCP/ECN with UNIFORM/STANDARD. Warm boot GET returns
+// those values, so AdapterHostKey must pass the same defaults when config
+// omits the modes. Chenab does this for the decap half. Yuba programs both
+// halves (needEncap/needDecap always true) and must fill both.
+constexpr std::optional<sai_tunnel_ttl_mode_t> kDefaultTtlMode{
     SAI_TUNNEL_TTL_MODE_UNIFORM_MODEL};
-constexpr std::optional<sai_tunnel_dscp_mode_t> kDefaultDecapDscpMode{
+constexpr std::optional<sai_tunnel_dscp_mode_t> kDefaultDscpMode{
     SAI_TUNNEL_DSCP_MODE_UNIFORM_MODEL};
+constexpr std::optional<sai_tunnel_encap_ecn_mode_t> kDefaultEncapEcnMode{
+    SAI_TUNNEL_ENCAP_ECN_MODE_STANDARD};
 constexpr std::optional<sai_tunnel_decap_ecn_mode_t> kDefaultDecapEcnMode{
     SAI_TUNNEL_DECAP_ECN_MODE_STANDARD};
+
+template <typename T>
+std::optional<T> encapModeOrDefault(
+    bool needEncap,
+    const std::optional<T>& mode,
+    [[maybe_unused]] const std::optional<T>& saiDefault) {
+#if defined(CHENAB_SAI_SDK)
+  return needEncap ? mode : std::nullopt;
+#else
+  return needEncap ? (mode ? mode : saiDefault) : std::nullopt;
+#endif
+}
 
 template <typename T>
 std::optional<T> decapModeOrDefault(
     bool needDecap,
     const std::optional<T>& mode,
-    [[maybe_unused]] const std::optional<T>& chenabDefault) {
+    [[maybe_unused]] const std::optional<T>& saiDefault) {
 #if defined(CHENAB_SAI_SDK)
-  return needDecap && mode ? mode : chenabDefault;
+  return needDecap && mode ? mode : saiDefault;
 #else
-  return needDecap ? mode : std::nullopt;
+  return needDecap ? (mode ? mode : saiDefault) : std::nullopt;
 #endif
 }
 
@@ -160,12 +175,12 @@ void SaiVxlanTunnelManager::addVxlanTunnel(
       Attrs::UnderlayInterface(saiIntfId),
       needEncap ? std::optional<Attrs::EncapSrcIp>(srcIp.value())
                 : std::nullopt,
-      needEncap ? ttlMode : std::nullopt,
-      needEncap ? dscpMode : std::nullopt,
-      needEncap ? encapEcnMode : std::nullopt,
+      encapModeOrDefault(needEncap, ttlMode, kDefaultTtlMode),
+      encapModeOrDefault(needEncap, dscpMode, kDefaultDscpMode),
+      encapModeOrDefault(needEncap, encapEcnMode, kDefaultEncapEcnMode),
       encapMappers,
-      decapModeOrDefault(needDecap, ttlMode, kDefaultDecapTtlMode),
-      decapModeOrDefault(needDecap, dscpMode, kDefaultDecapDscpMode),
+      decapModeOrDefault(needDecap, ttlMode, kDefaultTtlMode),
+      decapModeOrDefault(needDecap, dscpMode, kDefaultDscpMode),
       decapModeOrDefault(needDecap, decapEcnMode, kDefaultDecapEcnMode),
       decapMappers};
   auto& tunnelStore = saiStore_->get<SaiVxlanTunnelTraits>();
