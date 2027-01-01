@@ -27,4 +27,4 @@ A candidate ECMP/LB test is subsumed only if, in addition to the 6 universal gat
 ## Worked notes (from the report-mode run)
 
 - The 40-cell matrix in `AgentTrunkLoadBalancerTest`/`AgentMplsTrunkLoadBalancerTest` is non-collapsible: `ECMPFullTrunkHalf`↔`ECMPHalfTrunkFull` differ only by `hashConfig` (predicate a); 4×3 vs 4×2 differ only by `aggGeometry` and is the documented polarization case (predicate b); CPU vs front-panel cells differ only by `injectionPath` (predicate c). Without these fields the universal gates see them as identical.
-- `Srv6TrunkEcmpLoadBalance` is the sole owner of `SRV6_ENCAP` here (Gate 1) and the only flow-label trunk-full SRv6 config.
+- `Srv6TrunkEcmpLoadBalance` and `AgentSrv6UcmpTrunkLoadBalancerTest` are the only owners of `SRV6_ENCAP` here (Gate 1).
