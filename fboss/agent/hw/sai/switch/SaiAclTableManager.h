@@ -25,6 +25,7 @@
 #include <folly/MacAddress.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 DECLARE_bool(sai_user_defined_trap);
@@ -380,8 +381,8 @@ class SaiAclTableManager {
       int64_t nextHopGroupId,
       const std::string& aclEntryId);
 
-  void recreateAclTable(
-      std::shared_ptr<SaiAclTable>& exisitingTable,
+  std::optional<sai_object_id_t> recreateAclTable(
+      std::shared_ptr<SaiAclTable>& existingTable,
       const SaiAclTableTraits::CreateAttributes& attributes);
 
   bool isSameAclCounterAttributes(

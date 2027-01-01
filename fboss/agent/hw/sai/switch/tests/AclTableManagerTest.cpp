@@ -743,6 +743,29 @@ TEST_F(AclTableManagerRollbackTest, rollbackRecreatesAclTableWithEntries) {
   applyNewState(newState);
   ASSERT_FALSE(srcIpV6Enabled());
 
+  // Fake SAI accepts duplicate members, so count create calls during rollback.
+  sai_acl_api_t* api = nullptr;
+  ASSERT_EQ(
+      sai_api_query(SAI_API_ACL, reinterpret_cast<void**>(&api)),
+      SAI_STATUS_SUCCESS);
+  const auto create = api->create_acl_table_group_member;
+  struct GroupMemberCreates {
+    decltype(sai_acl_api_t::create_acl_table_group_member) fn;
+    int count{0};
+  };
+  static thread_local GroupMemberCreates creates{};
+  creates = GroupMemberCreates{create};
+  SCOPE_EXIT {
+    api->create_acl_table_group_member = create;
+  };
+  api->create_acl_table_group_member = [](sai_object_id_t* id,
+                                          sai_object_id_t switchId,
+                                          uint32_t count,
+                                          const sai_attribute_t* attributes) {
+    ++creates.count;
+    return creates.fn(id, switchId, count, attributes);
+  };
+
   // Rollback replays oldState as an in-memory warmboot. The retained table
   // has newState's schema, so recreateAclTable removes its retained entries.
   auto* saiSwitch = static_cast<SaiSwitch*>(saiPlatform->getHwSwitch());
@@ -750,6 +773,7 @@ TEST_F(AclTableManagerRollbackTest, rollbackRecreatesAclTableWithEntries) {
   saiStore = saiSwitch->getSaiStore();
   saiManagerTable = saiSwitch->managerTable();
 
+  EXPECT_EQ(creates.count, 1);
   EXPECT_TRUE(srcIpV6Enabled());
   auto* aclTableHandle =
       saiManagerTable->aclTableManager().getAclTableHandle(kAclTable2);
