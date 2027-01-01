@@ -127,6 +127,7 @@ cpp_library(
         "//fboss/facebook/bitsflow:bitsflow_helper",
         "//fboss/facebook/thrift_acl:simple_acl_handler",
         "//fboss/fsdb/common:flags",
+        "//fboss/lib:stat_publish_flags",
         "//fboss/lib:thrift_service_utils",
         "//fboss/lib/config_loader:config_control_flag",
         "//fboss/lib/config_loader:restart_only_config_control",

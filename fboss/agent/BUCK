@@ -2702,7 +2702,7 @@ cpp_library(
         "AgentFeatures.h",
     ],
     deps = [":voq_constants"],
-    exported_deps = [],
+    exported_deps = ["//fboss/lib:stat_publish_flags"],
     exported_external_deps = [
         "gflags",
     ],

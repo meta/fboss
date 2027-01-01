@@ -59,6 +59,7 @@ target_link_libraries(fsdb_server
   restart_time_tracker
   Folly::folly
   thrift_service_utils
+  stat_publish_flags
 )
 
 add_executable(fsdb
