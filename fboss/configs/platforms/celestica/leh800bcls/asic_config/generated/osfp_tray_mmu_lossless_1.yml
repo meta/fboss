@@ -1940,6 +1940,8 @@ bcm_device:
       sai_mmu_custom_config: 1
       sai_rdma_udf_disable: 1
       sai_l3_byte1_udf_disable: 1
+      sai_tunnel_support: 0x12
+      shared_srv6_tunnel: 1
 ...
 ---
 device:

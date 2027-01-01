@@ -1943,6 +1943,8 @@ bcm_device:
       l3_ecmp_member_secondary_mem_size: 24576
       l3_ecmp_member_first_lkup_mem_size: 8192
       dlb_quality_adjustment_default_value_select: 1
+      sai_tunnel_support: 0x12
+      shared_srv6_tunnel: 1
 ...
 ---
 device:
