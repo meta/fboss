@@ -78,6 +78,7 @@ class MockCmisModule : public CmisModule {
   using CmisModule::getVdmLaneValueF16;
   using CmisModule::getVdmLaneValuesF16;
   using CmisModule::getVdmLaneValuesU16;
+  using CmisModule::getVdmPerfMonitorStats;
   using CmisModule::isRxConsActHoldOffTmrImplSupported;
   using CmisModule::isRxConsActImplSupported;
   using CmisModule::isTunableOptics;
@@ -2849,6 +2850,168 @@ TEST_F(CmisTest, cmis800GZrVdmTest) {
   EXPECT_EQ(*coherentVdm.cdLowGranularity(), 0.0);
   // SOPMD low granularity: raw U16 = 0x0045 = 69, LSB = 1 ps^2
   EXPECT_EQ(*coherentVdm.sopmdLowGranularity(), 69.0);
+}
+
+// A module may list all VDM types of one lane before the next lane's. Each
+// value has to come from the lane its descriptor names.
+TEST_F(CmisTest, vdmValuesFollowDescriptorLane) {
+  auto xcvr = overrideCmisModule<Cmis800GZrVdmByLaneTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+
+  for (auto berConfig :
+       {PRE_FEC_BER_HOST_IN_MIN,
+        PRE_FEC_BER_HOST_IN_MAX,
+        PRE_FEC_BER_HOST_IN_AVG,
+        PRE_FEC_BER_HOST_IN_CUR}) {
+    auto lanes = xcvr->getVdmLaneValuesF16(berConfig);
+    ASSERT_EQ(lanes.size(), 8);
+    EXPECT_EQ(lanes.at(0), 0.0);
+    for (int lane = 1; lane < 8; lane++) {
+      EXPECT_DOUBLE_EQ(lanes.at(lane), 0.5);
+    }
+  }
+  for (auto framesConfig :
+       {ERR_FRAME_HOST_IN_MIN,
+        ERR_FRAME_HOST_IN_MAX,
+        ERR_FRAME_HOST_IN_AVG,
+        ERR_FRAME_HOST_IN_CUR}) {
+    EXPECT_EQ(xcvr->getVdmLaneValueF16(framesConfig, 0), 0.0);
+    EXPECT_DOUBLE_EQ(
+        xcvr->getVdmLaneValueF16(framesConfig, 7).value(), 2.047e10);
+  }
+
+  // The module-level stats use the first datapath
+  const auto info = xcvr->getTransceiverInfo();
+  auto diagsStats = info.tcvrStats()->vdmDiagsStats();
+  ASSERT_TRUE(diagsStats.has_value());
+  EXPECT_EQ(*diagsStats->preFecBerHostMax(), 0.0);
+  EXPECT_EQ(*diagsStats->errFrameHostMax(), 0.0);
+}
+
+// An 800G port reports its datapath's host BER and errored frames, not the
+// placeholders of the lanes on which no datapath starts.
+TEST_F(CmisTest, vdmHostStatsOf800GZrPort) {
+  TransceiverPropertiesManager::initDefault();
+  auto xcvr = overrideCmisModule<Cmis800GZrVdmByLaneTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto programTcvrState =
+      makeZrProgramState(cfg::PortSpeed::EIGHTHUNDREDG, 8, {0}, 1);
+  xcvr->programTransceiver(programTcvrState, false);
+
+  auto stats = xcvr->getVdmPerfMonitorStats();
+
+  ASSERT_TRUE(stats.has_value());
+  const auto& hostStats = stats->hostPortVdmStats()->at("eth1/1/1");
+  EXPECT_EQ(*hostStats.datapathBER()->min(), 0.0);
+  EXPECT_EQ(*hostStats.datapathBER()->max(), 0.0);
+  EXPECT_EQ(*hostStats.datapathBER()->avg(), 0.0);
+  EXPECT_EQ(*hostStats.datapathBER()->cur(), 0.0);
+  EXPECT_EQ(*hostStats.datapathErroredFrames()->max(), 0.0);
+  const auto& mediaStats = stats->mediaPortVdmStats()->at("eth1/1/1");
+  EXPECT_DOUBLE_EQ(*mediaStats.datapathBER()->max(), 1.005e-3);
+}
+
+// Each breakout port reports its own datapath. A port whose input is dead keeps
+// the BER of 0.5 that the module measures.
+TEST_F(CmisTest, vdmHostStatsOf3x200GZrPorts) {
+  TransceiverPropertiesManager::initDefault();
+  auto xcvr = overrideCmisModule<Cmis800GZr3x200GVdmByLaneTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+  auto programTcvrState = make3x200GZrProgramState();
+  xcvr->programTransceiver(programTcvrState, false);
+
+  auto stats = xcvr->getVdmPerfMonitorStats();
+
+  ASSERT_TRUE(stats.has_value());
+  const auto& hostStats = *stats->hostPortVdmStats();
+  EXPECT_EQ(*hostStats.at("eth1/1/1").datapathBER()->max(), 0.0);
+  EXPECT_DOUBLE_EQ(*hostStats.at("eth1/1/3").datapathBER()->max(), 1e-8);
+  EXPECT_DOUBLE_EQ(*hostStats.at("eth1/1/5").datapathBER()->max(), 0.5);
+  EXPECT_DOUBLE_EQ(
+      *hostStats.at("eth1/1/5").datapathErroredFrames()->max(), 2.047e10);
+}
+
+// A module may list a type only for the lanes its datapaths start on. Those
+// lanes get their own value, and the other lanes none.
+TEST_F(CmisTest, vdmValuesOfDatapathsListedOneByOne) {
+  auto xcvr = overrideCmisModule<Cmis2x400GVdmByDatapathTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+
+  for (auto berConfig : {PRE_FEC_BER_MEDIA_IN_MAX, PRE_FEC_BER_HOST_IN_MAX}) {
+    auto lanes = xcvr->getVdmLaneValuesF16(berConfig);
+    ASSERT_EQ(lanes.size(), 2);
+    ASSERT_EQ(lanes.count(0), 1);
+    ASSERT_EQ(lanes.count(4), 1);
+    EXPECT_NEAR(lanes.at(0), 1e-8, 1e-14);
+    EXPECT_NEAR(lanes.at(4), 1e-9, 1e-15);
+  }
+  auto snr = xcvr->getVdmLaneValuesU16(SNR_MEDIA_IN);
+  ASSERT_EQ(snr.size(), 8);
+  EXPECT_DOUBLE_EQ(snr.at(0), 0x15ec / 256.0);
+  EXPECT_DOUBLE_EQ(snr.at(7), 0x157a / 256.0);
+
+  ProgramTransceiverState programTcvrState;
+  for (uint8_t startHostLane : {0, 4}) {
+    TransceiverPortState portState;
+    portState.portName = fmt::format("eth1/1/{}", startHostLane + 1);
+    portState.startHostLane = startHostLane;
+    portState.speed = cfg::PortSpeed::FOURHUNDREDG;
+    portState.numHostLanes = 4;
+    programTcvrState.ports.emplace(portState.portName, portState);
+  }
+  xcvr->programTransceiver(programTcvrState, false);
+  auto stats = xcvr->getVdmPerfMonitorStats();
+  ASSERT_TRUE(stats.has_value());
+  const auto& hostStats = *stats->hostPortVdmStats();
+  EXPECT_NEAR(*hostStats.at("eth1/1/1").datapathBER()->max(), 1e-8, 1e-14);
+  EXPECT_NEAR(*hostStats.at("eth1/1/5").datapathBER()->max(), 1e-9, 1e-15);
+}
+
+// The module-level stats are those of the lowest lane, whichever lane the
+// module lists first.
+TEST_F(CmisTest, vdmModuleStatsUseLowestLane) {
+  auto xcvr = overrideCmisModule<Cmis800GZrVdmLanesDescendingTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+
+  auto lanes = xcvr->getVdmLaneValuesF16(PRE_FEC_BER_HOST_IN_MAX);
+  ASSERT_EQ(lanes.size(), 8);
+  EXPECT_EQ(lanes.at(0), 0.0);
+  EXPECT_DOUBLE_EQ(lanes.at(7), 0.5);
+
+  const auto info = xcvr->getTransceiverInfo();
+  auto diagsStats = info.tcvrStats()->vdmDiagsStats();
+  ASSERT_TRUE(diagsStats.has_value());
+  EXPECT_EQ(*diagsStats->preFecBerHostMax(), 0.0);
+  EXPECT_EQ(*diagsStats->errFrameHostMax(), 0.0);
+}
+
+// A type's descriptors may continue on the next page.
+TEST_F(CmisTest, vdmValuesOfTypeSplitAcrossPages) {
+  auto xcvr = overrideCmisModule<Cmis800GZrVdmOddDescriptorsTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+
+  auto snr = xcvr->getVdmLaneValuesU16(SNR_HOST_IN);
+  ASSERT_EQ(snr.size(), 8);
+  for (int lane = 0; lane < 4; lane++) {
+    EXPECT_EQ(snr.at(lane), lane + 1);
+    EXPECT_EQ(snr.at(lane + 4), lane + 101);
+  }
+}
+
+// Descriptors that are module-wide or repeat a lane don't tell their values
+// apart: the values go to the lanes in the order listed, eight at most.
+TEST_F(CmisTest, vdmValuesWithoutDistinctLanesGoByPosition) {
+  auto xcvr = overrideCmisModule<Cmis800GZrVdmOddDescriptorsTransceiver>(
+      TransceiverID(1), TransceiverModuleIdentifier::OSFP);
+
+  auto moduleWide = xcvr->getVdmLaneValuesU16(SNR_MEDIA_IN);
+  auto repeatedLane = xcvr->getVdmLaneValuesU16(PAM4_LTP_MEDIA_IN);
+  ASSERT_EQ(moduleWide.size(), 8);
+  ASSERT_EQ(repeatedLane.size(), 8);
+  for (int lane = 0; lane < 8; lane++) {
+    EXPECT_EQ(moduleWide.at(lane), lane + 5);
+    EXPECT_EQ(repeatedLane.at(lane), lane + 13);
+  }
 }
 
 TEST_F(CmisTest, cmisCredo800AecInfoTest) {

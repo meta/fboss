@@ -1092,8 +1092,12 @@ class CmisModule : public QsfpModule {
   CmisModule(CmisModule&&) = delete;
   CmisModule& operator=(CmisModule&&) = delete;
 
-  // VDM data location of each VDM config types
+  // Location of each VDM config type's first value, and the length of the
+  // values that directly follow it
   std::map<VdmConfigType, VdmDiagsLocationStatus> vdmConfigDataLocations_;
+  // Data page and offset of each VDM config type's value, by intra-bank lane
+  std::map<VdmConfigType, std::map<int, std::pair<CmisPages, int>>>
+      vdmLaneDataLocations_;
 
   /* Helper functions to read/write a CmisField. They extract the page number,
    * offset and length information from the CmisField and then make the

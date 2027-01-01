@@ -4,6 +4,7 @@
 #include "fboss/lib/usb/TransceiverI2CApi.h"
 #include "fboss/qsfp_service/TransceiverManager.h"
 #include "fboss/qsfp_service/module/QsfpModule.h"
+#include "fboss/qsfp_service/module/cmis/CmisModule.h"
 
 #include <gtest/gtest.h>
 
@@ -4155,6 +4156,203 @@ Cmis800GZr3x200GTransceiver::Cmis800GZr3x200GTransceiver(
   std::array<uint8_t, 4> app9 = {0x4E, 0x6A, 0x21, 0x15};
   writeTransceiver(appParam, app9.data(), 0, 0);
   setAppSelGatedDatapath();
+}
+
+namespace {
+// Replaces an upper page. Bytes past the end of data are set to zero.
+void writeUpperPage(
+    FakeTransceiverImpl& impl,
+    uint8_t page,
+    const std::vector<uint8_t>& data) {
+  std::array<uint8_t, 128> buf{};
+  std::copy(data.begin(), data.end(), buf.begin());
+  TransceiverAccessParameter pageParam(
+      TransceiverAccessParameter::ADDR_QSFP, 127, 1);
+  impl.writeTransceiver(pageParam, &page, 0, 0);
+  TransceiverAccessParameter dataParam(
+      TransceiverAccessParameter::ADDR_QSFP, 128, buf.size());
+  impl.writeTransceiver(dataParam, buf.data(), 0, 0);
+}
+
+// setHostSamples() relies on this order: the BER types, then errored frames
+constexpr std::array<uint8_t, 8> kHostBerAndErrFrameTypes = {
+    PRE_FEC_BER_HOST_IN_MIN,
+    PRE_FEC_BER_HOST_IN_MAX,
+    PRE_FEC_BER_HOST_IN_AVG,
+    PRE_FEC_BER_HOST_IN_CUR,
+    ERR_FRAME_HOST_IN_MIN,
+    ERR_FRAME_HOST_IN_MAX,
+    ERR_FRAME_HOST_IN_AVG,
+    ERR_FRAME_HOST_IN_CUR,
+};
+} // namespace
+
+Cmis800GZrVdmByLaneTransceiver::Cmis800GZrVdmByLaneTransceiver(
+    int module,
+    TransceiverManager* mgr)
+    : Cmis800GZr3x200GTransceiver(module, mgr) {
+  std::vector<uint8_t> hostDescriptors;
+  for (uint8_t lane = 0; lane < 8; lane++) {
+    for (uint8_t type : kHostBerAndErrFrameTypes) {
+      hostDescriptors.push_back(lane);
+      hostDescriptors.push_back(type);
+    }
+  }
+  writeUpperPage(*this, 0x20, hostDescriptors);
+  for (uint8_t lane = 0; lane < 8; lane++) {
+    setHostSamples(lane, 0xB805, 0xFFFF);
+  }
+  setHostSamples(0, 0x0000, 0x0000);
+
+  // Host SNR (6) and LTP (8), listed type by type
+  std::vector<uint8_t> laneDescriptors;
+  for (uint8_t type : {6, 8}) {
+    for (uint8_t lane = 0; lane < 8; lane++) {
+      laneDescriptors.push_back(lane);
+      laneDescriptors.push_back(type);
+    }
+  }
+  writeUpperPage(*this, 0x21, laneDescriptors);
+  writeUpperPage(*this, 0x25, {});
+
+  // Media BER and errored frames, with samples read from a module
+  std::vector<uint8_t> mediaDescriptors;
+  for (uint8_t hostType : kHostBerAndErrFrameTypes) {
+    // Each media type is one below its host type
+    mediaDescriptors.push_back(0);
+    mediaDescriptors.push_back(hostType - 1);
+  }
+  writeUpperPage(*this, 0x22, mediaDescriptors);
+  writeUpperPage(*this, 0x26, {0x93, 0x92, 0x93, 0xed, 0x93, 0xb2, 0x93, 0xb8});
+}
+
+void Cmis800GZrVdmByLaneTransceiver::setHostSamples(
+    uint8_t position,
+    uint16_t ber,
+    uint16_t erroredFrames) {
+  std::array<uint8_t, 16> samples{};
+  for (size_t i = 0; i < 8; i++) {
+    const uint16_t raw = i < 4 ? ber : erroredFrames;
+    samples[2 * i] = raw >> 8;
+    samples[2 * i + 1] = raw & 0xFF;
+  }
+  TransceiverAccessParameter pageParam(
+      TransceiverAccessParameter::ADDR_QSFP, 127, 1);
+  uint8_t page24 = 0x24;
+  writeTransceiver(pageParam, &page24, 0, 0);
+  TransceiverAccessParameter dataParam(
+      TransceiverAccessParameter::ADDR_QSFP,
+      128 + position * samples.size(),
+      samples.size());
+  writeTransceiver(dataParam, samples.data(), 0, 0);
+}
+
+Cmis800GZr3x200GVdmByLaneTransceiver::Cmis800GZr3x200GVdmByLaneTransceiver(
+    int module,
+    TransceiverManager* mgr)
+    : Cmis800GZrVdmByLaneTransceiver(module, mgr) {
+  setHostSamples(2, 0x7064, 0x0000); // BER 1e-8
+  setHostSamples(4, 0xB805, 0xFFFF);
+}
+
+Cmis800GZrVdmLanesDescendingTransceiver::
+    Cmis800GZrVdmLanesDescendingTransceiver(int module, TransceiverManager* mgr)
+    : Cmis800GZrVdmByLaneTransceiver(module, mgr) {
+  std::vector<uint8_t> hostDescriptors;
+  for (int lane = 7; lane >= 0; lane--) {
+    for (uint8_t type : kHostBerAndErrFrameTypes) {
+      hostDescriptors.push_back(lane);
+      hostDescriptors.push_back(type);
+    }
+  }
+  writeUpperPage(*this, 0x20, hostDescriptors);
+  // Lane 7 is now listed first and lane 0 last
+  setHostSamples(0, 0xB805, 0xFFFF);
+  setHostSamples(7, 0x0000, 0x0000);
+}
+
+Cmis800GZrVdmOddDescriptorsTransceiver::Cmis800GZrVdmOddDescriptorsTransceiver(
+    int module,
+    TransceiverManager* mgr)
+    : Cmis800GZrTransceiver(module, mgr) {
+  std::vector<uint8_t> page20;
+  for (uint8_t lane = 0; lane < 4; lane++) {
+    page20.push_back(lane);
+    page20.push_back(SNR_HOST_IN);
+  }
+  for (int i = 0; i < 8; i++) {
+    page20.push_back(0x0F);
+    page20.push_back(SNR_MEDIA_IN);
+  }
+  for (int i = 0; i < 10; i++) {
+    page20.push_back(0x00);
+    page20.push_back(PAM4_LTP_MEDIA_IN);
+  }
+  writeUpperPage(*this, 0x20, page20);
+  std::vector<uint8_t> page21;
+  for (uint8_t lane = 4; lane < 8; lane++) {
+    page21.push_back(lane);
+    page21.push_back(SNR_HOST_IN);
+  }
+  writeUpperPage(*this, 0x21, page21);
+  writeUpperPage(*this, 0x22, {});
+
+  // The value at position n is n + 1 on page 24h and n + 101 on page 25h
+  std::vector<uint8_t> page24;
+  for (uint8_t position = 0; position < 22; position++) {
+    page24.push_back(position + 1);
+    page24.push_back(0);
+  }
+  writeUpperPage(*this, 0x24, page24);
+  std::vector<uint8_t> page25;
+  for (uint8_t position = 0; position < 4; position++) {
+    page25.push_back(position + 101);
+    page25.push_back(0);
+  }
+  writeUpperPage(*this, 0x25, page25);
+}
+
+Cmis2x400GVdmByDatapathTransceiver::Cmis2x400GVdmByDatapathTransceiver(
+    int module,
+    TransceiverManager* mgr)
+    : Cmis2x400GFr4Transceiver(module, mgr) {
+  // Page 20h as read from a cable, with the threshold set in bits 7-4
+  std::vector<uint8_t> descriptors;
+  for (uint8_t type : {SNR_MEDIA_IN, PAM4_LTP_MEDIA_IN}) {
+    for (uint8_t lane = 0; lane < 8; lane++) {
+      descriptors.push_back((type == SNR_MEDIA_IN ? 0x00 : 0x10) | lane);
+      descriptors.push_back(type);
+    }
+  }
+  for (uint8_t lane : {0, 4}) {
+    for (uint8_t type = PRE_FEC_BER_MEDIA_IN_MIN; type <= ERR_FRAME_HOST_IN_CUR;
+         type++) {
+      const int thresholdSet =
+          (type <= PRE_FEC_BER_HOST_IN_CUR ? 2 : 4) + (type % 2 == 0 ? 1 : 0);
+      descriptors.push_back((thresholdSet << 4) | lane);
+      descriptors.push_back(type);
+    }
+  }
+  writeUpperPage(*this, 0x20, descriptors);
+  writeUpperPage(*this, 0x21, {});
+  writeUpperPage(*this, 0x22, {});
+
+  // SNR as read from the cable, no LTP
+  std::vector<uint8_t> samples;
+  for (uint16_t snr :
+       {0x15ec, 0x1660, 0x1668, 0x165e, 0x1664, 0x1630, 0x1590, 0x157a}) {
+    samples.push_back(snr >> 8);
+    samples.push_back(snr & 0xFF);
+  }
+  samples.resize(32);
+  // 1e-8 for every type of the first datapath, 1e-9 for the second
+  for (uint8_t firstByte : {0x70, 0x68}) {
+    for (int i = 0; i < 16; i++) {
+      samples.push_back(firstByte);
+      samples.push_back(0x64);
+    }
+  }
+  writeUpperPage(*this, 0x24, samples);
 }
 
 Cmis800GZr3x200GNoRxLoaTransceiver::Cmis800GZr3x200GNoRxLoaTransceiver(

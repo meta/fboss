@@ -68,6 +68,8 @@ constexpr uint8_t kNumLowerPageApplications = 8;
 constexpr uint8_t kMaxNumApplications = 15;
 constexpr double kU16TypeLsbDivisor = 256.0;
 constexpr int kVdmDescriptorLength = 2;
+// CMIS Table 8-152: bits 3-0 of a VDM descriptor's first byte
+constexpr uint8_t kVdmMonitoredResourceMask = 0x0F;
 
 // Definitions for CDB Histogram
 constexpr int kCdbSymErrHistBinSize = 6;
@@ -2043,9 +2045,11 @@ SignalFlags CmisModule::getSignalFlagInfo() {
  * This function scans the VDM config pages by looking into each 2 byte
  * descriptors. It builds up the mapping from VDM config type to the VDM value
  * location (page, offset and length). These config could be module based config
- * or lane/datapath based config. The function updates the lowest offset of the
- * corresponding VDM data value. For config present in VDM page 0x20-23, the
+ * or lane/datapath based config. For config present in VDM page 0x20-23, the
  * corresponding data is present in VDM pages 0x24-27
+ *
+ * The descriptor order is module-defined, so each lane's value is located by
+ * the lane its descriptor names. A datapath's value belongs to its first lane.
  */
 void CmisModule::updateVdmDiagsValLocation() {
   if (!cacheIsValid() || !isVdmSupported()) {
@@ -2053,6 +2057,14 @@ void CmisModule::updateVdmDiagsValLocation() {
     return;
   }
 
+  struct Descriptor {
+    int lane;
+    CmisPages page;
+    int offset;
+  };
+  decltype(vdmConfigDataLocations_) configLocations;
+  // The descriptors of each type, in the order the module lists them
+  std::map<VdmConfigType, std::vector<Descriptor>> descriptors;
   for (uint8_t group = 1; group <= vdmSupportedGroupsMax_; group++) {
     auto field = kVdmConfPages[group - 1];
     int page;
@@ -2064,30 +2076,71 @@ void CmisModule::updateVdmDiagsValLocation() {
     getQsfpFieldAddress(field, page, startOffset, length);
     endOffset = startOffset + length - 1;
     readFromCacheOrHw(field, data, true);
+    const auto dataPage = static_cast<CmisPages>(page + 4);
 
     // Each 2 byte descriptor:
+    //    byte_0[7..4] -> LocalThresholdSetID
+    //    byte_0[3..0] -> lane, or first lane of the datapath; 15 for module
     //    byte_1[7..0] -> VDM config type
-    enum VdmConfigType lastConfig = UNSUPPORTED;
     for (auto offset = startOffset; offset <= endOffset;
          offset += kVdmDescriptorLength, dataPtr += kVdmDescriptorLength) {
-      if (isValidVdmConfigType(dataPtr[1])) {
-        if (static_cast<VdmConfigType>(dataPtr[1]) == lastConfig) {
-          vdmConfigDataLocations_[lastConfig].vdmValLength += 2;
-        } else {
-          VdmDiagsLocationStatus vdmConfStatus;
-          vdmConfStatus.vdmConfImplementedByModule = true;
-          vdmConfStatus.vdmValPage = static_cast<CmisPages>(page + 4);
-          vdmConfStatus.vdmValOffset = offset;
-          vdmConfStatus.vdmValLength = 2;
-          // Extract bits 7-4 from byte 0 (Even Address byte) for
-          // LocalThresholdSetID
-          vdmConfStatus.localThresholdSetID = (dataPtr[0] >> 4) & 0x0F;
-          lastConfig = static_cast<VdmConfigType>(dataPtr[1]);
-          vdmConfigDataLocations_[lastConfig] = vdmConfStatus;
-        }
+      if (!isValidVdmConfigType(dataPtr[1])) {
+        continue;
       }
+      const auto config = static_cast<VdmConfigType>(dataPtr[1]);
+
+      auto [it, isFirst] = configLocations.try_emplace(config);
+      auto& location = it->second;
+      if (isFirst) {
+        location.vdmConfImplementedByModule = true;
+        location.vdmValPage = dataPage;
+        location.vdmValOffset = offset;
+        location.vdmValLength = kVdmDescriptorLength;
+        location.localThresholdSetID = (dataPtr[0] >> 4) & 0x0F;
+      } else if (
+          location.vdmValPage == dataPage &&
+          location.vdmValOffset + location.vdmValLength == offset) {
+        location.vdmValLength += kVdmDescriptorLength;
+      }
+
+      descriptors[config].push_back(
+          Descriptor{dataPtr[0] & kVdmMonitoredResourceMask, dataPage, offset});
     }
   }
+
+  decltype(vdmLaneDataLocations_) laneLocations;
+  for (const auto& [config, typeDescriptors] : descriptors) {
+    // A type whose descriptors are module-wide (15), reserved (8-14) or repeat
+    // a lane doesn't tell its values apart, so its values go by position.
+    bool byLane = true;
+    unsigned int lanesNamed = 0;
+    for (const auto& descriptor : typeDescriptors) {
+      if (descriptor.lane >= kMaxOsfpNumLanes ||
+          (lanesNamed & (1U << descriptor.lane))) {
+        byLane = false;
+        break;
+      }
+      lanesNamed |= 1U << descriptor.lane;
+    }
+    if (!byLane && typeDescriptors.size() > 1) {
+      QSFP_LOG(DBG2, this)
+          << "VDM Config Type: " << static_cast<int>(config)
+          << " does not name a distinct lane in each descriptor, locating its "
+          << typeDescriptors.size() << " values by position";
+    }
+
+    auto& lanes = laneLocations[config];
+    int position = 0;
+    for (const auto& descriptor : typeDescriptors) {
+      const int lane = byLane ? descriptor.lane : position++;
+      if (lane >= kMaxOsfpNumLanes) {
+        break;
+      }
+      lanes.try_emplace(lane, descriptor.page, descriptor.offset);
+    }
+  }
+  vdmConfigDataLocations_ = std::move(configLocations);
+  vdmLaneDataLocations_ = std::move(laneLocations);
 
   QSFP_LOG(DBG2, this) << "Module's VDM Config Locations found:";
   for (auto& it : vdmConfigDataLocations_) {
@@ -2733,14 +2786,14 @@ std::optional<VdmDiagsStats> CmisModule::getVdmDiagsStatsInfo() {
   }
 
   // Lambda to extract a module-level BER or Frame Error value for a given VDM
-  // config type (these are single values, not per-lane).
+  // config type: the value of the lowest lane the module lists for it.
   auto captureVdmBerFrameErrorValues =
       [&](VdmConfigType vdmConfType) -> std::optional<double> {
-    auto [data, length] = getVdmDataValPtr(vdmConfType);
-    if (data) {
-      return f16ToDouble(data.value()[0], data.value()[1]);
+    auto it = vdmLaneDataLocations_.find(vdmConfType);
+    if (it == vdmLaneDataLocations_.end()) {
+      return std::nullopt;
     }
-    return std::nullopt;
+    return getVdmLaneValueF16(vdmConfType, it->second.begin()->first);
   };
 
   // Fill in Media Pre FEC BER values
@@ -7135,18 +7188,16 @@ std::map<int, double> CmisModule::getVdmLaneValues(
     VdmConfigType vdmConf,
     const std::function<double(const std::array<uint8_t, 2>&)>& decode) {
   std::map<int, double> result;
+  auto it = vdmLaneDataLocations_.find(vdmConf);
+  if (it == vdmLaneDataLocations_.end()) {
+    return result;
+  }
   for (uint8_t bank = 0; bank < getMaxNumBanks(); bank++) {
-    auto [data, length] = getVdmDataValPtr(vdmConf, bank);
-    if (!data) {
-      continue;
-    }
-    // Each lane's value occupies kVdmDescriptorLength (2) consecutive bytes;
-    // iterate while a full 2-byte lane entry fits within the returned region.
-    for (int intra = 0; (intra + 1) * kVdmDescriptorLength <= length; intra++) {
-      int globalLane = bank * kMaxOsfpNumLanes + intra;
-      const int byteOffset = intra * kVdmDescriptorLength;
-      result[globalLane] =
-          decode({data.value()[byteOffset], data.value()[byteOffset + 1]});
+    for (const auto& [intra, _] : it->second) {
+      const int globalLane = bank * kMaxOsfpNumLanes + intra;
+      if (auto value = getVdmLaneValue(vdmConf, globalLane, decode)) {
+        result[globalLane] = *value;
+      }
     }
   }
   return result;
@@ -7156,16 +7207,22 @@ std::optional<double> CmisModule::getVdmLaneValue(
     VdmConfigType vdmConf,
     int globalLane,
     const std::function<double(const std::array<uint8_t, 2>&)>& decode) {
-  uint8_t bank = globalLane / kMaxOsfpNumLanes;
-  int intra = globalLane % kMaxOsfpNumLanes;
-  auto [data, length] = getVdmDataValPtr(vdmConf, bank);
-  // The lane's full 2-byte entry (bytes byteOffset and byteOffset + 1) must be
-  // present in the returned region.
-  const int byteOffset = intra * kVdmDescriptorLength;
-  if (data && length >= byteOffset + kVdmDescriptorLength) {
-    return decode({data.value()[byteOffset], data.value()[byteOffset + 1]});
+  if (!cacheIsValid()) {
+    return std::nullopt;
   }
-  return std::nullopt;
+  auto configIt = vdmLaneDataLocations_.find(vdmConf);
+  if (configIt == vdmLaneDataLocations_.end()) {
+    return std::nullopt;
+  }
+  auto laneIt = configIt->second.find(globalLane % kMaxOsfpNumLanes);
+  if (laneIt == configIt->second.end()) {
+    return std::nullopt;
+  }
+  const auto& [page, offset] = laneIt->second;
+  const uint8_t bank = globalLane / kMaxOsfpNumLanes;
+  const uint8_t* data = getBankedQsfpValuePtr(
+      static_cast<int>(page), offset, kVdmDescriptorLength, bank);
+  return decode({data[0], data[1]});
 }
 
 std::map<int, double> CmisModule::getVdmLaneValuesU16(VdmConfigType vdmConf) {
