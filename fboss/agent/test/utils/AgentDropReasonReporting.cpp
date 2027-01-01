@@ -211,6 +211,7 @@ std::unique_ptr<DropReasonReportingImpl> createDropReasonReportingImpl(
     case cfg::AsicType::ASIC_TYPE_QUMRAN4D:
     case cfg::AsicType::ASIC_TYPE_JERICHO4:
     case cfg::AsicType::ASIC_TYPE_P200:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
       throw FbossError(
           "No drop reporting adapter for ASIC ", static_cast<int>(type));
   }

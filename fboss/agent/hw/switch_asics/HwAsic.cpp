@@ -33,6 +33,7 @@
 #include "fboss/agent/hw/switch_asics/Qumran4DAsic.h"
 #include "fboss/agent/hw/switch_asics/Ramon3Asic.h"
 #include "fboss/agent/hw/switch_asics/RamonAsic.h"
+#include "fboss/agent/hw/switch_asics/RubiconAsic.h"
 #include "fboss/agent/hw/switch_asics/Tomahawk3Asic.h"
 #include "fboss/agent/hw/switch_asics/Tomahawk4Asic.h"
 #include "fboss/agent/hw/switch_asics/Tomahawk5Asic.h"
@@ -260,6 +261,8 @@ std::unique_ptr<HwAsic> HwAsic::makeAsic(
           switchId, switchInfo, sdkVersion, fabricNodeRole.value());
     case cfg::AsicType::ASIC_TYPE_AGERA3:
       return std::make_unique<Agera3PhyAsic>(switchId, switchInfo, sdkVersion);
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
+      return std::make_unique<RubiconAsic>(switchId, switchInfo, sdkVersion);
     case cfg::AsicType::ASIC_TYPE_GARONNE:
     case cfg::AsicType::ASIC_TYPE_SANDIA_PHY:
       throw FbossError("Unexcepted asic type: ", *switchInfo.asicType());
