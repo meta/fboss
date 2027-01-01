@@ -160,7 +160,12 @@ class AgentMirrorOnDropSrv6Test : public AgentMirrorOnDropStatelessTest {
       ASSERT_EVENTUALLY_EQ(
           fields.dropReasonEgress, expectedReasons.egressDropReason);
       validateMirrorOnDropPacket(
-          frameRx->get(), injectionPortId, expectedReasons, innerDst, innerSrc);
+          frameRx->get(),
+          injectionPortId,
+          expectedReasons,
+          innerDst,
+          innerSrc,
+          kCollectorNextHopMac_);
     });
   }
 

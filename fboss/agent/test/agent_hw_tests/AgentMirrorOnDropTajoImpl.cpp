@@ -23,6 +23,10 @@ namespace {
 constexpr uint16_t kTajoDropReasonDefaultRoute = 112;
 constexpr uint16_t kTajoDropReasonAcl = 107;
 constexpr uint16_t kTajoDropReasonMmu = 18;
+// P200 / 26.7.5210 wire codes. Same punt layout, different code byte.
+constexpr uint16_t kP200DropReasonDefaultRoute = 0x66; // 102
+constexpr uint16_t kP200DropReasonAcl = 0xfb; // 251
+constexpr uint16_t kP200DropReasonMmu = 0x1a; // 26
 constexpr uint16_t kTajoDropReasonSrv6MidpointIsLastSid = 52;
 constexpr uint16_t kTajoDropReasonSrv6DecapNonLastSegment = 162;
 constexpr uint16_t kTajoDropReasonSrv6BindingSidNonLastSid = 164;
@@ -354,15 +358,15 @@ void TajoMirrorOnDropImpl::verifyInvariants(const folly::IOBuf* buf) const {
 }
 
 uint16_t TajoMirrorOnDropImpl::getDefaultRouteDropReason() const {
-  return kTajoDropReasonDefaultRoute;
+  return isP200() ? kP200DropReasonDefaultRoute : kTajoDropReasonDefaultRoute;
 }
 
 uint16_t TajoMirrorOnDropImpl::getAclDropReason() const {
-  return kTajoDropReasonAcl;
+  return isP200() ? kP200DropReasonAcl : kTajoDropReasonAcl;
 }
 
 uint16_t TajoMirrorOnDropImpl::getMmuDropReason() const {
-  return kTajoDropReasonMmu;
+  return isP200() ? kP200DropReasonMmu : kTajoDropReasonMmu;
 }
 
 uint16_t TajoMirrorOnDropImpl::getSrv6MidpointIsLastSidDropReason() const {

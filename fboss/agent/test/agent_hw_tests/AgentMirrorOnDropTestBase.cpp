@@ -12,6 +12,7 @@
 
 #include "fboss/agent/test/agent_hw_tests/AgentMirrorOnDropTestBase.h"
 
+#include "fboss/agent/AsicUtils.h"
 #include "fboss/agent/TxPacket.h"
 #include "fboss/agent/Utils.h"
 #include "fboss/agent/packet/PktFactory.h"
@@ -42,6 +43,15 @@ cfg::SwitchConfig AgentMirrorOnDropTestBase::initialConfig(
 std::vector<ProductionFeature>
 AgentMirrorOnDropTestBase::getProductionFeaturesVerified() const {
   return {ProductionFeature::MIRROR_ON_DROP};
+}
+
+folly::MacAddress AgentMirrorOnDropTestBase::collectorNextHopMac() const {
+  const auto* asic =
+      checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+  if (asic->getAsicType() == cfg::AsicType::ASIC_TYPE_P200) {
+    return getMacForFirstInterfaceWithPortsForTesting(getProgrammedState());
+  }
+  return kCollectorNextHopMac_;
 }
 
 std::string AgentMirrorOnDropTestBase::portDesc(const PortID& portId) const {
@@ -124,16 +134,24 @@ void AgentMirrorOnDropTestBase::configureMmuDropBuffers(
 void AgentMirrorOnDropTestBase::applyMirrorOnDropConfig(
     cfg::SwitchConfig& config,
     cfg::MirrorOnDropReport report,
-    const PortID& collectorPort) {
+    const PortID& collectorPort,
+    bool trapCollectorToCpu,
+    std::optional<folly::MacAddress> collectorNextHopMac) {
   config.mirrorOnDropReports()->push_back(std::move(report));
-  auto* asic = checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
-  utility::addTrapPacketAcl(
-      asic,
-      &config,
-      folly::CIDRNetwork{folly::IPAddress{kCollectorIp_}, 128},
-      cfg::ToCpuAction::TRAP);
+  if (trapCollectorToCpu) {
+    auto* asic =
+        checkSameAndGetAsicForTesting(getAgentEnsemble()->getL3Asics());
+    utility::addTrapPacketAcl(
+        asic,
+        &config,
+        folly::CIDRNetwork{folly::IPAddress{kCollectorIp_}, 128},
+        cfg::ToCpuAction::TRAP);
+  }
   applyNewConfig(config);
-  setupEcmpTraffic(collectorPort, kCollectorIp_, kCollectorNextHopMac_);
+  const auto nextHopMac = collectorNextHopMac.value_or(kCollectorNextHopMac_);
+  XLOG(INFO) << "MoD collector next-hop MAC " << nextHopMac
+             << " on port " << collectorPort;
+  setupEcmpTraffic(collectorPort, kCollectorIp_, nextHopMac);
   waitForStateUpdates(getSw());
 }
 
