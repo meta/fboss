@@ -317,11 +317,13 @@ void SaiBufferManager::setupIngressBufferPool(
     poolSize += *reservedBytes;
   }
   poolSize *= platform_->getAsic()->getNumMemoryBuffers();
+  poolSize = platform_->getAsic()->alignBufferBytes(poolSize);
   // XoffSize configuration is needed only when PFC is supported
   std::optional<SaiBufferPoolTraits::Attributes::XoffSize> xoffSize;
   if (platform_->getAsic()->isSupported(HwAsic::Feature::PFC)) {
-    xoffSize = *bufferPoolCfg.headroomBytes() *
-        platform_->getAsic()->getNumMemoryBuffers();
+    xoffSize = platform_->getAsic()->alignBufferBytes(
+        *bufferPoolCfg.headroomBytes() *
+        platform_->getAsic()->getNumMemoryBuffers());
   }
   SaiBufferPoolTraits::Attributes::ThresholdMode thresholdMode =
       platform_->getAsic()->getAsicVendor() ==
@@ -409,7 +411,10 @@ void SaiBufferManager::setupIngressEgressBufferPool(
       newXoffSize = *bufferPoolCfg->headroomBytes() *
           platform_->getAsic()->getNumMemoryBuffers();
     }
+    newXoffSize = static_cast<int32_t>(
+        platform_->getAsic()->alignBufferBytes(*newXoffSize));
   }
+  poolSize = platform_->getAsic()->alignBufferBytes(poolSize);
   if (!ingressEgressBufferPoolHandle_) {
     createOrUpdateIngressEgressBufferPool(poolSize, newXoffSize);
   } else if (newXoffSize.has_value()) {
