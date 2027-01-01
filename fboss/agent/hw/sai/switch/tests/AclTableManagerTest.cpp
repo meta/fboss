@@ -8,6 +8,7 @@
  *
  */
 #include "fboss/agent/AgentFeatures.h"
+#include "fboss/agent/hw/sai/fake/FakeSai.h"
 #include "fboss/agent/hw/sai/store/SaiStore.h"
 #include "fboss/agent/hw/sai/switch/SaiAclTableGroupManager.h"
 #include "fboss/agent/hw/sai/switch/SaiAclTableManager.h"
@@ -708,6 +709,11 @@ TEST_F(AclTableManagerRollbackTest, rollbackRecreatesAclTableWithEntries) {
       auto aclEntry = std::make_shared<AclEntry>(kPriority() + i, entryName(i));
       aclEntry->setDscp(kDscp());
       aclEntry->setActionType(kActionType());
+      cfg::TrafficCounter counter;
+      *counter.name() = "counter" + std::to_string(i);
+      MatchAction action;
+      action.setTrafficCounter(counter);
+      aclEntry->setAclAction(action);
       aclMap->addNode(aclEntry);
     }
     auto table = std::make_shared<AclTable>(0, kAclTable2);
@@ -744,7 +750,9 @@ TEST_F(AclTableManagerRollbackTest, rollbackRecreatesAclTableWithEntries) {
   ASSERT_FALSE(srcIpV6Enabled());
 
   // Rollback replays oldState as an in-memory warmboot. The retained table
-  // has newState's schema, so recreateAclTable removes its retained entries.
+  // has newState's schema, so recreateAclTable removes its retained entries
+  // and counters before removing the table, which SAI refuses while counters
+  // still reference it.
   auto* saiSwitch = static_cast<SaiSwitch*>(saiPlatform->getHwSwitch());
   saiSwitch->rollbackInTest(StateDelta(oldState, newState));
   saiStore = saiSwitch->getSaiStore();
@@ -759,6 +767,17 @@ TEST_F(AclTableManagerRollbackTest, rollbackRecreatesAclTableWithEntries) {
         saiManagerTable->aclTableManager().getAclEntryHandle(
             aclTableHandle, kPriority() + i, entryName(i)),
         nullptr);
+  }
+  auto fs = FakeSai::getInstance();
+  // The retained table must really be removed; a failed remove is only logged
+  // by the SaiObject destructor, which would leave the old table behind.
+  EXPECT_EQ(fs->aclTableManager.map().size(), 1);
+  EXPECT_EQ(
+      fs->aclCounterManager.map().size(), static_cast<size_t>(kNumEntries));
+  for (const auto& [_, counter] : fs->aclCounterManager.map()) {
+    EXPECT_EQ(
+        counter.tableId,
+        static_cast<sai_object_id_t>(aclTableHandle->aclTable->adapterKey()));
   }
 }
 
