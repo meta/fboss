@@ -1,6 +1,7 @@
 // (c) Meta Platforms, Inc. and affiliates. Confidential and proprietary.
 
 #include "fboss/cli/fboss2/test/integration_test/Fboss2IntegrationTest.h"
+#include "fboss/agent/gen-cpp2/agent_config_types.h"
 
 #include <fmt/format.h>
 #include <folly/String.h>
@@ -44,6 +45,7 @@
 #include "fboss/agent/types.h"
 #include "fboss/cli/fboss2/CmdGlobalOptions.h"
 #include "fboss/cli/fboss2/commands/config/vlan/VlanManager.h"
+#include "fboss/cli/fboss2/session/AgentConfigDomain.h"
 #include "fboss/cli/fboss2/session/ConfigSession.h"
 #include "fboss/cli/fboss2/test/CliTestDriver.h"
 #include "fboss/cli/fboss2/utils/CmdClientUtilsCommon.h"
@@ -114,7 +116,7 @@ void Fboss2IntegrationTest::discardSession() const {
 std::string Fboss2IntegrationTest::snapshotConfig() const {
   discardSession();
   auto snapshot = apache::thrift::SimpleJSONSerializer::serialize<std::string>(
-      ConfigSession::getInstance().getAgentConfig());
+      ConfigSession::getInstance().config<AgentConfigDomain>());
   discardSession();
   return snapshot;
 }
@@ -129,7 +131,7 @@ void Fboss2IntegrationTest::restoreConfig(
 
   XLOG(INFO) << "Restoring config snapshot...";
   auto& session = ConfigSession::getInstance();
-  auto& config = session.getAgentConfig();
+  auto& config = session.config<AgentConfigDomain>();
   apache::thrift::SimpleJSONSerializer::deserialize(configJson, config);
   session.saveConfig(cli::ServiceType::AGENT, actionLevel);
   commitConfig();
@@ -822,7 +824,7 @@ int Fboss2IntegrationTest::ensureUnderlayIntfId(
             kTestVlanMax));
   }
   auto& session = ConfigSession::getInstance();
-  auto& swConfig = *session.getAgentConfig().sw();
+  auto& swConfig = *session.config<AgentConfigDomain>().sw();
   auto [created, vlan] = VlanManager::createVlan(swConfig, VlanID(vid));
   // Pointer into swConfig.vlans() — do not hold across further mutations.
   (void)vlan;
@@ -834,7 +836,7 @@ int Fboss2IntegrationTest::ensureUnderlayIntfId(
       if (created) {
         XLOG(INFO) << "Created VLAN " << vid << " with interface "
                    << *intf.intfID() << " for tunnel underlay";
-        session.saveConfig();
+        session.save<AgentConfigDomain>();
       }
       return *intf.intfID();
     }
@@ -846,7 +848,7 @@ int Fboss2IntegrationTest::ensureUnderlayIntfId(
 
 std::string Fboss2IntegrationTest::findIpv6OnIntf(int intfId) const {
   auto& session = ConfigSession::getInstance();
-  auto& swConfig = *session.getAgentConfig().sw();
+  auto& swConfig = *session.config<AgentConfigDomain>().sw();
   for (const auto& intf : *swConfig.interfaces()) {
     if (*intf.intfID() != intfId) {
       continue;
