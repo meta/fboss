@@ -62,6 +62,7 @@ class SaiSystemPortManager {
   void changeSystemPort(
       const std::shared_ptr<SystemPort>& oldSystemPort,
       const std::shared_ptr<SystemPort>& newSystemPort);
+  static bool hasSystemPort(cfg::PortType portType);
   std::shared_ptr<SystemPortMap> constructSystemPorts(
       const std::shared_ptr<MultiSwitchPortMap>& ports,
       const std::map<int64_t, cfg::SwitchInfo>& switchIdToSwitchInfo,
@@ -95,6 +96,7 @@ class SaiSystemPortManager {
   }
   void
   updateStats(SystemPortID portId, bool updateWatermarks, bool updateVoqStats);
+  void clearVoqStats(SystemPortID portId);
 
   void setQosPolicy(
       SystemPortID portId,
