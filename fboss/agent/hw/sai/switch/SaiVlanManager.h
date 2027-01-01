@@ -91,7 +91,13 @@ class SaiVlanManager {
 
   VlanSaiId addVlan(const std::shared_ptr<Vlan>& swVlan);
   void removeVlan(const std::shared_ptr<Vlan>& swVlan);
+  // Also removes stale members, so it stays correct when called on its own;
+  // SaiSwitch runs removeChangedVlanMembers first, leaving only additions.
   void changeVlan(
+      const std::shared_ptr<Vlan>& swVlanOld,
+      const std::shared_ptr<Vlan>& swVlanNew);
+  // Removes only the members present in swVlanOld but not in swVlanNew.
+  void removeChangedVlanMembers(
       const std::shared_ptr<Vlan>& swVlanOld,
       const std::shared_ptr<Vlan>& swVlanNew);
 
