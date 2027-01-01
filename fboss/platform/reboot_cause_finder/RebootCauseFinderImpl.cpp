@@ -6,6 +6,8 @@
 
 #include "fboss/lib/RestClient.h"
 
+#include <net/if.h>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -32,6 +34,18 @@ DEFINE_int32(
     bmc_logfile_poll_timeout_s,
     180,
     "How long to keep retrying the BMC logfile endpoint before giving up.");
+
+DEFINE_int32(
+    sideband_poll_interval_s,
+    10,
+    "Seconds between checks for the sideband interface to appear.");
+
+DEFINE_int32(
+    sideband_poll_timeout_s,
+    0,
+    "Seconds to poll for the sideband interface before skipping BMC "
+    "providers. Zero disables the check and proceeds to read BMC providers "
+    "immediately.");
 
 DEFINE_bool(
     clear_reboot_causes,
@@ -93,6 +107,7 @@ constexpr auto kBmcWedgePowerProvider = "BMCWedgePower";
 //
 // The source has to be pinned: eth0.4088 carries more than one link-local,
 // so the kernel's pick is arbitrary and flips on link flap.
+constexpr auto kSidebandInterface = "eth0.4088";
 constexpr auto kBmcAddress = "fe80::1";
 constexpr auto kHostSourceAddress = "fe80::2%eth0.4088";
 constexpr int kBmcPort = 8080;
@@ -137,6 +152,37 @@ constexpr int64_t kMinBmcToX86BootSkewSec = -60;
 constexpr auto kChassisResetPattern =
     R"(Power reset the whole system .*\.\.\.)";
 constexpr auto kX86ResetPattern = R"(Power reset x86 \(userver\) .*\.\.\.)";
+
+bool waitForSidebandInterface() {
+  if (if_nametoindex(kSidebandInterface) != 0) {
+    return true;
+  }
+  // Zero timeout disables the sideband gate; readBmcWedgePower handles
+  // its own retries.
+  if (FLAGS_sideband_poll_timeout_s <= 0) {
+    return true;
+  }
+
+  const int interval = std::max(1, FLAGS_sideband_poll_interval_s);
+  const int maxAttempts = FLAGS_sideband_poll_timeout_s / interval;
+
+  for (int attempt = 1; attempt <= maxAttempts; ++attempt) {
+    std::this_thread::sleep_for(std::chrono::seconds(interval));
+    if (if_nametoindex(kSidebandInterface) != 0) {
+      XLOG(INFO) << fmt::format(
+          "Sideband interface {} appeared on attempt {}",
+          kSidebandInterface,
+          attempt);
+      return true;
+    }
+    XLOG(INFO) << fmt::format(
+        "Sideband interface {} not present, attempt {} of {}",
+        kSidebandInterface,
+        attempt,
+        maxAttempts);
+  }
+  return false;
+}
 
 // The kernel regenerates this UUID on every boot, including kexec. It is not
 // virtualized per namespace, and fboss platform services run as RootDirectory
@@ -1318,7 +1364,14 @@ RunResult RebootCauseFinderImpl::determineRebootCause() {
         detail::readKernelPanic(paths_.crashDirs, *btime, window));
     software.push_back(
         detail::readX86RebootCommand(paths_.logPaths, *btime, window));
-    software.push_back(detail::readBmcWedgePower(*btime, window));
+    if (waitForSidebandInterface()) {
+      software.push_back(detail::readBmcWedgePower(*btime, window));
+    } else {
+      software.push_back(makeAttempt(
+          kBmcWedgePowerProvider,
+          reboot_cause_config::RebootCauseProviderStatus::SKIPPED,
+          fmt::format("sideband interface {} absent", kSidebandInterface)));
+    }
 
     // Nearest to boot start wins, not whichever reader ran first. A panic and
     // a later operator reboot can both fall inside one window; the reboot is
