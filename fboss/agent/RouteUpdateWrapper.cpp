@@ -178,12 +178,17 @@ void RouteUpdateWrapper::programStandAloneRib(const SyncFibFor& syncFibFor) {
   }
   if (!remoteLoopbackIntfRouteToAdd_.empty() ||
       !remoteLoopbackIntfRouteToDel_.empty()) {
-    getRib()->updateRemoteInterfaceRoutes(
-        resolver_,
-        remoteLoopbackIntfRouteToAdd_,
-        remoteLoopbackIntfRouteToDel_,
-        *ribToSwitchStateFunc_,
-        ribToSwitchStateCookie_);
+    // In the RIB thread, like the other RIB updates here: on this thread, it
+    // would hold the RIB for its FIB update while a DSF state update queued
+    // ahead of that FIB update waits to change the RIB.
+    getRib()->updateStateInRibThread([this]() {
+      getRib()->updateRemoteInterfaceRoutes(
+          resolver_,
+          remoteLoopbackIntfRouteToAdd_,
+          remoteLoopbackIntfRouteToDel_,
+          *ribToSwitchStateFunc_,
+          ribToSwitchStateCookie_);
+    });
   }
   for (auto& [ridClientId, addDelRoutes] : ribRoutesToAddDel_) {
     // Cleared after programming, so the RIB may consume the routes.

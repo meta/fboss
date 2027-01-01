@@ -1088,6 +1088,15 @@ MockPlatform* getMockPlatform(std::unique_ptr<SwSwitch>& sw) {
 }
 
 std::shared_ptr<SwitchState> waitForStateUpdates(SwSwitch* sw) {
+  // Some state updates are queued by the RIB thread (see
+  // RoutingInformationBase::updateStateInRibThreadAsync): let it get to them
+  if (sw->getRib()) {
+    try {
+      sw->getRib()->waitForRibUpdates();
+    } catch (const FbossError&) {
+      // The RIB thread is stopped: it has nothing left to queue
+    }
+  }
   // empty the updates queue
   sw->getUpdateEvb()->runInFbossEventBaseThreadAndWait([]() {});
   // All StateUpdates scheduled from this thread will be applied in order,
