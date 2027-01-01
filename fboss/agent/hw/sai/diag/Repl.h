@@ -25,6 +25,9 @@ class Repl {
   bool running() const {
     return running_;
   }
+  virtual bool hasExited() const {
+    return false;
+  }
   virtual std::string getPrompt() const = 0;
   // Empty when this REPL does not require an output-based startup barrier.
   virtual std::string getStartupPrompt() const {
