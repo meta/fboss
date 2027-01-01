@@ -1,23 +1,5 @@
 {
   "testData": {
-    "SMB.FAN_CPLD": {
-      "watchdogTestData": {
-        "numWatchdogs": 1
-      }
-    },
-    "SMB.SMB_PCA": {
-      "gpioTestData": {
-        "numLines": 16,
-        "lines": [
-          {
-            "index": 0,
-            "name": "unnamed",
-            "direction": "input",
-            "getValue": 1
-          }
-        ]
-      }
-    },
     "SCM.SCM_MPS_PMBUS": {
       "hwmonTestData": {
         "expectedFeatures": [
@@ -29,24 +11,101 @@
         ]
       }
     },
-    "PSU.PSU_PMBUS": {
+    "SMB.SMB_RAA228926_J3": {
       "hwmonTestData": {
         "expectedFeatures": [
           "vin",
-          "vcap",
+          "vmon",
           "vout1",
-          "fan1",
-          "fan2",
-          "fan3",
-          "fan4",
+          "vout2",
           "temp1",
           "temp2",
           "temp3",
-          "pin",
+          "pin1",
+          "pin2",
           "pout1",
-          "iin",
-          "iout1"
+          "pout2",
+          "iin1",
+          "iin2",
+          "iout1",
+          "iout2"
         ]
+      }
+    },
+    "SMB.SMB_ISL68226_J3": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.SMB_ISL68226_OPTICS": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "vin",
+          "vmon",
+          "vout1",
+          "vout2",
+          "vout3",
+          "temp1",
+          "temp2",
+          "temp3",
+          "temp4",
+          "temp5",
+          "temp6",
+          "temp7",
+          "pin1",
+          "pin2",
+          "pin3",
+          "pout1",
+          "pout2",
+          "pout3",
+          "iin1",
+          "iin2",
+          "iin3",
+          "iout1",
+          "iout2",
+          "iout3"
+        ]
+      }
+    },
+    "SMB.FAN_CPLD": {
+      "hwmonTestData": {
+        "expectedFeatures": [
+          "fan1",
+          "fan2",
+          "fan3",
+          "fan4"
+        ]
+      },
+      "ledTestData": {
+        "createsLeds": true
+      },
+      "watchdogTestData": {
+        "numWatchdogs": 1
       }
     }
   }
