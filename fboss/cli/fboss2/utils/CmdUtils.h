@@ -444,8 +444,7 @@ void validatePortNames(
 std::unordered_set<std::string> getPortNames(
     const std::map<int32_t, facebook::fboss::PortInfoThrift>& portEntries);
 std::string getAddrStr(network::thrift::BinaryAddress addr);
-std::string getAdminDistanceStr(AdminDistance adminDistance);
-const std::string removeFbDomains(const std::string& host);
+std::string removeFbDomains(const std::string& host);
 std::string getSpeedGbps(int64_t speedMbps);
 std::string getl2EntryTypeStr(L2EntryType l2EntryType);
 // Renders an ingress port class ID for display, e.g. "Restricted". Returns
