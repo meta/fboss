@@ -2,6 +2,11 @@
 
 #include "fboss/agent/hw/switch_asics/Qumran4DAsic.h"
 
+#include <algorithm>
+#include <bit>
+
+#include "fboss/agent/AgentFeatures.h"
+
 namespace facebook::fboss {
 
 namespace {
@@ -351,6 +356,21 @@ bool Qumran4DAsic::isSupported(Feature feature) const {
       return false;
   }
   return false;
+}
+
+std::optional<uint32_t> Qumran4DAsic::getMaxEcmpGroups() const {
+  // The Broadcom SAI supports up to 4096 ECMP groups on Q4D. Each group takes a
+  // power-of-two FEC block covering its members, and a group can be up to
+  // ecmp_width wide, so cap the groups so that full-width groups fit in the
+  // member FEC pool.
+  constexpr uint32_t kMaxEcmpGroups = 4096;
+  auto maxMembers = getMaxEcmpMembers();
+  if (!maxMembers.has_value() || FLAGS_ecmp_width == 0) {
+    return kMaxEcmpGroups;
+  }
+  return std::min(
+      kMaxEcmpGroups,
+      *maxMembers / std::bit_ceil(static_cast<uint32_t>(FLAGS_ecmp_width)));
 }
 
 } // namespace facebook::fboss

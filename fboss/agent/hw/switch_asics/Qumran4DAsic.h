@@ -34,6 +34,14 @@ class Qumran4DAsic : public Jericho3Asic {
     return 2;
   }
 
+  // ECMP members are FECs in the first FEC hierarchy; there is no separate
+  // member table. With the Elastic-Balanced MDB profile (qumran4d.json) that
+  // hierarchy holds FECs 32768..196607.
+  std::optional<uint32_t> getMaxEcmpMembers() const override {
+    return 163840;
+  }
+  std::optional<uint32_t> getMaxEcmpGroups() const override;
+
   std::vector<InternalSystemPortConfig> getInternalSystemPortConfig(
       const CpuPortCoreAndPortIndex& cpuPortsCoreAndPortIdx) const override;
 };
