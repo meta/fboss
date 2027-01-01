@@ -80,6 +80,7 @@ const HwAsic& getHwAsicForAsicType(const cfg::AsicType& asicType) {
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK6:
     case cfg::AsicType::ASIC_TYPE_TOMAHAWKULTRA1:
     case cfg::AsicType::ASIC_TYPE_AGERA3:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
     case cfg::AsicType::ASIC_TYPE_G202X:
       break;
   }
@@ -121,6 +122,7 @@ uint32_t getFabricPortsPerVirtualDevice(const cfg::AsicType asicType) {
     case cfg::AsicType::ASIC_TYPE_TOMAHAWK6:
     case cfg::AsicType::ASIC_TYPE_TOMAHAWKULTRA1:
     case cfg::AsicType::ASIC_TYPE_AGERA3:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
     case cfg::AsicType::ASIC_TYPE_G202X:
       throw FbossError(
           "Fabric ports are not applicable for: ",

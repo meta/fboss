@@ -1574,6 +1574,7 @@ void ThriftConfigApplier::processUpdatedDsfNodes() {
           case cfg::AsicType::ASIC_TYPE_TOMAHAWKULTRA1:
           case cfg::AsicType::ASIC_TYPE_YUBA:
           case cfg::AsicType::ASIC_TYPE_G202X:
+          case cfg::AsicType::ASIC_TYPE_RUBICON:
           case cfg::AsicType::ASIC_TYPE_RAMON3:
             throw FbossError(
                 "Recycle ports are not applicable for AsicType: ",

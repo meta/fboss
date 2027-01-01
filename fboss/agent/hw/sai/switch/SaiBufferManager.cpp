@@ -84,6 +84,9 @@ void assertMaxBufferPoolSize(const SaiPlatform* platform) {
   if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_CHENAB) {
     return;
   }
+  if (asic->getAsicVendor() == cfg::AsicVendor::ASIC_VENDOR_UPSCALE) {
+    return;
+  }
   auto availableBuffer = getSwitchEgressPoolAvailableSize(platform);
   auto maxEgressPoolSize = SaiBufferManager::getMaxEgressPoolBytes(platform);
   switch (asic->getAsicType()) {
@@ -100,6 +103,7 @@ void assertMaxBufferPoolSize(const SaiPlatform* platform) {
     case cfg::AsicType::ASIC_TYPE_CHENAB:
     case cfg::AsicType::ASIC_TYPE_G202X:
     case cfg::AsicType::ASIC_TYPE_CHENAB2:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
       XLOG(FATAL) << " Not supported";
       break;
     case cfg::AsicType::ASIC_TYPE_FAKE:
@@ -205,6 +209,7 @@ uint64_t SaiBufferManager::getMaxEgressPoolBytes(const SaiPlatform* platform) {
     case cfg::AsicType::ASIC_TYPE_SANDIA_PHY:
     case cfg::AsicType::ASIC_TYPE_RAMON:
     case cfg::AsicType::ASIC_TYPE_RAMON3:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
       throw FbossError(
           "Not supported to get max egress pool for ASIC: ",
           asic->getAsicType());

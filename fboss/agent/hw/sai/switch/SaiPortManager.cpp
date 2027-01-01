@@ -953,6 +953,7 @@ TransmitterTechnology fromSaiMediaType(sai_port_media_type_t saiMediaType) {
     case cfg::AsicType::ASIC_TYPE_JERICHO4:
     case cfg::AsicType::ASIC_TYPE_CHENAB:
     case cfg::AsicType::ASIC_TYPE_CHENAB2:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
       return 0;
     // The below value of 110 was from FR4 optics and assumed to be used
     // everywhere. This assumption does not hold anymore.

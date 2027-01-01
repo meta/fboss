@@ -262,6 +262,7 @@ std::unique_ptr<HwAsic> HwAsic::makeAsic(
       return std::make_unique<Agera3PhyAsic>(switchId, switchInfo, sdkVersion);
     case cfg::AsicType::ASIC_TYPE_GARONNE:
     case cfg::AsicType::ASIC_TYPE_SANDIA_PHY:
+    case cfg::AsicType::ASIC_TYPE_RUBICON:
       throw FbossError("Unexcepted asic type: ", *switchInfo.asicType());
   };
   throw FbossError("Unexcepted asic type: ", *switchInfo.asicType());
